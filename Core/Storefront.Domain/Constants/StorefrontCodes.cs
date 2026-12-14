@@ -266,6 +266,24 @@ public static class StorefrontCodes
         public const string Cart = "cart";
     }
 
+    /// <summary>dbo.StorefrontWidgets.CouponDiscountType ve dbo.StorefrontCouponOffers.DiscountType: kuponun indirimi.</summary>
+    public static class CouponDiscountTypes
+    {
+        public const string Percent = "percent";
+        public const string Amount = "amount";
+
+        public static readonly string[] All = [Percent, Amount];
+    }
+
+    /// <summary>dbo.StorefrontCouponOffers.ReasonCode: kupon neden verildi.</summary>
+    public static class CouponReasons
+    {
+        /// <summary>Sohbetteki sepet ayardaki tutara ulaştı.</summary>
+        public const string Cart = "cart";
+        /// <summary>Ziyaretçi ürünlere baktığı hâlde karar veremedi.</summary>
+        public const string Undecided = "undecided";
+    }
+
     /// <summary>Müşteri / adres kaynağı (dbo.StorefrontCustomerSources.SourceProvider).</summary>
     public static class SourceProviders
     {
@@ -311,12 +329,18 @@ public static class StorefrontCodes
         public const string OrderCode = "order_code";
         /// <summary>Doğrulanan telefona ait siparişlerin durumu ve kargo bilgisi.</summary>
         public const string OrderStatus = "order_status";
+        /// <summary>İade / değişim formu: ürün, adet, neden ve istenen işlem.</summary>
+        public const string ReturnForm = "return_form";
+        /// <summary>Açılan iade / değişim talebi ve paketin kargoya nasıl verileceği.</summary>
+        public const string ReturnResult = "return_result";
         /// <summary>Beden önerisi için boy, kilo ve isteğe bağlı ölçüleri soran form.</summary>
         public const string SizeForm = "size_form";
         /// <summary>Önerilen beden: gerekçe, güven düzeyi ve o bedenin "Sepete ekle" seçenekleri.</summary>
         public const string SizeResult = "size_result";
         /// <summary>"Yetkiliye bildireyim mi?": onay düğmesi; bildirilince aynı kart onay olarak gelir.</summary>
         public const string OperatorRequest = "operator_request";
+        /// <summary>Kurala bağlı indirim kuponu: kod ve indirimi.</summary>
+        public const string Coupon = "coupon";
         /// <summary>Ziyaretçi mesajında: yazarken detayına baktığı ürün.</summary>
         public const string ViewedProduct = "viewed_product";
         public const string Page = "page";
@@ -366,6 +390,10 @@ public static class StorefrontCodes
         public const string VerifyOrderCode = "verify_order_code";
         /// <summary>Sipariş durumu kartındaki "Siparişi iptal et" onaylandı (orderNumber).</summary>
         public const string CancelOrder = "cancel_order";
+        /// <summary>Sipariş durumu kartındaki "İade / değişim talebi" (orderNumber): form gelir.</summary>
+        public const string StartReturn = "start_return";
+        /// <summary>İade / değişim formu gönderildi (orderNumber, return).</summary>
+        public const string CreateReturn = "create_return";
 
         /// <summary>"Yetkiliye bildireyim mi?" kartındaki "Evet, bildir". Sipariş gerektirmez.</summary>
         public const string RequestOperator = "request_operator";
@@ -376,6 +404,8 @@ public static class StorefrontCodes
         // Sipariş tamamlama adımları
         public const string StartCheckout = "start_checkout";
         public const string SaveCustomer = "save_customer";
+        /// <summary>Sitedeki kayıtlı iletişim bilgileriyle devam edilecek; bilgi istekte gelmez.</summary>
+        public const string UseSavedCustomer = "use_saved_customer";
         public const string VerifyPhone = "verify_phone";
         public const string ResendCode = "resend_code";
         public const string SaveAddress = "save_address";
@@ -402,6 +432,8 @@ public static class StorefrontCodes
         public const string NeedsOrderNumber = "needs_order_number";
         /// <summary>Mağazanın sitesi cevap vermedi.</summary>
         public const string Unavailable = "unavailable";
+        /// <summary>İade isteyen ziyaretçinin tek siparişi bulundu; siparişin durumu yerine iade formu gösterildi.</summary>
+        public const string ReturnForm = "return_form";
     }
 
     /// <summary>Sipariş durumu kartında siparişin aşaması (order_status.orders.state); görünümü belirler.</summary>

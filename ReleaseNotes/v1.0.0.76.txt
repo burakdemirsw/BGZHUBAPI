@@ -1,0 +1,40 @@
+Sürüm 1.0.0.76 - 14.12.2026 17:35
+
+Akıllı Uyarılar (yeni uygulama)
+- Satış kanallarınız düzenli olarak kontrol edilir, dikkat isteyen bir durum oluşunca telefonunuza bildirim gelir: çok satan ürün bitti,
+  çok satan ürün bitmek üzere, kargoya verme süresi doluyor, sipariş akışı durdu, fiyat hatası olabilir, bir ürünün iadesi arttı.
+- Siparişler Ticimax, ikas, Shopify, Trendyol, Hepsiburada, Boyner ve Beymen'den; stok ve fiyat Ticimax ve ikas'tan okunur.
+- Süren bir durum için tek bildirim gelir; durum düzelince uyarı kendiliğinden sona erer.
+
+AI Sohbet
+- Excel istendiğinde yapay zekâ artık "Excel alamıyorum" demez: istenen listeyi getirir, cevabın altındaki "Excel indir" düğmesiyle
+  listenin tamamı alınır. Bütün pazaryeri, e-ticaret sitesi ve ERP listelerinde geçerlidir.
+- Trendyol'da "bugün faturalananlar", "bugün kargoya verilenler" gibi sorularda paket sonradan başka duruma geçmiş olsa da listelenir
+  (ör. bugün faturalanıp kargoya verilen siparişler). Sipariş Excel'ine Faturalanma Tarihi kolonu eklendi.
+
+E-Ticaret AI Asistanı
+- Sipariş verirken "İletişim bilgileriniz" adımında, sitenizde kayıtlı müşteriye kayıtlı adı, telefonu ve e-postası önerilir; müşteri
+  "Bu bilgilerle devam et" der ya da bilgilerini değiştirir. Telefonu SMS ile doğrulanmadıysa ad ve e-posta gizlenerek gösterilir.
+- Asistan, izin verdiğiniz indirim kuponunu verebilir. Müşteri siparişini sohbetten verirse indirim sipariş özetinde kendiliğinden
+  düşülür ve siparişe yazılır; süresi dolan ya da hakkı biten kupon verilmez.
+- Sohbette siparişi bulunan müşteriden sonraki sorularında sipariş numarası yeniden istenmez. Asistan "ne zaman kargoya verilecek"
+  gibi soruları doğrudan cevaplar; durumu değişmeyen siparişin kartını her soruda yeniden göstermez.
+- Siparişi bulunamayan müşteriye, sitede sipariş takip sayfanız varsa Sipariş Takip düğmesi her zaman gösterilir.
+- Müşteri telefonunu doğrulayıp ya da sipariş numarasını yazıp siparişini bulduğunda asistan, sipariş kartıyla birlikte ilk sorusunu da
+  cevaplar (ör. "ne zaman kargoya verilecek"); müşterinin sorusunu yeniden yazması gerekmez.
+- Müşterinin sohbetten iptal ettiği siparişler ve iptal talepleri artık kaydedilir ve Siparişler ekranındaki "İptaller" listesinde
+  görünür. Bu sürümden önceki iptaller listede yer almaz.
+- Sitenizdeki sohbette logonuz ve kendi alt yazınız görünebilir; fotoğraf, sesli mesaj, puanlama ve Yeterli / Yetersiz düğmeleri
+  tek tek kapatılabilir. Ayarlar, Görünüm bölümündedir.
+- İdare etme modu: yetkiliye bildirilen talebe mağaza belirlenen sürede cevap yazmazsa asistan müşteriye bir kez talebinin iletildiğini
+  yazar. Süre, mesai saatleri açıksa mesai içinde sayılır. Mağaza ayardan açana kadar kapalıdır.
+- Ziyaretçi telefonunu doğruladıktan sonra iade ya da değişim talebini sohbetten açabilir. Talep, sipariş takip sayfasından açılan taleplerle aynı kurallara uyar (süre, fotoğraf, kargo kodu, SMS) ve İade Talepleri ekranına düşer. Mağaza ayardan açana kadar kapalıdır.
+
+Sipariş Takip & İade
+- Ayarlar ekranındaki değişiklikleri yalnız rolünde Ayarlar menüsü olan kullanıcılar kaydedebilir. Menüsü olmayan kullanıcı iade
+  taleplerini, sipariş bağlantılarını ve raporları eskisi gibi kullanır.
+
+Roller ve Yetkiler
+- Rol ve menü tanımlarını yalnız Sistem Yöneticisi değiştirebilir.
+- Kullanıcılara rolü Şirket Yöneticisi verir: yalnız kendi şirketinin kullanıcılarına, Sistem Yöneticisi rolü dışındaki rolleri.
+  Diğer kullanıcılar rol veremez ve kaldıramaz.

@@ -34,6 +34,7 @@ public class StorefrontCheckoutService(
     {
         StorefrontCodes.ChatActions.StartCheckout,
         StorefrontCodes.ChatActions.SaveCustomer,
+        StorefrontCodes.ChatActions.UseSavedCustomer,
         StorefrontCodes.ChatActions.VerifyPhone,
         StorefrontCodes.ChatActions.ResendCode,
         StorefrontCodes.ChatActions.SaveAddress,
@@ -70,6 +71,7 @@ public class StorefrontCheckoutService(
         {
             StorefrontCodes.ChatActions.StartCheckout => await StartCheckoutAsync(widget, session, cart, client, cancellationToken),
             StorefrontCodes.ChatActions.SaveCustomer => await SaveCustomerAsync(widget, session, cart, request, client, cancellationToken),
+            StorefrontCodes.ChatActions.UseSavedCustomer => await UseSavedCustomerAsync(widget, session, cart, cancellationToken),
             StorefrontCodes.ChatActions.VerifyPhone => await VerifyPhoneAsync(widget, session, cart, request, cancellationToken),
             StorefrontCodes.ChatActions.ResendCode => await ResendCodeAsync(widget, session, cart, cancellationToken),
             StorefrontCodes.ChatActions.SaveAddress => await SaveAddressAsync(widget, session, cart, request, cancellationToken),
@@ -123,6 +125,18 @@ public class StorefrontCheckoutService(
             await TryEnsureCustomerAsync(widget, customer, cancellationToken);
 
         return await NextStepAsync(widget, session, cart, customer, "Bilgileriniz kaydedildi.", cancellationToken);
+    }
+
+    /// <summary>Ziyaretçi sitedeki kayıtlı bilgileriyle devam ediyor; bilgiler sunucudadır, istekte yalnız onayı gelir.</summary>
+    private async Task<StorefrontActionResult> UseSavedCustomerAsync(
+        StorefrontWidget widget, StorefrontChatSession session, StorefrontCart cart, CancellationToken cancellationToken)
+    {
+        var customer = await RequireCustomerAsync(session, cancellationToken);
+        RequireVerified(widget, session, customer);
+        if (AssignCustomer(cart, customer))
+            await cartRepository.SaveChangesAsync();
+
+        return await NextStepAsync(widget, session, cart, customer, null, cancellationToken);
     }
 
     private async Task<StorefrontActionResult> VerifyPhoneAsync(
@@ -227,20 +241,10 @@ public class StorefrontCheckoutService(
         return await NextStepAsync(widget, session, cart, customer, null, cancellationToken);
     }
 
-    /// <summary>Müşteri formu; yalnız bu oturumda girilen bilgilerle doldurulur.</summary>
     private async Task<StorefrontActionResult> EditCustomerAsync(StorefrontWidget widget, StorefrontChatSession session, CancellationToken cancellationToken)
     {
         var customer = session.CustomerId is { } id ? await customerService.GetAsync(id, cancellationToken) : null;
-        var mobile = customer is null ? null : customerService.GetMobile(customer);
-        var card = customer is null || IsCustomerHidden(session, customer)
-            ? VisitorForm(widget, session)
-            : new StorefrontCustomerFormCard(
-                customer.FirstName,
-                customer.LastName,
-                mobile is null ? null : StorefrontContactRules.FormatMobile(mobile),
-                customerService.GetEmail(customer),
-                AsksAdvertSms(widget, session));
-        return new StorefrontActionResult("Bilgilerinizi güncelleyin.", card);
+        return new StorefrontActionResult("Bilgilerinizi güncelleyin.", CustomerForm(widget, session, customer));
     }
 
     private async Task<StorefrontActionResult> EditAddressAsync(
@@ -271,8 +275,8 @@ public class StorefrontCheckoutService(
     }
 
     /// <summary>
-    /// Eksik ilk adımın kartı: müşteri bilgisi (sitedeki üyeden tanındıysa istenmez) → (ayar açıksa) telefon doğrulama →
-    /// teslimat adresi (kayıtlı adresi varsa önce o sorulur) → ödeme yöntemi → sipariş özeti. <paramref name="stock"/> bu istekte yapılmış stok kontrolüdür; verilirse özet siteyi yeniden okumaz.
+    /// Eksik ilk adımın kartı: müşteri bilgisi → (ayar açıksa) telefon doğrulama → sitedeki üyeden tanındıysa kayıtlı
+    /// bilgilerinin onayı (doğrulamadan sonra sorulur ki bilgiler açık görünsün) → teslimat adresi (kayıtlı adresi varsa önce o sorulur) → ödeme yöntemi → sipariş özeti. <paramref name="stock"/> bu istekte yapılmış stok kontrolüdür; verilirse özet siteyi yeniden okumaz.
     /// </summary>
     private async Task<StorefrontActionResult> NextStepAsync(
         StorefrontWidget widget,
@@ -297,6 +301,12 @@ public class StorefrontCheckoutService(
 
             var code = await phoneVerification.SendCodeAsync(widget, session, mobile, cancellationToken: cancellationToken);
             return Result(lead, $"{code.MaskedPhone} numarasına bir doğrulama kodu gönderdik. Kodu girerek telefonunuzu doğrulayın.", code);
+        }
+
+        if (!await IsCustomerConfirmedAsync(session, cart, customer, cancellationToken))
+        {
+            return Result(lead, "Sitemizde kayıtlı bilgileriniz var. Siparişinize bu bilgilerle devam edelim mi?",
+                CustomerForm(widget, session, customer) with { Saved = SavedCustomer(session, customer, mobile) });
         }
 
         if (AssignCustomer(cart, customer))
@@ -363,6 +373,16 @@ public class StorefrontCheckoutService(
         cart.UpdatedDate = DateTime.UtcNow;
         return true;
     }
+
+    /// <summary>
+    /// Ziyaretçi bilgilerini bu oturumda yazdı ya da sitedeki kayıtlı bilgileriyle devam etmeyi onayladı (onaylanan müşteri
+    /// sepete yazılır). Aynı sohbetteki ikinci siparişte yeniden sorulmaz.
+    /// </summary>
+    private async Task<bool> IsCustomerConfirmedAsync(
+        StorefrontChatSession session, StorefrontCart cart, StorefrontCustomer customer, CancellationToken cancellationToken)
+        => !session.IsCustomerRecognized
+            || cart.CustomerId == customer.Id
+            || await cartRepository.GetWhere(c => c.SessionId == session.Id && c.CustomerId == customer.Id, tracking: false).AnyAsync(cancellationToken);
 
     private async Task<StorefrontCustomer> RequireCustomerAsync(StorefrontChatSession session, CancellationToken cancellationToken)
         => (session.CustomerId is { } id ? await customerService.GetAsync(id, cancellationToken) : null)
@@ -524,6 +544,36 @@ public class StorefrontCheckoutService(
 
     private static StorefrontActionResult Result(string? lead, string text, StorefrontChatCard card)
         => new(lead is null ? text : $"{lead} {text}", card);
+
+    /// <summary>
+    /// Müşteri formu, müşterinin bilgileriyle dolu. Müşteri yoksa ya da bilgileri ziyaretçiye açık yazılamıyorsa yalnız sohbet
+    /// başında yazılanlarla dolar.
+    /// </summary>
+    private StorefrontCustomerFormCard CustomerForm(StorefrontWidget widget, StorefrontChatSession session, StorefrontCustomer? customer)
+    {
+        if (customer is null || IsCustomerHidden(session, customer))
+            return VisitorForm(widget, session);
+
+        var mobile = customerService.GetMobile(customer);
+        return new StorefrontCustomerFormCard(
+            customer.FirstName,
+            customer.LastName,
+            mobile is null ? null : StorefrontContactRules.FormatMobile(mobile),
+            customerService.GetEmail(customer),
+            AsksAdvertSms(widget, session));
+    }
+
+    /// <summary>Önerilen kayıtlı bilgiler; telefon doğrulanmadıysa ad ve e-posta maskelidir.</summary>
+    private StorefrontSavedCustomer SavedCustomer(StorefrontChatSession session, StorefrontCustomer customer, string mobile)
+    {
+        var name = $"{customer.FirstName} {customer.LastName}";
+        var email = customerService.GetEmail(customer);
+        var isHidden = IsCustomerHidden(session, customer);
+        return new StorefrontSavedCustomer(
+            isHidden ? StorefrontMaskRules.Name(name) : name,
+            StorefrontContactRules.FormatMobile(mobile),
+            isHidden && email is not null ? StorefrontMaskRules.Email(email) : email);
+    }
 
     /// <summary>Müşteri formu, sohbet başında yazılan ad soyad ve telefonla dolu gelir.</summary>
     private static StorefrontCustomerFormCard VisitorForm(StorefrontWidget widget, StorefrontChatSession session)

@@ -84,6 +84,7 @@ internal sealed record ExportLayout(
             ExportColumn.Status<OrderStatusEnum>("Durum", "statusLabel", "status", "shipmentPackageStatus", "orderProductStatus", "orderStatus", "shipmentStatus", "state"),
             ExportColumn.Status("Kargo Durumu", "orderPackageStatus", "fulfillmentStatus", "packagingStatus"),
             ExportColumn.Status<OrderPaymentStatusEnum>("Ödeme Durumu", "orderPaymentStatus", "financialStatus", "paymentStatus"),
+            ExportColumn.Date("Faturalanma Tarihi", "packageHistories[status=Invoiced].createdDate"),
             ExportColumn.Date("İptal Tarihi", "cancelledAt", "canceledDateTime"),
             new(OrderShippingDeadline.DateHeader, ExportValueKind.Date, OrderShippingDeadline.ReadDate),
             new(OrderShippingDeadline.DelayHeader, ExportValueKind.Number, OrderShippingDeadline.ReadDelay),

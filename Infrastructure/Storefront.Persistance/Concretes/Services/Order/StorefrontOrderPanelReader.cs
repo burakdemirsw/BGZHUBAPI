@@ -22,7 +22,8 @@ public class StorefrontOrderPanelReader(
     IStorefrontRepository<StorefrontCustomerCommunication> communicationRepository,
     IStorefrontRepository<StorefrontCustomerAddress> addressRepository,
     IStorefrontRepository<StorefrontPaymentMethod> paymentMethodRepository,
-    IStorefrontRepository<StorefrontPayment> paymentRepository)
+    IStorefrontRepository<StorefrontPayment> paymentRepository,
+    IStorefrontRepository<StorefrontOrderCancellation> cancellationRepository)
 {
     /// <summary>Müşterilerin iletişim bilgileri; bulunamayan müşteri sözlükte yer almaz.</summary>
     public async Task<Dictionary<Guid, StorefrontPanelContact>> GetContactsAsync(IEnumerable<Guid> customerIds, CancellationToken cancellationToken)
@@ -94,6 +95,27 @@ public class StorefrontOrderPanelReader(
             p.ErrorMessage,
             p.CreatedDate,
             p.PaidDate));
+    }
+
+    /// <summary>
+    /// Sohbetten iptal edilen (ya da iptali istenen) siparişlerin son durumu: sitedeki sipariş no →
+    /// <see cref="StorefrontOrderCancellationStatuses"/>. İptal edilmeyen sipariş sözlükte yer almaz.
+    /// </summary>
+    public async Task<Dictionary<string, string>> GetCancelStatusesAsync(
+        Guid companyId, IEnumerable<string?> orderNumbers, CancellationToken cancellationToken)
+    {
+        var numbers = orderNumbers.OfType<string>().Distinct().ToList();
+        if (numbers.Count == 0)
+            return [];
+
+        var cancellations = await cancellationRepository
+            .GetWhere(c => c.CompanyId == companyId && numbers.Contains(c.OrderNumber), tracking: false)
+            .OrderBy(c => c.CreatedDate)
+            .Select(c => new { c.OrderNumber, c.IsRequest })
+            .ToListAsync(cancellationToken);
+        return cancellations
+            .GroupBy(c => c.OrderNumber, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => StorefrontOrderCancellationStatuses.Of(g.Last().IsRequest), StringComparer.OrdinalIgnoreCase);
     }
 
     private static string PaymentStatusName(StorefrontPayment payment) => payment.StatusCode switch

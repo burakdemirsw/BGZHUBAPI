@@ -34,8 +34,8 @@ public class StorefrontChatSession : BaseEntity
     public string? VisitorName { get; set; }
 
     /// <summary>
-    /// Müşteri (<see cref="CustomerId"/>) girilen telefonla e-ticaret sitesindeki üyeden bulundu, bilgileri bu oturumda
-    /// yazılmadı. Telefon SMS ile doğrulanmadıkça ad ve e-posta ziyaretçiye maskeli gösterilir; ziyaretçi müşteri formunu
+    /// Müşteri (<see cref="CustomerId"/>) girilen telefonla e-ticaret sitesindeki üyeden (site numarayla bulamadıysa aynı
+    /// numaranın önceki sohbetlerdeki üye kaydından) bulundu, bilgileri bu oturumda yazılmadı. Telefon SMS ile doğrulanmadıkça ad ve e-posta ziyaretçiye maskeli gösterilir; ziyaretçi müşteri formunu
     /// kendisi doldurunca kapanır.
     /// </summary>
     public bool IsCustomerRecognized { get; set; }
@@ -90,6 +90,11 @@ public class StorefrontChatSession : BaseEntity
     public DateTime? OperatorNotifiedDate { get; set; }
     /// <summary>İsteğin asistanın yazdığı konusu. Onay sorulurken yazılır; istek ancak <see cref="OperatorRequestedDate"/> doluysa açıktır.</summary>
     public string? OperatorRequestReason { get; set; }
+    /// <summary>
+    /// İdare etme modunda müşteriye mesaj yazılacak an; mod kapalıysa, mesaj yazıldıysa ya da istek kapandıysa null
+    /// (IStorefrontOperatorWaitService).
+    /// </summary>
+    public DateTime? OperatorWaitMessageDate { get; set; }
 
     /// <summary>Sohbetle ilgilenecek panel kullanıcısı; atanmadıysa null. AI'yı ve kimin cevap yazabileceğini etkilemez.</summary>
     public Guid? AssignedUserId { get; set; }

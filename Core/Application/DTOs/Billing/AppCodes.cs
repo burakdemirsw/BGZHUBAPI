@@ -9,6 +9,7 @@ public static class AppCodes
     public const string MarketplaceQuestions = "MARKETPLACE_QUESTIONS";
     public const string OrderSms = "ORDER_SMS";
     public const string OrderTracking = "ORDER_TRACKING";
+    public const string SmartAlerts = "SMART_ALERTS";
     public const string StorefrontAssistant = "STOREFRONT_ASSISTANT";
 
     /// <summary>Uygulama AI kredisi harcıyor mu; harcamıyorsa müşteriye kredi gösterilmez, satılmaz.</summary>

@@ -23,6 +23,7 @@ namespace Api.Controllers.Storefront;
 public class StorefrontWidgetsController(
     IStorefrontWidgetService widgetService,
     IStorefrontCatalogService catalogService,
+    IStorefrontCouponPanelService couponService,
     IStorefrontClickService clickService) : ControllerBase
 {
     private Guid CurrentUserId =>
@@ -59,6 +60,19 @@ public class StorefrontWidgetsController(
     {
         var data = await widgetService.GetOrderSourcesAsync(CurrentUserId, companyExtensionId, cancellationToken);
         return Ok(ApiResponse<IReadOnlyList<string>>.Success(data));
+    }
+
+    /// <summary>
+    /// Asistanın vereceği kuponun sitedeki durumu (indirimi, alt sınırı, bitişi, kalan hakkı) ve son 30 gündeki kullanımı.
+    /// Siteden canlı okunur; kupon verilemiyorsa nedeni Problem alanındadır.
+    /// </summary>
+    [HttpPost("coupon-status")]
+    public async Task<ActionResult<ApiResponse<StorefrontCouponStatusResponse>>> GetCouponStatusAsync(
+        [FromBody] StorefrontCouponStatusRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await couponService.GetStatusAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<StorefrontCouponStatusResponse>.Success(data));
     }
 
     /// <summary>Yeni genel anahtar üretir; sitedeki eski script çalışmaz, yeni kod siteye eklenmelidir.</summary>

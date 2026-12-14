@@ -8,6 +8,7 @@ namespace Extension.Application.DTOs.Marketplace;
 /// <param name="CustomerId">İkas müşteri ID'si (tam eşleşme).</param>
 /// <param name="Email">E-posta adresi (tam eşleşme).</param>
 /// <param name="Phone">Telefon numarası (tam eşleşme; İkas'ta kayıtlı biçimde, örn. +905xxxxxxxxx).</param>
+/// <param name="Phones">Numaranın olası yazımları; verilirse biriyle eşleşen müşteriler döner, <paramref name="Phone"/> kullanılmaz.</param>
 /// <param name="Search">Ad, soyad, e-posta ve telefon üzerinde serbest metin arama.</param>
 public sealed record IkasCustomerQuery(
     string? CustomerId = null,
@@ -15,7 +16,8 @@ public sealed record IkasCustomerQuery(
     string? Phone = null,
     string? Search = null,
     int Page = 1,
-    int Limit = 20);
+    int Limit = 20,
+    IReadOnlyCollection<string>? Phones = null);
 
 /// <summary>
 /// İkas müşteri listeleme sonucu (sayfalı).

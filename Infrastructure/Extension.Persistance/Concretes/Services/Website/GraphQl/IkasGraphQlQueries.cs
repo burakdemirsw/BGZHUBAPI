@@ -197,11 +197,62 @@ internal static class IkasGraphQlQueries
         }
         """;
 
+    /// <summary>Ödeme yöntemleri ayrıca listelenemez: kimlikleri, o yöntemle verilmiş son siparişlerden okunur.</summary>
+    private const string PaidOrderFields = "data { paymentMethods { paymentGatewayId paymentGatewayName price type } }";
+
+    public const string OrderSetupQuery = $$"""
+        query {
+          me { scopes }
+          listSalesChannel { id name type deleted paymentGateways { id } }
+          moneyOrder: listOrder(paymentMethodType: { in: [MONEY_ORDER] }, pagination: { page: 1, limit: 10 }, sort: "-orderedAt") { {{PaidOrderFields}} }
+          cashOnDelivery: listOrder(paymentMethodType: { in: [CASH_ON_DELIVERY] }, pagination: { page: 1, limit: 10 }, sort: "-orderedAt") { {{PaidOrderFields}} }
+          cardOnDelivery: listOrder(paymentMethodType: { in: [CREDIT_CARD_ON_DELIVERY] }, pagination: { page: 1, limit: 10 }, sort: "-orderedAt") { {{PaidOrderFields}} }
+        }
+        """;
+
+    public const string ListCountryQuery = """
+        query ($iso2: StringFilterInput) {
+          listCountry(iso2: $iso2) { id name iso2 iso3 }
+        }
+        """;
+
+    public const string ListStateQuery = """
+        query ($countryId: StringFilterInput!) {
+          listState(countryId: $countryId) { id name }
+        }
+        """;
+
+    public const string ListCityQuery = """
+        query ($stateId: StringFilterInput!) {
+          listCity(stateId: $stateId) { id name stateId }
+        }
+        """;
+
+    public const string ListDistrictQuery = """
+        query ($cityId: StringFilterInput!) {
+          listDistrict(cityId: $cityId) { id name stateId }
+        }
+        """;
+
+    public const string CreateOrderMutation = """
+        mutation ($input: CreateOrderWithTransactionsInput!) {
+          createOrderWithTransactions(input: $input) {
+            id
+            orderNumber
+            orderPaymentStatus
+            totalFinalPrice
+            customerId
+            customer { id }
+          }
+        }
+        """;
+
     /// <summary>
     /// Filtre ve sayfalama bilgisine göre listOrder sorgusunu oluşturur.
     /// </summary>
     public static string BuildListOrderQuery(IkasOrderQuery query)
     {
+        var idFilter = BuildStringEqFilter("id", query.OrderId);
         var orderNumberFilter = string.IsNullOrWhiteSpace(query.OrderNumber) ? string.Empty : $"orderNumber: {{ in: [\"{EscapeString(query.OrderNumber)}\"] }}";
         var customerEmailFilter = string.IsNullOrWhiteSpace(query.CustomerEmail) ? string.Empty : $"customerEmail: {{ in: [\"{EscapeString(query.CustomerEmail)}\"] }}";
         var orderedAtFilter = BuildOrderedAtFilter(query.StartDate, query.EndDate);
@@ -212,6 +263,7 @@ internal static class IkasGraphQlQueries
         return $$"""
 query {
   listOrder(
+    {{idFilter}}
     {{orderNumberFilter}}
     {{customerEmailFilter}}
     {{orderedAtFilter}}
@@ -382,7 +434,7 @@ query {
     {
         var idFilter = BuildStringEqFilter("id", query.CustomerId);
         var emailFilter = BuildStringEqFilter("email", query.Email);
-        var phoneFilter = BuildStringEqFilter("phone", query.Phone);
+        var phoneFilter = BuildStringInFilter("phone", query.Phones) is { Length: > 0 } phones ? phones : BuildStringEqFilter("phone", query.Phone);
         var searchFilter = string.IsNullOrWhiteSpace(query.Search) ? string.Empty : $"search: \"{EscapeString(query.Search.Trim())}\"";
 
         return $$"""
@@ -414,6 +466,11 @@ query {
         string.IsNullOrWhiteSpace(value)
             ? string.Empty
             : $"{fieldName}: {{ eq: \"{EscapeString(value.Trim())}\" }}";
+
+    private static string BuildStringInFilter(string fieldName, IReadOnlyCollection<string>? values) =>
+        values is not { Count: > 0 }
+            ? string.Empty
+            : $"{fieldName}: {{ in: [{string.Join(", ", values.Select(value => $"\"{EscapeString(value.Trim())}\""))}] }}";
 
     private static string EscapeString(string value) =>
         value.Replace("\\", "\\\\", StringComparison.Ordinal)

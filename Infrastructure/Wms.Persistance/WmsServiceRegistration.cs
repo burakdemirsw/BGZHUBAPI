@@ -79,6 +79,8 @@ namespace Wms.Persistance
             services.AddScoped<IWmsReturnClaimExchangeService, WmsReturnClaimExchangeService>();
             services.AddScoped<IWmsReturnClaimGiftVoucherService, WmsReturnClaimGiftVoucherService>();
             services.AddScoped<IWmsReturnClaimResolutionService, WmsReturnClaimResolutionService>();
+            // Talep açma akışının başka uygulamalara (E-Ticaret AI Asistanı) açılan yüzü; sözleşme Extension'da.
+            services.AddScoped<Extension.Application.Services.IOrderReturnRequestService, WmsOrderReturnRequestService>();
             // Telefon bildirimleri (Sipariş Takip & İade): tipler API açılırken yazılır, yeni talep bildirimi.
             services.AddSingleton<global::Application.Services.IPushNotificationTypeProvider, OrderTrackingPushNotificationTypeProvider>();
             services.AddScoped<IWmsReturnClaimPushNotifier, WmsReturnClaimPushNotifier>();

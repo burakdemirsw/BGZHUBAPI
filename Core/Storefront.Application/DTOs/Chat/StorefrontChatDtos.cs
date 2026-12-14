@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Storefront.Application.DTOs.Widget;
 
 namespace Storefront.Application.DTOs.Chat;
@@ -15,8 +16,8 @@ public record StorefrontChatConfigRequest(string PublicKey);
 /// Widget'ın görünümü (müşteriye açık; iç ayar dönmez). WelcomeMessage: sohbetin ilk mesajı; mağaza yazmadıysa asistanın
 /// o mağazada yapabildiklerini sayan hazır metin (satır sonlu). LauncherText: sohbet düğmesinden çıkan balonun yazısı
 /// (balon ayardan kapatıldıysa null).
-/// CanSendPhoto: ziyaretçi fotoğraf gönderebilir (sunucuda resimle arama açık); değilse widget fotoğraf düğmesini göstermez.
-/// CanSendVoice: ziyaretçi sesli mesaj gönderebilir (sunucuda yazıya dökme açık); MaxVoiceSeconds kaydın en uzun süresidir.
+/// CanSendPhoto: ziyaretçi fotoğraf gönderebilir (mağazada açık ve sunucuda resimle arama çalışıyor); değilse widget fotoğraf düğmesini göstermez.
+/// CanSendVoice: ziyaretçi sesli mesaj gönderebilir (mağazada açık ve sunucuda yazıya dökme çalışıyor); MaxVoiceSeconds kaydın en uzun süresidir.
 /// IsVisible: sohbet düğmesi şu an gösterilir (görünme saatleri). VisibilityChangesInSeconds: bunun kaç saniye sonra
 /// değişeceği (hep aynı kalacaksa null); ziyaretçinin saati yanlış olabileceğinden tarih yerine süre döner.
 /// Shortcuts: balonda ve sohbetin başında gösterilen yönlendirme düğmeleri (sipariş takip, sayfa, hazır soru).
@@ -27,6 +28,9 @@ public record StorefrontChatConfigRequest(string PublicKey);
 /// IsSizeFinderEnabled: widget ürün sayfasına "Bedenimi Bul" düğmesini koyar (ürün uygunsa; storefront-chat/size-advice söyler).
 /// AsksAdvertSms: sohbet başındaki telefon kartında kampanya ve hatırlatma SMS'i izni sorulur (sepet hatırlatması açık).
 /// PageTeasers: ürün sayfasında ve sepette ziyaretçi bir süre kalınca açılan balonlar (yalnız açık olanlar).
+/// LogoUrl: asistanın simgesi yerine görünen logo (yoksa null). Subtitle: başlığın altındaki yazı (yoksa null, widget hazır metni yazar).
+/// LauncherDelaySeconds: karşılama balonunun sayfa açıldıktan kaç saniye sonra çıkacağı.
+/// IsRatingEnabled: sohbetin sonunda puan istenir ve başlıkta yıldız durur. IsFeedbackEnabled: cevabın altında Yeterli / Yetersiz durur.
 /// </summary>
 public record StorefrontChatConfigResponse(
     string Title,
@@ -46,7 +50,12 @@ public record StorefrontChatConfigResponse(
     string? LauncherStyle = null,
     bool IsSizeFinderEnabled = false,
     bool AsksAdvertSms = false,
-    IReadOnlyList<StorefrontPageTeaserResponse>? PageTeasers = null);
+    IReadOnlyList<StorefrontPageTeaserResponse>? PageTeasers = null,
+    string? LogoUrl = null,
+    string? Subtitle = null,
+    int LauncherDelaySeconds = 3,
+    bool IsRatingEnabled = true,
+    bool IsFeedbackEnabled = true);
 
 /// <summary>Sohbet oturumu açar; tarayıcıda saklanan token verilirse ve geçerliyse aynı oturum sürdürülür.</summary>
 public record StartStorefrontChatSessionRequest(string PublicKey, string? SessionToken);
@@ -199,7 +208,8 @@ public record StorefrontMessageChange(Guid Id, string? Text, DateTime? EditedDat
 /// Fiyatı düşünce haber ver: create_price_alert (ProductId; oturumda telefon yoksa Phone).
 /// Beden önerisi: recommend_size (ProductId, Size).
 /// Sipariş durumu: request_order_code (Phone oturumdakinden farklıysa, OrderNumber), resend_order_code (OrderNumber),
-/// verify_order_code (Code, OrderNumber); IsCancel: ziyaretçi siparişini iptal etmek için bakıyor. cancel_order (OrderNumber).
+/// verify_order_code (Code, OrderNumber); IsCancel / IsReturn: ziyaretçi siparişini iptal etmek / iade etmek için bakıyor.
+/// cancel_order (OrderNumber). İade / değişim: start_return (OrderNumber; form gelir), create_return (OrderNumber, Return).
 /// Sipariş: start_checkout, save_customer (Customer), verify_phone (Code), resend_code, save_address (Address),
 /// use_saved_address (SavedAddressId), new_address, select_payment (PaymentMethodCode), confirm_order (ConfirmationKey, Note), edit_customer, edit_address, edit_payment.
 /// </summary>
@@ -221,7 +231,16 @@ public record StorefrontChatActionRequest(
     string? Phone = null,
     StorefrontSizeInput? Size = null,
     string? OrderNumber = null,
-    bool IsCancel = false);
+    bool IsCancel = false,
+    bool IsReturn = false,
+    StorefrontReturnInput? Return = null)
+{
+    /// <summary>Sipariş kartlarının isteğinde ziyaretçinin siparişine neden baktığı.</summary>
+    [JsonIgnore]
+    public StorefrontOrderIntent Intent => IsReturn ? StorefrontOrderIntent.Return
+        : IsCancel ? StorefrontOrderIntent.Cancel
+        : StorefrontOrderIntent.View;
+}
 
 /// <summary>
 /// Müşteri bilgisi formu. Telefon cep telefonudur (05XX XXX XX XX); e-posta zorunludur. AcceptsAdvertSms: müşteri bu numaraya

@@ -1,22 +1,35 @@
+using System.Security.Claims;
 using Application.DTOs.RoleUser;
 using Api.Common.Models;
 using Application.Services;
+using Domain.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers;
 
+/// <summary>
+/// Kullanıcıların rolleri. Değiştiren uçlar kullanıcıya göre sınırlıdır (<see cref="IRoleAssignmentAccessService"/>): Sistem
+/// Yöneticisi herkese her rolü, Şirket Yöneticisi yalnız kendi şirketinin kullanıcılarına Sistem Yöneticisi dışındaki rolleri verir.
+/// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [ApiController]
 [Route("api/[controller]")]
 public class RoleUsersController : ControllerBase
 {
     private readonly IRoleUserService _roleUserService;
+    private readonly IRoleAssignmentAccessService _roleAssignmentAccess;
 
-    public RoleUsersController(IRoleUserService roleUserService)
+    public RoleUsersController(IRoleUserService roleUserService, IRoleAssignmentAccessService roleAssignmentAccess)
     {
         _roleUserService = roleUserService;
+        _roleAssignmentAccess = roleAssignmentAccess;
     }
+
+    private Guid CurrentUserId =>
+        Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
+            ? id
+            : throw AppErrors.InvalidCredentials;
 
     /// <summary>
     /// Tüm rol-kullanıcı ilişkilerini getirir.
@@ -62,19 +75,21 @@ public class RoleUsersController : ControllerBase
     /// Yeni rol-kullanıcı ilişkisi oluşturur.
     /// </summary>
     [HttpPost]
-    public async Task<ActionResult<ApiResponse<RoleUserResponse>>> CreateAsync([FromBody] CreateRoleUserRequest request)
+    public async Task<ActionResult<ApiResponse<RoleUserResponse>>> CreateAsync([FromBody] CreateRoleUserRequest request, CancellationToken cancellationToken)
     {
+        await _roleAssignmentAccess.EnsureCanAssignAsync(CurrentUserId, [request], cancellationToken);
         var data = await _roleUserService.CreateAsync(request);
         var response = ApiResponse<RoleUserResponse>.Created(data);
         return CreatedAtAction("GetById", new { id = data.Id }, response);
     }
 
     /// <summary>
-    /// Toplu rol-kullanıcı ilişkisi oluşturur.
+    /// Toplu rol-kullanıcı ilişkisi oluşturur. Birini bile verme yetkisi yoksa hiçbiri yazılmaz.
     /// </summary>
     [HttpPost("bulk")]
-    public async Task<ActionResult<ApiResponse<BulkRoleUserResponse>>> CreateBulkAsync([FromBody] CreateBulkRoleUserRequest request)
+    public async Task<ActionResult<ApiResponse<BulkRoleUserResponse>>> CreateBulkAsync([FromBody] CreateBulkRoleUserRequest request, CancellationToken cancellationToken)
     {
+        await _roleAssignmentAccess.EnsureCanAssignAsync(CurrentUserId, request.RoleUsers ?? [], cancellationToken);
         var data = await _roleUserService.CreateBulkAsync(request);
 
         if (data.FailedCount > 0 && data.SuccessCount == 0)
@@ -89,8 +104,12 @@ public class RoleUsersController : ControllerBase
     /// Mevcut rol-kullanıcı ilişkisini günceller.
     /// </summary>
     [HttpPost("update/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateRoleUserRequest request)
+    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateRoleUserRequest request, CancellationToken cancellationToken)
     {
+        // Hem eski hem yeni hâli kullanıcının verebileceği bir atama olmalı
+        await _roleAssignmentAccess.EnsureCanChangeAsync(CurrentUserId, id, cancellationToken);
+        await _roleAssignmentAccess.EnsureCanAssignAsync(
+            CurrentUserId, [new CreateRoleUserRequest(request.RoleId, request.UserId)], cancellationToken);
         await _roleUserService.UpdateAsync(id, request);
         return Ok(ApiResponse<object>.NoContent(""));
     }
@@ -99,8 +118,9 @@ public class RoleUsersController : ControllerBase
     /// Rol-kullanıcı ilişkisini siler.
     /// </summary>
     [HttpPost("delete/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
+        await _roleAssignmentAccess.EnsureCanChangeAsync(CurrentUserId, id, cancellationToken);
         await _roleUserService.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent(""));
     }

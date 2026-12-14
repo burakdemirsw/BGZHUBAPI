@@ -1,4 +1,5 @@
 using Application.DTOs.Role;
+using Api.Common;
 using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -6,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers;
 
+/// <summary>Roller bütün şirketlerde ortaktır: değiştiren uçlar yalnız Sistem Yöneticisi'ne, okuma oturumlu herkese açıktır.</summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [ApiController]
 [Route("api/[controller]")]
@@ -42,6 +44,7 @@ public class RolesController : ControllerBase
     /// Yeni rol oluşturur.
     /// </summary>
     [HttpPost]
+    [SystemAdminRequired]
     public async Task<ActionResult<ApiResponse<RoleResponse>>> CreateAsync([FromBody] CreateRoleRequest request)
     {
         var data = await _roleService.CreateAsync(request);
@@ -53,6 +56,7 @@ public class RolesController : ControllerBase
     /// Mevcut rolü günceller.
     /// </summary>
     [HttpPost("update/{id:guid}")]
+    [SystemAdminRequired]
     public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateRoleRequest request)
     {
         await _roleService.UpdateAsync(id, request);
@@ -63,6 +67,7 @@ public class RolesController : ControllerBase
     /// Rolü siler.
     /// </summary>
     [HttpPost("delete/{id:guid}")]
+    [SystemAdminRequired]
     public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _roleService.DeleteAsync(id);

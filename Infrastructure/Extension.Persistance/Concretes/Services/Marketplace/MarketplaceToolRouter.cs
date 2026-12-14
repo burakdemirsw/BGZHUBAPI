@@ -1703,15 +1703,15 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
 
     /// <summary>
     /// Tarihli listede tarih sipariş tarihidir: Trendyol'un filtresi paketin son hareketine baktığından liste, sipariş
-    /// özetiyle aynı sayıyı verecek biçimde süzülür. Son harekete göre liste yalnız açıkça istenirse alınır.
+    /// özetiyle aynı sayıyı verecek biçimde süzülür. Bir duruma geçiş tarihine ya da son harekete göre liste yalnız açıkça
+    /// istenirse alınır.
     /// </summary>
     private async Task<TrendyolOrderResponse?> ListTrendyolOrdersAsync(Guid companyId, TrendyolOrderQuery query, CancellationToken cancellationToken)
     {
         var isSingleOrder = !string.IsNullOrWhiteSpace(query.OrderNumber) || !string.IsNullOrWhiteSpace(query.PackageNumber);
         var hasDate = query.StartDate.HasValue || query.EndDate.HasValue;
-        var isByMovement = TrendyolOrderQuery.LastMovementDateType.Equals(query.DateType?.Trim(), StringComparison.OrdinalIgnoreCase);
 
-        if (hasDate && !isSingleOrder && !isByMovement)
+        if (hasDate && !isSingleOrder && !query.IsByLastMovement)
             return await _trendyolService.GetOrdersByOrderDateAsync(companyId, query, cancellationToken);
 
         return await _trendyolService.GetOrdersAsync(companyId, query with { Size = ExtraClampPageSize(query.Size, 50, TrendyolOrderMaxPageSize) }, cancellationToken);
@@ -1753,9 +1753,10 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         => new()
         {
             Type = "string",
-            Enum = [TrendyolOrderQuery.OrderDateType, TrendyolOrderQuery.LastMovementDateType],
-            Description = "Tarihler neye uygulansın: orderDate siparişin verildiği tarih (varsayılan); lastMovement paketin son hareketi, "
-                + "yalnız \"bugün kargoya verilenler\", \"dün teslim edilenler\" gibi sorularda, status ile birlikte."
+            Enum = [TrendyolOrderQuery.OrderDateType, TrendyolOrderQuery.StatusDateType, TrendyolOrderQuery.LastMovementDateType],
+            Description = "Tarihler neye uygulansın: orderDate siparişin verildiği tarih (varsayılan); statusDate paketin status durumuna geçtiği tarih, "
+                + "\"bugün faturalananlar\", \"bugün kargoya verilenler\", \"dün teslim edilenler\" gibi sorularda, status zorunlu; paket sonradan başka "
+                + "duruma geçmiş olsa da listelenir (bugün faturalanıp kargoya verilen gibi), kayıtta güncel durumu yazar; lastMovement paketin son hareketi."
         };
 
     private static OpenAiTool BuildTrendyolOrderByOrderNumberTool()

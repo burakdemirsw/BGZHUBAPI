@@ -33,7 +33,7 @@ public sealed record StorefrontCatalogProductModel(
     public int TotalStock => ActiveVariants.Sum(v => Math.Max(v.StockQuantity, 0));
 
     /// <summary>Stoğu en yüksek satıştaki varyantın stoğu; stoksuz da satılan varyant hep satılabilir sayılır.</summary>
-    public int MaxVariantStock => ActiveVariants.Select(v => v.SellsWithoutStock ? int.MaxValue : Math.Max(v.StockQuantity, 0)).DefaultIfEmpty(0).Max();
+    public int MaxVariantStock => ActiveVariants.Select(v => v.SellableQuantity).DefaultIfEmpty(0).Max();
 
     /// <summary>Stoklardan kritik stok düşülmüş hâli: her varyantta yalnız satılabilir adet kalır.</summary>
     public StorefrontCatalogProductModel WithCriticalStock(int criticalStock)
@@ -64,6 +64,9 @@ public sealed record StorefrontCatalogVariantModel(
     public bool SellsWithoutStock { get; init; }
 
     public bool IsAvailable => IsActive && (StockQuantity > 0 || SellsWithoutStock) && Price > 0;
+
+    /// <summary>Sepete eklenebilecek en çok adet; stoğu bitince de satılan varyantta sınır yoktur.</summary>
+    public int SellableQuantity => SellsWithoutStock ? int.MaxValue : Math.Max(StockQuantity, 0);
 }
 
 /// <summary>Sağlayıcıdan okunan ürün sayfası. HasNext false ise son sayfadır; sayfadaki ürün sayısı son sayfayı göstermez.</summary>

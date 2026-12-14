@@ -102,6 +102,7 @@ internal static partial class StorefrontConversationRules
         session.OperatorRequestedDate = null;
         session.OperatorNotifiedDate = null;
         session.OperatorRequestReason = null;
+        session.OperatorWaitMessageDate = null;
     }
 
     /// <summary>Oturumun son mesaj özetini yazar; mesaj kalmadıysa (hepsi silindi) boşalır ve sohbet listelenmez.</summary>

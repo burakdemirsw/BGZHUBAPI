@@ -36,11 +36,13 @@ public class StorefrontChatService(
     IStorefrontCartService cartService,
     IStorefrontCartResumeService cartResumeService,
     IStorefrontProductPairService productPairService,
+    IStorefrontCouponService couponService,
     IStorefrontCheckoutService checkoutService,
     IStorefrontStockAlertService stockAlertService,
     IStorefrontPriceAlertService priceAlertService,
     IStorefrontOrderStatusService orderStatusService,
     IStorefrontOrderCancelService orderCancelService,
+    IStorefrontReturnService returnService,
     IStorefrontSizeAdviceService sizeAdviceService,
     IStorefrontOperatorRequestService operatorRequestService,
     IStorefrontMemberLookupQueue memberLookupQueue,
@@ -62,6 +64,8 @@ public class StorefrontChatService(
     private const int MaxIpLength = 45;
     private const int MaxUserAgentLength = 400;
     private const int MaxPageTitleLength = 150;
+    /// <summary>Karttan bulunan siparişte asistanın cevabı en fazla bu kadar beklenir; kart daha uzun bekletilmez.</summary>
+    private static readonly TimeSpan FoundOrderAnswerTimeout = TimeSpan.FromSeconds(15);
     /// <summary>AI cevap veremiyorken (kredi bitti) ziyaretçiye yazılan bilgi; nedeni söylenmez.</summary>
     private const string WaitingOperatorText = "Mesajınızı aldık. Ekibimiz buradan en kısa sürede cevap verecek.";
 
@@ -79,29 +83,38 @@ public class StorefrontChatService(
             : widget.WelcomeMessage;
         return new StorefrontChatConfigResponse(
             widget.Title, welcomeMessage, widget.Position, widget.AccentColor,
-            widget.IsLauncherTextEnabled ? widget.LauncherText : null, photoService.IsEnabled,
+            widget.IsLauncherTextEnabled ? widget.LauncherText : null, CanSendPhoto(widget),
             isVisible, changesInSeconds, shortcuts, widget.ThemeCode,
             widget.PrivacyNoticeUrl, canOrder,
-            await voiceService.IsTranscriptionEnabledAsync(cancellationToken), _options.MaxVoiceSeconds,
+            await CanSendVoiceAsync(widget, cancellationToken), _options.MaxVoiceSeconds,
             widget.LauncherStyle, widget.IsSizeFinderEnabled, canOrder && StorefrontAdvertSmsConsent.IsAsked(widget),
-            StorefrontPageTeasers.GetActive(widget));
+            StorefrontPageTeasers.GetActive(widget),
+            widget.LogoUrl, widget.Subtitle, widget.LauncherDelaySeconds, widget.IsRatingEnabled, widget.IsFeedbackEnabled);
     }
+
+    /// <summary>Mağaza fotoğrafla aramayı kapatmadı ve sunucuda resimle arama çalışıyor.</summary>
+    private bool CanSendPhoto(StorefrontWidget widget) => widget.IsPhotoEnabled && photoService.IsEnabled;
+
+    /// <summary>Mağaza sesli mesajı kapatmadı ve sunucuda yazıya dökme çalışıyor.</summary>
+    private async Task<bool> CanSendVoiceAsync(StorefrontWidget widget, CancellationToken cancellationToken)
+        => widget.IsVoiceEnabled && await voiceService.IsTranscriptionEnabledAsync(cancellationToken);
 
     /// <summary>Mağaza açılış mesajı yazmadıysa giden hazır mesaj: asistanın bu mağazada açık olan özelliklerini sayar.</summary>
     private async Task<string> DefaultWelcomeMessageAsync(
         StorefrontWidget widget, IReadOnlyList<StorefrontShortcutResponse> shortcuts, bool canOrder, CancellationToken cancellationToken)
         => StorefrontWelcomeMessage.Build(new StorefrontWelcomeFeatures(
             CanOrder: canOrder,
-            CanSearchByPhoto: photoService.IsEnabled,
+            CanSearchByPhoto: CanSendPhoto(widget),
             CanShowOrderStatus: orderStatusService.IsEnabled(widget),
             CanCancelOrder: await orderCancelService.GetPolicyAsync(widget, cancellationToken) is not null,
+            CanReturnOrder: returnService.IsEnabled(widget),
             HasOrderTrackingPage: shortcuts.Any(s => s.Type == StorefrontCodes.ShortcutTypes.OrderTracking),
             CanAlertStock: stockAlertService.IsEnabled(widget),
             CanAlertPrice: priceAlertService.IsEnabled(widget)));
 
-    /// <summary>Sepet ve sipariş düğmeleri sipariş alınamayan platformda kabul edilmez.</summary>
+    /// <summary>Sepet ve sipariş düğmeleri, mağaza sohbetten sipariş almıyorsa kabul edilmez.</summary>
     private async Task<bool> CanOrderAsync(StorefrontWidget widget, CancellationToken cancellationToken)
-        => await gatewayResolver.FindAsync(widget.CompanyExtensionId, cancellationToken) is not null;
+        => await gatewayResolver.FindForOrderingAsync(widget, cancellationToken) is not null;
 
     /// <inheritdoc />
     public async Task<StorefrontChatSessionResponse> StartSessionAsync(StartStorefrontChatSessionRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
@@ -254,6 +267,18 @@ public class StorefrontChatService(
     }
 
     /// <inheritdoc />
+    public async Task<StorefrontReturnVariantsResponse> GetReturnVariantsAsync(StorefrontReturnVariantsRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
+    {
+        var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
+        var session = await FindActiveSessionAsync(widget.Id, request.SessionToken, DateTime.UtcNow, cancellationToken)
+            ?? throw StorefrontErrors.SessionNotFound;
+        EnsureNotBlocked(session);
+
+        return new StorefrontReturnVariantsResponse(
+            await orderStatusService.GetReturnVariantsAsync(widget, session, request.OrderNumber, request.LineIds ?? [], cancellationToken));
+    }
+
+    /// <inheritdoc />
     public async Task<StorefrontSizeAdviceResponse> GetSizeAdviceAsync(StorefrontSizeAdviceRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
     {
         var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
@@ -303,7 +328,7 @@ public class StorefrontChatService(
         if (session.MessageCount >= _options.MaxMessagesPerSession)
             throw StorefrontErrors.SessionMessageLimitReached;
 
-        var photo = hasPhoto ? await ReadPhotoAsync(session, request.Photo!, cancellationToken) : null;
+        var photo = hasPhoto ? await ReadPhotoAsync(widget, session, request.Photo!, cancellationToken) : null;
         var cards = new List<StorefrontChatCard>();
         if (await FindViewedAsync(widget, request, client, cancellationToken) is { } viewed)
             cards.Add(viewed);
@@ -311,7 +336,7 @@ public class StorefrontChatService(
             cards.Add(new StorefrontPhotoCard(photo.Url));
         if (hasVoice)
         {
-            var (card, transcript) = await ReadVoiceAsync(session, request, cancellationToken);
+            var (card, transcript) = await ReadVoiceAsync(widget, session, request, cancellationToken);
             cards.Add(card);
             // Asistan, arama ve liste özeti yazıya dökülen metni okur
             text = transcript ?? string.Empty;
@@ -419,9 +444,54 @@ public class StorefrontChatService(
         // Düğme işlemi de oturum sınırına sayılır (sınırsız kayıt birikmesin).
         session.MessageCount++;
         Touch(session, DateTime.UtcNow);
-        var answer = await messageWriter.AddAsync(session, result.Text, [result.Card]);
+        var coupon = await OfferCouponAsync(widget, session, result.Card, cancellationToken);
+        var reply = await AnswerFoundOrderAsync(action, widget, session, request, result.Card, cancellationToken)
+            ?? new StorefrontAssistantReply(result.Text, coupon is null ? [result.Card] : [result.Card, coupon]);
+        var answer = await messageWriter.AddAsync(session, reply.Text, reply.Cards);
 
         return new SendStorefrontChatMessageResponse([ToResponse(answer)]);
+    }
+
+    /// <summary>
+    /// Ziyaretçi "ne zaman kargoya verilir" diye sorup siparişini karttaki formla bulduysa soru cevapsız kalmasın: asistan siparişe
+    /// göre cevaplar. İptal ve iadede kartın kendi metni vardır. Asistan cevap vermeyecekse (temsilci devraldı, kredi bitti) ya da
+    /// süresinde veremediyse null; sipariş hazır metniyle gösterilir.
+    /// </summary>
+    private async Task<StorefrontAssistantReply?> AnswerFoundOrderAsync(
+        string action, StorefrontWidget widget, StorefrontChatSession session, StorefrontChatActionRequest request, StorefrontChatCard card, CancellationToken cancellationToken)
+    {
+        if (action is not (StorefrontCodes.ChatActions.RequestOrderCode or StorefrontCodes.ChatActions.VerifyOrderCode)
+            || request.Intent != StorefrontOrderIntent.View
+            || card is not StorefrontOrderStatusCard found
+            || session.IsAiPaused)
+            return null;
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(FoundOrderAnswerTimeout);
+        try
+        {
+            return await aiCreditService.HasCreditAsync(session.CompanyId, AppCodes.StorefrontAssistant, timeout.Token)
+                ? await assistantService.ReplyToFoundOrderAsync(widget, session, found, timeout.Token)
+                : null;
+        }
+        // Ziyaretçi sayfayı kapatsa da sipariş kartı kaydedilir: kullanılan kod ikinci kez girilemez.
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Sepeti gösteren işlemden sonra sepet ayardaki tutara ulaştıysa kuponu da gösterir.</summary>
+    private async Task<StorefrontCouponCard?> OfferCouponAsync(
+        StorefrontWidget widget, StorefrontChatSession session, StorefrontChatCard card, CancellationToken cancellationToken)
+    {
+        decimal? cartTotal = card switch
+        {
+            StorefrontCartAddedCard added => added.CartTotal,
+            StorefrontCartCard cart => cart.Total,
+            _ => null,
+        };
+        return cartTotal is { } total ? await couponService.OfferForCartAsync(widget, session, total, cancellationToken) : null;
     }
 
     /// <summary>Sepet ve sipariş düğmeleri; sipariş tamamlama adımları (müşteri, doğrulama, adres, ödeme, onay) ayrı serviste.</summary>
@@ -470,10 +540,11 @@ public class StorefrontChatService(
     private static Guid RequireLineId(StorefrontChatActionRequest request)
         => request.LineId is { } id && id != Guid.Empty ? id : throw StorefrontErrors.CartLineNotFound;
 
-    /// <summary>Ziyaretçinin fotoğrafını doğrular, temizler ve saklar. Sunucuda resimle arama kapalıysa fotoğraf kabul edilmez.</summary>
-    private async Task<StorefrontVisitorPhoto> ReadPhotoAsync(StorefrontChatSession session, string base64, CancellationToken cancellationToken)
+    /// <summary>Ziyaretçinin fotoğrafını doğrular, temizler ve saklar. Mağazada ya da sunucuda kapalıysa fotoğraf kabul edilmez.</summary>
+    private async Task<StorefrontVisitorPhoto> ReadPhotoAsync(
+        StorefrontWidget widget, StorefrontChatSession session, string base64, CancellationToken cancellationToken)
     {
-        if (!photoService.IsEnabled)
+        if (!CanSendPhoto(widget))
             throw StorefrontErrors.PhotoUnavailable;
 
         var sentCount = await messageRepository
@@ -489,12 +560,12 @@ public class StorefrontChatService(
 
     /// <summary>
     /// Ziyaretçinin sesli mesajını doğrular, saklar ve yazıya döker. Dökülemeyen kayıt da kaydedilir: temsilci dinleyebilir,
-    /// asistan yazmasını ister. Yazıya dökme sunucuda kapalıysa ses kabul edilmez.
+    /// asistan yazmasını ister. Sesli mesaj mağazada ya da yazıya dökme sunucuda kapalıysa ses kabul edilmez.
     /// </summary>
     private async Task<(StorefrontVoiceCard Card, string? Transcript)> ReadVoiceAsync(
-        StorefrontChatSession session, SendStorefrontChatMessageRequest request, CancellationToken cancellationToken)
+        StorefrontWidget widget, StorefrontChatSession session, SendStorefrontChatMessageRequest request, CancellationToken cancellationToken)
     {
-        if (!await voiceService.IsTranscriptionEnabledAsync(cancellationToken))
+        if (!await CanSendVoiceAsync(widget, cancellationToken))
             throw StorefrontErrors.VoiceUnavailable;
 
         var recording = voiceService.Read(request.Voice, request.VoiceSeconds);

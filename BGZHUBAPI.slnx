@@ -12,6 +12,8 @@
     <Project Path="Core/Storefront.Application/Storefront.Application.csproj" />
     <Project Path="Core/OrderSms.Domain/OrderSms.Domain.csproj" />
     <Project Path="Core/OrderSms.Application/OrderSms.Application.csproj" />
+    <Project Path="Core/SmartAlerts.Domain/SmartAlerts.Domain.csproj" />
+    <Project Path="Core/SmartAlerts.Application/SmartAlerts.Application.csproj" />
     <Project Path="Core/Inbox.Domain/Inbox.Domain.csproj" />
     <Project Path="Core/Inbox.Application/Inbox.Application.csproj" />
   </Folder>
@@ -22,6 +24,7 @@
     <Project Path="Infrastructure/Extension.Persistance/Extension.Persistance.csproj" />
     <Project Path="Infrastructure/Storefront.Persistance/Storefront.Persistance.csproj" />
     <Project Path="Infrastructure/OrderSms.Persistance/OrderSms.Persistance.csproj" />
+    <Project Path="Infrastructure/SmartAlerts.Persistance/SmartAlerts.Persistance.csproj" />
     <Project Path="Infrastructure/Inbox.Persistance/Inbox.Persistance.csproj" />
   </Folder>
   <Folder Name="/Presentation/">

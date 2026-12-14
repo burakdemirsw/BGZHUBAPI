@@ -25,6 +25,12 @@ public class StorefrontWidget : BaseEntity
     public bool IsLauncherTextEnabled { get; set; } = true;
     /// <summary>Sitedeki sohbet düğmesinin biçimi (StorefrontCodes.LauncherStyles): yuvarlak simge ya da başlıklı çubuk.</summary>
     public string LauncherStyle { get; set; } = "round";
+    /// <summary>Karşılama balonunun sayfa açıldıktan kaç saniye sonra çıkacağı.</summary>
+    public int LauncherDelaySeconds { get; set; } = 3;
+    /// <summary>Mağazanın logosu (https); sohbette asistanın simgesi yerine görünür. Boşsa hazır simge çizilir.</summary>
+    public string? LogoUrl { get; set; }
+    /// <summary>Sohbet başlığının altındaki yazı; boşsa hazır metin kullanılır.</summary>
+    public string? Subtitle { get; set; }
     public string? AccentColor { get; set; }
     /// <summary>Sohbet penceresinin hazır görünümü (StorefrontCodes.WidgetThemes); renk <see cref="AccentColor"/>'dan gelir.</summary>
     public string ThemeCode { get; set; } = "classic";
@@ -91,6 +97,11 @@ public class StorefrontWidget : BaseEntity
     /// <summary>Sipariş durumu için doğrulama kodunu gönderen terminal (şirketin NetGSM / Telsam eklentisi); özellik açıkken zorunludur.</summary>
     public Guid? OrderStatusSmsCompanyExtensionId { get; set; }
     /// <summary>
+    /// Sohbetten sepet ve sipariş alınır. Kapalıyken asistan ürün danışmanıdır: ürünü bulur, anlatır ve sitedeki sayfasını açar;
+    /// verilmiş siparişlerin durumu, iptali ve havale takibi sürer. Yeni widget'ta platforma göre başlar (ikas'ta kapalı).
+    /// </summary>
+    public bool IsOrderEnabled { get; set; } = true;
+    /// <summary>
     /// Telefonunu doğrulayan ziyaretçi siparişini sohbetten iptal edebilir (varsayılan kapalı). Yalnız
     /// <see cref="IsOrderStatusEnabled"/> açıkken çalışır: iptal düğmesi sipariş durumu kartındadır.
     /// </summary>
@@ -99,10 +110,31 @@ public class StorefrontWidget : BaseEntity
     public string OrderCancelMode { get; set; } = StorefrontCodes.OrderCancelModes.Cancel;
     /// <summary>Siparişin hangi aşamaya kadar iptal edilebileceği (<see cref="StorefrontCodes.OrderCancelLimits"/>).</summary>
     public string OrderCancelLimit { get; set; } = StorefrontCodes.OrderCancelLimits.BeforePreparation;
+    /// <summary>
+    /// Telefonunu doğrulayan ziyaretçi sohbetten iade / değişim talebi açabilir (varsayılan kapalı). Talep Sipariş Takip &amp;
+    /// İade'ye düşer. Yalnız <see cref="IsOrderStatusEnabled"/> açıkken çalışır.
+    /// </summary>
+    public bool IsOrderReturnEnabled { get; set; }
     /// <summary>Asistan çözemediği konuda "Yetkiliye bildireyim mi?" diye sorar (varsayılan açık).</summary>
     public bool IsOperatorRequestEnabled { get; set; } = true;
+    /// <summary>
+    /// İdare etme modu: yetkiliye bildirilen talebe <see cref="OperatorWaitMinutes"/> içinde cevap yazılmazsa müşteriye bir kez
+    /// talebinin iletildiği yazılır (varsayılan kapalı). Yalnız <see cref="IsOperatorRequestEnabled"/> açıkken çalışır.
+    /// </summary>
+    public bool IsOperatorWaitMessageEnabled { get; set; }
+    public int OperatorWaitMinutes { get; set; } = 15;
+    /// <summary>İdare etme modunda yazılan metin; boşsa hazır metin.</summary>
+    public string? OperatorWaitMessage { get; set; }
     /// <summary>Sitenin ürün sayfasında "Bedenimi Bul" düğmesi görünsün (varsayılan açık).</summary>
     public bool IsSizeFinderEnabled { get; set; } = true;
+    /// <summary>Ziyaretçi fotoğraf gönderip ürün arayabilir (varsayılan açık); sunucuda resimle arama kapalıysa etkisi yoktur.</summary>
+    public bool IsPhotoEnabled { get; set; } = true;
+    /// <summary>Ziyaretçi sesli mesaj gönderebilir (varsayılan açık); sunucuda yazıya dökme kapalıysa etkisi yoktur.</summary>
+    public bool IsVoiceEnabled { get; set; } = true;
+    /// <summary>Sohbetin sonunda puan istenir, başlıkta yıldız durur (varsayılan açık).</summary>
+    public bool IsRatingEnabled { get; set; } = true;
+    /// <summary>Asistanın cevabının altında Yeterli / Yetersiz düğmeleri durur (varsayılan açık).</summary>
+    public bool IsFeedbackEnabled { get; set; } = true;
     /// <summary>
     /// Yönlendirmeler (JSON): balondaki ve sohbetin başındaki düğmeler ile asistanın gösterdiği sayfalar. Boşsa hiç
     /// kaydedilmemiştir (yalnız sipariş takip); "[]" firmanın bütün yönlendirmeleri kaldırdığını söyler.
@@ -110,6 +142,15 @@ public class StorefrontWidget : BaseEntity
     public string? ShortcutsJson { get; set; }
     /// <summary>Ürün sayfasında ve sepette kendiliğinden açılan balonlar (JSON); boşsa hiç kaydedilmemiştir, ikisi de kapalıdır.</summary>
     public string? PageTeasersJson { get; set; }
+    /// <summary>Asistan, kuralı tutan ziyaretçiye mağazanın sitesinde açtığı kuponu verir (varsayılan kapalı).</summary>
+    public bool IsCouponEnabled { get; set; }
+    public string? CouponCode { get; set; }
+    /// <summary>Site indirimin yüzde mi tutar mı olduğunu yazmıyorsa firmanın seçimi (<see cref="StorefrontCodes.CouponDiscountTypes"/>).</summary>
+    public string? CouponDiscountType { get; set; }
+    /// <summary>Sohbetteki sepet bu tutara ulaşınca kupon verilir; boşsa sepet kuralı yoktur.</summary>
+    public decimal? CouponMinCartTotal { get; set; }
+    /// <summary>Ürünlere baktığı hâlde karar veremeyen ziyaretçiye asistan kupon verebilir.</summary>
+    public bool IsCouponForUndecided { get; set; }
     public bool IsActive { get; set; } = true;
     public Guid? CreatedUserId { get; set; }
     public Guid? LastUpdatedUserId { get; set; }

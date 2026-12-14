@@ -12,9 +12,9 @@
  * - Widget ayarında "sohbetten önce telefon" açıksa (session cevabında isPhoneRequired) yazma alanı kapalı kalır; ziyaretçi
  *   ad soyadını (tek kutu) ve cep telefonunu girince (phone) açılır. Sunucu telefonsuz mesajı / kart işlemini STOREFRONT_129 ile reddeder; widget o
  *   durumda telefon kartını yeniden gösterir. Numara sitedeki üyelerde arka planda aranır (phone isteği beklemez); kayıtlı bir
- *   üyeninse sonuç yoklamada gelir (history cevabında isRecognized) ve bilgi mesajı o zaman gösterilir. Siparişte
- *   ad / e-posta istenmez ve kayıtlı adres sorulur (saved_addresses). Telefon doğrulanmadığı için üyenin bilgileri
- *   sunucudan maskeli gelir.
+ *   üyeninse sonuç yoklamada gelir (history cevabında isRecognized) ve bilgi mesajı o zaman gösterilir. Siparişte kayıtlı
+ *   iletişim bilgileri (customer_form kartında saved; use_saved_customer) ve kayıtlı adres (saved_addresses) önerilir;
+ *   ziyaretçi isterse yenisini girer. Telefon doğrulanmadığı için üyenin bilgileri sunucudan maskeli gelir.
  * - KVKK: ayarda aydınlatma metni adresi varsa (config.privacyNoticeUrl) ad / telefon istenen formlarda (başlangıç kartı,
  *   siparişteki iletişim bilgileri) bağlantısı gösterilir (privacyNotice); yeni sekmede açılır.
  * - Yarım kalan sepet: mağaza açtıysa (config.asksAdvertSms) telefon istenen formlarda kampanya ve hatırlatma SMS'i izni
@@ -23,6 +23,9 @@
  *   kartının altındaki "Hatırlatma SMS'i istemiyorum" izni geri alır (stop_cart_reminders).
  * - Birlikte alınanlar: mağaza açtıysa "Sepetinize eklendi" kartı sunucudan gelen ürünleri (card.suggestions) altında
  *   gösterir (suggestions). Tek seçenekli ürün "Ekle" ile sepete girer, beden / renk seçilecekse ürün detayı açılır.
+ * - Kupon: mağazanın izin verdiği kupon "coupon" kartıyla gelir (couponCard); kime verileceğine sunucu karar verir. Kod
+ *   kopyalanır; sohbetten verilen siparişte indirim özette kendiliğinden düşülür (discountTotal), düşülemediyse nedeni yazar
+ *   (couponNote).
  * - Müşteri temsilcisi panelden yazabilir: oturum açıldıktan sonra yeni mesajlar history (after) ile yoklanır (sohbet
  *   açıkken 5, kapalıyken 20 sn'de bir; sekme arka plandayken yoklanmaz). Kapalıyken gelen mesaj düğmede sayı gösterir.
  * - Görüldü bilgisi: sohbet ekranda açıkken görünen son cevabın tarihi yoklamayla birlikte gider (history readUntil); panelde
@@ -42,8 +45,8 @@
  *   isPage) ve ürün sayfası olmayan sayfa ("page" kartı) ziyaretçiye gösterilmez, zaten o sayfadadır; temsilci panelde görür.
  * - Stoğu sunucu "Siparişi tamamla"da, özette ve onayda siteden okur; beklerken "Stok kontrol ediliyor…" görünür. Özette
  *   kontrolün saati (stockCheckedDate), sepet ve özet kartında kontrolde değişenler (changes) yazar. Stoğa widget karar vermez.
- * - Sohbet o ziyarette (sekmede) açılmadıysa açma düğmesi hareketlenir; ayarda balon yazısı (launcherText) varsa birkaç
- *   saniye sonra düğmeden balon çıkar. Balon × ile kapatılınca ya da sohbet açılınca o sekmede bir daha çıkmaz.
+ * - Sohbet o ziyarette (sekmede) açılmadıysa açma düğmesi hareketlenir; ayarda balon yazısı (launcherText) varsa
+ *   launcherDelaySeconds sonra düğmeden balon çıkar. Balon × ile kapatılınca ya da sohbet açılınca o sekmede bir daha çıkmaz.
  * - Sayfaya göre balon: config.pageTeasers (page, text, delaySeconds; yalnız açık olanlar). Ziyaretçi ürün sayfasında ya da
  *   sepette o kadar saniye kalınca balon çıkar (startPageTeasers); o sayfada karşılama balonunun yerine geçer, sayfa türü
  *   başına ziyarette bir kez. Beden önerilebilen üründe "Bedeninizi bulalım mı?" yazar ve Bedenimi Bul'u açar, diğerlerinde
@@ -68,6 +71,8 @@
  *   balon ve yönlendirmeler çubuğun üstünde açılır. Diğer her değer yuvarlak düğmedir.
  * - Temalar: config.themeCode (classic / boutique / soft / dark; bilinmeyen değer classic) pencerenin hazır görünümünü seçer.
  *   Renk yine accentColor'dan gelir; koyu temada okunmayan renk açılır.
+ * - Logo ve alt yazı: config.logoUrl varsa asistanın simgesi yerine logo durur (avatar); görsel açılamazsa simgeye dönülür.
+ *   Başlığın altında config.subtitle, boşsa DEFAULT_SUBTITLE yazar. Butik temada ikisi yalnız mağaza yazdıysa görünür.
  * - Masaüstünde başlıktaki düğmeyle tam ekrana geçilir (sekmede hatırlanır, sohbet kapanınca normale döner);
  *   telefonda sohbet zaten tam ekrandır.
  * - Mesai saatleri pencerede sürekli yazmaz ("şu an mesai dışı" yazısı sohbetin kapalı olduğunu düşündürüyordu): ziyaretçi
@@ -76,20 +81,20 @@
  * - Görünme saatleri: config.isVisible false ise düğme hiç çizilmez; visibilityChangesInSeconds dolunca ayar yeniden okunur
  *   ve düğme sayfa yenilenmeden görünür / kaybolur (applyVisibility). Sohbeti o sekmede açmış ziyaretçide ve panelin
  *   önizlemesinde saatler uygulanmaz: başlamış konuşma ya da sipariş yarıda kesilmesin.
- * - Fotoğraf: config.canSendPhoto açıksa (mağazada resimle arama çalışıyorsa) yazma alanında fotoğraf düğmesi çıkar.
+ * - Fotoğraf: config.canSendPhoto açıksa (mağaza kapatmadıysa ve resimle arama çalışıyorsa) yazma alanında fotoğraf düğmesi çıkar.
  *   Seçilen görsel tarayıcıda küçültülüp JPEG'e çevrilir (dosyadaki konum vb. bilgiler gitmez) ve mesajla birlikte
  *   gönderilir (message photo: base64); yazı zorunlu değildir. Sunucu fotoğrafa benzeyen ürünleri arar; fotoğraf
  *   mesajda "photo" kartı olarak görünür.
- * - Puanlama: sohbetin sonunda (siparişi alınınca ya da son cevaptan sonra ziyaretçi 3 dakika yazmayınca) sohbetin altında
+ * - Puanlama (config.isRatingEnabled kapalıysa hiç yoktur): sohbetin sonunda (siparişi alınınca ya da son cevaptan sonra ziyaretçi 3 dakika yazmayınca) sohbetin altında
  *   1-5 yıldız + isteğe bağlı yorum kartı çıkar (rate); başlıktaki yıldızla her zaman açılabilir. Kart mesaj değildir,
  *   kaydedilmez: ziyaretçi yazmaya devam edince kalkar. Kapatılırsa o sohbette kendiliğinden bir daha çıkmaz. Sohbet başına
  *   tek puan vardır (session cevabında rating); yeniden verilirse öncekinin yerine geçer.
- * - Cevap değerlendirme: asistanın her cevabının altında Yeterli / Yetersiz düğmeleri durur (feedback, mesajda isLiked); seçili
+ * - Cevap değerlendirme (config.isFeedbackEnabled kapalıysa hiç yoktur): asistanın her cevabının altında Yeterli / Yetersiz düğmeleri durur (feedback, mesajda isLiked); seçili
  *   düğmeye yeniden basınca değerlendirme kalkar. Açılış mesajında ve düğme işleminin sonucunda (sepet, sipariş adımı) yoktur.
  * - Temsilcinin dosyası "attachment" kartı olarak gelir (kind: image / video / document): fotoğraf ve video sohbette görünür,
  *   belge yeni sekmede açılır. Temsilci bir mesajı alıntıladıysa (mesajda replyTo) alıntı cevabın üstünde durur, dokununca o
  *   mesaja kaydırılır.
- * - Sesli mesaj: config.canSendVoice açıksa (sunucuda yazıya dökme varsa) ve tarayıcı kayıt yapabiliyorsa yazma alanı boşken
+ * - Sesli mesaj: config.canSendVoice açıksa (mağaza kapatmadıysa ve sunucuda yazıya dökme varsa) ve tarayıcı kayıt yapabiliyorsa yazma alanı boşken
  *   gönder düğmesinin yerinde mikrofon durur. Kayıt en çok config.maxVoiceSeconds sürer ve gönderilene kadar tarayıcıda kalır
  *   (message voice: base64, voiceSeconds). Asistan yazıya dökülmüş metni okur; sohbette yalnız çalar görünür ("voice" kartı).
  * - Tepki: ziyaretçi temsilcinin mesajına emoji bırakır (reaction); temsilcinin ziyaretçi mesajına bıraktığı emoji ve
@@ -120,6 +125,10 @@
  * - Sipariş iptali: mağaza açtıysa iptal edilebilen siparişin altında (cancelMode) "Siparişi iptal et" ya da "İptal talebi
  *   gönder" düğmesi çıkar; kartın içinde onay istenir, sonra cancel_order gider. Numara uzun süre önce doğrulandıysa sunucu yeni
  *   kod ister ("order_code" kartı). isCancel kartların yazısını iptale göre değiştirir.
+ * - İade / değişim: mağaza açtıysa iade edilebilen siparişin altında (canReturn) "İade / değişim talebi" düğmesi çıkar
+ *   (start_return) ve "return_form" kartı açılır: ürünler, nedenleri ve fotoğrafları, sonra ne istendiği seçilir. Değişimde
+ *   yerine istenebilecek beden / renkler sunucudan istenir (return-variants). Gönderilince (create_return) talep numarası ve
+ *   kargo bilgisi "return_result" kartında gelir. IBAN ve fotoğraflar sohbete yazılmaz, yalnız talebe gider.
  * - Yetkiliye bildirme: asistan çözemediği konuda "operator_request" kartıyla sorar; "Evet, bildir" (request_operator)
  *   mağazanın yetkilisine bildirim gönderir, aynı kart (isSent) onay olarak döner ve cevap bu sohbete yazılır. "Hayır" yalnız
  *   kartı kaldırır, sunucuya gitmez.
@@ -187,6 +196,7 @@
    * yapabildiklerini sayan hazır metin. Bu yalnız mesajı taşımayan ayar içindir (tarayıcıda kalmış eski ayar).
    */
   const DEFAULT_WELCOME = 'Merhaba! Ürünlerimizle ilgili size nasıl yardımcı olabilirim?';
+  const DEFAULT_SUBTITLE = 'Çevrimiçi · Hemen yanıt verir';
   const GENERIC_ERROR = 'Bir sorun oluştu; lütfen biraz sonra tekrar deneyin.';
   const CONFIG_TTL_MS = 10 * 60 * 1000;
   /** Görünme saati değişince ayar, açık sayfalar aynı anda istek atmasın diye bu süre içinde rastgele bir anda okunur. */
@@ -245,6 +255,8 @@
     confirm_order: 'Stok kontrol ediliyor, siparişiniz oluşturuluyor…',
     verify_order_code: 'Siparişinize bakılıyor…',
     cancel_order: 'İşleminiz yapılıyor…',
+    start_return: 'Siparişinize bakılıyor…',
+    create_return: 'Talebiniz oluşturuluyor…',
     request_operator: 'Yetkiliye bildiriliyor…',
   };
   /** "Mesajlar" listesinde tutulan en fazla sohbet. */
@@ -260,7 +272,13 @@
   const QUARTER_NOT_LISTED = '-';
 
   /** Durumu sunucudaki sepete / sipariş adımına bağlı kartlar: yalnız son asistan mesajındaki kullanılabilir. */
-  const STATEFUL_CARDS = ['cart', 'customer_form', 'phone_verification', 'address_form', 'saved_addresses', 'payment_options', 'order_summary', 'card_payment', 'order_result', 'order_lookup', 'order_code'];
+  const STATEFUL_CARDS = ['cart', 'customer_form', 'phone_verification', 'address_form', 'saved_addresses', 'payment_options', 'order_summary', 'card_payment', 'order_result', 'order_lookup', 'order_code', 'return_form'];
+
+  /** Siparişle ilgili sonuçlar; asistanın yazdığı cevap değil, ziyaretçinin siparişi ya da talebidir. */
+  const ORDER_CARDS = ['order_status', 'return_result'];
+
+  /** Türkiye IBAN'ı; denetim basamakları sunucuda kontrol edilir. */
+  const IBAN_PATTERN = /^TR\d{24}$/;
 
   /** "Haber ver" kartları; kaydedilen istek ziyaretçinin işlemidir, asistanın cevabı değil. */
   const ALERT_CARDS = ['stock_alert', 'price_alert'];
@@ -293,6 +311,7 @@
     close: '<path d="M18 6 6 18M6 6l12 12"/>',
     send: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
+    tag: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><path d="M7.5 7.5h.01"/>',
     trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>',
     alert: '<circle cx="12" cy="12" r="9"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -515,6 +534,8 @@ button:disabled { cursor: default; }
 .sf-avatar .sf-icon svg { width: 16px; height: 16px; }
 .sf-header .sf-avatar { width: 44px; height: 44px; background: rgba(255, 255, 255, .2); color: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3); }
 .sf-header .sf-avatar .sf-icon svg { width: 22px; height: 22px; }
+/* Mağazanın logosu simgenin yerini kaplar; zemini saydam logo temanın renginde kaybolmasın diye beyazdır */
+.sf-logo { width: 100%; height: 100%; border-radius: inherit; background: #fff; object-fit: contain; }
 .sf-online { position: absolute; right: 0; bottom: 1px; width: 12px; height: 12px; border-radius: 50%; background: var(--sf-online); box-shadow: 0 0 0 2px var(--sf-accent-dark); }
 
 /* "Mesajlar": sohbet listesi */
@@ -965,7 +986,18 @@ textarea.sf-input { resize: vertical; }
 .sf-order-cancelled, .sf-order-refunded { background: var(--sf-danger-soft); color: var(--sf-danger); }
 .sf-order-cancel_requested { background: var(--sf-soft); color: var(--sf-muted); }
 .sf-order-cancel { display: flex; flex-direction: column; gap: 10px; }
-.sf-order-cancel.sf-stale, .sf-operator-ask.sf-stale { display: none; }
+.sf-order-return { display: flex; flex-direction: column; gap: 10px; }
+.sf-order-cancel.sf-stale, .sf-order-return.sf-stale, .sf-operator-ask.sf-stale { display: none; }
+.sf-return-item { border: 1px solid var(--sf-border); border-radius: 12px; transition: border-color .15s ease; }
+.sf-return-selected { border-color: var(--sf-accent); }
+.sf-return-head { display: flex; align-items: center; gap: 12px; padding: 10px 12px; cursor: pointer; }
+.sf-return-head > input { flex: none; width: 18px; height: 18px; accent-color: var(--sf-accent); }
+.sf-return-detail { padding: 0 12px 12px; }
+.sf-return-quantity { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.sf-return-photos { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding-top: 6px; }
+.sf-return-add { flex: none; }
+.sf-return-rules { margin: 0; padding: 4px 0 0 18px; color: var(--sf-muted); font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.sf-return-rules li + li { margin-top: 4px; }
 .sf-order-cancel-open { padding: 12px; border-radius: 10px; background: var(--sf-danger-soft); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
 .sf-btn.sf-btn-cancel { color: var(--sf-danger); }
 .sf-btn.sf-btn-cancel:hover:not(:disabled) { border-color: var(--sf-danger); color: var(--sf-danger); }
@@ -986,6 +1018,10 @@ textarea.sf-input { resize: vertical; }
 .sf-section { display: flex; flex-direction: column; gap: 2px; padding-top: 12px; border-top: 1px solid var(--sf-border); overflow-wrap: anywhere; }
 .sf-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .sf-section-title { color: var(--sf-muted); font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.sf-coupon-code { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 14px; border: 1.5px dashed var(--sf-accent); border-radius: 10px; background: var(--sf-accent-soft); }
+.sf-coupon-code strong { min-width: 0; overflow-wrap: anywhere; font-size: 16px; letter-spacing: .06em; user-select: all; }
+.sf-coupon-code .sf-btn { flex: none; }
+.sf-copy-area { position: fixed; opacity: 0; pointer-events: none; }
 .sf-notice { padding: 10px 12px; border-radius: 10px; background: var(--sf-soft); color: var(--sf-muted); font-size: 12.5px; }
 .sf-changes, .sf-stock { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 10px; font-size: 12.5px; overflow-wrap: anywhere; }
 .sf-changes { background: var(--sf-danger-soft); }
@@ -1031,7 +1067,7 @@ label.sf-star:hover { transform: scale(1.12); }
   font-family: "Helvetica Neue", "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-weight: 300;
 }
 .sf-theme-boutique :is(.sf-teaser, .sf-teaser::after, .sf-bubble, .sf-typing, .sf-card, .sf-btn, .sf-shortcut, .sf-input, .sf-select, .sf-send, .sf-attach,
-  .sf-icon-btn, .sf-chip, .sf-option, .sf-stepper, .sf-stepper button, .sf-thumb, .sf-thumb-btn, .sf-gallery-track, .sf-gallery-nav, .sf-tag, .sf-facts, .sf-pre,
+  .sf-icon-btn, .sf-chip, .sf-option, .sf-return-item, .sf-stepper, .sf-stepper button, .sf-thumb, .sf-thumb-btn, .sf-gallery-track, .sf-gallery-nav, .sf-tag, .sf-facts, .sf-pre,
   .sf-notice, .sf-changes, .sf-stock, .sf-viewed, .sf-viewed-img, .sf-photo, .sf-photo-thumb img, .sf-photo-missing, .sf-video, .sf-file, .sf-voice, .sf-voice-btn, .sf-recorder, .sf-reactions, .sf-reacted, .sf-preview, .sf-quote, .sf-system, .sf-sheet, .sf-page,
   .sf-chat-open, .sf-chat-count, .sf-card-title .sf-icon, .sf-composer-box) { border-radius: 0; }
 .sf-theme-boutique :is(.sf-panel, .sf-page-fit, .sf-size-badge) { border-radius: 0; }
@@ -1040,6 +1076,9 @@ label.sf-star:hover { transform: scale(1.12); }
 .sf-theme-boutique .sf-chat-header { padding-left: 10px; }
 .sf-theme-boutique .sf-chat-header .sf-title { font-size: 16px; font-weight: 400; letter-spacing: .05em; text-transform: uppercase; }
 .sf-theme-boutique :is(.sf-chat-header .sf-avatar, .sf-chat-header .sf-subtitle, .sf-list-header .sf-avatar, .sf-hero, .sf-msg > .sf-avatar, .sf-typing-row > .sf-avatar, .sf-chat .sf-avatar) { display: none; }
+.sf-theme-boutique.sf-has-logo .sf-chat-header .sf-avatar { display: inline-flex; border-radius: 0; background: transparent; }
+.sf-theme-boutique.sf-has-logo .sf-chat-header .sf-online { display: none; }
+.sf-theme-boutique.sf-has-subtitle .sf-chat-header .sf-subtitle { display: block; }
 .sf-theme-boutique .sf-list-header { background: var(--sf-bg); }
 .sf-theme-boutique .sf-icon svg { stroke-width: 1.4; }
 .sf-theme-boutique .sf-messages { background: var(--sf-bg); }
@@ -1511,6 +1550,12 @@ label.sf-star:hover { transform: scale(1.12); }
 
   const timeLabel = (date) => `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 
+  /** Saatsiz gün ("2026-12-19…" → "19 Aralık 2026"); saat dilimine göre kaymaz. Tarih yoksa boş. */
+  function dateText(value) {
+    const day = /^(\d{4})-(\d{2})-(\d{2})/.exec(value || '');
+    return day ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  }
+
   function dayLabel(date) {
     const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
     const days = Math.round((startOfDay(new Date()) - startOfDay(date)) / 86400000);
@@ -1684,9 +1729,25 @@ label.sf-star:hover { transform: scale(1.12); }
   /** Sohbetteki son hareketin (mesaj, yazma) anı; puan bundan bir süre sonra istenir. */
   let activeAt = 0;
 
+  /** Mağazanın logosu; yoksa ya da açılamadıysa null. */
+  let logoUrl = null;
+
+  /** Asistanın yüzü: logo, yoksa simge. Açılamayan logo ekrandaki her yerde simgeye döner. */
+  function face() {
+    if (!logoUrl) return icon('spark');
+    return el('img', {
+      class: 'sf-logo', src: logoUrl, alt: '',
+      onerror: (e) => {
+        logoUrl = null;
+        if (ui) ui.root.classList.remove('sf-has-logo');
+        e.target.replaceWith(icon('spark'));
+      },
+    });
+  }
+
   /** Asistanın simgesi; başlıktaki çevrimiçi noktasıyla. */
   function avatar(online) {
-    return el('div', { class: 'sf-avatar', 'aria-hidden': 'true' }, icon('spark'), online ? el('span', { class: 'sf-online' }) : null);
+    return el('div', { class: 'sf-avatar', 'aria-hidden': 'true' }, face(), online ? el('span', { class: 'sf-online' }) : null);
   }
 
   /** Sohbetin ve "Mesajlar" ekranının altındaki yazı: asistan bilgisi, altında yapımcının bağlantısı. */
@@ -1718,7 +1779,9 @@ label.sf-star:hover { transform: scale(1.12); }
     const themeCode = config && THEMES[config.themeCode] ? config.themeCode : DEFAULT_THEME;
     const theme = THEMES[themeCode];
     const isBar = !!config && config.launcherStyle === 'bar';
-    const root = el('div', { class: `sf-root sf-theme-${themeCode} ${config && config.position === 'left' ? 'sf-left' : 'sf-right'}${isBar ? ' sf-bar' : ''}${local.get('seen') ? ' sf-seen' : ''}` });
+    const subtitle = String((config && config.subtitle) || '').trim();
+    logoUrl = safeUrl(config && config.logoUrl);
+    const root = el('div', { class: `sf-root sf-theme-${themeCode} ${config && config.position === 'left' ? 'sf-left' : 'sf-right'}${isBar ? ' sf-bar' : ''}${local.get('seen') ? ' sf-seen' : ''}${logoUrl ? ' sf-has-logo' : ''}${subtitle ? ' sf-has-subtitle' : ''}` });
     applyAccent(root, /^#[0-9a-f]{6}$/i.test((config && config.accentColor) || '') ? config.accentColor : DEFAULT_ACCENT, theme.darkSurface);
 
     const launcher = el('button', { type: 'button', class: 'sf-launcher', 'aria-label': 'Sohbeti aç', 'aria-expanded': 'false', onclick: () => { if (!state.open) trackClick('launcher'); toggle(); } }, launcherContent(isBar, title, false));
@@ -1762,7 +1825,7 @@ label.sf-star:hover { transform: scale(1.12); }
       el('div', { class: 'sf-head-text' },
         // lang: temanın büyük harfe çevirdiği başlıkta i → İ olsun.
         el('div', { class: 'sf-title', title, lang: 'tr' }, title),
-        el('div', { class: 'sf-subtitle' }, 'Çevrimiçi · Hemen yanıt verir')),
+        el('div', { class: 'sf-subtitle', title: subtitle || null }, subtitle || DEFAULT_SUBTITLE)),
       chatActions);
     const stage = el('div', { class: 'sf-stage' }, header, messages);
     const chatView = el('div', { class: 'sf-view' }, stage, composer);
@@ -1939,11 +2002,12 @@ label.sf-star:hover { transform: scale(1.12); }
   // Dikkat çekme: düğme animasyonu ve düğmeden çıkan balon
   // ---------------------------------------------------------------------------------------------------------------
 
-  const TEASER_DELAY_MS = 2500;
+  /** Ayar süreyi taşımıyorsa (tarayıcıda kalmış eski ayar) karşılama balonunun çıkacağı saniye. */
+  const DEFAULT_TEASER_DELAY = 3;
 
   /**
    * Sohbet bu ziyarette (sekmede) açılmadıysa ve balon kapatılmadıysa düğme hareketlenir; ayarda balon yazısı varsa
-   * birkaç saniye sonra düğmeden balon çıkar.
+   * ayardaki süre dolunca düğmeden balon çıkar.
    */
   function startAttention() {
     if (tab.get('teaser') === 'off') return;
@@ -1953,7 +2017,7 @@ label.sf-star:hover { transform: scale(1.12); }
       teaserTimer = setTimeout(() => {
         // Sayfanın kendi balonu varsa karşılama balonu orada çıkmaz.
         if (!currentPageTeaser()) showTeaser({ text, onOpen: () => { trackClick('teaser'); toggle(true); }, hasShortcuts: true });
-      }, TEASER_DELAY_MS);
+      }, (Number(ui.config.launcherDelaySeconds) || DEFAULT_TEASER_DELAY) * 1000);
     }
     startPageTeasers();
   }
@@ -1963,7 +2027,7 @@ label.sf-star:hover { transform: scale(1.12); }
     if (destroyed || state.open || ui.teaser) return;
     const teaser = el('div', { class: 'sf-teaser', role: 'status' },
       el('button', { type: 'button', class: 'sf-teaser-body', onclick: onOpen },
-        el('span', { class: 'sf-teaser-icon', 'aria-hidden': 'true' }, icon(symbol || 'spark')),
+        el('span', { class: 'sf-teaser-icon', 'aria-hidden': 'true' }, symbol ? icon(symbol) : face()),
         el('span', null, text)),
       el('button', { type: 'button', class: 'sf-teaser-close', 'aria-label': 'Kapat', title: 'Kapat', onclick: () => stopAttention() }, icon('close')),
       hasShortcuts ? shortcutButtons('teaser', inLauncher, () => stopAttention()) : null);
@@ -3284,6 +3348,8 @@ label.sf-star:hover { transform: scale(1.12); }
   // Sohbeti puanlama
   // ---------------------------------------------------------------------------------------------------------------
 
+  /** Ayarı taşımayan eski yanıtta puanlama ve değerlendirme açıktır. */
+  const isRatingOn = () => ui.config.isRatingEnabled !== false;
   const hasVisitorMessage = () => Array.from(shown.values()).some((item) => item.message.role === 'visitor');
 
   function setRating(rating) {
@@ -3294,7 +3360,7 @@ label.sf-star:hover { transform: scale(1.12); }
   /** Başlıktaki yıldız: ziyaretçi bir şey yazdıysa görünür, puan verildiyse doludur. */
   function updateRate() {
     const label = state.rating ? `Puanınız: ${state.rating.score} / 5 (değiştirmek için tıklayın)` : 'Sohbeti puanla';
-    ui.rate.hidden = !state.loaded || !hasVisitorMessage();
+    ui.rate.hidden = !isRatingOn() || !state.loaded || !hasVisitorMessage();
     ui.rate.classList.toggle('sf-rated', !!state.rating);
     ui.rate.setAttribute('aria-label', label);
     ui.rate.setAttribute('title', label);
@@ -3314,8 +3380,9 @@ label.sf-star:hover { transform: scale(1.12); }
     return !list(answer && answer.cards).some((card) => STATEFUL_CARDS.indexOf(card.type) >= 0 && card.type !== 'order_result');
   }
 
-  /** Puanı kendiliğinden ister: puan verilmiş ya da bu sohbette kart kapatılmışsa istemez. */
+  /** Puanı kendiliğinden ister: mağaza kapattıysa, puan verilmiş ya da bu sohbette kart kapatılmışsa istemez. */
   function askRating() {
+    if (!isRatingOn()) return;
     const chat = readChats().find((item) => item.token === sessionToken);
     if (state.rating || state.phoneRequired || ui.rating || !hasVisitorMessage() || (chat && chat.ratingOff)) return;
     showRating(false);
@@ -3536,8 +3603,8 @@ label.sf-star:hover { transform: scale(1.12); }
 
   /** Asistanın yazdığı cevap değerlendirilir; kaydı olmayan açılış mesajı ve düğme işleminin sonucu (sepet, sipariş adımı) değil. */
   function canRate(message) {
-    return message.role === 'assistant' && !!message.id && !!message.text
-      && !list(message.cards).some((card) => card.type === 'cart_added' || card.type === 'order_status' || (card.type === 'operator_request' && card.isSent) || (ALERT_CARDS.indexOf(card.type) >= 0 && card.isRegistered) || STATEFUL_CARDS.indexOf(card.type) >= 0);
+    return ui.config.isFeedbackEnabled !== false && message.role === 'assistant' && !!message.id && !!message.text
+      && !list(message.cards).some((card) => card.type === 'cart_added' || ORDER_CARDS.indexOf(card.type) >= 0 || (card.type === 'operator_request' && card.isSent) || (ALERT_CARDS.indexOf(card.type) >= 0 && card.isRegistered) || STATEFUL_CARDS.indexOf(card.type) >= 0);
   }
 
   /** Cevabın altındaki Yeterli / Yetersiz düğmeleri; seçili olana yeniden basınca değerlendirme kalkar. */
@@ -4103,7 +4170,38 @@ label.sf-star:hover { transform: scale(1.12); }
       el('span', null, "Kampanyalar ve sepetimde kalan ürünler için bu numaraya SMS gönderilmesini kabul ediyorum. (İsteğe bağlı)"));
   }
 
+  /**
+   * İletişim bilgileri adımı. Sitede kayıtlı ziyaretçiye (card.saved) önce kayıtlı bilgileri önerilir; değiştirmek isterse form
+   * aynı kartın yerinde açılır, "Kayıtlı bilgilerimi kullan" öneriye döner.
+   */
   function customerFormCard(card) {
+    if (!card.saved) return customerForm(card, null);
+    const swap = (current, next) => {
+      next.setAttribute('data-stateful', '');
+      current.replaceWith(next);
+      (Array.from(next.elements).find((control) => control.name && !control.value) || next.elements[0]).focus();
+    };
+    const saved = savedCustomerForm(card.saved, () => swap(saved, form));
+    const form = customerForm(card, () => swap(form, saved));
+    return saved;
+  }
+
+  /** Kayıtlı bilgiler seçili gelir; telefon doğrulanmadıysa ad ve e-posta maskelidir. */
+  function savedCustomerForm(saved, onEdit) {
+    return formCard({
+      title: 'İletişim bilgileriniz',
+      icon: 'user',
+      body: () => optionGroup('Kayıtlı bilgileriniz', 'savedCustomer', [{
+        value: 'saved', name: saved.name, description: [saved.phone, saved.email].filter(Boolean).join(' · '), checked: true,
+      }]),
+      submitLabel: 'Bu bilgilerle devam et',
+      action: 'use_saved_customer',
+      payload: () => ({}),
+      secondary: () => el('button', { type: 'button', class: 'sf-btn sf-btn-link', onclick: onEdit }, 'Bilgilerimi değiştir'),
+    });
+  }
+
+  function customerForm(card, onUseSaved) {
     return formCard({
       title: 'İletişim bilgileriniz',
       icon: 'user',
@@ -4126,6 +4224,7 @@ label.sf-star:hover { transform: scale(1.12); }
       submitLabel: 'Devam',
       action: 'save_customer',
       payload: (v) => ({ customer: { firstName: v.firstName, lastName: v.lastName, phone: v.phone, email: v.email, acceptsAdvertSms: !!v.acceptsAdvertSms } }),
+      secondary: onUseSaved ? () => el('button', { type: 'button', class: 'sf-btn sf-btn-link', onclick: onUseSaved }, 'Kayıtlı bilgilerimi kullan') : null,
     });
   }
 
@@ -4476,11 +4575,11 @@ svg { width: 18px; height: 18px; }
       input('orderNumber', card.orderNumber, { autocomplete: 'off', maxlength: 50 }));
     const extras = [known ? phoneField : null, card.isOrderNumberRequired ? null : numberField].filter(Boolean);
     return formCard({
-      title: card.isCancel ? 'Sipariş iptali' : 'Sipariş durumu',
+      title: orderTitle(card),
       icon: 'truck',
       intro: card.isVerified
         ? `${card.maskedPhone} numarası doğrulandı.`
-        : `${card.isCancel ? 'Siparişin size ait olduğunu doğrulamak' : 'Siparişlerinizi yalnız size gösterebilmemiz'} için ${known ? card.maskedPhone : 'telefon'} numaranıza SMS ile kod göndereceğiz.`,
+        : `${card.isCancel || card.isReturn ? 'Siparişin size ait olduğunu doğrulamak' : 'Siparişlerinizi yalnız size gösterebilmemiz'} için ${known ? card.maskedPhone : 'telefon'} numaranıza SMS ile kod göndereceğiz.`,
       body: () => [
         known ? null : phoneField,
         card.isOrderNumberRequired ? numberField : null,
@@ -4496,31 +4595,35 @@ svg { width: 18px; height: 18px; }
       ].filter(Boolean),
       submitLabel: card.isVerified ? 'Siparişimi göster' : 'Kod gönder',
       action: 'request_order_code',
-      payload: (v) => ({ phone: v.phone || null, orderNumber: v.orderNumber || null, isCancel: !!card.isCancel }),
+      payload: (v) => Object.assign({ phone: v.phone || null, orderNumber: v.orderNumber || null }, orderPurpose(card)),
     });
   }
+
+  /** Siparişe neden bakıldığı; düğmelerin isteğiyle geri gider, kartların yazısı buna göredir. */
+  const orderPurpose = (card) => ({ isCancel: !!card.isCancel, isReturn: !!card.isReturn });
+  const orderTitle = (card) => card.isCancel ? 'Sipariş iptali' : card.isReturn ? 'İade / değişim' : 'Sipariş durumu';
 
   /** Sipariş durumu için gönderilen kodun girildiği kart. */
   function orderCodeCard(card, fresh) {
     const orderNumber = card.orderNumber || null;
-    const isCancel = !!card.isCancel;
+    const purpose = orderPurpose(card);
     const view = formCard({
-      title: isCancel ? 'Sipariş iptali' : 'Sipariş durumu',
+      title: orderTitle(card),
       icon: 'shield',
       intro: `${card.maskedPhone || 'Telefonunuza'} numarasına gönderilen 6 haneli kodu girin.`,
       body: () => [codeField(), codeTimer(card, fresh)],
       required: [{ name: 'code', label: 'Doğrulama kodu' }],
       submitLabel: 'Siparişimi göster',
       action: 'verify_order_code',
-      payload: (v) => ({ code: v.code, orderNumber, isCancel }),
+      payload: (v) => Object.assign({ code: v.code, orderNumber }, purpose),
       secondary: (error) => [
-        card.canResend ? el('button', { type: 'button', class: 'sf-btn sf-btn-link', onclick: () => runAction('resend_order_code', { orderNumber, isCancel }, error) }, 'Kodu tekrar gönder') : null,
+        card.canResend ? el('button', { type: 'button', class: 'sf-btn sf-btn-link', onclick: () => runAction('resend_order_code', Object.assign({ orderNumber }, purpose), error) }, 'Kodu tekrar gönder') : null,
         el('button', { type: 'button', class: 'sf-btn sf-btn-link', onclick: changeNumber }, 'Numarayı değiştir'),
       ],
     });
 
     function changeNumber() {
-      const next = orderLookupCard({ orderNumber, isCancel });
+      const next = orderLookupCard(Object.assign({ orderNumber }, purpose));
       next.setAttribute('data-stateful', '');
       view.replaceWith(next);
       next.elements.phone.focus();
@@ -4569,6 +4672,15 @@ svg { width: 18px; height: 18px; }
     return view;
   }
 
+  /** Siparişin altındaki iade düğmesi; iptal gibi yalnız son mesajdaki siparişte durur. */
+  function orderReturn(order) {
+    const error = errorBox();
+    return el('div', { class: 'sf-order-return', 'data-stateful': '' },
+      error,
+      el('div', { class: 'sf-actions' },
+        el('button', { type: 'button', class: 'sf-btn', onclick: () => runAction('start_return', { orderNumber: order.orderNumber }, error) }, 'İade / değişim talebi')));
+  }
+
   /** Siparişin durumu ve kargosu. Tek siparişte ürünler görseliyle, birden çok siparişte yalnız adıyla yazar. */
   function orderStatusCard(card) {
     const orders = list(card.orders);
@@ -4576,14 +4688,14 @@ svg { width: 18px; height: 18px; }
     const orderView = (order) => {
       const lines = list(order.lines);
       const rest = (Number(order.lineCount) || 0) - lines.length;
-      const day = /^(\d{4})-(\d{2})-(\d{2})/.exec(order.orderDate || '');
+      const day = dateText(order.orderDate);
       const trackingUrl = safeUrl(order.cargoTrackingUrl);
       const name = (line) => `${line.productName}${line.options ? ` (${line.options})` : ''} × ${line.quantity}`;
       return el('div', { class: 'sf-order' },
         el('div', { class: 'sf-order-head' },
           el('div', null,
             el('div', { class: 'sf-order-no' }, `Sipariş ${order.orderNumber}`),
-            day ? el('div', { class: 'sf-muted' }, new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })) : null),
+            day ? el('div', { class: 'sf-muted' }, day) : null),
           el('span', { class: `sf-order-state${states.indexOf(order.state) >= 0 ? ` sf-order-${order.state}` : ''}` }, order.statusName)),
         order.cargoCompanyName || order.cargoTrackingNumber
           ? el('div', { class: 'sf-order-cargo' }, icon('truck'),
@@ -4602,11 +4714,355 @@ svg { width: 18px; height: 18px; }
         trackingUrl
           ? el('div', { class: 'sf-actions' }, el('a', { class: 'sf-btn', href: trackingUrl, target: '_blank', rel: 'noopener noreferrer' }, icon('external'), 'Kargoyu takip et'))
           : null,
-        order.cancelMode ? orderCancel(order) : null);
+        order.cancelMode ? orderCancel(order) : null,
+        order.canReturn ? orderReturn(order) : null);
     };
     return el('div', { class: 'sf-card' },
       el('div', { class: 'sf-card-title' }, icon('truck'), orders.length > 1 ? 'Son siparişleriniz' : 'Sipariş durumu'),
       orders.map(orderView));
+  }
+
+  /** Seçim kutusu. options: { value, label }. */
+  function choiceSelect(placeholder, options, selected, onChange) {
+    const select = el('select', { class: 'sf-select' },
+      el('option', { value: '' }, placeholder),
+      options.map((option) => el('option', { value: option.value }, option.label)));
+    select.value = options.some((option) => option.value === selected) ? selected : '';
+    select.addEventListener('change', () => onChange(select.value || null));
+    return select;
+  }
+
+  /**
+   * Ürünün fotoğrafları: en çok max tane; seçilen dosya tarayıcıda küçültülür ve talep gönderilene kadar burada kalır.
+   * photos yerinde değiştirilir.
+   */
+  function photoPicker(photos, max, label) {
+    const error = errorBox();
+    const thumbs = el('div', { class: 'sf-return-photos' });
+    const file = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
+    const add = el('button', { type: 'button', class: 'sf-btn sf-return-add', onclick: () => file.click() }, icon('camera'), 'Fotoğraf ekle');
+
+    function show() {
+      thumbs.replaceChildren(...photos.map((photo, index) => el('div', { class: 'sf-photo-thumb' },
+        el('img', { src: photo, alt: `${index + 1}. fotoğraf` }),
+        el('button', {
+          type: 'button', class: 'sf-photo-remove', 'aria-label': 'Fotoğrafı kaldır', title: 'Fotoğrafı kaldır',
+          onclick: () => { photos.splice(index, 1); show(); },
+        }, icon('close')))));
+      add.hidden = photos.length >= max;
+      thumbs.append(add);
+    }
+
+    file.addEventListener('change', async () => {
+      const files = Array.prototype.slice.call(file.files || []);
+      // Aynı dosya yeniden seçilebilsin.
+      file.value = '';
+      error.hidden = true;
+      for (const item of files) {
+        if (photos.length >= max) break;
+        try {
+          photos.push(await readPhoto(item));
+        } catch (e) {
+          error.textContent = 'Bu görsel açılamadı; JPG ya da PNG bir fotoğraf seçin.';
+          error.hidden = false;
+        }
+      }
+      show();
+    });
+    show();
+    return el('div', { class: 'sf-field' }, el('span', null, label), thumbs, file, error);
+  }
+
+  /** Yazarken IBAN'ı dörderli gruplar; kopyalanan boşluklu / küçük harfli değer de kabul edilir. */
+  function ibanInput(value, onChange) {
+    const format = (text) => text.replace(/[^0-9a-z]/gi, '').toUpperCase().slice(0, 26).replace(/(.{4})(?=.)/g, '$1 ');
+    const control = input('iban', format(value), { autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'TR00 0000 0000 0000 0000 0000 00', maxlength: 40 });
+    control.addEventListener('input', () => {
+      const atEnd = control.selectionStart === control.value.length;
+      const text = format(control.value);
+      // Ortadan düzeltirken imleç yerinde kalsın.
+      if (atEnd) control.value = text;
+      onChange(text.replace(/ /g, ''));
+    });
+    control.addEventListener('blur', () => { control.value = format(control.value); });
+    return control;
+  }
+
+  /**
+   * İade / değişim formu, aynı kartta iki adım: önce ürünler (adet, neden, fotoğraf), sonra ne istendiği (para iadesi, değişim,
+   * hediye çeki…). Adımlar arasında girilenler korunur; talep yalnız ikinci adımdaki düğmeyle gider.
+   */
+  function returnFormCard(card) {
+    const reasons = list(card.reasons);
+    const actions = list(card.actions);
+    const cargoCompanies = list(card.cargoCompanies);
+    const choices = list(card.lines).map((line, index, all) => ({ line, isSelected: all.length === 1, quantity: 1, reasonCode: null, photos: [], variantId: null }));
+    const request = { actionCode: actions.length === 1 ? actions[0].code : null, cargoId: null, note: '', iban: '', ibanOwner: '' };
+    const variantsByLines = new Map();
+
+    const selected = () => choices.filter((choice) => choice.isSelected);
+    const action = () => actions.find((item) => item.code === request.actionCode) || null;
+    const asksPhoto = (choice) => card.isPhotoEnabled
+      && (reasons.length === 0 || reasons.some((reason) => reason.code === choice.reasonCode && reason.isPhotoAsked));
+    const productName = (choice) => `${choice.line.productName}${choice.line.options ? ` (${choice.line.options})` : ''}`;
+
+    const step = el('div', { class: 'sf-muted' });
+    const content = el('div', { class: 'sf-form' });
+    const error = errorBox();
+    const buttons = el('div', { class: 'sf-actions' });
+    const view = el('form', { class: 'sf-card sf-form', novalidate: true },
+      el('div', { class: 'sf-card-title' }, icon('receipt'), 'İade / değişim'), step, content, error, buttons);
+    let next = null;
+    view.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!state.busy && next) next();
+    });
+
+    function fail(text, control) {
+      error.textContent = text;
+      error.hidden = false;
+      if (control && typeof control.focus === 'function') control.focus();
+    }
+
+    /** Adım değişince kartın başı görünsün; ilk çizimde kaydırmayı mesaj listesi yapar. */
+    function showStep(number, nodes, controls, onNext) {
+      next = onNext;
+      error.hidden = true;
+      step.textContent = `${card.orderNumber} numaralı sipariş · Adım ${number} / 2: ${number === 1 ? 'ürün ve neden' : 'talebiniz'}`;
+      content.replaceChildren(...nodes.filter(Boolean));
+      buttons.replaceChildren(...controls);
+      const message = view.closest('.sf-msg');
+      if (message) ui.messages.scrollTop = Math.min(ui.messages.scrollTop, Math.max(0, message.offsetTop - 12));
+    }
+
+    function productView(choice) {
+      const { line } = choice;
+      const photos = el('div');
+      const showPhotos = () => {
+        photos.replaceChildren(...(asksPhoto(choice) ? [photoPicker(choice.photos, card.maxPhotosPerLine, card.isPhotoRequired ? 'Ürünün fotoğrafı' : 'Ürünün fotoğrafı (isteğe bağlı)')] : []));
+        photos.hidden = !photos.childElementCount;
+      };
+      choice.control = reasons.length
+        ? choiceSelect('Neden seçin', reasons.map((option) => ({ value: option.code, label: option.name })), choice.reasonCode, (value) => {
+          choice.reasonCode = value;
+          showPhotos();
+        })
+        : null;
+      const detail = el('div', { class: 'sf-form sf-return-detail' },
+        line.maxQuantity > 1 ? quantityField(choice) : null,
+        choice.control ? field('Neden', choice.control) : null,
+        photos);
+      const hasDetail = line.maxQuantity > 1 || reasons.length > 0 || card.isPhotoEnabled;
+      const check = el('input', { type: 'checkbox', checked: choice.isSelected });
+      const item = el('div', { class: 'sf-return-item' },
+        el('label', { class: 'sf-return-head' }, check,
+          image(line.imageUrl, 'sf-thumb'),
+          el('div', { class: 'sf-line-info' },
+            el('div', { class: 'sf-line-name' }, line.productName),
+            line.options ? el('div', { class: 'sf-muted' }, line.options) : null)),
+        detail);
+
+      function showDetail() {
+        item.classList.toggle('sf-return-selected', choice.isSelected);
+        detail.hidden = !choice.isSelected || !hasDetail;
+      }
+
+      check.addEventListener('change', () => {
+        choice.isSelected = check.checked;
+        showDetail();
+      });
+      showPhotos();
+      showDetail();
+      return item;
+    }
+
+    function quantityField(choice) {
+      const label = el('span', { class: 'sf-qty' });
+      const change = (by) => {
+        choice.quantity = Math.min(choice.line.maxQuantity, Math.max(1, choice.quantity + by));
+        label.textContent = `${choice.quantity} adet`;
+        less.disabled = choice.quantity <= 1;
+        more.disabled = choice.quantity >= choice.line.maxQuantity;
+      };
+      const less = el('button', { type: 'button', 'aria-label': 'Adedi azalt', onclick: () => change(-1) }, '−');
+      const more = el('button', { type: 'button', 'aria-label': 'Adedi artır', onclick: () => change(1) }, '+');
+      change(0);
+      return el('div', { class: 'sf-return-quantity' }, el('span', { class: 'sf-muted' }, 'Kaç adet?'), el('div', { class: 'sf-stepper' }, less, label, more));
+    }
+
+    const submitButton = (label) => el('button', { type: 'submit', class: 'sf-btn sf-btn-primary' }, label);
+
+    function showProducts() {
+      showStep(1,
+        [
+          el('div', null, choices.length > 1 ? 'Hangi ürün için talep açmak istiyorsunuz?' : 'Talep açacağınız ürün:'),
+          el('div', { class: 'sf-options' }, choices.map(productView)),
+        ],
+        [submitButton('Devam')],
+        () => {
+          if (selected().length === 0) return fail('Lütfen en az bir ürün seçin.');
+          const noReason = reasons.length ? selected().find((choice) => !choice.reasonCode) : null;
+          if (noReason) return fail(`"${productName(noReason)}" için neden seçin.`, noReason.control);
+          const noPhoto = card.isPhotoRequired ? selected().find((choice) => asksPhoto(choice) && choice.photos.length === 0) : null;
+          if (noPhoto) return fail(`"${productName(noPhoto)}" için en az bir fotoğraf ekleyin.`);
+          return showRequest();
+        });
+    }
+
+    /** Seçilen ürünlerin yerine istenebilecekler; aynı ürünler için bir kez istenir. */
+    function loadVariants(lineIds) {
+      const key = lineIds.join('|');
+      if (!variantsByLines.has(key)) {
+        const loading = call('return-variants', { orderNumber: card.orderNumber, lineIds }).then((data) => list(data && data.lines));
+        loading.catch(() => variantsByLines.delete(key));
+        variantsByLines.set(key, loading);
+      }
+      return variantsByLines.get(key);
+    }
+
+    async function showVariants(container) {
+      const lines = selected();
+      container.replaceChildren(el('div', { class: 'sf-muted' }, 'Beden ve renkler yükleniyor…'));
+      try {
+        const options = await loadVariants(lines.map((choice) => choice.line.lineId));
+        // Beklerken işlem değiştirildi ya da kart eskidi.
+        if (!container.isConnected || view.classList.contains('sf-stale')) return;
+        container.replaceChildren(...lines.map((choice) => {
+          const found = options.find((item) => item.lineId === choice.line.lineId);
+          const variants = list(found && found.variants).filter((variant) => variant.maxQuantity >= choice.quantity);
+          if (!variants.some((variant) => variant.variantId === choice.variantId)) choice.variantId = null;
+          if (variants.length === 0) {
+            return el('div', { class: 'sf-notice' }, `"${productName(choice)}" için gönderilebilecek başka seçenek kalmadı; başka bir işlem seçebilirsiniz.`);
+          }
+          choice.control = choiceSelect('Yeni beden / renk seçin', variants.map((variant) => ({
+            value: variant.variantId, label: variant.isSame ? `${variant.name} (aynı ürünün yenisi)` : variant.name,
+          })), choice.variantId, (value) => { choice.variantId = value; });
+          return field(`${productName(choice)} yerine`, choice.control);
+        }));
+      } catch (e) {
+        if (!container.isConnected) return;
+        container.replaceChildren(
+          el('div', { class: 'sf-error', role: 'alert' }, e.message),
+          el('button', { type: 'button', class: 'sf-btn sf-btn-link', onclick: () => showVariants(container) }, 'Yeniden dene'));
+      }
+    }
+
+    function showRequest() {
+      const details = el('div', { class: 'sf-form' });
+      let iban = null;
+      let owner = null;
+
+      function showDetails() {
+        const current = action();
+        iban = null;
+        owner = null;
+        details.hidden = !current || !(current.needsIban || current.needsVariant);
+        details.replaceChildren();
+        if (!current) return;
+        if (current.needsIban) {
+          iban = ibanInput(request.iban, (value) => { request.iban = value; });
+          owner = input('ibanOwner', request.ibanOwner, { autocomplete: 'name', maxlength: 200 });
+          owner.addEventListener('input', () => { request.ibanOwner = owner.value; });
+          details.append(field('IBAN', iban), field('Hesap sahibinin adı soyadı', owner));
+        }
+        if (current.needsVariant) {
+          const container = el('div', { class: 'sf-form' });
+          details.append(container);
+          showVariants(container);
+        }
+      }
+
+      const group = optionGroup('Ne istersiniz?', 'returnAction', actions.map((item) => ({
+        value: item.code, name: item.name, description: item.note, checked: item.code === request.actionCode,
+      })));
+      group.addEventListener('change', (e) => {
+        request.actionCode = e.target.value;
+        error.hidden = true;
+        showDetails();
+      });
+
+      const cargo = cargoCompanies.length > 1
+        ? choiceSelect('Kargo firması seçin', cargoCompanies.map((item) => ({ value: item.id, label: item.name })), request.cargoId, (value) => { request.cargoId = value; })
+        : null;
+      const note = el('textarea', { class: 'sf-input', rows: 2, maxlength: 500 });
+      note.value = request.note;
+      note.addEventListener('input', () => { request.note = note.value; });
+      const instructions = Array.isArray(card.instructions) ? card.instructions.filter(Boolean) : [];
+
+      showStep(2,
+        [
+          actions.length ? el('div', null, 'Ne istersiniz?') : null,
+          actions.length ? group : null,
+          details,
+          cargo ? field('Paketi hangi kargoyla göndereceksiniz?', cargo) : null,
+          field('Açıklama (isteğe bağlı)', note),
+          instructions.length
+            ? el('details', { class: 'sf-more' }, el('summary', null, 'İade koşulları'),
+              el('ul', { class: 'sf-return-rules' }, instructions.map((text) => el('li', null, text))))
+            : null,
+          privacyNotice(),
+        ],
+        [el('button', { type: 'button', class: 'sf-btn', onclick: showProducts }, 'Geri'), submitButton('Talebi gönder')],
+        () => {
+          const current = action();
+          if (actions.length && !current) return fail('Lütfen ne istediğinizi seçin.');
+          if (current && current.needsIban) {
+            if (!IBAN_PATTERN.test(request.iban)) return fail('IBAN, TR ile başlayan 26 haneli numara olmalı.', iban);
+            if (!request.ibanOwner.trim()) return fail('Hesap sahibinin adını soyadını yazın.', owner);
+          }
+          const noVariant = current && current.needsVariant ? selected().find((choice) => !choice.variantId) : null;
+          if (noVariant) return fail(`"${productName(noVariant)}" yerine ne istediğinizi seçin.`, noVariant.control);
+          if (cargo && !request.cargoId) return fail('Lütfen kargo firması seçin.', cargo);
+          return send(current);
+        });
+      showDetails();
+    }
+
+    function send(current) {
+      runAction('create_return', {
+        orderNumber: card.orderNumber,
+        return: {
+          lines: selected().map((choice) => ({
+            lineId: choice.line.lineId,
+            quantity: choice.quantity,
+            reasonCode: choice.reasonCode,
+            variantId: current && current.needsVariant ? choice.variantId : null,
+            // Nedeni sonradan değişen ürünün fotoğrafı istenmiyorsa gönderilmez.
+            photos: asksPhoto(choice) ? choice.photos.map((photo) => photo.slice(PHOTO_PREFIX.length)) : [],
+          })),
+          actionCode: current ? current.code : null,
+          cargoId: request.cargoId,
+          note: request.note.trim() || null,
+          iban: current && current.needsIban ? request.iban : null,
+          ibanOwner: current && current.needsIban ? request.ibanOwner.trim() : null,
+        },
+      }, error);
+    }
+
+    showProducts();
+    return view;
+  }
+
+  /** Açılan talep: numarası, paketin nasıl gönderileceği ve son günü. */
+  function returnResultCard(card) {
+    const company = card.cargoCompanyName || 'kargo';
+    const day = dateText(card.validUntil);
+    const shipment = card.cargoReference
+      ? [`Paketi ${company} şubesine bu kargo numarasıyla teslim edin:`, card.cargoReference]
+      : card.cargoCustomerNo
+        ? [`Paketi ${company} şubesine firma kodumuzla teslim edin${card.cargoAccountTitle ? ` (${card.cargoAccountTitle})` : ''}:`, card.cargoCustomerNo]
+        : null;
+    return el('div', { class: 'sf-card' },
+      el('div', { class: 'sf-card-title' }, icon('check'), card.isApproved ? 'Talebiniz onaylandı' : 'Talebiniz alındı'),
+      copyRow('Talep numaranız', card.claimNumber),
+      el('div', null,
+        card.actionName ? el('div', null, el('strong', null, card.actionName)) : null,
+        list(card.lines).map((line) => el('div', { class: 'sf-muted' }, `${line.productName}${line.options ? ` (${line.options})` : ''} × ${line.quantity}`))),
+      shipment ? copyRow(shipment[0], shipment[1]) : null,
+      el('div', { class: 'sf-order-cargo' }, icon('truck'),
+        el('div', null,
+          shipment ? el('div', null, 'Şubede iade gönderisi olduğunu söyleyin.') : null,
+          day ? el('div', null, 'Paketi en geç ', el('strong', null, day), ' gününe kadar kargoya verin.') : null)));
   }
 
   /**
@@ -4631,6 +5087,49 @@ svg { width: 18px; height: 18px; }
         el('button', { type: 'button', class: 'sf-btn', onclick: () => view.remove() }, 'Hayır'),
         el('button', { type: 'button', class: 'sf-btn sf-btn-primary', onclick: () => runAction('request_operator', {}, error) }, 'Evet, bildir')));
     return view;
+  }
+
+  /** Panoya yazar; tarayıcı izin vermezse seçili metni kopyalar. Kopyalanamadıysa false. */
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (e) {
+      const area = el('textarea', { readonly: '', class: 'sf-copy-area', 'aria-hidden': 'true' });
+      area.value = text;
+      ui.root.append(area);
+      area.select();
+      const copied = document.execCommand('copy');
+      area.remove();
+      return copied;
+    }
+  }
+
+  /** Kopyalanacak kod: yanındaki düğme panoya yazar, yazamazsa kodu seçtirir. */
+  function copyBox(code) {
+    const button = el('button', { type: 'button', class: 'sf-btn sf-btn-link' }, 'Kopyala');
+    button.addEventListener('click', async () => {
+      button.textContent = await copyText(code) ? 'Kopyalandı' : 'Seçip kopyalayın';
+      setTimeout(() => { button.textContent = 'Kopyala'; }, 2500);
+    });
+    return el('div', { class: 'sf-coupon-code' }, el('strong', null, code), button);
+  }
+
+  const copyRow = (label, code) => el('div', { class: 'sf-field' }, el('span', null, label), copyBox(code));
+
+  /** Mağazanın verdiği kupon: kodu kopyalanır. */
+  function couponCard(card) {
+    const rules = [
+      card.minOrderAmount > 0 ? `${money(card.minOrderAmount, 'TRY')} ve üzeri alışverişte` : null,
+      card.endDate ? `son gün ${dateText(card.endDate)}` : null,
+    ].filter(Boolean).join(' · ');
+    return el('div', { class: 'sf-card' },
+      el('div', { class: 'sf-card-title' }, icon('tag'), `Size özel ${card.discountText}`),
+      copyBox(card.code),
+      rules ? el('div', { class: 'sf-muted' }, `${rules.charAt(0).toLocaleUpperCase('tr')}${rules.slice(1)}.`) : null,
+      el('div', { class: 'sf-muted' }, canOrder()
+        ? 'Siparişinizi buradan verirseniz indirim kendiliğinden düşülür; siteden verirseniz kodu ödeme adımında girin.'
+        : 'Kodu sitede ödeme adımında girin.'));
   }
 
   /** Seçim kutusunu doldurur; seçili değer listede varsa (harf farkı önemsiz) korunur. */
@@ -4872,6 +5371,7 @@ svg { width: 18px; height: 18px; }
           el('span', null, `${line.productName}${line.variantLabel ? ` (${line.variantLabel})` : ''} × ${line.quantity}`),
           el('span', { class: 'sf-nowrap' }, money(line.lineTotal, card.currencyCode)))),
         el('div', { class: 'sf-row sf-muted' }, el('span', null, `Ürünler (${card.itemCount} adet)`), el('span', { class: 'sf-nowrap' }, money(card.productTotal, card.currencyCode))),
+        card.discountTotal > 0 ? el('div', { class: 'sf-row sf-muted' }, el('span', null, `Kupon (${card.couponCode})`), el('span', { class: 'sf-nowrap' }, `-${money(card.discountTotal, card.currencyCode)}`)) : null,
         card.paymentFee > 0 ? el('div', { class: 'sf-row sf-muted' }, el('span', null, 'Kapıda ödeme ücreti'), el('span', { class: 'sf-nowrap' }, money(card.paymentFee, card.currencyCode))) : null,
         el('div', { class: 'sf-total' }, el('span', null, 'Toplam'), el('span', null, money(card.grandTotal, card.currencyCode))),
         section('İletişim', 'edit_customer', error,
@@ -4879,6 +5379,7 @@ svg { width: 18px; height: 18px; }
           el('div', { class: 'sf-muted' }, [card.phone, card.email].filter(Boolean).join(' · '))),
         section('Teslimat adresi', 'edit_address', error, el('div', null, card.shippingAddress)),
         section('Ödeme', 'edit_payment', error, el('div', null, card.paymentMethodName)),
+        card.couponNote ? el('div', { class: 'sf-notice' }, card.couponNote) : null,
         card.notice ? el('div', { class: 'sf-notice' }, card.notice) : null,
         field('Sipariş notu (isteğe bağlı)', el('textarea', { class: 'sf-input', name: 'note', rows: 2, maxlength: 500 })),
         stockCheck(card),
@@ -5096,7 +5597,10 @@ svg { width: 18px; height: 18px; }
     order_lookup: orderLookupCard,
     order_code: orderCodeCard,
     order_status: orderStatusCard,
+    return_form: returnFormCard,
+    return_result: returnResultCard,
     operator_request: operatorRequestCard,
+    coupon: couponCard,
     size_form: sizeFormCard,
     size_result: sizeResultCard,
     link: linkCard,

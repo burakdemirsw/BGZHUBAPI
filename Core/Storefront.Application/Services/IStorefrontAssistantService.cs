@@ -17,4 +17,10 @@ public interface IStorefrontAssistantService
     /// sonuç modele verilir; fotoğrafın adresi varsa model fotoğrafı da görür.
     /// </summary>
     Task<StorefrontAssistantReply> ReplyAsync(StorefrontWidget widget, StorefrontChatSession session, StorefrontVisitorPhoto? photo = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ziyaretçi siparişini karttaki formla (SMS kodu ya da sipariş numarası) bulduğunda, karttan önce sorduğu soruyu siparişe
+    /// göre cevaplar. Sipariş kartı cevabın ilk kartıdır. Model cevap veremezse null; kart hazır metniyle gösterilir.
+    /// </summary>
+    Task<StorefrontAssistantReply?> ReplyToFoundOrderAsync(StorefrontWidget widget, StorefrontChatSession session, StorefrontOrderStatusCard card, CancellationToken cancellationToken = default);
 }

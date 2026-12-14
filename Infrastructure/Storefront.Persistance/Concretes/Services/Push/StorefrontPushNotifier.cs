@@ -29,7 +29,9 @@ public sealed class StorefrontPushNotifier(
             $"Asistan üzerinden yeni sipariş · {Money(order)}",
             Join(order.CustomerName,
                 string.IsNullOrWhiteSpace(order.OrderNumber) ? null : $"Sipariş {order.OrderNumber}",
-                PaymentText(order)),
+                PaymentText(order))
+            // Sipariş açıldı ama sitede mağazanın düzeltmesi gereken bir fark var.
+            + (Shorten(order.ErrorMessage) is { } warning ? $". {warning}" : null),
             cancellationToken);
 
     /// <inheritdoc />

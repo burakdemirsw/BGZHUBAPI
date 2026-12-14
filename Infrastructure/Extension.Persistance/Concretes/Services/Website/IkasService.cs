@@ -53,6 +53,8 @@ public partial class IkasService(
 
     private readonly SemaphoreSlim _accessTokenLock = new(1, 1);
     private string _cachedAccessToken = string.Empty;
+    /// <summary>Belirtecin mağazası ve uygulaması: aynı kapsamda başka bir şirket için çağrılırsa yeni belirteç alınır.</summary>
+    private (string StoreName, string ApiKey) _cachedAccessTokenOwner;
     private DateTime _cachedAccessTokenExpiresAtUtc = DateTime.MinValue;
 
     /// <summary>
@@ -768,10 +770,10 @@ public partial class IkasService(
         var content = await response.Content.ReadAsStringAsync(cancellationToken);
 
         if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException($"İkas API hata: {(int)response.StatusCode} - {content}");
+            throw new IkasApiException($"İkas API hata: {(int)response.StatusCode} - {content}", (int)response.StatusCode, errorCode: null);
 
-        if (HasGraphQlErrors(content, out var graphQlError))
-            throw new InvalidOperationException(graphQlError);
+        if (HasGraphQlErrors(content, out var graphQlError, out var errorCode))
+            throw new IkasApiException(graphQlError, statusCode: null, errorCode);
 
         if (string.IsNullOrWhiteSpace(content))
             return default;
@@ -800,12 +802,13 @@ public partial class IkasService(
 
     private async Task<string> GetAccessTokenAsync(string storeName, string apiKey, string apiSecret, CancellationToken cancellationToken)
     {
-        if (IsTokenValid()) return _cachedAccessToken;
+        var owner = (storeName, apiKey);
+        if (IsTokenValid(owner)) return _cachedAccessToken;
 
         await _accessTokenLock.WaitAsync(cancellationToken);
         try
         {
-            if (IsTokenValid()) return _cachedAccessToken;
+            if (IsTokenValid(owner)) return _cachedAccessToken;
 
             var normalizedStoreName = NormalizeStoreName(storeName);
             var tokenUrl = $"https://{normalizedStoreName}.myikas.com/api/admin/oauth/token";
@@ -833,6 +836,7 @@ public partial class IkasService(
                 throw new InvalidOperationException("İkas token response okunamadı.");
 
             _cachedAccessToken = token.AccessToken;
+            _cachedAccessTokenOwner = owner;
             _cachedAccessTokenExpiresAtUtc = DateTime.UtcNow + TimeSpan.FromSeconds(Math.Max(0, token.ExpiresIn)) - AccessTokenRefreshSkew;
 
             return _cachedAccessToken;
@@ -843,8 +847,8 @@ public partial class IkasService(
         }
     }
 
-    private bool IsTokenValid() =>
-        !string.IsNullOrWhiteSpace(_cachedAccessToken) && DateTime.UtcNow < _cachedAccessTokenExpiresAtUtc;
+    private bool IsTokenValid((string StoreName, string ApiKey) owner) =>
+        !string.IsNullOrWhiteSpace(_cachedAccessToken) && _cachedAccessTokenOwner == owner && DateTime.UtcNow < _cachedAccessTokenExpiresAtUtc;
 
     private static HttpRequestMessage CreateGraphQlRequest(string graphQlQuery, object? variables) =>
         new(HttpMethod.Post, string.Empty)
@@ -880,9 +884,11 @@ public partial class IkasService(
             : trimmed;
     }
 
-    private static bool HasGraphQlErrors(string content, out string error)
+    /// <summary>Yanıtta hata varsa ilk hatanın metni ve (verildiyse) kodu.</summary>
+    private static bool HasGraphQlErrors(string content, out string error, out string? errorCode)
     {
         error = string.Empty;
+        errorCode = null;
         if (string.IsNullOrWhiteSpace(content)) return false;
 
         try
@@ -893,6 +899,9 @@ public partial class IkasService(
                 errors.GetArrayLength() > 0)
             {
                 var firstError = errors[0];
+                if (firstError.TryGetProperty("extensions", out var extensions) && extensions.ValueKind == JsonValueKind.Object
+                    && extensions.TryGetProperty("code", out var code) && code.ValueKind == JsonValueKind.String)
+                    errorCode = code.GetString();
                 if (firstError.TryGetProperty("message", out var msg) && msg.ValueKind == JsonValueKind.String)
                 {
                     error = $"İkas GraphQL hata: {msg.GetString()}";
@@ -905,6 +914,13 @@ public partial class IkasService(
         catch (JsonException) { }
 
         return false;
+    }
+
+    /// <summary>ikas'ın hata cevabı; StatusCode HTTP hatasında, ErrorCode GraphQL hatasında doludur.</summary>
+    private sealed class IkasApiException(string message, int? statusCode, string? errorCode) : InvalidOperationException(message)
+    {
+        public int? StatusCode { get; } = statusCode;
+        public string? ErrorCode { get; } = errorCode;
     }
 
     private sealed record IkasConnectionSettings(string StoreName, string ApiKey, string ApiSecret, string ApiVersion);

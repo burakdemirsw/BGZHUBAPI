@@ -7,6 +7,8 @@ namespace Storefront.Application.DTOs.Payment;
 /// Panel: ödeme yönteminin widget'ın bağlı olduğu eklentideki karşılığı. ExternalPaymentType boşsa sipariş platformun
 /// varsayılan koduyla (DefaultExternalPaymentType) gönderilir. RequiresAccount: yöntem mağazanın ödeme hesabını (PayTR)
 /// ister; hesap kaydedilmediyse IsConfigured false'tur ve yöntem açılamaz. CashOnDelivery yalnız kapıda ödemede doludur.
+/// UsesPlatformCode: yönteme sitenin sayısal kodu girilebilir; false ise yöntem sitede türüyle bulunur, kod sorulmaz.
+/// IsOrderEnabled: sohbetten sipariş alınıyor; kapalıyken açık yöntemler de müşteriye sunulmaz.
 /// </summary>
 public record StorefrontPaymentMappingResponse(
     string Code,
@@ -19,7 +21,9 @@ public record StorefrontPaymentMappingResponse(
     int? ExternalBankAccountId,
     bool RequiresAccount,
     bool IsConfigured,
-    StorefrontCashOnDeliverySettings? CashOnDelivery);
+    StorefrontCashOnDeliverySettings? CashOnDelivery,
+    bool UsesPlatformCode,
+    bool IsOrderEnabled);
 
 /// <summary>
 /// Kapıda ödemenin üst limiti ve ücret aralıkları. MaxOrderAmount: yöntemin sunulduğu en yüksek sepet tutarı (dahil), null sınır

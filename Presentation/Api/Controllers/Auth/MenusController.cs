@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers;
 
+/// <summary>Menüler bütün şirketlerde ortaktır: değiştiren uçlar yalnız Sistem Yöneticisi'ne, okuma oturumlu herkese açıktır.</summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [ApiController]
 [Route("api/[controller]")]
@@ -47,6 +48,7 @@ public class MenusController : ControllerBase
     /// Yeni menü oluşturur.
     /// </summary>
     [HttpPost]
+    [SystemAdminRequired]
     public async Task<ActionResult<ApiResponse<MenuResponse>>> CreateAsync([FromBody] CreateMenuRequest request)
     {
         var data = await _menuService.CreateAsync(request);
@@ -58,6 +60,7 @@ public class MenusController : ControllerBase
     /// Mevcut menüyü günceller.
     /// </summary>
     [HttpPost("update/{id:guid}")]
+    [SystemAdminRequired]
     public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateMenuRequest request)
     {
         await _menuService.UpdateAsync(id, request);
@@ -68,6 +71,7 @@ public class MenusController : ControllerBase
     /// Menüyü siler.
     /// </summary>
     [HttpPost("delete/{id:guid}")]
+    [SystemAdminRequired]
     public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _menuService.DeleteAsync(id);

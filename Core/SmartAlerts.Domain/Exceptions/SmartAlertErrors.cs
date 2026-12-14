@@ -1,0 +1,21 @@
+using System.Net;
+using Domain.Exceptions;
+
+namespace SmartAlerts.Domain.Exceptions;
+
+/// <summary>
+/// Akıllı Uyarılar uygulamasının hata kataloğu. Ana sistemin AppErrors'ı değiştirilmez; aynı <see cref="AppException"/>
+/// tipini kullandığı için ExceptionHandlingMiddleware bunları da standart ApiResponse'a çevirir.
+/// </summary>
+public static class SmartAlertErrors
+{
+    public static AppException CompanyNotResolved => new("SMARTALERT_001", "Kullanıcının şirketi bulunamadı.", (int)HttpStatusCode.Forbidden);
+    public static AppException SourceInvalid => new("SMARTALERT_002", "Seçilen satış kanalı şirkette açık değil ya da desteklenmiyor.", (int)HttpStatusCode.BadRequest);
+    public static AppException SourceRequired => new("SMARTALERT_003", "Uygulamayı açmak için en az bir satış kanalı seçin.", (int)HttpStatusCode.BadRequest);
+    public static AppException RuleNotFound(string code) => new("SMARTALERT_004", $"Bilinmeyen uyarı: {code}", (int)HttpStatusCode.BadRequest);
+    public static AppException ParameterNotFound(string key) => new("SMARTALERT_005", $"Bilinmeyen uyarı sınırı: {key}", (int)HttpStatusCode.BadRequest);
+    public static AppException ParameterOutOfRange(string label, int min, int max) => new("SMARTALERT_006", $"\"{label}\" {min} ile {max} arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
+    public static AppException AlertNotFound => new("SMARTALERT_007", "Uyarı bulunamadı.", (int)HttpStatusCode.NotFound);
+    public static AppException AlertNotOpen => new("SMARTALERT_008", "Bu uyarı zaten kapanmış.", (int)HttpStatusCode.Conflict);
+    public static AppException AppDisabled => new("SMARTALERT_009", "Kontrol başlatmak için önce uygulamayı açın.", (int)HttpStatusCode.BadRequest);
+}

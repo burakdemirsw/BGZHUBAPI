@@ -136,6 +136,8 @@ public static class StorefrontErrors
 
     // ── Sohbet düğmesinin biçimi (panel) ──
     public static AppException LauncherStyleInvalid => new("STOREFRONT_068", "Seçilen sohbet düğmesi biçimi geçersiz.", (int)HttpStatusCode.BadRequest);
+    public static AppException LogoUrlInvalid(int maxLength) => new("STOREFRONT_183", $"Logonun adresi geçersiz; https:// ile başlayan, en fazla {maxLength} karakterlik bir adres girin.", (int)HttpStatusCode.BadRequest);
+    public static AppException LauncherDelayInvalid(int min, int max) => new("STOREFRONT_184", $"Karşılama balonunun süresi {min} ile {max} saniye arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
 
     // ── KVKK aydınlatma metni (panel) ──
     public static AppException PrivacyNoticeUrlInvalid(int maxLength) => new("STOREFRONT_046", $"KVKK aydınlatma metninin adresi geçersiz; https:// ile başlayan, en fazla {maxLength} karakterlik bir adres girin.", (int)HttpStatusCode.BadRequest);
@@ -161,9 +163,21 @@ public static class StorefrontErrors
     public static AppException OrderCancelFailed => new("STOREFRONT_162", "Siparişiniz şu anda iptal edilemedi. Biraz sonra tekrar deneyin ya da mağazayla iletişime geçin.", (int)HttpStatusCode.BadGateway);
     public static AppException OrderCancelInProgress => new("STOREFRONT_163", "Bu siparişin iptali şu anda işleniyor; birazdan durumunu yeniden sorabilirsiniz.", (int)HttpStatusCode.Conflict);
 
+    // ── İade / değişim talebi ──
+    /// <summary>Talepler Sipariş Takip &amp; İade'de görülür ve sonuçlandırılır; şirket onu kullanamıyorsa özellik açılamaz.</summary>
+    public static AppException OrderReturnAppRequired => new("STOREFRONT_191", "Sohbetten iade talebi almak için Sipariş Takip & İade uygulamasının lisansı gerekir; talepler orada görülür ve sonuçlandırılır.", (int)HttpStatusCode.BadRequest);
+    public static AppException OrderReturnSiteNotInUse => new("STOREFRONT_192", "Bu site Sipariş Takip & İade'de kapalı. Önce Sipariş Takip & İade → Ayarlar'dan siteyi açın.", (int)HttpStatusCode.BadRequest);
+    public static AppException OrderReturnUnavailable => new("STOREFRONT_185", "Şu anda sohbetten iade talebi oluşturulamıyor; mağazayla iletişime geçebilirsiniz.", (int)HttpStatusCode.BadRequest);
+    public static AppException OrderReturnFailed => new("STOREFRONT_186", "Talebiniz şu anda tamamlanamadı. Biraz sonra tekrar deneyin ya da mağazayla iletişime geçin.", (int)HttpStatusCode.BadGateway);
+    /// <summary>Talep Sipariş Takip &amp; İade'nin bir kuralına takıldı (süre, adet, IBAN, fotoğraf…); neden ziyaretçiye yazılır.</summary>
+    public static AppException OrderReturnRejected(string reason) => new("STOREFRONT_188", reason, (int)HttpStatusCode.BadRequest);
+    public static AppException OrderReturnLinesRequired => new("STOREFRONT_187", "İade etmek ya da değiştirmek istediğiniz ürünü seçin.", (int)HttpStatusCode.BadRequest);
+
     // ── Yetkiliye bildirme (sohbet içi) ──
     /// <summary>Mağaza bildirimi kapattı; önceden gösterilmiş kartın düğmesine basıldı.</summary>
     public static AppException OperatorRequestUnavailable => new("STOREFRONT_169", "Şu anda buradan yetkiliye bildirim gönderilemiyor; mağazanın iletişim kanallarını kullanabilirsiniz.", (int)HttpStatusCode.Conflict);
+    public static AppException OperatorWaitMinutesInvalid(int min, int max) => new("STOREFRONT_189", $"İdare etme modunun süresi {min} ile {max} dakika arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
+    public static AppException OperatorWaitMessageTooLong(int maxLength) => new("STOREFRONT_190", $"İdare etme mesajı en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
 
     // ── Fiyatı düşünce haber ver ──
     public static AppException PriceAlertOutOfStock => new("STOREFRONT_165", "Bu ürün şu anda stokta olmadığı için fiyatı takip edilemiyor.", (int)HttpStatusCode.Conflict);
@@ -176,6 +190,14 @@ public static class StorefrontErrors
     public static AppException PageTeaserInvalid => new("STOREFRONT_172", "Balonun gösterileceği sayfa tanınmadı.", (int)HttpStatusCode.BadRequest);
     public static AppException PageTeaserDelayInvalid(int min, int max) => new("STOREFRONT_173", $"Balonun çıkacağı süre {min} ile {max} saniye arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
     public static AppException PageTeaserTextTooLong(int maxLength) => new("STOREFRONT_174", $"Balon yazısı en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
+    public static AppException CouponCodeRequired => new("STOREFRONT_175", "Verilecek kuponun kodunu yazın.", (int)HttpStatusCode.BadRequest);
+    public static AppException CouponCodeInvalid(int maxLength) => new("STOREFRONT_176", $"Kupon kodu boşluk içeremez ve en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
+    public static AppException CouponRuleRequired => new("STOREFRONT_177", "Kuponun kime verileceğini seçin: sepet tutarı, kararsız ziyaretçi ya da ikisi.", (int)HttpStatusCode.BadRequest);
+    public static AppException CouponMinCartTotalInvalid => new("STOREFRONT_178", "Kupon için sepet tutarı 0'dan büyük ve en fazla 1.000.000 TL olmalıdır.", (int)HttpStatusCode.BadRequest);
+    public static AppException CouponDiscountTypeInvalid => new("STOREFRONT_179", "Kuponun indirimi yüzde ya da tutar olmalıdır.", (int)HttpStatusCode.BadRequest);
+    public static AppException CouponNotUsable(string reason) => new("STOREFRONT_180", $"Kupon kullanılamıyor. {reason}", (int)HttpStatusCode.BadRequest);
+    public static AppException CouponNotSupported => new("STOREFRONT_181", "Bu sitenin kuponları okunamadığı için asistan kupon veremez.", (int)HttpStatusCode.BadRequest);
+    public static AppException CouponSiteUnreachable => new("STOREFRONT_182", "Sitenize şu anda ulaşılamadığı için kupon kontrol edilemedi; biraz sonra tekrar deneyin.", (int)HttpStatusCode.BadGateway);
     public static AppException CartReminderLinkInvalid => new("STOREFRONT_171", "Bu bağlantının süresi dolmuş. Beğendiğiniz ürünleri buradan yeniden sepete ekleyebilirsiniz.", (int)HttpStatusCode.NotFound);
     public static AppException TransferReminderHoursInvalid(int min, int max) => new("STOREFRONT_166", $"Ödeme hatırlatması {min} ile {max} saat arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
 
@@ -214,6 +236,10 @@ public static class StorefrontErrors
     public static AppException CheckoutPaymentRequired => new("STOREFRONT_127", "Önce ödeme yöntemini seçin.", (int)HttpStatusCode.BadRequest);
     public static AppException StockCheckFailed => new("STOREFRONT_133", "Stok şu anda kontrol edilemiyor, bu yüzden sipariş verilmedi. Lütfen biraz sonra tekrar deneyin.", (int)HttpStatusCode.BadGateway);
     public static AppException OrderGatewayNotSupported(string code) => new("STOREFRONT_128", $"Bu e-ticaret sitesinde sohbetten sipariş alınamıyor: {code}", (int)HttpStatusCode.BadRequest);
+    public static AppException OrderWritePermissionRequired(string site) => new("STOREFRONT_193", $"Bağlantınızın {site} üzerinde sipariş açma izni yok. {site} panelinde bu bağlantı için açtığınız özel uygulamaya siparişleri yazma iznini verip tekrar deneyin.", (int)HttpStatusCode.BadRequest);
+    public static AppException OrderSalesChannelMissing(string site) => new("STOREFRONT_194", $"{site} mağazanızda açık bir web sitesi satış kanalı bulunamadı; sohbetten verilen siparişler web sitenize yazılır.", (int)HttpStatusCode.BadRequest);
+    public static AppException OrderPaymentMethodsNotUsed(string site, string names) => new("STOREFRONT_195", $"{site} mağazanızda bu ödeme yöntemleriyle verilmiş sipariş bulunamadı: {names}. {site} ödeme yöntemlerini yalnız siparişlerden gösterir: yöntemi kullanıyorsanız sitenizden onunla bir sipariş verin, kullanmıyorsanız asistanın Ödeme Yöntemleri ekranından kapatın.", (int)HttpStatusCode.BadRequest);
+    public static AppException OrderSiteUnreachable(string site) => new("STOREFRONT_196", $"{site} mağazanıza şu anda ulaşılamadığı için sipariş ayarı kontrol edilemedi; biraz sonra tekrar deneyin.", (int)HttpStatusCode.ServiceUnavailable);
     public static AppException CityUnknown => new("STOREFRONT_130", "İli listeden seçin.", (int)HttpStatusCode.BadRequest);
     public static AppException DistrictUnknown(string city) => new("STOREFRONT_131", $"İlçeyi listeden seçin ({city}).", (int)HttpStatusCode.BadRequest);
     public static AppException QuarterUnknown(string district) => new("STOREFRONT_132", $"Mahalleyi listeden seçin ({district}).", (int)HttpStatusCode.BadRequest);

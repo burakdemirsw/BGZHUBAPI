@@ -19,12 +19,19 @@ public sealed record StorefrontOrderCancelPolicy(
         || (stage == StorefrontOrderCancelStage.Preparing && CanCancelWhilePreparing);
 }
 
-/// <summary>İptal edilecek sipariş; ad, telefon ve ödeme yalnız mağazaya giden bildirimde kullanılır.</summary>
+/// <summary>
+/// İptal edilecek sipariş; numarası dışındaki bilgiler yalnız mağazaya giden bildirimde ve Siparişler → İptaller listesinde
+/// kullanılır. ProductSummary: siparişteki ürünler, örn. "Keten Elbise (M / Siyah) x1, Kemer x2".
+/// </summary>
 public sealed record StorefrontOrderCancelRequest(
     string OrderNumber,
     string VerifiedPhone,
     string? CustomerName,
-    string? PaymentName);
+    string? PaymentName,
+    DateOnly? OrderDate,
+    decimal OrderTotal,
+    int ItemCount,
+    string? ProductSummary);
 
 /// <summary>İptalin sonucu: siparişin yeni aşaması ve ziyaretçiye yazılacak mesaj.</summary>
 public sealed record StorefrontOrderCancelOutcome(StorefrontOrderCancelStage Stage, string Text);

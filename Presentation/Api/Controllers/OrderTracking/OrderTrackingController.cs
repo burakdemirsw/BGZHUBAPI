@@ -347,8 +347,11 @@ public class OrderTrackingController : ControllerBase
         return Ok(ApiResponse<WmsOrderTrackingPanelSettingsResponse>.Success(data));
     }
 
-    /// <summary>Müşteri panelinin ayarlarını birlikte kaydeder; müşteri sayfasına hemen yansır. Yetki ister.</summary>
+    /// <summary>
+    /// Müşteri panelinin ayarlarını birlikte kaydeder; müşteri sayfasına hemen yansır. Rolünde Ayarlar menüsü olan kaydeder.
+    /// </summary>
     [HttpPost("panel-settings/save")]
+    [MenuAccessRequired(MenuUrls.OrderTrackingSettings)]
     public async Task<ActionResult<ApiResponse<WmsOrderTrackingPanelSettingsResponse>>> SavePanelSettingsAsync(
         [FromBody] SaveWmsOrderTrackingPanelSettingsRequest request,
         CancellationToken cancellationToken)

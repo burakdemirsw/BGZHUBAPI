@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -5,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Storefront.Application.DTOs.Chat;
+using Storefront.Application.DTOs.Order;
 using Storefront.Application.Repositories;
 using Storefront.Application.Services;
 using Storefront.Domain.Constants;
@@ -28,17 +30,10 @@ public class StorefrontPaymentMethodService(
         StorefrontWidget widget, StorefrontChatSession session, string? currencyCode = null, CancellationToken cancellationToken = default)
     {
         // Sipariş alınamayan platformda ödeme yöntemi de sunulmaz.
-        if (await gatewayResolver.FindAsync(widget.CompanyExtensionId, cancellationToken) is not { } gateway)
+        if (await gatewayResolver.FindForOrderingAsync(widget, cancellationToken) is not { } gateway)
             return [];
 
-        var methods = await methodRepository
-            .GetWhere(m => m.IsActive, tracking: false)
-            .OrderBy(m => m.SortOrder)
-            .ToListAsync(cancellationToken);
-
-        var mappings = await mappingRepository
-            .GetWhere(m => m.CompanyId == widget.CompanyId && m.CompanyExtensionId == widget.CompanyExtensionId, tracking: false)
-            .ToDictionaryAsync(m => m.PaymentMethodCode, cancellationToken);
+        var (methods, mappings) = await ReadAsync(widget.CompanyId, widget.CompanyExtensionId, cancellationToken);
 
         var available = new List<StorefrontPaymentMethodOption>();
         foreach (var method in methods)
@@ -73,6 +68,33 @@ public class StorefrontPaymentMethodService(
         return ToOption(method, mapping, gateway);
     }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<StorefrontGatewayPaymentMethod>> GetEnabledAsync(Guid companyId, Guid companyExtensionId, CancellationToken cancellationToken = default)
+    {
+        if (await gatewayResolver.FindAsync(companyExtensionId, cancellationToken) is not { } gateway)
+            return [];
+
+        var (methods, mappings) = await ReadAsync(companyId, companyExtensionId, cancellationToken);
+        return methods
+            .Where(m => StorefrontPaymentRules.IsEnabled(m.Code, mappings.GetValueOrDefault(m.Code)) && StorefrontPaymentRules.IsSupported(gateway, m.Code))
+            .Select(m => new StorefrontGatewayPaymentMethod(m.Code, m.Description))
+            .ToList();
+    }
+
+    /// <summary>Aktif ortak yöntemler (sırasıyla) ve sitedeki karşılıkları.</summary>
+    private async Task<(List<StorefrontPaymentMethod> Methods, Dictionary<string, StorefrontPaymentMethodMapping> Mappings)> ReadAsync(
+        Guid companyId, Guid companyExtensionId, CancellationToken cancellationToken)
+    {
+        var methods = await methodRepository
+            .GetWhere(m => m.IsActive, tracking: false)
+            .OrderBy(m => m.SortOrder)
+            .ToListAsync(cancellationToken);
+        var mappings = await mappingRepository
+            .GetWhere(m => m.CompanyId == companyId && m.CompanyExtensionId == companyExtensionId, tracking: false)
+            .ToDictionaryAsync(m => m.PaymentMethodCode, cancellationToken);
+        return (methods, mappings);
+    }
+
     /// <summary>
     /// Mağazanın PayTR hesabı kayıtlı ve bu sohbette kullanılabilir mi. Deneme modunda yalnız panelden açılan deneme
     /// sohbetinde: sitedeki ziyaretçi para ödemeden sipariş veremez.
@@ -90,9 +112,7 @@ public class StorefrontPaymentMethodService(
     private static StorefrontPaymentMethodOption? ToOption(
         StorefrontPaymentMethod method, StorefrontPaymentMethodMapping? mapping, IStorefrontOrderGateway gateway)
     {
-        var externalType = mapping is { ExternalPaymentType: > 0 }
-            ? mapping.ExternalPaymentType
-            : gateway.GetDefaultPaymentType(method.Code);
+        var externalType = StorefrontPaymentRules.ExternalType(gateway, method.Code, mapping);
         return externalType is null
             ? null
             : new StorefrontPaymentMethodOption(

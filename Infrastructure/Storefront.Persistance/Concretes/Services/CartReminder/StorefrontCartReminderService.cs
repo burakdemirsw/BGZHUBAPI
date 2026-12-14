@@ -51,7 +51,7 @@ public class StorefrontCartReminderService(
     {
         var stopped = (await subscriptionGate.GetStoppedCompanyIdsAsync(AppCodes.StorefrontAssistant, cancellationToken)).ToList();
         var widgets = await widgetRepository
-            .GetWhere(w => w.IsActive && w.IsCartReminderEnabled && w.StockAlertSmsCompanyExtensionId != null && !stopped.Contains(w.CompanyId), tracking: false)
+            .GetWhere(w => w.IsActive && w.IsOrderEnabled && w.IsCartReminderEnabled && w.StockAlertSmsCompanyExtensionId != null && !stopped.Contains(w.CompanyId), tracking: false)
             .ToListAsync(cancellationToken);
 
         var due = new List<Guid>();
@@ -85,7 +85,7 @@ public class StorefrontCartReminderService(
 
         var phone = session.AdvertSmsPhone!;
         var terminal = await referenceRepository.GetEnabledExtensionAsync(terminalId, cancellationToken);
-        var gateway = await gatewayResolver.FindAsync(widget.CompanyExtensionId, cancellationToken);
+        var gateway = await gatewayResolver.FindForOrderingAsync(widget, cancellationToken);
         if (terminal is null || gateway is null)
         {
             logger.LogWarning("Sepet hatırlatması gönderilemedi: SMS terminali kapalı ya da sitede sipariş alınamıyor. WidgetId={WidgetId}", widget.Id);
@@ -98,7 +98,7 @@ public class StorefrontCartReminderService(
         var lines = await GetAvailableLinesAsync(widget, cart, cancellationToken);
         if (lines.Count == 0)
             return await SkipAsync(cart, phone, "Sepetteki ürünler artık satışta değil.");
-        if (await HasOrderedOnSiteAsync(widget, gateway, cart, phone, cancellationToken))
+        if (gateway.CanReadMemberOrders && await HasOrderedOnSiteAsync(widget, gateway, cart, phone, cancellationToken))
             return await SkipAsync(cart, phone, "Müşteri sitede sipariş verdi.");
 
         var code = StorefrontTokens.NewReminderCode();

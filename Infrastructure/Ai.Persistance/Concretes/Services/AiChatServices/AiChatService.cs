@@ -282,6 +282,7 @@ public class AiChatService : IAiChatService
             // Müşteri sohbetinin paneli dardır ve cevap çoğunlukla müşteriye yazılacak metindir
             source is null ? AiChatFollowUps.Instruction : null,
             AiChatChartBuilder.Instruction,
+            AiChatInstructionBuilder.ExcelInstruction,
             await BuildSavedQueriesInstructionAsync(request.CompanyId, toolSelection, canSave: source is null, cancellationToken),
             source is null ? null : AiChatInstructionBuilder.BuildSourceInstruction(await _sourceService.FindCustomerAsync(request.CompanyId, source, cancellationToken)));
         var (instructions, input) = _openAiClientService.BuildOpenAiMessages(systemPrompt, turn.History, effectiveMessage, turn.File, turn.FileType);

@@ -24,6 +24,9 @@ public interface IStorefrontCustomerService
     /// </summary>
     Task<StorefrontCustomer?> SaveMemberAsync(StorefrontWidget widget, string providerCode, string phone, StorefrontGatewayMember member, string? createdIp, CancellationToken cancellationToken = default);
 
+    /// <summary>Bu cep telefonuyla (5XXXXXXXXX) önceki sohbetlerde kaydedilmiş, sitede üyesi olan müşteri; yoksa null.</summary>
+    Task<StorefrontCustomer?> FindMemberCustomerAsync(StorefrontWidget widget, string phone, CancellationToken cancellationToken = default);
+
     /// <summary>Müşteri, iletişim bilgileri, varsayılanlar ve kaynak karşılıklarıyla; yoksa null.</summary>
     Task<StorefrontCustomer?> GetAsync(Guid customerId, CancellationToken cancellationToken = default);
 
@@ -57,9 +60,18 @@ public interface IStorefrontCustomerService
     /// <summary>Cep telefonunu doğrulanmış işaretler (kaydetmez).</summary>
     void ConfirmMobile(StorefrontCustomer customer, string phone);
 
-    /// <summary>Müşteriyi e-ticaret sitesinde bulur ya da açar, karşılığını kaydeder ve dış kimliği döner.</summary>
-    Task<string> EnsureSourceCustomerAsync(StorefrontWidget widget, StorefrontCustomer customer, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Müşteriyi e-ticaret sitesinde bulur ya da açar, karşılığını kaydeder ve dış kimliği döner. Üyeyi siparişle birlikte açan
+    /// platformda bulunamayan müşteri için null; karşılığı siparişten sonra <see cref="LinkSourceCustomerAsync"/> yazar.
+    /// </summary>
+    Task<string?> EnsureSourceCustomerAsync(StorefrontWidget widget, StorefrontCustomer customer, CancellationToken cancellationToken = default);
 
-    /// <summary>Adresi e-ticaret sitesindeki üyeye ekler (daha önce eklenmişse eklemez), karşılığını kaydeder ve dış kimliği döner.</summary>
-    Task<string> EnsureSourceAddressAsync(StorefrontWidget widget, StorefrontCustomer customer, StorefrontCustomerAddress address, CancellationToken cancellationToken = default);
+    /// <summary>Müşterinin siparişle birlikte açılan / bulunan üyesini kaydeder; karşılığı zaten varsa değiştirmez.</summary>
+    Task LinkSourceCustomerAsync(StorefrontWidget widget, StorefrontCustomer customer, string externalCustomerId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Adresi e-ticaret sitesindeki üyeye ekler (daha önce eklenmişse eklemez), karşılığını kaydeder ve dış kimliği döner. Adresi
+    /// yalnız siparişle birlikte alan platformda null.
+    /// </summary>
+    Task<string?> EnsureSourceAddressAsync(StorefrontWidget widget, StorefrontCustomer customer, StorefrontCustomerAddress address, CancellationToken cancellationToken = default);
 }

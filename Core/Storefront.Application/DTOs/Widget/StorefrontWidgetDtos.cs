@@ -52,12 +52,22 @@ public record StorefrontWidgetResponse(
     bool IsProductPairingEnabled,
     DateTime? ProductPairsDate,
     int ProductPairsOrderCount,
-    IReadOnlyList<StorefrontPageTeaserSetting> PageTeasers);
+    IReadOnlyList<StorefrontPageTeaserSetting> PageTeasers,
+    StorefrontCouponSetting Coupon,
+    StorefrontChatToolSettings ChatTools,
+    string? LogoUrl,
+    string? Subtitle,
+    int LauncherDelaySeconds,
+    bool IsOrderReturnEnabled,
+    StorefrontOperatorWaitSettings OperatorWait,
+    bool IsOrderEnabled);
 
 /// <summary>
 /// Widget'ın bağlanabileceği e-ticaret eklentisi. CanOrder: sohbetten sipariş alınabiliyor; değilse asistan ürün danışmanıdır
 /// (ürün bulur, soru yanıtlar, ürün sayfasına götürür) ve panel ödeme / kargo ayarlarını göstermez. DefaultOrderSource: firma
-/// seçmediyse siparişin siteye yazılan kaynağı; sipariş alınamayan sitede null.
+/// seçmediyse siparişin siteye yazılan kaynağı; sipariş alınamayan sitede null. IsOrderEnabledByDefault: site seçilince
+/// "Sohbetten sipariş al" açık başlar. UsesPlatformCodes: kargo ve ödeme yöntemine sitenin sayısal kodu girilir.
+/// CanCancelOrder / CanGiveCoupon / CanPairProducts: sitede sohbetten iptal, kupon ve "birlikte alınanlar" çalışır.
 /// </summary>
 public record StorefrontSourceOptionResponse(
     Guid CompanyExtensionId,
@@ -65,19 +75,28 @@ public record StorefrontSourceOptionResponse(
     string Name,
     bool IsEnabled,
     bool CanOrder = false,
-    string? DefaultOrderSource = null);
+    string? DefaultOrderSource = null,
+    bool IsOrderEnabledByDefault = false,
+    bool UsesPlatformCodes = false,
+    bool CanCancelOrder = false,
+    bool CanGiveCoupon = false,
+    bool CanPairProducts = false);
 
 /// <summary>
 /// Ayar ekranının ilk yüklemesi: kayıtlı widget (yoksa null), seçilebilecek eklentiler, ürün dizininin durumu (widget
 /// yoksa null), müşteriye açık sipariş takip sayfası (site Sipariş Takip &amp; İade'de kullanılmıyorsa null).
 /// SmsTerminals: asistanın haber (stok, fiyat, havale, sepet) ve sipariş durumu SMS'lerinin gidebileceği eklentiler (NetGSM, Telsam).
+/// IsPhotoAvailable / IsVoiceAvailable: sunucuda resimle arama / sesi yazıya dökme çalışıyor; çalışmıyorsa mağazanın ayarı açık
+/// olsa da sohbette görünmez.
 /// </summary>
 public record StorefrontWidgetPageResponse(
     StorefrontWidgetResponse? Widget,
     IReadOnlyList<StorefrontSourceOptionResponse> Sources,
     StorefrontCatalogStatusResponse? Catalog,
     string? OrderTrackingUrl,
-    IReadOnlyList<StorefrontSmsTerminalResponse> SmsTerminals);
+    IReadOnlyList<StorefrontSmsTerminalResponse> SmsTerminals,
+    bool IsPhotoAvailable,
+    bool IsVoiceAvailable);
 
 /// <summary>Şirketin SMS gönderebilen eklentisi.</summary>
 public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name, bool IsEnabled);
@@ -119,6 +138,17 @@ public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name
 /// CartReminderHours (1-72) saat sonra bir kez SMS gider; izin formlarda sorulur. Ortak SMS terminalini kullanır. Verilmeyen korunur.
 /// IsProductPairingEnabled: sepete eklenen ürünün yanında birlikte alınan ürünler önerilir. Verilmezse kayıtlı değer korunur.
 /// PageTeasers: ürün sayfasında ve sepette kendiliğinden açılan balonlar; verilmeyen sayfanın kaydı korunur.
+/// Coupon: kurala bağlı kupon; açılırken ya da kupon değişince kupon siteden okunup denetlenir. Verilmezse kayıtlı ayar korunur.
+/// ChatTools: sohbetteki araçlar (fotoğraf, sesli mesaj, puanlama, cevap değerlendirme). Verilmezse kayıtlı ayar korunur (yeni
+/// widget'ta hepsi açık).
+/// LogoUrl: asistanın simgesi yerine görünen logo (yalnız https, en fazla 500 karakter). Subtitle: sohbet başlığının altındaki
+/// yazı (en fazla 40 karakter). İkisi de verilmezse kayıtlı değer korunur; boş metin hazır simgeye / metne döner.
+/// LauncherDelaySeconds: karşılama balonunun sayfa açıldıktan kaç saniye sonra çıkacağı (1-300). Verilmezse kayıtlı değer korunur.
+/// IsOrderReturnEnabled: telefonunu doğrulayan ziyaretçi sohbetten iade / değişim talebi açabilir; yalnız sipariş durumu açıkken
+/// çalışır. Açılırken şirketin Sipariş Takip &amp; İade lisansı ve sitenin orada açık olduğu denetlenir. Verilmezse korunur.
+/// OperatorWait: idare etme modu; yetkiliye bildirilen talebe cevap yazılmazsa müşteriye giden mesaj. Verilmezse korunur.
+/// IsOrderEnabled: sohbetten sipariş alınır; kapalıyken asistan ürün danışmanıdır. Açılırken (ya da site değişince) siteye sipariş
+/// yazılabildiği denetlenir. Verilmezse korunur; yeni widget'ta ve site değişince sitenin varsayılanı geçerlidir.
 /// </summary>
 public record SaveStorefrontWidgetRequest(
     Guid CompanyExtensionId,
@@ -159,4 +189,12 @@ public record SaveStorefrontWidgetRequest(
     bool? IsCartReminderEnabled = null,
     int? CartReminderHours = null,
     bool? IsProductPairingEnabled = null,
-    IReadOnlyList<StorefrontPageTeaserSetting>? PageTeasers = null);
+    IReadOnlyList<StorefrontPageTeaserSetting>? PageTeasers = null,
+    StorefrontCouponSetting? Coupon = null,
+    StorefrontChatToolSettings? ChatTools = null,
+    string? LogoUrl = null,
+    string? Subtitle = null,
+    int? LauncherDelaySeconds = null,
+    bool? IsOrderReturnEnabled = null,
+    StorefrontOperatorWaitSettings? OperatorWait = null,
+    bool? IsOrderEnabled = null);

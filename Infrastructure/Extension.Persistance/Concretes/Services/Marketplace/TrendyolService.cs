@@ -48,6 +48,7 @@ public class TrendyolService(
     private const string OrdersByDateToolName = "trendyol_get_orders_by_date";
     private const string CancelledOrderStatus = "Cancelled";
     private const string InvalidOrderDateRangeMessage = "startDate, endDate değerinden büyük olamaz.";
+    private const string StatusRequiredMessage = "dateType statusDate ise status zorunludur.";
     private const int MaxInventoryPageSize = 100;
     private const int MaxInventoryPagedResultWindow = 10_000;
     private const int MaxInventoryBarcodes = 50;
@@ -111,8 +112,14 @@ public class TrendyolService(
     {
         ArgumentNullException.ThrowIfNull(query);
 
+        ThrowIfInvalid(query.IsByStatusDate && string.IsNullOrWhiteSpace(query.Status) ? StatusRequiredMessage : null);
+
         var endDate = query.EndDate ?? DateTime.UtcNow;
-        var scan = new TrendyolOrderScan(query.StartDate ?? endDate.AddDays(-1), endDate, query.Status);
+        var statuses = ResolveScanStatuses(query.Status);
+
+        // Duruma geçtiği ana göre listede paket artık başka durumda olabilir: bütün durumlar okunur, geçmişine bakılır.
+        var scan = new TrendyolOrderScan(query.StartDate ?? endDate.AddDays(-1), endDate, query.Status,
+            query.IsByStatusDate ? [.. statuses.OfType<string>()] : null);
         ThrowIfInvalid(scan.IsValidRange ? null : InvalidOrderDateRangeMessage);
 
         var page = Math.Max(0, query.Page);
@@ -120,7 +127,7 @@ public class TrendyolService(
 
         return RunWithLogContextAsync(companyId, OrdersByDateToolName, async () =>
         {
-            var isComplete = await ScanOrderPackagesAsync(companyId, scan, ResolveScanStatuses(query.Status), cancellationToken);
+            var isComplete = await ScanOrderPackagesAsync(companyId, scan, query.IsByStatusDate ? [null] : statuses, cancellationToken);
             var packages = scan.Packages;
 
             return new TrendyolOrderResponse

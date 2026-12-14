@@ -15,7 +15,8 @@ public sealed record IkasOrderQuery(
     int Limit = 50,
     IReadOnlyList<string>? OrderPackageStatuses = null,
     IReadOnlyList<string>? OrderPaymentStatuses = null,
-    IReadOnlyList<string>? OrderStatuses = null);
+    IReadOnlyList<string>? OrderStatuses = null,
+    string? OrderId = null);
 
 /// <summary>
 /// İkas tekil sipariş sorgusu (sipariş numarası bazlı).

@@ -117,6 +117,15 @@ internal sealed class StorefrontWorkingHours
         return _days.TryGetValue(DayNumber(now), out var hours) && time >= hours.Open && time < hours.Close;
     }
 
+    /// <summary>
+    /// Verilen andan mesai içinde sayılan süre sonrası (UTC). Mesai kapalıysa ya da süre dolmadan bitiyorsa süre bir sonraki
+    /// mesainin başından sayılır.
+    /// </summary>
+    public DateTime AddWorkingTime(DateTime utcNow, TimeSpan duration)
+        => IsOpen(utcNow) && IsOpen(utcNow + duration)
+            ? utcNow + duration
+            : ToUtc(NextOpening(ToTurkeyTime(utcNow))) + duration;
+
     public StorefrontWorkingHoursInfo GetInfo(DateTime utcNow)
     {
         var isOpen = IsOpen(utcNow);
@@ -217,4 +226,7 @@ internal sealed class StorefrontWorkingHours
 
     public static DateTime ToTurkeyTime(DateTime utc)
         => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZoneInfo.FindSystemTimeZoneById(TurkeyTimeZoneId));
+
+    private static DateTime ToUtc(DateTime turkeyTime)
+        => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(turkeyTime, DateTimeKind.Unspecified), TimeZoneInfo.FindSystemTimeZoneById(TurkeyTimeZoneId));
 }

@@ -17,6 +17,8 @@ internal sealed class StorefrontWidgetConfiguration : IEntityTypeConfiguration<S
         entity.Property(e => e.WelcomeMessage).HasMaxLength(500);
         entity.Property(e => e.LauncherText).HasMaxLength(80);
         entity.Property(e => e.LauncherStyle).HasMaxLength(10).IsRequired();
+        entity.Property(e => e.LogoUrl).HasMaxLength(500);
+        entity.Property(e => e.Subtitle).HasMaxLength(40);
         entity.Property(e => e.AccentColor).HasMaxLength(7);
         entity.Property(e => e.ThemeCode).HasMaxLength(20).IsRequired();
         entity.Property(e => e.PrivacyNoticeUrl).HasMaxLength(500);
@@ -24,10 +26,14 @@ internal sealed class StorefrontWidgetConfiguration : IEntityTypeConfiguration<S
         entity.Property(e => e.OrderSourceName).HasMaxLength(50);
         entity.Property(e => e.WorkingHoursJson).HasMaxLength(1000);
         entity.Property(e => e.OutOfHoursMessage).HasMaxLength(300);
+        entity.Property(e => e.OperatorWaitMessage).HasMaxLength(300);
         entity.Property(e => e.VisibilityMode).HasMaxLength(10).IsRequired();
         entity.Property(e => e.OrderCancelMode).HasMaxLength(20).IsRequired();
         entity.Property(e => e.OrderCancelLimit).HasMaxLength(20).IsRequired();
         entity.Property(e => e.MaxAiCostPerChat).HasPrecision(9, 2);
+        entity.Property(e => e.CouponCode).HasMaxLength(50);
+        entity.Property(e => e.CouponDiscountType).HasMaxLength(10);
+        entity.Property(e => e.CouponMinCartTotal).HasPrecision(18, 2);
         entity.HasIndex(e => e.PublicKey).IsUnique();
         entity.HasIndex(e => e.CompanyId).IsUnique();
     }

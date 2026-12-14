@@ -7,9 +7,9 @@ using Extension.Application.DTOs.Marketplace;
 namespace Extension.Persistance.Concretes.Services.Marketplace;
 
 /// <summary>
-/// Okunan Trendyol paketlerinden sipariş tarihi verilen aralıkta olanları toplar. Trendyol'un tarih filtresi paketin son
-/// hareketine baktığından (bugün teslim edilen eski sipariş de gelir) süzme burada yapılır; sipariş özeti ve sipariş
-/// listesi aynı paketlerden kurulduğu için sayıları birbirini tutar.
+/// Okunan Trendyol paketlerinden sipariş tarihi (istenirse bir duruma geçtiği an) verilen aralıkta olanları toplar.
+/// Trendyol'un tarih filtresi paketin son hareketine baktığından (bugün teslim edilen eski sipariş de gelir) süzme burada
+/// yapılır; sipariş özeti ve sipariş listesi aynı paketlerden kurulduğu için sayıları birbirini tutar.
 /// </summary>
 internal sealed class TrendyolOrderScan
 {
@@ -23,10 +23,16 @@ internal sealed class TrendyolOrderScan
     private readonly Dictionary<string, TrendyolOrder> _packages = new(StringComparer.Ordinal);
     private readonly HashSet<string> _scannedKeys = new(StringComparer.Ordinal);
     private readonly bool _includesSplitPackages;
+    private readonly IReadOnlyCollection<string> _reachedStatuses;
 
     /// <param name="status">Listelenen durum; bölünmüş paketler yalnız açıkça istenirse tutulur.</param>
-    public TrendyolOrderScan(DateTime startDate, DateTime endDate, string? status = null)
+    /// <param name="reachedStatuses">
+    /// Doluysa aralık sipariş tarihine değil, paketin bu durumlardan birine geçtiği ana uygulanır; paket sonradan başka
+    /// duruma geçmiş olabilir (bugün faturalanıp kargoya verilen paket, bugün faturalananlardandır).
+    /// </param>
+    public TrendyolOrderScan(DateTime startDate, DateTime endDate, string? status = null, IReadOnlyCollection<string>? reachedStatuses = null)
     {
+        _reachedStatuses = reachedStatuses ?? [];
         StartDate = ToTurkeyTime(startDate);
         var end = ToTurkeyTime(endDate);
 
@@ -84,14 +90,25 @@ internal sealed class TrendyolOrderScan
 
     private bool IsInRange(TrendyolOrder package)
     {
-        if (package.OrderDate is not > 0)
+        // orderDate UTC değil, Türkiye saatinin milisaniye karşılığıdır; saat farkı eklenmeden okunur.
+        if (_reachedStatuses.Count == 0)
+            return IsInRange(package.OrderDate, TimeSpan.Zero);
+
+        // Paket geçmişinin tarihleri ise UTC'dir.
+        return package.PackageHistories.Any(history =>
+            _reachedStatuses.Contains(history.Status ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+            && IsInRange(history.CreatedDate, TurkeyOffset));
+    }
+
+    private bool IsInRange(long? unixMilliseconds, TimeSpan offset)
+    {
+        if (unixMilliseconds is not > 0)
             return false;
 
-        // orderDate UTC değil, Türkiye saatinin milisaniye karşılığıdır; saat farkı eklenmeden okunur.
-        var orderDate = DateTimeOffset.FromUnixTimeMilliseconds(package.OrderDate.Value).UtcDateTime;
+        var date = DateTimeOffset.FromUnixTimeMilliseconds(unixMilliseconds.Value).UtcDateTime + offset;
 
         // "23:59:59" ile biten aralık o saniyenin tamamını kapsar.
-        var wholeSecond = orderDate.AddTicks(-(orderDate.Ticks % TimeSpan.TicksPerSecond));
+        var wholeSecond = date.AddTicks(-(date.Ticks % TimeSpan.TicksPerSecond));
         return wholeSecond >= StartDate && wholeSecond <= EndDate;
     }
 

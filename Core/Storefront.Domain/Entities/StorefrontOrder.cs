@@ -23,6 +23,9 @@ public class StorefrontOrder : BaseEntity
     public decimal ShippingTotal { get; set; }
     /// <summary>Kapıda ödeme ücreti; GrandTotal'e dahildir.</summary>
     public decimal PaymentFee { get; set; }
+    /// <summary>Sohbette verilen kuponun indirimi; GrandTotal'den düşülmüştür.</summary>
+    public decimal DiscountTotal { get; set; }
+    public string? CouponCode { get; set; }
     public decimal GrandTotal { get; set; }
     public byte StatusCode { get; set; } = 1;
     public string? ExternalOrderId { get; set; }

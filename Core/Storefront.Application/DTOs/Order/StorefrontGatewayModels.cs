@@ -62,12 +62,16 @@ public sealed record StorefrontGatewayOrderLine(
     decimal UnitPrice,
     decimal VatRate);
 
-/// <summary>Dış sisteme gönderilecek sipariş. SourceName: siparişin sitedeki kaynağı; boşsa platformun varsayılanı yazılır.</summary>
+/// <summary>
+/// Dış sisteme gönderilecek sipariş. SourceName: siparişin sitedeki kaynağı; boşsa platformun varsayılanı yazılır. DiscountTotal:
+/// CouponCode kuponunun indirimi (KDV dahil); ProductTotal indirimsizdir, GrandTotal'den düşülmüştür. Üyenin ve adreslerin
+/// kimliği, onları siparişle birlikte açan platformda boştur.
+/// </summary>
 public sealed record StorefrontGatewayOrder(
-    string ExternalCustomerId,
+    string? ExternalCustomerId,
     StorefrontGatewayCustomer Customer,
-    string ShippingAddressExternalId,
-    string BillingAddressExternalId,
+    string? ShippingAddressExternalId,
+    string? BillingAddressExternalId,
     StorefrontGatewayAddress ShippingAddress,
     StorefrontGatewayPayment Payment,
     int? ShippingCompanyExternalId,
@@ -76,17 +80,26 @@ public sealed record StorefrontGatewayOrder(
     decimal ProductTotal,
     decimal GrandTotal,
     string? Note,
-    string? SourceName = null);
+    string? SourceName = null,
+    decimal DiscountTotal = 0m,
+    string? CouponCode = null);
 
 /// <summary>
 /// Sipariş gönderiminin sonucu. Succeeded false ise dış sistem siparişi açıkça reddetmiştir (tekrar denenebilir).
 /// Bağlantı hatası gibi sonucu belirsiz durumlarda istisna fırlatılır; çağıran siparişi tekrar göndermez.
+/// ExternalCustomerId: platformun siparişle birlikte bulduğu / açtığı üye. Warning: sipariş açıldı ama sitede mağazanın
+/// düzeltmesi gereken bir fark var (tutar, ödeme durumu).
 /// </summary>
 public sealed record StorefrontGatewayOrderResult(
     bool Succeeded,
     string? ExternalOrderId,
     string? ExternalOrderNumber,
-    string? ErrorMessage);
+    string? ErrorMessage,
+    string? ExternalCustomerId = null,
+    string? Warning = null);
+
+/// <summary>Sohbette sunulan ödeme yöntemi (kodu ve görünen adı).</summary>
+public sealed record StorefrontGatewayPaymentMethod(string Code, string Name);
 
 /// <summary>
 /// Siparişin sitedeki ödeme durumu. IsPaid: mağaza ödemeyi onayladı. IsClosed: sipariş iptal / iade edildi ya da silindi.

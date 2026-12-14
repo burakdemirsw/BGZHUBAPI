@@ -227,6 +227,9 @@ namespace Persistance
             // Şirket verisine erişim: kendi şirketi ya da Sistem Yöneticisi
             services.AddScoped<ICompanyAccessService, CompanyAccessService>();
 
+            // Rol verme / kaldırma: Sistem Yöneticisi ya da kendi şirketinde Şirket Yöneticisi
+            services.AddScoped<IRoleAssignmentAccessService, RoleAssignmentAccessService>();
+
             // Hazır cevaplar (cevap alanında "/" ile): bütün uygulamaların ortak listesi
             services.AddScoped<ICannedAnswerRepository, CannedAnswerRepository>();
             services.AddScoped<ICannedAnswerService, CannedAnswerService>();

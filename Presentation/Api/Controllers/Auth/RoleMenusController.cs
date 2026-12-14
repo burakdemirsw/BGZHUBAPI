@@ -1,4 +1,5 @@
 using Application.DTOs.RoleMenu;
+using Api.Common;
 using Api.Common.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -6,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers;
 
+/// <summary>Rollerin menüleri bütün şirketlerde ortaktır: değiştiren uçlar yalnız Sistem Yöneticisi'ne, okuma oturumlu herkese açıktır.</summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [ApiController]
 [Route("api/[controller]")]
@@ -72,6 +74,7 @@ public class RoleMenusController : ControllerBase
     /// Yeni rol-menü ilişkisi oluşturur.
     /// </summary>
     [HttpPost]
+    [SystemAdminRequired]
     public async Task<ActionResult<ApiResponse<RoleMenuResponse>>> CreateAsync([FromBody] CreateRoleMenuRequest request)
     {
         var data = await _roleMenuService.CreateAsync(request);
@@ -83,6 +86,7 @@ public class RoleMenusController : ControllerBase
     /// Mevcut rol-menü ilişkisini günceller.
     /// </summary>
     [HttpPost("update/{id:guid}")]
+    [SystemAdminRequired]
     public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateRoleMenuRequest request)
     {
         await _roleMenuService.UpdateAsync(id, request);
@@ -93,6 +97,7 @@ public class RoleMenusController : ControllerBase
     /// Rol-menü ilişkisini siler.
     /// </summary>
     [HttpPost("delete/{id:guid}")]
+    [SystemAdminRequired]
     public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _roleMenuService.DeleteAsync(id);

@@ -1,5 +1,6 @@
 using System;
 using Application.DTOs.Billing;
+using Storefront.Application.Services;
 using Storefront.Domain.Constants;
 using Storefront.Domain.Entities;
 
@@ -15,6 +16,19 @@ internal static class StorefrontPaymentRules
 
     /// <summary>Ayarı hiç kaydedilmemiş yöntem açık sayılır; hesap isteyen yöntem ise mağaza açana kadar kapalıdır.</summary>
     public static bool IsEnabled(string code, StorefrontPaymentMethodMapping? mapping) => mapping?.IsEnabled ?? !RequiresAccount(code);
+
+    /// <summary>
+    /// Yöntemin platformdaki kodu: mağaza kod girdiyse o (yalnız kod girilebilen platformda), yoksa platformun varsayılanı. Null ise
+    /// yöntem platformda sunulamaz.
+    /// </summary>
+    public static int? ExternalType(IStorefrontOrderGateway gateway, string code, StorefrontPaymentMethodMapping? mapping)
+        => gateway.UsesPlatformCodes && mapping is { ExternalPaymentType: > 0 }
+            ? mapping.ExternalPaymentType
+            : gateway.GetDefaultPaymentType(code);
+
+    /// <summary>Yöntem platformda sunulabilir: varsayılan kodu var ya da mağaza kodunu girebilir.</summary>
+    public static bool IsSupported(IStorefrontOrderGateway gateway, string code)
+        => gateway.UsesPlatformCodes || gateway.GetDefaultPaymentType(code) is not null;
 
     /// <summary>PayTR formu yalnız TL ile açılır.</summary>
     public static bool SupportsCurrency(string code, string? currencyCode)

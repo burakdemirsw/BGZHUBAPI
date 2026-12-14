@@ -100,8 +100,9 @@ public class OrderReturnPolicyController : ControllerBase
         return Ok(ApiResponse<WmsReturnClaimPolicyDto>.Success(data));
     }
 
-    /// <summary>İade kurallarının tamamını kaydeder; sonraki taleplere uygulanır. Yetki ister.</summary>
+    /// <summary>İade kurallarının tamamını kaydeder; sonraki taleplere uygulanır. Rolünde Ayarlar menüsü olan kaydeder.</summary>
     [HttpPost("return-claims/policy/save")]
+    [MenuAccessRequired(MenuUrls.OrderTrackingSettings)]
     public async Task<ActionResult<ApiResponse<WmsReturnClaimPolicyDto>>> SavePolicyAsync(
         [FromBody] SaveWmsReturnClaimPolicyRequest request,
         CancellationToken cancellationToken)

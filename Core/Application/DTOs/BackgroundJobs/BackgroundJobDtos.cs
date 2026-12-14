@@ -19,11 +19,13 @@ public static class BackgroundJobCodes
     public const string StorefrontTransferFollowUp = "STOREFRONT_TRANSFER_FOLLOW_UP";
     public const string StorefrontCartReminder = "STOREFRONT_CART_REMINDER";
     public const string StorefrontProductPairs = "STOREFRONT_PRODUCT_PAIRS";
+    public const string StorefrontOperatorWait = "STOREFRONT_OPERATOR_WAIT";
     public const string AiReportMail = "AI_REPORT_MAIL";
     public const string InboxSync = "INBOX_SYNC";
     public const string MailDispatch = "MAIL_DISPATCH";
     public const string SubscriptionMail = "SUBSCRIPTION_MAIL";
     public const string AppLogCleanup = "APP_LOG_CLEANUP";
+    public const string SmartAlertCheck = "SMART_ALERT_CHECK";
 
     /// <summary>
     /// İşin ait olduğu uygulamanın kodu (<see cref="BackgroundJobApps"/>). Yeni iş eklenince buraya da yazılır;
@@ -33,9 +35,11 @@ public static class BackgroundJobCodes
     {
         MarketplaceQuestionSync or MarketplaceQuestionAutoAnswer or MarketplaceQuestionDeadlinePush => BackgroundJobApps.MarketplaceQuestions,
         StorefrontCatalogSync or StorefrontImageIndex or StorefrontPaymentCheck
-            or StorefrontPriceAlert or StorefrontTransferFollowUp or StorefrontCartReminder or StorefrontProductPairs => BackgroundJobApps.StorefrontAssistant,
+            or StorefrontPriceAlert or StorefrontTransferFollowUp or StorefrontCartReminder or StorefrontProductPairs
+            or StorefrontOperatorWait => BackgroundJobApps.StorefrontAssistant,
         WmsOrderSync => BackgroundJobApps.Wms,
         AiReportMail => BackgroundJobApps.AiChat,
+        SmartAlertCheck => BackgroundJobApps.SmartAlerts,
         ExchangeRateSync or InboxSync or MailDispatch or SubscriptionMail or AppLogCleanup => BackgroundJobApps.Shared,
         _ => null,
     };
@@ -48,6 +52,7 @@ public static class BackgroundJobApps
     public const string StorefrontAssistant = "STOREFRONT_ASSISTANT";
     public const string Wms = "WMS";
     public const string AiChat = "AI_CHAT";
+    public const string SmartAlerts = "SMART_ALERTS";
 
     /// <summary>Tek bir uygulamaya ait olmayan, bütün uygulamaların kullandığı işler (ör. döviz kuru, Mesaj Merkezi eşitlemesi).</summary>
     public const string Shared = "SYSTEM";

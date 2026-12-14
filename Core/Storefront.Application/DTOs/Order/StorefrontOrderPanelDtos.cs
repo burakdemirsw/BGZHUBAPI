@@ -33,7 +33,8 @@ public record StorefrontOrderListRequest(
 
 /// <summary>
 /// Listedeki sipariş. SessionId siparişin verildiği sohbettir (Sohbetler ekranına bağlantı için). CardPaymentStatus kartla
-/// ödendiyse doludur: paid / test (<see cref="StorefrontCardPaymentStatuses"/>).
+/// ödendiyse doludur: paid / test (<see cref="StorefrontCardPaymentStatuses"/>). CancelStatus müşteri siparişi sohbetten iptal
+/// ettiyse doludur: cancelled / requested (<see cref="StorefrontOrderCancellationStatuses"/>).
 /// </summary>
 public record StorefrontOrderListItemResponse(
     Guid Id,
@@ -47,7 +48,8 @@ public record StorefrontOrderListItemResponse(
     string CurrencyCode,
     string? PaymentMethodName,
     DateTime CreatedDate,
-    string? CardPaymentStatus = null);
+    string? CardPaymentStatus = null,
+    string? CancelStatus = null);
 
 /// <summary>Siparişin kartlı ödemesinin ekrandaki durumu.</summary>
 public static class StorefrontCardPaymentStatuses
@@ -83,7 +85,7 @@ public record StorefrontOrderListResponse(
 
 public record StorefrontOrderIdRequest(Guid Id);
 
-/// <summary>Sipariş ayrıntısı. T.C. kimlik numarası dönmez. PaymentFee kapıda ödeme ücretidir, GrandTotal'e dahildir.</summary>
+/// <summary>Sipariş ayrıntısı. T.C. kimlik numarası dönmez. PaymentFee kapıda ödeme ücretidir, GrandTotal'e dahildir; DiscountTotal CouponCode kuponunun indirimidir, düşülmüştür.</summary>
 public record StorefrontOrderDetailResponse(
     Guid Id,
     Guid SessionId,
@@ -104,7 +106,9 @@ public record StorefrontOrderDetailResponse(
     DateTime CreatedDate,
     DateTime? SentDate,
     IReadOnlyList<StorefrontOrderPanelLineResponse> Lines,
-    IReadOnlyList<StorefrontOrderPaymentResponse> Payments);
+    IReadOnlyList<StorefrontOrderPaymentResponse> Payments,
+    decimal DiscountTotal,
+    string? CouponCode);
 
 // ══════════════════════════════════════════════════════════════════════════════
 // Taslak siparişler

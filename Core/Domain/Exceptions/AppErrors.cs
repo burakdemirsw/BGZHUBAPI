@@ -32,6 +32,9 @@ namespace Domain.Exceptions
         /// <summary>Kod hatalı, süresi / deneme hakkı dolmuş ya da adres kayıtlı değil: hangisi olduğu söylenmez.</summary>
         public static AppException PasswordResetCodeInvalid => new("AUTH_015", "Kod hatalı ya da süresi dolmuş. Kodu kontrol edin ya da yeni kod isteyin.", (int)HttpStatusCode.BadRequest);
 
+        /// <summary>Kullanıcının hiçbir rolünde ekranın menüsü yok; ekrana bağlı kayıt yapılamaz.</summary>
+        public static AppException MenuAccessDenied => new("AUTH_016", "Bu ekranda değişiklik yapma yetkiniz yok. Yöneticinizden rolünüze ekranın menüsünü eklemesini isteyin.", (int)HttpStatusCode.Forbidden);
+
         // ── User ──
         public static AppException UserNotFound => new("USER_001", "Kullanıcı bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException UserMailAlreadyConfirmed => new("USER_002", "Kullanıcı e-postası zaten onaylanmış.", (int)HttpStatusCode.BadRequest);
@@ -64,6 +67,8 @@ namespace Domain.Exceptions
 
         // ── RoleUser ──
         public static AppException RoleUserNotFound => new("ROLEUSER_001", "Rol-Kullanıcı ilişkisi bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException RoleAssignmentDenied => new("ROLEUSER_002", "Kullanıcılara rol verme yetkiniz yok. Bunu yalnız Şirket Yöneticisi yapabilir.", (int)HttpStatusCode.Forbidden);
+        public static AppException SystemAdminRoleProtected => new("ROLEUSER_003", "Sistem Yöneticisi rolünü yalnız Sistem Yöneticisi verebilir ya da kaldırabilir.", (int)HttpStatusCode.Forbidden);
 
         // ── Company ──
         public static AppException CompanyNotFound => new("COMPANY_001", "Şirket bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -630,6 +635,10 @@ namespace Domain.Exceptions
         /// <summary>Şirket siteyi Sipariş Takip &amp; İade'de kapatmış: müşteri paneli ve yeni sipariş bağlantısı çalışmaz.</summary>
         public static AppException OrderTrackingSiteNotInUse => new("ORDERTRACK_011", "Bu e-ticaret sitesi sipariş takip uygulamasında kullanıma kapalı.", (int)HttpStatusCode.NotFound);
         public static AppException OrderTrackingExchangeOrderNotSupported => new("ORDERTRACK_012", "Bu e-ticaret sitesinde değişim siparişi buradan açılamıyor; siparişi sitenin panelinden açıp numarasını talebe yazın.", (int)HttpStatusCode.BadRequest);
+
+        /// <summary>İade talebi bir kurala takıldı; <paramref name="reason"/> müşteriye gösterilecek nedendir (başka uygulamadan açılan talep).</summary>
+        public static AppException OrderReturnRejected(string reason) => new(OrderReturnRejectedCode, reason, (int)HttpStatusCode.BadRequest);
+        public const string OrderReturnRejectedCode = "ORDERTRACK_013";
 
         // ── Müşteri doğrulama kodu (SMS) ──
         public static AppException VerificationCodeNotFound => new("VERIFICATION_001", "Doğrulama kodu bulunamadı.", (int)HttpStatusCode.NotFound);

@@ -129,6 +129,23 @@ public class StorefrontCustomerService(
     }
 
     /// <inheritdoc />
+    public async Task<StorefrontCustomer?> FindMemberCustomerAsync(StorefrontWidget widget, string phone, CancellationToken cancellationToken = default)
+    {
+        var customerId = await communicationRepository
+            .GetWhere(c => c.CompanyId == widget.CompanyId
+                && c.CommunicationTypeCode == StorefrontCodes.CommunicationTypes.Mobile
+                && c.NormalizedAddress == phone
+                && c.Customer!.Sources.Any(s => s.CompanyExtensionId == widget.CompanyExtensionId), tracking: false)
+            .Select(c => (Guid?)c.CustomerId)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        // Müşterinin geçerli numarası sonradan değiştiyse bilgileri eski numarayı yazana önerilmez.
+        return customerId is { } id && await GetAsync(id, cancellationToken) is { } customer && GetMobile(customer) == phone
+            ? customer
+            : null;
+    }
+
+    /// <inheritdoc />
     public Task<StorefrontCustomer?> GetAsync(Guid customerId, CancellationToken cancellationToken = default)
         => customerRepository
             .GetWhere(c => c.Id == customerId)
@@ -239,7 +256,7 @@ public class StorefrontCustomerService(
     }
 
     /// <inheritdoc />
-    public async Task<string> EnsureSourceCustomerAsync(StorefrontWidget widget, StorefrontCustomer customer, CancellationToken cancellationToken = default)
+    public async Task<string?> EnsureSourceCustomerAsync(StorefrontWidget widget, StorefrontCustomer customer, CancellationToken cancellationToken = default)
     {
         var gateway = await gatewayResolver.ResolveAsync(widget.CompanyExtensionId, cancellationToken);
         var mobile = GetMobile(customer) ?? throw StorefrontErrors.CheckoutCustomerRequired;
@@ -261,8 +278,19 @@ public class StorefrontCustomerService(
             return externalId;
         }
 
-        await LinkSourceAsync(widget, customer, gateway.ProviderCode, externalId, cancellationToken);
+        if (externalId is not null)
+            await LinkSourceAsync(widget, customer, gateway.ProviderCode, externalId, cancellationToken);
         return externalId;
+    }
+
+    /// <inheritdoc />
+    public async Task LinkSourceCustomerAsync(StorefrontWidget widget, StorefrontCustomer customer, string externalCustomerId, CancellationToken cancellationToken = default)
+    {
+        if (customer.Sources.Any(s => s.CompanyExtensionId == widget.CompanyExtensionId))
+            return;
+
+        var gateway = await gatewayResolver.ResolveAsync(widget.CompanyExtensionId, cancellationToken);
+        await LinkSourceAsync(widget, customer, gateway.ProviderCode, externalCustomerId, cancellationToken);
     }
 
     /// <summary>Müşterinin dış sistemdeki karşılığını kaydeder.</summary>
@@ -419,16 +447,21 @@ public class StorefrontCustomerService(
             && StorefrontContactRules.Collapse(saved.AddressLine).Length is > 0 and <= MaxAddressLength;
 
     /// <inheritdoc />
-    public async Task<string> EnsureSourceAddressAsync(StorefrontWidget widget, StorefrontCustomer customer, StorefrontCustomerAddress address, CancellationToken cancellationToken = default)
+    public async Task<string?> EnsureSourceAddressAsync(StorefrontWidget widget, StorefrontCustomer customer, StorefrontCustomerAddress address, CancellationToken cancellationToken = default)
     {
         var existing = address.Sources.FirstOrDefault(s => s.CompanyExtensionId == widget.CompanyExtensionId);
         if (existing is not null)
             return existing.ExternalAddressId;
 
         var externalCustomerId = await EnsureSourceCustomerAsync(widget, customer, cancellationToken);
+        if (externalCustomerId is null)
+            return null;
+
         var gateway = await gatewayResolver.ResolveAsync(widget.CompanyExtensionId, cancellationToken);
         var externalAddressId = await gateway.AddAddressAsync(
             widget.CompanyId, externalCustomerId, ToGatewayAddress(address, GetMobile(customer)), cancellationToken);
+        if (externalAddressId is null)
+            return null;
         memberCache.RemoveAddresses(widget.CompanyExtensionId, externalCustomerId);
 
         var now = DateTime.UtcNow;

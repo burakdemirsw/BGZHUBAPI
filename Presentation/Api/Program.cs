@@ -22,6 +22,7 @@ using Wms.Persistance;
 using Storefront.Persistance;
 using Inbox.Persistance;
 using OrderSms.Persistance;
+using SmartAlerts.Persistance;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Api.Common.Models;
@@ -139,6 +140,9 @@ builder.Services.AddStorefrontServices(connectionString, builder.Configuration);
 
 // E-Ticaret SMS: e-ticaret sitesinden sipariş durumu okur, SMS terminaliyle bildirir; ayrı DbContext ve kayıt merkezi.
 builder.Services.AddOrderSmsServices(connectionString, builder.Configuration);
+
+// Akıllı Uyarılar: kanallardan sipariş, stok ve fiyat okuyup uyarı verir; okuyucuları WMS ve Storefront kayıtlarından gelir.
+builder.Services.AddSmartAlertsServices(connectionString, builder.Configuration);
 
 // Mesaj Merkezi (Inbox): bütün kanalların ortak gelen kutusu; pazaryeri soruları ve site sohbetini adaptörlerle okur.
 builder.Services.AddInboxServices(connectionString, builder.Configuration);

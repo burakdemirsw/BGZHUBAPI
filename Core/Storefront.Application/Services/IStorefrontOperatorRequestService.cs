@@ -25,9 +25,10 @@ public interface IStorefrontOperatorRequestService
 
     /// <summary>
     /// İsteği açar ve mağazaya bildirir. İstek zaten açıksa yalnız son bildirimin üzerinden yeterli süre geçtiyse hatırlatır.
-    /// Reason boşsa kartta gösterilen konu geçerlidir.
+    /// Reason boşsa kartta gösterilen konu geçerlidir. İdare etme modu açıksa müşteriye mesajın yazılacağı an da belirlenir.
     /// </summary>
-    Task<StorefrontOperatorRequestStatus> SendAsync(StorefrontChatSession session, string? reason, CancellationToken cancellationToken = default);
+    Task<StorefrontOperatorRequestStatus> SendAsync(
+        StorefrontWidget widget, StorefrontChatSession session, string? reason, CancellationToken cancellationToken = default);
 
     /// <summary>Karttaki "Evet, bildir" düğmesi.</summary>
     Task<StorefrontActionResult> HandleAsync(StorefrontWidget widget, StorefrontChatSession session, CancellationToken cancellationToken = default);

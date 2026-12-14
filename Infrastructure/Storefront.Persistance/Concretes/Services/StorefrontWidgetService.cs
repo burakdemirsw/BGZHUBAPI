@@ -13,6 +13,7 @@ using Storefront.Domain.Entities;
 using Storefront.Domain.Exceptions;
 using Storefront.Persistance.Concretes.Services.Checkout;
 using Storefront.Persistance.Concretes.Services.Common;
+using Storefront.Persistance.Concretes.Services.OperatorRequest;
 
 namespace Storefront.Persistance.Concretes.Services;
 
@@ -22,6 +23,12 @@ public partial class StorefrontWidgetService(
     IStorefrontReferenceRepository referenceRepository,
     IStorefrontCatalogService catalogService,
     IStorefrontShortcutService shortcutService,
+    IStorefrontCouponPanelService couponService,
+    IStorefrontChatPhotoService photoService,
+    IStorefrontVoiceService voiceService,
+    IStorefrontReturnService returnService,
+    IStorefrontPaymentMethodService paymentMethodService,
+    StorefrontSourceFeatures sourceFeatures,
     StorefrontOrderGatewayResolver gatewayResolver) : IStorefrontWidgetService
 {
     private const int MaxTitleLength = 100;
@@ -30,6 +37,10 @@ public partial class StorefrontWidgetService(
     private const int MaxBankTransferInfoLength = 1000;
     private const int MaxAllowedDomainsLength = 1000;
     private const int MaxPrivacyNoticeUrlLength = 500;
+    private const int MaxLogoUrlLength = 500;
+    private const int MaxSubtitleLength = 40;
+    private const int MinLauncherDelaySeconds = 1;
+    private const int MaxLauncherDelaySeconds = 300;
     private const int MaxOrderSourceNameLength = 50;
     private const decimal MinAiCostLimit = 0.01m;
     private const decimal MaxAiCostLimit = 10000m;
@@ -47,7 +58,7 @@ public partial class StorefrontWidgetService(
             .GetWhere(w => w.CompanyId == companyId, tracking: false)
             .FirstOrDefaultAsync(cancellationToken);
         var sources = (await referenceRepository.GetSourceExtensionsAsync(companyId, StorefrontCodes.SourceProviders.Supported, cancellationToken))
-            .Select(s => gatewayResolver.Find(s.Code) is { } gateway ? s with { CanOrder = true, DefaultOrderSource = gateway.DefaultOrderSource } : s)
+            .Select(sourceFeatures.Describe)
             .ToList();
         var catalog = widget is null ? null : await catalogService.GetStatusAsync(userId, cancellationToken);
 
@@ -57,7 +68,9 @@ public partial class StorefrontWidgetService(
             .Select(t => new StorefrontSmsTerminalResponse(t.CompanyExtensionId, t.Name, t.IsEnabled))
             .ToList();
 
-        return new StorefrontWidgetPageResponse(widget is null ? null : ToResponse(widget), sources, catalog, orderTrackingUrl, smsTerminals);
+        return new StorefrontWidgetPageResponse(
+            widget is null ? null : ToResponse(widget), sources, catalog, orderTrackingUrl, smsTerminals,
+            photoService.IsEnabled, await voiceService.IsTranscriptionEnabledAsync(cancellationToken));
     }
 
     private Task<List<StorefrontSourceOptionResponse>> GetSmsTerminalsAsync(Guid companyId, CancellationToken cancellationToken)
@@ -108,13 +121,16 @@ public partial class StorefrontWidgetService(
             throw StorefrontErrors.TransferReminderHoursInvalid(MinTransferReminderHours, MaxTransferReminderHours);
         if (request.CartReminderHours is < MinCartReminderHours or > MaxCartReminderHours)
             throw StorefrontErrors.CartReminderHoursInvalid(MinCartReminderHours, MaxCartReminderHours);
+        if (request.LauncherDelaySeconds is < MinLauncherDelaySeconds or > MaxLauncherDelaySeconds)
+            throw StorefrontErrors.LauncherDelayInvalid(MinLauncherDelaySeconds, MaxLauncherDelaySeconds);
 
-        var privacyNoticeUrl = NormalizePrivacyNoticeUrl(request.PrivacyNoticeUrl);
+        var privacyNoticeUrl = NormalizeHttpsUrl(request.PrivacyNoticeUrl, MaxPrivacyNoticeUrlLength, StorefrontErrors.PrivacyNoticeUrlInvalid);
+        var logoUrl = NormalizeHttpsUrl(request.LogoUrl, MaxLogoUrlLength, StorefrontErrors.LogoUrlInvalid);
         var orderSourceName = NormalizeOrderSourceName(request.OrderSourceName);
 
         var sources = await referenceRepository.GetSourceExtensionsAsync(companyId, StorefrontCodes.SourceProviders.Supported, cancellationToken);
-        if (!sources.Any(s => s.CompanyExtensionId == request.CompanyExtensionId && s.IsEnabled))
-            throw StorefrontErrors.SourceExtensionInvalid;
+        var source = sources.FirstOrDefault(s => s.CompanyExtensionId == request.CompanyExtensionId && s.IsEnabled)
+            ?? throw StorefrontErrors.SourceExtensionInvalid;
         var needsAlertTerminal = NeedsAlertTerminal(request);
         if (needsAlertTerminal
             && !(await GetSmsTerminalsAsync(companyId, cancellationToken))
@@ -130,6 +146,12 @@ public partial class StorefrontWidgetService(
             .GetWhere(w => w.CompanyId == companyId)
             .FirstOrDefaultAsync(cancellationToken);
 
+        // Yalnız açılırken (ya da site değişince) denetlenir: lisans sonradan bitse de diğer ayarlar kaydedilebilir.
+        if (request.IsOrderReturnEnabled == true
+            && (widget is not { IsOrderReturnEnabled: true } || widget.CompanyExtensionId != request.CompanyExtensionId))
+            await returnService.EnsureCanEnableAsync(userId, companyId, request.CompanyExtensionId, cancellationToken);
+        var isOrderEnabled = await ResolveOrderEnabledAsync(companyId, widget, source, request.IsOrderEnabled, cancellationToken);
+
         if (widget is null)
         {
             widget = new StorefrontWidget
@@ -143,10 +165,13 @@ public partial class StorefrontWidgetService(
             await widgetRepository.AddAsync(widget);
         }
 
+        if (request.Coupon is { } coupon)
+            await couponService.ApplyAsync(widget, request.CompanyExtensionId, coupon, cancellationToken);
         // Birlikte alınan ürünler siteye özeldir; site değişince yeniden çıkarılır.
         if (widget.CompanyExtensionId != request.CompanyExtensionId)
             widget.ProductPairsDate = null;
         widget.CompanyExtensionId = request.CompanyExtensionId;
+        widget.IsOrderEnabled = isOrderEnabled;
         widget.AllowedDomains = string.Join(',', domains);
         widget.Position = position;
         widget.Title = Truncate(title, MaxTitleLength)!;
@@ -156,6 +181,13 @@ public partial class StorefrontWidgetService(
         widget.AccentColor = accentColor;
         widget.ThemeCode = themeCode ?? widget.ThemeCode;
         widget.LauncherStyle = launcherStyle ?? widget.LauncherStyle;
+        widget.LauncherDelaySeconds = request.LauncherDelaySeconds ?? widget.LauncherDelaySeconds;
+        if (request.LogoUrl is not null)
+            widget.LogoUrl = logoUrl;
+        if (request.Subtitle is not null)
+            widget.Subtitle = Truncate(request.Subtitle.Trim(), MaxSubtitleLength);
+        if (request.ChatTools is { } chatTools)
+            ApplyChatTools(widget, chatTools);
         widget.IsPhoneVerificationEnabled = request.IsPhoneVerificationEnabled;
         widget.IsPhoneRequiredBeforeChat = request.IsPhoneRequiredBeforeChat ?? widget.IsPhoneRequiredBeforeChat;
         if (request.PrivacyNoticeUrl is not null)
@@ -183,6 +215,8 @@ public partial class StorefrontWidgetService(
         widget.IsProductPairingEnabled = request.IsProductPairingEnabled ?? widget.IsProductPairingEnabled;
         widget.IsSizeFinderEnabled = request.IsSizeFinderEnabled ?? widget.IsSizeFinderEnabled;
         widget.IsOperatorRequestEnabled = request.IsOperatorRequestEnabled ?? widget.IsOperatorRequestEnabled;
+        if (request.OperatorWait is { } operatorWait)
+            StorefrontOperatorWaitRules.Apply(widget, operatorWait);
         // SMS gönderen özellikler kapatılınca seçim silinmez; yeniden açılınca hazır gelir.
         if (needsAlertTerminal)
             widget.StockAlertSmsCompanyExtensionId = request.StockAlertSmsCompanyExtensionId;
@@ -197,6 +231,7 @@ public partial class StorefrontWidgetService(
         widget.IsOrderCancelEnabled = request.IsOrderCancelEnabled ?? widget.IsOrderCancelEnabled;
         widget.OrderCancelMode = request.OrderCancelMode ?? widget.OrderCancelMode;
         widget.OrderCancelLimit = request.OrderCancelLimit ?? widget.OrderCancelLimit;
+        widget.IsOrderReturnEnabled = request.IsOrderReturnEnabled ?? widget.IsOrderReturnEnabled;
 
         widget.IsActive = request.IsActive;
         widget.LastUpdatedUserId = userId;
@@ -221,6 +256,28 @@ public partial class StorefrontWidgetService(
 
         await widgetRepository.SaveChangesAsync();
         return ToResponse(widget);
+    }
+
+    /// <summary>
+    /// Sohbetten sipariş alınacak mı? Mağaza belirtmediyse kayıtlı ayar, yeni widget'ta ve site değişince platformun varsayılanıdır.
+    /// Siteye sipariş yazılabildiği yalnız açılırken (ya da site değişince) denetlenir: izin sonradan kalksa da diğer ayarlar
+    /// kaydedilebilir.
+    /// </summary>
+    private async Task<bool> ResolveOrderEnabledAsync(
+        Guid companyId, StorefrontWidget? widget, StorefrontSourceOptionResponse source, bool? requested, CancellationToken cancellationToken)
+    {
+        if (gatewayResolver.Find(source.Code) is not { } gateway)
+            return false;
+
+        var current = widget is not null && widget.CompanyExtensionId == source.CompanyExtensionId ? widget : null;
+        var isEnabled = requested ?? current?.IsOrderEnabled ?? gateway.IsEnabledByDefault;
+        if (isEnabled && current is not { IsOrderEnabled: true })
+        {
+            var methods = await paymentMethodService.GetEnabledAsync(companyId, source.CompanyExtensionId, cancellationToken);
+            await gateway.EnsureReadyAsync(companyId, methods, cancellationToken);
+        }
+
+        return isEnabled;
     }
 
     private async Task<Guid> GetCompanyIdAsync(Guid userId, CancellationToken cancellationToken)
@@ -257,16 +314,24 @@ public partial class StorefrontWidgetService(
         return domains;
     }
 
-    /// <summary>Ziyaretçi bu adrese yönlendirilir; yalnız https kabul edilir. Boşsa null döner (bağlantı gösterilmez).</summary>
-    private static string? NormalizePrivacyNoticeUrl(string? value)
+    private static void ApplyChatTools(StorefrontWidget widget, StorefrontChatToolSettings tools)
+    {
+        widget.IsPhotoEnabled = tools.IsPhotoEnabled;
+        widget.IsVoiceEnabled = tools.IsVoiceEnabled;
+        widget.IsRatingEnabled = tools.IsRatingEnabled;
+        widget.IsFeedbackEnabled = tools.IsFeedbackEnabled;
+    }
+
+    /// <summary>Adres mağazanın sitesinde kullanılır (bağlantı, görsel); yalnız https kabul edilir. Boşsa null döner.</summary>
+    private static string? NormalizeHttpsUrl(string? value, int maxLength, Func<int, Exception> invalid)
     {
         if (string.IsNullOrWhiteSpace(value))
             return null;
 
         return Uri.TryCreate(value.Trim(), UriKind.Absolute, out var url) && url.Scheme == Uri.UriSchemeHttps
-               && url.AbsoluteUri.Length <= MaxPrivacyNoticeUrlLength
+               && url.AbsoluteUri.Length <= maxLength
             ? url.AbsoluteUri
-            : throw StorefrontErrors.PrivacyNoticeUrlInvalid(MaxPrivacyNoticeUrlLength);
+            : throw invalid(maxLength);
     }
 
     /// <summary>Siparişin sitedeki kaynağı siteye aynen yazılır; boşsa null döner (platformun varsayılanı).</summary>
@@ -329,7 +394,15 @@ public partial class StorefrontWidgetService(
         w.IsProductPairingEnabled,
         w.ProductPairsDate,
         w.ProductPairsOrderCount,
-        StorefrontPageTeasers.GetSettings(w));
+        StorefrontPageTeasers.GetSettings(w),
+        new StorefrontCouponSetting(w.IsCouponEnabled, w.CouponCode, w.CouponDiscountType, w.CouponMinCartTotal, w.IsCouponForUndecided),
+        new StorefrontChatToolSettings(w.IsPhotoEnabled, w.IsVoiceEnabled, w.IsRatingEnabled, w.IsFeedbackEnabled),
+        w.LogoUrl,
+        w.Subtitle,
+        w.LauncherDelaySeconds,
+        w.IsOrderReturnEnabled,
+        StorefrontOperatorWaitRules.ToSettings(w),
+        w.IsOrderEnabled);
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexColorRegex();

@@ -31,7 +31,10 @@ namespace Storefront.Application.DTOs.Chat;
 [JsonDerivedType(typeof(StorefrontOrderLookupCard), StorefrontCodes.CardTypes.OrderLookup)]
 [JsonDerivedType(typeof(StorefrontOrderCodeCard), StorefrontCodes.CardTypes.OrderCode)]
 [JsonDerivedType(typeof(StorefrontOrderStatusCard), StorefrontCodes.CardTypes.OrderStatus)]
+[JsonDerivedType(typeof(StorefrontReturnFormCard), StorefrontCodes.CardTypes.ReturnForm)]
+[JsonDerivedType(typeof(StorefrontReturnResultCard), StorefrontCodes.CardTypes.ReturnResult)]
 [JsonDerivedType(typeof(StorefrontOperatorRequestCard), StorefrontCodes.CardTypes.OperatorRequest)]
+[JsonDerivedType(typeof(StorefrontCouponCard), StorefrontCodes.CardTypes.Coupon)]
 [JsonDerivedType(typeof(StorefrontViewedProductCard), StorefrontCodes.CardTypes.ViewedProduct)]
 [JsonDerivedType(typeof(StorefrontPageCard), StorefrontCodes.CardTypes.Page)]
 [JsonDerivedType(typeof(StorefrontPhotoCard), StorefrontCodes.CardTypes.Photo)]
@@ -106,14 +109,15 @@ public sealed record StorefrontPriceAlertCard(
 /// Sipariş durumu için telefon kartı (action: request_order_code, phone + orderNumber). MaskedPhone oturumdaki numaradır
 /// ("0532 *** ** 67"; yoksa karttan istenir, varsa ziyaretçi başka numara da yazabilir). IsVerified: numara doğrulanmıştır, kod
 /// gönderilmeden sipariş aranır. IsOrderNumberRequired: platformda telefonla arama yoktur (ikas), sipariş numarası zorunludur.
-/// IsCancel: ziyaretçi siparişini iptal etmek istiyor; düğmenin isteğinde geri gelir (isCancel).
+/// IsCancel / IsReturn: ziyaretçi siparişini iptal / iade etmek istiyor; düğmenin isteğinde geri gelir (isCancel, isReturn).
 /// </summary>
 public sealed record StorefrontOrderLookupCard(
     string? MaskedPhone,
     bool IsVerified,
     string? OrderNumber,
     bool IsOrderNumberRequired,
-    bool IsCancel = false) : StorefrontChatCard;
+    bool IsCancel = false,
+    bool IsReturn = false) : StorefrontChatCard;
 
 /// <summary>Sipariş durumu için gönderilen kodun kartı (action: verify_order_code, code + orderNumber; resend_order_code).</summary>
 public sealed record StorefrontOrderCodeCard(
@@ -121,7 +125,8 @@ public sealed record StorefrontOrderCodeCard(
     int ExpireSeconds,
     bool CanResend,
     string? OrderNumber,
-    bool IsCancel = false) : StorefrontChatCard;
+    bool IsCancel = false,
+    bool IsReturn = false) : StorefrontChatCard;
 
 /// <summary>Doğrulanan telefona ait siparişlerin durumu, en yeni önce. Ad, adres ve telefon taşımaz.</summary>
 public sealed record StorefrontOrderStatusCard(IReadOnlyList<StorefrontOrderStatusItem> Orders) : StorefrontChatCard;
@@ -129,7 +134,8 @@ public sealed record StorefrontOrderStatusCard(IReadOnlyList<StorefrontOrderStat
 /// <summary>
 /// Siparişin durumu. State: StorefrontCodes.OrderStates; StatusName mağazadaki durum adı. Lines ilk ürünlerdir, siparişteki
 /// satır sayısı LineCount'tur. CancelMode: sipariş sohbetten iptal edilebiliyorsa düğmenin yapacağı iş
-/// (StorefrontCodes.OrderCancelModes; action: cancel_order, orderNumber), edilemiyorsa null.
+/// (StorefrontCodes.OrderCancelModes; action: cancel_order, orderNumber), edilemiyorsa null. CanReturn: iade / değişim düğmesi
+/// görünür (action: start_return, orderNumber); kuralların tamamına düğmeye basılınca bakılır.
 /// </summary>
 public sealed record StorefrontOrderStatusItem(
     string OrderNumber,
@@ -141,12 +147,63 @@ public sealed record StorefrontOrderStatusItem(
     string? CargoTrackingUrl,
     IReadOnlyList<StorefrontOrderStatusLine> Lines,
     int LineCount,
-    string? CancelMode = null);
+    string? CancelMode = null,
+    bool CanReturn = false);
 
 public sealed record StorefrontOrderStatusLine(string ProductName, string? Options, double Quantity, string? ImageUrl);
 
-/// <summary>Sipariş durumu aramasının sonucu (StorefrontCodes.OrderLookupStatuses) ve ziyaretçiye gösterilecek kart.</summary>
-public sealed record StorefrontOrderStatusLookup(string Status, StorefrontChatCard Card);
+/// <summary>
+/// Sipariş durumu aramasının sonucu (StorefrontCodes.OrderLookupStatuses) ve ziyaretçiye gösterilecek kart. ReturnBlockReasons:
+/// iade isteyen ziyaretçinin bulunan siparişine neden talep açılamadığı; diğer durumlarda null.
+/// </summary>
+public sealed record StorefrontOrderStatusLookup(string Status, StorefrontChatCard Card, IReadOnlyList<string>? ReturnBlockReasons = null);
+
+/// <summary>
+/// İade / değişim formu (action: create_return, orderNumber + return). Lines iade edilebilecek ürünlerdir. Reasons boşsa neden
+/// sorulmaz; CargoCompanies birden çoksa ziyaretçi seçer. IsPhotoEnabled: ürünün fotoğrafı istenebilir (Reasons.IsPhotoAsked; neden
+/// listesi boşsa her üründe), IsPhotoRequired: istenen yerde zorunludur.
+/// </summary>
+public sealed record StorefrontReturnFormCard(
+    string OrderNumber,
+    IReadOnlyList<StorefrontReturnFormLine> Lines,
+    IReadOnlyList<StorefrontReturnFormReason> Reasons,
+    IReadOnlyList<StorefrontReturnFormAction> Actions,
+    IReadOnlyList<StorefrontReturnFormCargo> CargoCompanies,
+    IReadOnlyList<string> Instructions,
+    bool IsPhotoEnabled,
+    bool IsPhotoRequired,
+    int MaxPhotosPerLine) : StorefrontChatCard;
+
+public sealed record StorefrontReturnFormLine(string LineId, string ProductName, string? Options, int MaxQuantity, string? ImageUrl);
+
+public sealed record StorefrontReturnFormReason(string Code, string Name, bool IsPhotoAsked);
+
+/// <summary>
+/// İade edilen ürün için istenebilecek işlem. NeedsIban: tutar hesaba aktarılır, IBAN ve hesap sahibi istenir. NeedsVariant: her
+/// ürünün yerine istenen beden / renk seçilir (POST storefront-chat/return-variants).
+/// </summary>
+public sealed record StorefrontReturnFormAction(string Code, string Name, bool NeedsIban, bool NeedsVariant, string? Note);
+
+public sealed record StorefrontReturnFormCargo(Guid Id, string Name);
+
+/// <summary>
+/// Açılan iade / değişim talebi. IsApproved: mağazanın otomatik onay kuralına uydu. CargoReference: kargo firmasında açılan
+/// gönderinin numarası; yoksa paket CargoCustomerNo (mağazanın firmadaki müşteri numarası) ile verilir. ValidUntil: paketin kargoya
+/// verilmesi gereken son gün. IBAN ve kişisel bilgi taşımaz.
+/// </summary>
+public sealed record StorefrontReturnResultCard(
+    string OrderNumber,
+    string ClaimNumber,
+    bool IsApproved,
+    string? ActionName,
+    IReadOnlyList<StorefrontReturnResultLine> Lines,
+    string? CargoCompanyName,
+    string? CargoCustomerNo,
+    string? CargoAccountTitle,
+    string? CargoReference,
+    DateOnly ValidUntil) : StorefrontChatCard;
+
+public sealed record StorefrontReturnResultLine(string ProductName, string? Options, int Quantity);
 
 /// <summary>
 /// Ziyaretçi mesajının kartı: mesajı yazarken detayına baktığı ürün. Asistana (ve temsilciye) "bunun kumaşı" gibi
@@ -245,23 +302,33 @@ public sealed record StorefrontCartCardLine(
     decimal UnitPrice,
     decimal LineTotal);
 
-/// <summary>Asistanın bir cevabı: metin ve gösterilecek kartlar.</summary>
-public sealed record StorefrontAssistantReply(string Text, IReadOnlyList<StorefrontChatCard> Cards);
+/// <summary>
+/// Asistanın bir cevabı: metin ve gösterilecek kartlar. IsAnswered false ise metin modelin değildir (hata, harcama sınırı, boş cevap).
+/// </summary>
+public sealed record StorefrontAssistantReply(string Text, IReadOnlyList<StorefrontChatCard> Cards, bool IsAnswered = true);
 
 /// <summary>Kart düğmesi işleminin sonucu: asistan mesajının metni ve kartı.</summary>
 public sealed record StorefrontActionResult(string Text, StorefrontChatCard Card);
 
 /// <summary>
 /// Müşteri bilgisi formu (action: save_customer, customer alanıyla). Alanlar yalnız bu oturumda girilen bilgilerle
-/// doldurulur; aynı telefonla daha önce açılmış kaydın ya da sitedeki üyenin bilgisi gösterilmez. AsksAdvertSms: formda
-/// kampanya ve hatırlatma SMS'i izni de sorulur (customer.acceptsAdvertSms); izin verilmişse yeniden sorulmaz.
+/// doldurulur (telefon SMS ile doğrulandıysa kayıtlı bilgiyle). AsksAdvertSms: formda kampanya ve hatırlatma SMS'i izni de
+/// sorulur (customer.acceptsAdvertSms); izin verilmişse yeniden sorulmaz. Saved: ziyaretçi sitede kayıtlıysa önerilen
+/// bilgileri; onlarla devam edilir (action: use_saved_customer) ya da form doldurulur.
 /// </summary>
 public sealed record StorefrontCustomerFormCard(
     string? FirstName,
     string? LastName,
     string? Phone,
     string? Email,
-    bool AsksAdvertSms = false) : StorefrontChatCard;
+    bool AsksAdvertSms = false,
+    StorefrontSavedCustomer? Saved = null) : StorefrontChatCard;
+
+/// <summary>
+/// Sitede kayıtlı ziyaretçinin siparişte önerilen iletişim bilgileri. Telefon doğrulanmadıysa Name ve Email maskelidir
+/// ("A*** Y***"); e-postası kayıtlı değilse Email null'dır.
+/// </summary>
+public sealed record StorefrontSavedCustomer(string Name, string Phone, string? Email);
 
 /// <summary>
 /// Telefon doğrulama kartı (widget ayarı açıksa): verify_phone (code), resend_code, edit_customer.
@@ -315,7 +382,8 @@ public sealed record StorefrontPaymentOption(string Code, string Name, string? D
 /// önce değişirse (fiyat, stok, adres) sipariş verilmez, güncel özet döner. StockCheckedDate stoğun siteden okunduğu an
 /// (UTC); Changes o kontrolde sepette değişenler (tükenen ürün, düşen adet, yeni fiyat), değişiklik yoksa boştur. Bu
 /// alanlar eklenmeden önce kaydedilen kartlarda ikisi de yoktur. PaymentFee kapıda ödeme ücretidir (GrandTotal'e dahil, ücret
-/// yoksa null). Bilgiler sitedeki üyeden geldiyse ve telefon
+/// yoksa null). DiscountTotal sohbette verilen kuponun (CouponCode) indirimidir, GrandTotal'den düşülmüştür; indirim
+/// uygulanamadıysa null'dır ve CouponNote nedenini söyler. Bilgiler sitedeki üyeden geldiyse ve telefon
 /// doğrulanmadıysa CustomerName, Email ve ShippingAddress maskelidir.
 /// </summary>
 public sealed record StorefrontOrderSummaryCard(
@@ -334,7 +402,21 @@ public sealed record StorefrontOrderSummaryCard(
     string? Notice,
     DateTime? StockCheckedDate,
     IReadOnlyList<string>? Changes,
-    string ConfirmationKey) : StorefrontChatCard;
+    string ConfirmationKey,
+    decimal? DiscountTotal = null,
+    string? CouponCode = null,
+    string? CouponNote = null) : StorefrontChatCard;
+
+/// <summary>
+/// Kurala bağlı kupon: kod kopyalanır. Sohbetten verilen siparişte indirim sipariş özetinde kendiliğinden düşülür, siteden
+/// alışverişte kod ödeme adımında girilir. DiscountText: "%10 indirim". MinOrderAmount: kuponun geçerli olduğu en düşük sepet
+/// (TL), EndDate: son günü; yoksa null.
+/// </summary>
+public sealed record StorefrontCouponCard(
+    string Code,
+    string DiscountText,
+    decimal? MinOrderAmount,
+    DateTime? EndDate) : StorefrontChatCard;
 
 /// <summary>
 /// Kartla ödeme: PaymentUrl'deki PayTR formu sohbet penceresinde açılır (ExpireDate'e kadar, UTC); kart bilgisi yalnız o forma

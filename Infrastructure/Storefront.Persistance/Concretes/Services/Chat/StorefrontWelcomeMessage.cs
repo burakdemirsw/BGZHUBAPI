@@ -11,6 +11,7 @@ internal sealed record StorefrontWelcomeFeatures(
     bool CanSearchByPhoto,
     bool CanShowOrderStatus,
     bool CanCancelOrder,
+    bool CanReturnOrder,
     bool HasOrderTrackingPage,
     bool CanAlertStock,
     bool CanAlertPrice);
@@ -47,7 +48,13 @@ internal static class StorefrontWelcomeMessage
             yield return "Siparişinizi buradan alırım";
 
         if (features.CanShowOrderStatus)
-            yield return features.CanCancelOrder ? "Sipariş durumu ve iptaline bakarım" : "Siparişinizin durumunu gösteririm";
+            yield return features switch
+            {
+                { CanCancelOrder: true, CanReturnOrder: true } => "Sipariş, iptal ve iadenize bakarım",
+                { CanReturnOrder: true } => "Sipariş durumu ve iadenize bakarım",
+                { CanCancelOrder: true } => "Sipariş durumu ve iptaline bakarım",
+                _ => "Siparişinizin durumunu gösteririm",
+            };
         else if (features.HasOrderTrackingPage)
             yield return "Sipariş takibine yönlendiririm";
 

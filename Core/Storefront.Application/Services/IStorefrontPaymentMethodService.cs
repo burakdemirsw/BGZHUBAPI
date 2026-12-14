@@ -1,6 +1,8 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Storefront.Application.DTOs.Order;
 using Storefront.Application.DTOs.Payment;
 using Storefront.Domain.Entities;
 
@@ -23,6 +25,9 @@ public interface IStorefrontPaymentMethodService
 
     /// <summary>Yöntemin dış sistemdeki karşılığı; kapatılmış olsa da döner (ödemesi alınmış siparişin gönderimi). Platform tanımıyorsa null.</summary>
     Task<StorefrontPaymentMethodOption?> GetOptionAsync(StorefrontWidget widget, string code, CancellationToken cancellationToken = default);
+
+    /// <summary>Mağazanın bu sitede açık bıraktığı yöntemler; widget kaydedilmeden ve sipariş alma açılmadan önce de okunur.</summary>
+    Task<IReadOnlyList<StorefrontGatewayPaymentMethod>> GetEnabledAsync(Guid companyId, Guid companyExtensionId, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

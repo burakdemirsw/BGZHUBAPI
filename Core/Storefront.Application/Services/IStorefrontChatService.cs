@@ -29,6 +29,12 @@ public interface IStorefrontChatService
     /// <summary>Adres formunun ilçe / mahalle listesi.</summary>
     Task<StorefrontAddressOptionsResponse> GetAddressOptionsAsync(StorefrontAddressOptionsRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Değişim formunda seçilen ürünlerin yerine istenebilecek beden / renkler; siteden canlı okunur. Telefonu doğrulanmamış
+    /// ziyaretçiye ve başkasının siparişine döndürülmez. Sohbete yazılmaz.
+    /// </summary>
+    Task<StorefrontReturnVariantsResponse> GetReturnVariantsAsync(StorefrontReturnVariantsRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
+
     /// <summary>Ziyaretçi mesajını kaydeder ve sohbetin cevabını döner.</summary>
     Task<SendStorefrontChatMessageResponse> SendMessageAsync(SendStorefrontChatMessageRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
 

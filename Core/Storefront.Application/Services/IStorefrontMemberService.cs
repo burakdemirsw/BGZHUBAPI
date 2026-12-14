@@ -16,7 +16,8 @@ public interface IStorefrontMemberService
     /// <summary>
     /// Oturumun telefonuyla (VisitorPhone) sitede üye arar; bulursa müşteri olarak kaydeder, oturuma bağlar ve true döner.
     /// Oturumun müşterisi varsa aranmaz; sıradaki araması sürüyorsa yenisi açılmaz, onun sonucu beklenir. Site cevap vermezse
-    /// sohbet durmaz, false döner.
+    /// ya da numarayla üye bulamazsa aynı numaranın önceki sohbetlerdeki üye kaydı kullanılır; o da yoksa sohbet durmaz, false
+    /// döner.
     /// </summary>
     Task<bool> RecognizeAsync(StorefrontWidget widget, StorefrontChatSession session, string? clientIp, CancellationToken cancellationToken = default);
 

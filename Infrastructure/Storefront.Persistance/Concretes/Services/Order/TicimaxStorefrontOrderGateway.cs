@@ -4,12 +4,10 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.ServiceModel;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Xml;
 using Extension.Application.DTOs.Marketplace;
-using Extension.Application.Repositories;
 using Extension.Application.Services.Marketplace;
 using Extension.Domain.Entities;
 using Microsoft.Extensions.Logging;
@@ -31,8 +29,8 @@ namespace Storefront.Persistance.Concretes.Services.Order;
 public class TicimaxStorefrontOrderGateway(
     IMarketplaceCredentialProvider credentialProvider,
     ITicimaxService ticimaxService,
-    IExtensionRequestLogRepository requestLogRepository,
-    ILogger<TicimaxStorefrontOrderGateway> logger) : IStorefrontOrderGateway
+    StorefrontGatewayRequestLog requestLog,
+    ILogger<TicimaxStorefrontOrderGateway> logger) : IStorefrontOrderGateway, IStorefrontOrderCancelGateway
 {
     /// <summary>
     /// Firma kaynak seçmediyse siparişin Ticimax'teki kaynağı; siparişi Ticimax'ten alan sistemler (Nebim) kaynağı buradan
@@ -45,8 +43,6 @@ public class TicimaxStorefrontOrderGateway(
     private const int SourceScanPageSize = 100;
     private const int SourceScanMaxPages = 3;
     private const string CountryName = "Türkiye";
-    private const int MaxResponseLogLength = 4000;
-    private const int MaxErrorLogLength = 1000;
     /// <summary>Telefonla arananlar arasında en fazla bu kadar üyeye bakılır.</summary>
     private const int MaxMemberMatches = 20;
     /// <summary>Aynı numarayla birden çok üyelik varsa en çok bu kadarına bakılır.</summary>
@@ -90,13 +86,20 @@ public class TicimaxStorefrontOrderGateway(
         [StorefrontCodes.PaymentMethods.CardOnline] = 25,
     };
 
-    private static readonly JsonSerializerOptions LogJson = new(JsonSerializerDefaults.Web);
-
     /// <inheritdoc />
     public string ProviderCode => StorefrontCodes.SourceProviders.Ticimax;
 
     /// <inheritdoc />
     public string DefaultOrderSource => OrderSource;
+
+    /// <inheritdoc />
+    public bool IsEnabledByDefault => true;
+
+    /// <inheritdoc />
+    public bool UsesPlatformCodes => true;
+
+    /// <inheritdoc />
+    public bool CanReadMemberOrders => true;
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<string>> GetOrderSourcesAsync(Guid companyId, CancellationToken cancellationToken = default)
@@ -128,7 +131,7 @@ public class TicimaxStorefrontOrderGateway(
         => DefaultPaymentTypes.TryGetValue(paymentMethodCode, out var type) ? type : null;
 
     /// <inheritdoc />
-    public async Task<string> EnsureCustomerAsync(Guid companyId, StorefrontGatewayCustomer customer, string? knownExternalId, CancellationToken cancellationToken = default)
+    public async Task<string?> EnsureCustomerAsync(Guid companyId, StorefrontGatewayCustomer customer, string? knownExternalId, CancellationToken cancellationToken = default)
     {
         if (int.TryParse(knownExternalId, out var knownId) && knownId > 0)
             return knownId.ToString(CultureInfo.InvariantCulture);
@@ -299,7 +302,7 @@ public class TicimaxStorefrontOrderGateway(
             found => new { found.Length });
 
         return addresses
-            .Where(a => a is { ID: > 0, Aktif: true } && (a.UyeId == 0 || a.UyeId == memberId) && IsDomestic(a.Ulke)
+            .Where(a => a is { ID: > 0, Aktif: true } && (a.UyeId == 0 || a.UyeId == memberId) && StorefrontGatewayRules.IsDomestic(a.Ulke)
                 && !string.IsNullOrWhiteSpace(a.Adres) && !string.IsNullOrWhiteSpace(a.Sehir) && !string.IsNullOrWhiteSpace(a.Ilce))
             .OrderByDescending(a => a.ID)
             .Select(a => new StorefrontGatewaySavedAddress(
@@ -340,22 +343,10 @@ public class TicimaxStorefrontOrderGateway(
     };
 
     private static bool IsActiveWithPhone(CustomerApi.Uye? member, string mobilePhone)
-        => member is { ID: > 0, Aktif: true } && (IsSamePhone(member.CepTelefonu, mobilePhone) || IsSamePhone(member.Telefon, mobilePhone));
-
-    /// <summary>Sitedeki numara (boşluklu, 0'lı ya da +90'lı olabilir) aranan 5XXXXXXXXX ile aynı mı?</summary>
-    private static bool IsSamePhone(string? value, string mobilePhone)
-    {
-        var digits = new string((value ?? string.Empty).Where(char.IsDigit).ToArray());
-        return digits.Length is >= 10 and <= 14 && digits.EndsWith(mobilePhone, StringComparison.Ordinal)
-            && digits[..^mobilePhone.Length] is "" or "0" or "90" or "090" or "0090";
-    }
-
-    /// <summary>Sohbetten yalnız yurt içine sipariş verilir; ülkesi yazılmamış adres yurt içi sayılır.</summary>
-    private static bool IsDomestic(string? country)
-        => StorefrontSearchText.Normalize(country ?? string.Empty).Trim() is "" or "turkiye" or "turkey" or "tr" or "tur" or "turkiye cumhuriyeti";
+        => member is { ID: > 0, Aktif: true } && (StorefrontGatewayRules.IsSamePhone(member.CepTelefonu, mobilePhone) || StorefrontGatewayRules.IsSamePhone(member.Telefon, mobilePhone));
 
     /// <inheritdoc />
-    public async Task<string> AddAddressAsync(Guid companyId, string externalCustomerId, StorefrontGatewayAddress address, CancellationToken cancellationToken = default)
+    public async Task<string?> AddAddressAsync(Guid companyId, string externalCustomerId, StorefrontGatewayAddress address, CancellationToken cancellationToken = default)
     {
         var memberId = ParseId(externalCustomerId, "üye");
         var (siteUrl, code) = await GetCredentialsAsync(companyId, cancellationToken);
@@ -435,7 +426,9 @@ public class TicimaxStorefrontOrderGateway(
             },
             KargoFirmaId = order.ShippingCompanyExternalId ?? 0,
             KargoTutari = 0,
-            IndirimTutari = 0,
+            // Ürün satırları indirimsiz yazılır; kuponun indirimi siparişin kendi alanındadır.
+            IndirimTutari = (double)order.DiscountTotal,
+            HediyeCeki = order.CouponCode,
             // Kayıt ISO kodu ister (TRY); "TL" "Para Birimi Bulunamadı" ile reddedilir (sipariş listesi ise TL döner).
             ParaBirimi = order.CurrencyCode.ToUpperInvariant(),
             SiparisKaynagi = sourceName,
@@ -474,6 +467,8 @@ public class TicimaxStorefrontOrderGateway(
             paymentType = order.Payment.ExternalPaymentType,
             cardPayment = order.Payment.CardPayment,
             paymentFee = order.Payment.Fee,
+            coupon = order.CouponCode,
+            discount = order.DiscountTotal,
             total = order.GrandTotal,
             vatTotal,
             source = sourceName,
@@ -656,9 +651,15 @@ public class TicimaxStorefrontOrderGateway(
     };
 
     private static string BuildNote(StorefrontGatewayOrder order)
-        => order.Payment.CardPayment is { IsTest: true }
-            ? $"[Deneme ödemesi - tahsilat yok] {order.Note}".TrimEnd()
-            : order.Note ?? string.Empty;
+    {
+        var parts = new[]
+        {
+            order.Payment.CardPayment is { IsTest: true } ? "[Deneme ödemesi - tahsilat yok]" : null,
+            order.CouponCode is { } coupon ? $"[Kupon {coupon}: {order.DiscountTotal.ToString("N2", CultureInfo.GetCultureInfo("tr-TR"))} TL indirim]" : null,
+            order.Note,
+        };
+        return string.Join(' ', parts.Where(p => !string.IsNullOrWhiteSpace(p)));
+    }
 
     private async Task<(string SiteUrl, string Code)> GetCredentialsAsync(Guid companyId, CancellationToken cancellationToken)
     {
@@ -698,36 +699,7 @@ public class TicimaxStorefrontOrderGateway(
         {
             stopwatch.Stop();
             if (ExtensionToolTypes.FromToolName(toolName) == ExtensionToolTypes.Write)
-                await WriteLogAsync(companyId, toolName, logRequest, answered ? logResponse(result!) : null, error, succeeded, stopwatch.ElapsedMilliseconds);
-        }
-    }
-
-    private async Task WriteLogAsync(Guid companyId, string toolName, object request, object? response, string? error, bool succeeded, long durationMs)
-    {
-        try
-        {
-            var now = DateTime.UtcNow;
-            await requestLogRepository.AddAsync(new ExtensionRequestLog
-            {
-                Id = Guid.NewGuid(),
-                CompanyId = companyId,
-                ProviderCode = ProviderCode,
-                ToolName = toolName,
-                RequestJson = JsonSerializer.Serialize(request, LogJson),
-                ResponseJson = Truncate(response is null ? null : JsonSerializer.Serialize(response, LogJson), MaxResponseLogLength),
-                IsSuccess = succeeded,
-                ErrorMessage = Truncate(error, MaxErrorLogLength),
-                RowCount = succeeded ? 1 : 0,
-                DurationMs = durationMs,
-                CreatedDate = now.AddMilliseconds(-durationMs),
-                UpdatedDate = now,
-            });
-            await requestLogRepository.SaveChangesAsync();
-        }
-        catch (Exception ex)
-        {
-            // Log yazılamaması asıl işlemi bozmaz.
-            logger.LogWarning(ex, "Storefront Ticimax çağrı logu yazılamadı. Tool={Tool}", toolName);
+                await requestLog.WriteAsync(companyId, ProviderCode, toolName, logRequest, answered ? logResponse(result!) : null, error, succeeded, stopwatch.ElapsedMilliseconds);
         }
     }
 
@@ -744,7 +716,7 @@ public class TicimaxStorefrontOrderGateway(
         return errors.Count > 0 ? string.Join(" ", errors) : "Ticimax sipariş kaydı sonuç dönmedi.";
     }
 
-    private static int ParseId(string value, string label)
+    private static int ParseId(string? value, string label)
         => int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) && id > 0
             ? id
             : throw new InvalidOperationException($"Ticimax {label} kimliği geçersiz: {value}");
@@ -786,7 +758,4 @@ public class TicimaxStorefrontOrderGateway(
 
         return binding;
     }
-
-    private static string? Truncate(string? value, int maxLength)
-        => value is not null && value.Length > maxLength ? value[..maxLength] : value;
 }

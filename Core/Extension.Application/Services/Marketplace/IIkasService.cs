@@ -100,6 +100,21 @@ public interface IIkasService
     Task<IkasSiteProduct?> GetSiteProductAsync(Guid companyId, string productId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Sipariş açmak için gereken mağaza bilgileri: sipariş yazma izni, satış kanalları ve ödeme yöntemleri. ikas ödeme
+    /// yöntemlerini listelemediği için havale ve kapıda ödemenin kimliği, o yöntemle verilmiş son siparişlerden okunur.
+    /// </summary>
+    Task<IkasOrderSetup> GetOrderSetupAsync(Guid companyId, CancellationToken cancellationToken = default);
+
+    /// <summary>Türkiye'deki il ve ilçenin ikas kayıtları; il ya da ilçe bulunamazsa o kısım null döner.</summary>
+    Task<IkasAddressRegion?> FindAddressRegionAsync(Guid companyId, string cityName, string districtName, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sipariş açar. ikas isteği reddettiyse <see cref="IkasRequestRejectedException"/>; başka bir hatada siparişin açılıp
+    /// açılmadığı bilinmez, yeniden gönderilmez. İstek gövdesi (kişisel veri) istek loguna yazılmaz.
+    /// </summary>
+    Task<IkasCreatedOrder> CreateOrderAsync(Guid companyId, IkasCreateOrderRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Ham GraphQL sorgusunu İkas Admin API'sinde çalıştırır ve yanıtın <c>data</c> bölümünü olduğu gibi döner.
     /// Mutation yalnızca <see cref="GraphQlQueryRequest.AllowMutation"/> true ise çalışır.
     /// </summary>

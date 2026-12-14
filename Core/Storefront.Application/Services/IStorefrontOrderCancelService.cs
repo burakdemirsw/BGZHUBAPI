@@ -17,7 +17,7 @@ public interface IStorefrontOrderCancelService
     Task<StorefrontOrderCancelPolicy?> GetPolicyAsync(StorefrontWidget widget, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Siparişi iptal eder ya da iptal talebi durumuna alır ve mağazaya bildirir. Aşaması uygun değilse siteye yazmaz, sonucu
+    /// Siparişi iptal eder ya da iptal talebi durumuna alır, kaydeder ve mağazaya bildirir. Aşaması uygun değilse siteye yazmaz, sonucu
     /// söyler. Siteye ulaşılamazsa hata fırlatır (ziyaretçi yeniden deneyebilir).
     /// </summary>
     Task<StorefrontOrderCancelOutcome> CancelAsync(

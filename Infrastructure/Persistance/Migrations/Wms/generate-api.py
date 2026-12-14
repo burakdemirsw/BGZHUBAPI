@@ -29,6 +29,15 @@ MANUAL = {'WmsWarehouse', 'WmsOrderImportSetting', 'WmsOperationLog', 'WmsCompan
           'WmsReturnClaimOrderStatusSetting', 'WmsReturnClaimPolicy', 'WmsReturnClaimAutoApprovalRule',
           'WmsReturnClaimPhoto', 'WmsOrderTrackingPromotion'}
 
+# Kayit ekleme / guncelleme / silmesi ekranin menusune bagli entity'ler -> Api.Common.MenuUrls sabiti.
+# Okuma uclari menu istemez: baska ekranlar da okur (orn. Iade Talepleri iade nedenlerini).
+WRITE_MENU = {
+    'WmsReturnClaimReason': 'OrderTrackingSettings',
+    'WmsBeforeReturnClaimInstruction': 'OrderTrackingSettings',
+    'WmsReturnClaimCargoCompany': 'OrderTrackingSettings',
+    'WmsOrderTrackingSetting': 'OrderTrackingSettings',
+}
+
 # Hata mesajlarinda kullanilan Turkce adlar.
 TR = {
     'WmsBatch': 'Parti', 'WmsBatchDesc': 'Parti açıklaması',
@@ -406,7 +415,11 @@ namespace Wms.Persistance.Concretes.Services.Generated
         return Ok(ApiResponse<PagedResult<%sResponse>>.Success(data, data.TotalCount));
     }""" % (scope, short, request_type, short)
 
-    write(os.path.join(OUT['ctrl'], '%sController.cs' % short), HEADER + """using Api.Common.Models;
+    write_menu = WRITE_MENU.get(cls)
+    using_common = 'using Api.Common;\n' if write_menu else ''
+    write_guard = '    [MenuAccessRequired(MenuUrls.%s)]\n' % write_menu if write_menu else ''
+
+    write(os.path.join(OUT['ctrl'], '%sController.cs' % short), HEADER + using_common + """using Api.Common.Models;
 using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Generated;
@@ -441,7 +454,7 @@ public class %sController : WmsControllerBase
     /// Yeni kayıt oluşturur.
     /// </summary>
     [HttpPost]
-    public async Task<ActionResult<ApiResponse<%sResponse>>> CreateAsync([FromBody] Create%sRequest request)
+%s    public async Task<ActionResult<ApiResponse<%sResponse>>> CreateAsync([FromBody] Create%sRequest request)
     {
         var data = await _service.CreateAsync(request, RequiredUserId);
         var response = ApiResponse<%sResponse>.Created(data);
@@ -452,7 +465,7 @@ public class %sController : WmsControllerBase
     /// Mevcut kaydı günceller.
     /// </summary>
     [HttpPost("update/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] Update%sRequest request)
+%s    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] Update%sRequest request)
     {
         await _service.UpdateAsync(id, request, RequiredUserId);
         return Ok(ApiResponse<object>.NoContent("%s başarıyla güncellendi."));
@@ -462,14 +475,14 @@ public class %sController : WmsControllerBase
     /// Kaydı siler.
     /// </summary>
     [HttpPost("delete/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
+%s    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _service.DeleteAsync(id);
         return Ok(ApiResponse<object>.NoContent("%s başarıyla silindi."));
     }
 }
 """ % (tr, e['table'], e['route'], short, short, short, short, list_action,
-       short, short, short, short, short, short, tr, tr))
+       short, short, write_guard, short, short, short, write_guard, short, tr, write_guard, tr))
 
     registrations.append('            services.AddScoped<I%sRepository, %sRepository>();\r\n'
                          '            services.AddScoped<I%sService, %sService>();'

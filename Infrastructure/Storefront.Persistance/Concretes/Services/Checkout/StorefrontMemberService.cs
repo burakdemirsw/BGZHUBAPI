@@ -48,7 +48,23 @@ public class StorefrontMemberService(
         if (session.CustomerId is not null)
             return session.IsCustomerRecognized;
 
-        return isFinished && await SearchAsync(widget, session, clientIp, null, cancellationToken) is not null;
+        return (isFinished && await SearchAsync(widget, session, clientIp, null, cancellationToken) is not null)
+            || await RecognizePreviousAsync(widget, session, cancellationToken);
+    }
+
+    /// <summary>
+    /// Site numarayla üye bulamadıysa (geç cevap verdi, numara orada başka biçimde yazılmış) bu numaranın önceki sohbetlerdeki
+    /// üye kaydına bakılır: üyesi bilinen müşteriden bilgileri yeniden istenmez.
+    /// </summary>
+    private async Task<bool> RecognizePreviousAsync(StorefrontWidget widget, StorefrontChatSession session, CancellationToken cancellationToken)
+    {
+        if (await customerService.FindMemberCustomerAsync(widget, session.VisitorPhone!, cancellationToken) is not { } customer)
+            return false;
+
+        session.CustomerId = customer.Id;
+        session.IsCustomerRecognized = true;
+        await sessionRepository.SaveChangesAsync();
+        return true;
     }
 
     /// <summary>Başka bir kapsamda bulunan üyeyi bu istekteki oturuma yansıtır.</summary>
@@ -70,10 +86,10 @@ public class StorefrontMemberService(
     {
         try
         {
-            // Üye yalnız sipariş için aranır; sipariş alınamayan platformda sohbet üyesiz sürer.
+            // Üye yalnız sipariş için aranır; sohbetten sipariş alınmıyorsa sohbet üyesiz sürer.
             var phone = session.VisitorPhone!;
             if (memberCache.IsMissing(widget.CompanyExtensionId, phone)
-                || await gatewayResolver.FindAsync(widget.CompanyExtensionId, cancellationToken) is not { } gateway)
+                || await gatewayResolver.FindForOrderingAsync(widget, cancellationToken) is not { } gateway)
                 return null;
 
             var member = await gateway.FindMemberByPhoneAsync(widget.CompanyId, phone, cancellationToken, timeout);

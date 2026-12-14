@@ -19,6 +19,31 @@ public interface IStorefrontOrderGateway
     string DefaultOrderSource { get; }
 
     /// <summary>
+    /// Firma "Sohbetten sipariş al" ayarına hiç dokunmadıysa açık mı? Siparişin siteye nasıl düştüğü mağazada bir deneme
+    /// siparişiyle görülmesi gereken platformda kapalı başlar.
+    /// </summary>
+    bool IsEnabledByDefault { get; }
+
+    /// <summary>
+    /// Panelde ödeme yöntemine ve kargoya platformun sayısal kodu girilebilir (Ticimax). False ise ödeme yöntemi platformda
+    /// kendi türüyle bulunur; <see cref="GetDefaultPaymentType"/>'ın null döndüğü yöntem o platformda hiç sunulmaz.
+    /// </summary>
+    bool UsesPlatformCodes { get; }
+
+    /// <summary>
+    /// Üyenin sitedeki siparişleri telefonuyla okunabiliyor. False ise ziyaretçi siparişini sormak için numarasını yazar ve
+    /// sitede verdiği sipariş sepet hatırlatmasından önce görülemez.
+    /// </summary>
+    bool CanReadMemberOrders { get; }
+
+    /// <summary>
+    /// Sohbetten sipariş almak açılırken: siteye bu yöntemlerle sipariş yazılabilir mi? Yazılamıyorsa nedenini ve ne yapılacağını
+    /// söyleyen hatayı fırlatır.
+    /// </summary>
+    Task EnsureReadyAsync(Guid companyId, IReadOnlyCollection<StorefrontGatewayPaymentMethod> paymentMethods, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    /// <summary>
     /// Sitenin son siparişlerinde görülen sipariş kaynaklarının adları, en çok kullanılan önce; pazaryeri siparişleri
     /// sayılmaz. Siteye ulaşılamazsa istisna fırlatır.
     /// </summary>
@@ -32,9 +57,10 @@ public interface IStorefrontOrderGateway
 
     /// <summary>
     /// Üyeyi bulur ya da açar ve dış sistemdeki kimliğini döner. knownExternalId verilirse yeniden aranmaz.
-    /// Önce telefon / e-postayla aranır; yoksa yeni üye açılır (şifreyi platform üretir).
+    /// Önce telefon / e-postayla aranır; yoksa yeni üye açılır (şifreyi platform üretir). Üyeyi sipariş kaydıyla birlikte açan
+    /// platformda null döner; kimlik siparişin sonucundadır (<see cref="StorefrontGatewayOrderResult.ExternalCustomerId"/>).
     /// </summary>
-    Task<string> EnsureCustomerAsync(Guid companyId, StorefrontGatewayCustomer customer, string? knownExternalId, CancellationToken cancellationToken = default);
+    Task<string?> EnsureCustomerAsync(Guid companyId, StorefrontGatewayCustomer customer, string? knownExternalId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Cep telefonu (5XXXXXXXXX) bu numara olan üyeyi bulur; yoksa null. Yalnız telefonu birebir aynı olan üye döner
@@ -49,15 +75,19 @@ public interface IStorefrontOrderGateway
     /// <summary>Üyenin sitedeki aktif, yurt içi teslimat adresleri; en son eklenen önce.</summary>
     Task<IReadOnlyList<StorefrontGatewaySavedAddress>> GetMemberAddressesAsync(Guid companyId, string externalCustomerId, CancellationToken cancellationToken = default);
 
-    /// <summary>Üyeye adres ekler ve dış sistemdeki kimliğini döner.</summary>
-    Task<string> AddAddressAsync(Guid companyId, string externalCustomerId, StorefrontGatewayAddress address, CancellationToken cancellationToken = default);
+    /// <summary>Üyeye adres ekler ve dış sistemdeki kimliğini döner; adresi yalnız siparişle birlikte alan platformda null.</summary>
+    Task<string?> AddAddressAsync(Guid companyId, string externalCustomerId, StorefrontGatewayAddress address, CancellationToken cancellationToken = default);
 
     /// <summary>Siparişi oluşturur. Sonucu belirsiz hatalarda istisna fırlatır (bkz. <see cref="StorefrontGatewayOrderResult"/>).</summary>
     Task<StorefrontGatewayOrderResult> CreateOrderAsync(Guid companyId, StorefrontGatewayOrder order, CancellationToken cancellationToken = default);
 
     /// <summary>Siparişin sitedeki güncel ödeme durumu; sipariş bulunamazsa null. Siteye ulaşılamazsa istisna fırlatır.</summary>
     Task<StorefrontGatewayOrderState?> GetOrderStateAsync(Guid companyId, string externalOrderId, CancellationToken cancellationToken = default);
+}
 
+/// <summary>Sohbetten sipariş iptalini destekleyen platformun sipariş uyarlayıcısı bunu da uygular.</summary>
+public interface IStorefrontOrderCancelGateway
+{
     /// <summary>
     /// Platformun sipariş durum kodunun iptal açısından aşaması. Yalnız gösterim içindir; iptalde sipariş siteden yeniden
     /// okunur (bkz. <see cref="CancelOrderAsync"/>).

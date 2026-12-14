@@ -85,6 +85,7 @@ public class StorefrontOrderPanelService(
         var paymentNames = await reader.GetPaymentMethodNamesAsync(cancellationToken);
         var payments = await reader.GetPaymentsAsync(
             rows.Where(r => r.PaymentMethodCode == StorefrontCodes.PaymentMethods.CardOnline).Select(r => r.Id), cancellationToken);
+        var cancelStatuses = await reader.GetCancelStatusesAsync(companyId, rows.Select(r => r.ExternalOrderNumber), cancellationToken);
         var items = rows.Select(r =>
             {
                 var contact = contacts.GetValueOrDefault(r.CustomerId);
@@ -100,7 +101,8 @@ public class StorefrontOrderPanelService(
                     r.CurrencyCode,
                     paymentNames.GetValueOrDefault(r.PaymentMethodCode),
                     r.CreatedDate,
-                    payments[r.Id].LastOrDefault(p => p.PaidDate is not null)?.Status);
+                    payments[r.Id].LastOrDefault(p => p.PaidDate is not null)?.Status,
+                    cancelStatuses.GetValueOrDefault(r.ExternalOrderNumber ?? string.Empty));
             })
             .ToList();
 
@@ -149,7 +151,9 @@ public class StorefrontOrderPanelService(
                 .Select(l => new StorefrontOrderPanelLineResponse(
                     l.ProductName, l.VariantDescription, l.StockCode, ImageUrl: null, ProductUrl: null, l.Quantity, l.UnitPrice, l.LineTotal))
                 .ToList(),
-            payments);
+            payments,
+            order.DiscountTotal,
+            order.CouponCode);
     }
 
     private static IQueryable<StorefrontOrder> ApplyPeriod(IQueryable<StorefrontOrder> query, StorefrontPanelPeriod period)

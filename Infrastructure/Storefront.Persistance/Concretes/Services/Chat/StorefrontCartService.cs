@@ -41,7 +41,7 @@ public class StorefrontCartService(
         var cart = await GetOpenCartAsync(session.Id, cancellationToken);
         var line = cart?.Lines.FirstOrDefault(l => l.ExternalVariantId == variant.ExternalVariantId);
         var currentQuantity = line?.Quantity ?? 0;
-        var limit = Math.Min(variant.StockQuantity, MaxQuantity);
+        var limit = Math.Min(variant.SellableQuantity, MaxQuantity);
         if (currentQuantity + quantity > limit)
             throw StorefrontErrors.QuantityExceedsStock(Math.Max(limit - currentQuantity, 0));
 
@@ -101,7 +101,7 @@ public class StorefrontCartService(
             if (product is null || !product.IsActive || variant is null || !variant.IsAvailable)
                 throw StorefrontErrors.VariantOutOfStock;
 
-            var limit = Math.Min(variant.StockQuantity, MaxQuantity);
+            var limit = Math.Min(variant.SellableQuantity, MaxQuantity);
             if (quantity > limit)
                 throw StorefrontErrors.QuantityExceedsStock(limit);
 
@@ -152,7 +152,8 @@ public class StorefrontCartService(
             Id = Guid.NewGuid(),
             CompanyId = session.CompanyId,
             SessionId = session.Id,
-            CustomerId = session.CustomerId,
+            // Sitedeki üyeden tanınan müşteri sepete, ziyaretçi siparişte bilgilerini onaylayınca yazılır.
+            CustomerId = session.IsCustomerRecognized ? null : session.CustomerId,
             StatusCode = StorefrontCodes.CartStatuses.Open,
             CurrencyCode = currencyCode,
             CreatedDate = now,

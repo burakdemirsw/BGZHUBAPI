@@ -106,6 +106,17 @@ public class StorefrontChatController(IStorefrontChatService chatService) : Cont
         return Ok(ApiResponse<StorefrontAddressOptionsResponse>.Success(data));
     }
 
+    /// <summary>Değişim formunda seçilen ürünlerin yerine istenebilecek beden / renkler (telefonu doğrulanmış ziyaretçinin siparişi).</summary>
+    [AllowAnonymous]
+    [HttpPost("return-variants")]
+    public async Task<ActionResult<ApiResponse<StorefrontReturnVariantsResponse>>> GetReturnVariantsAsync(
+        [FromBody] StorefrontReturnVariantsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await chatService.GetReturnVariantsAsync(request, GetClientContext(), cancellationToken);
+        return Ok(ApiResponse<StorefrontReturnVariantsResponse>.Success(data));
+    }
+
     /// <summary>Ziyaretçi mesajını kaydeder ve sohbetin cevabını döner.</summary>
     [AllowAnonymous]
     [HttpPost("message")]

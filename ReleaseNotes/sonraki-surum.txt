@@ -3,3 +3,8 @@
 # kalır; notlar veritabanına (dbo.ReleaseNotes, Api) yazılır ve Sürüm Notları sayfasının API sekmesinde görünür.
 # Müşterinin anlayacağı dille yazılır: ekran / özellik adı başlık, altında "- " ile ne değiştiği. Kod, tablo, dosya adı
 # yazılmaz. Bir maddenin devamı girintili satıra yazılır.
+
+E-Ticaret AI Asistanı
+- ikas sitelerinde sohbetten sipariş alınabilir. Sipariş ikas mağazanıza ödemesi beklenen sipariş olarak açılır; havale / EFT ve kapıda ödeme çalışır. Mağaza ayardan açana kadar kapalıdır. Açarken bağlantınızın izni ve ödeme yöntemleriniz kontrol edilir, eksik varsa ne yapacağınız yazılır.
+- Sohbetten sipariş alma Ticimax sitelerinde de kapatılabilir.
+- Birden çok ikas mağazası bağlı olduğunda bağlantılar birbirine karışmaz.

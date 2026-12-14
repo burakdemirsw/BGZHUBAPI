@@ -38,10 +38,15 @@ public sealed class StorefrontOperatorRequestService(
     }
 
     /// <inheritdoc />
-    public async Task<StorefrontOperatorRequestStatus> SendAsync(StorefrontChatSession session, string? reason, CancellationToken cancellationToken = default)
+    public async Task<StorefrontOperatorRequestStatus> SendAsync(
+        StorefrontWidget widget, StorefrontChatSession session, string? reason, CancellationToken cancellationToken = default)
     {
         var now = DateTime.UtcNow;
         var isReminder = session.OperatorRequestedDate is not null;
+        // Yeniden soran müşteriye asistan zaten "iletildi" der; bekleyen idare etme mesajı hemen ardından aynı şeyi söylemesin,
+        // süre baştan sayılır. Yazılmış mesaj aynı talepte yeniden kurulmaz.
+        if (!isReminder || session.OperatorWaitMessageDate is not null)
+            session.OperatorWaitMessageDate = StorefrontOperatorWaitRules.GetDueDate(widget, now);
         if (isReminder && session.OperatorNotifiedDate is { } notified && now - notified < ReminderInterval)
             return StorefrontOperatorRequestStatus.AlreadyNotified;
 
@@ -71,7 +76,7 @@ public sealed class StorefrontOperatorRequestService(
         if (!IsEnabled(widget))
             throw StorefrontErrors.OperatorRequestUnavailable;
 
-        var status = await SendAsync(session, reason: null, cancellationToken);
+        var status = await SendAsync(widget, session, reason: null, cancellationToken);
         var text = status == StorefrontOperatorRequestStatus.AlreadyNotified
             ? "Talebiniz yetkiliye iletildi; cevabı buraya, bu sohbete yazacak."
             : "Talebinizi yetkiliye ilettim. Cevabı buraya, bu sohbete yazacak.";

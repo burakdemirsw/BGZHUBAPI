@@ -35,6 +35,7 @@ public class StorefrontOrderPlacementService(
     IStorefrontPaymentMethodService paymentMethodService,
     IStorefrontCardPaymentService cardPaymentService,
     IStorefrontProductService productService,
+    IStorefrontCouponService couponService,
     StorefrontOrderGatewayResolver gatewayResolver,
     IStorefrontTransferFollowUpService transferFollowUpService,
     IStorefrontPushNotifier pushNotifier,
@@ -66,12 +67,13 @@ public class StorefrontOrderPlacementService(
         if (cart.Lines.Count == 0)
             return SoldOutResult(cart, stock);
         EnsureWithinLimit(cart, payment);
+        var coupon = await GetCouponAsync(widget, session, cart, customer, cancellationToken);
 
         return new StorefrontActionResult(
             stock.Changed
                 ? "Stok kontrolünde sepetiniz güncellendi. Siparişinizi kontrol edip onaylayın."
                 : "Siparişinizi kontrol edip onaylayın.",
-            BuildCard(session, cart, customer, address, payment, stock));
+            BuildCard(session, cart, customer, address, payment, stock, coupon));
     }
 
     /// <inheritdoc />
@@ -123,6 +125,7 @@ public class StorefrontOrderPlacementService(
 
         // Onay anında stok ve fiyat yeniden okunur (okunamazsa hata); değiştiyse sipariş verilmez, güncel özet döner.
         var stock = await CheckStockAsync(widget, cart, cancellationToken);
+        var coupon = cart.Lines.Count == 0 ? null : await GetCouponAsync(widget, session, cart, customer, cancellationToken);
         if (stock.Changed)
         {
             if (cart.Lines.Count == 0)
@@ -130,10 +133,10 @@ public class StorefrontOrderPlacementService(
             EnsureWithinLimit(cart, payment);
             return new StorefrontActionResult(
                 "Stok kontrolünde sepetinizde değişiklik çıktı; siparişiniz henüz verilmedi. Güncel özeti kontrol edip tekrar onaylayın.",
-                BuildCard(session, cart, customer, address, payment, stock));
+                BuildCard(session, cart, customer, address, payment, stock, coupon));
         }
 
-        var summary = BuildCard(session, cart, customer, address, payment, stock);
+        var summary = BuildCard(session, cart, customer, address, payment, stock, coupon);
         if (!string.Equals(summary.ConfirmationKey, key, StringComparison.Ordinal))
             return new StorefrontActionResult("Sipariş özetiniz güncellendi. Kontrol edip tekrar onaylayın.", summary);
 
@@ -310,8 +313,8 @@ public class StorefrontOrderPlacementService(
         StorefrontPayment? paid = null)
     {
         IStorefrontOrderGateway gateway;
-        string externalCustomerId;
-        string externalAddressId;
+        string? externalCustomerId;
+        string? externalAddressId;
         try
         {
             gateway = await gatewayResolver.ResolveAsync(widget.CompanyExtensionId, CancellationToken.None);
@@ -342,7 +345,9 @@ public class StorefrontOrderPlacementService(
             order.ProductTotal,
             order.GrandTotal,
             order.CustomerNote,
-            widget.OrderSourceName);
+            widget.OrderSourceName,
+            order.DiscountTotal,
+            order.CouponCode);
 
         StorefrontGatewayOrderResult result;
         try
@@ -373,15 +378,34 @@ public class StorefrontOrderPlacementService(
         order.StatusCode = StorefrontCodes.OrderStatuses.Sent;
         order.ExternalOrderId = Truncate(result.ExternalOrderId, 50);
         order.ExternalOrderNumber = Truncate(result.ExternalOrderNumber, 50);
-        order.ErrorMessage = null;
+        order.ErrorMessage = Truncate(result.Warning, MaxErrorLength);
         order.SentDate = sentDate;
         order.UpdatedDate = sentDate;
         CloseCart(cart, sentDate);
         await orderRepository.SaveChangesAsync();
-        await transferFollowUpService.StartAsync(widget, order);
+        if (result.ExternalCustomerId is { } placedCustomerId)
+            await TryLinkCustomerAsync(widget, customer, placedCustomerId);
+        if (result.Warning is not null)
+            logger.LogWarning("Storefront siparişi açıldı ama sitede farkı var: OrderId={OrderId}, Warning={Warning}", order.Id, result.Warning);
+        // Sitede farkı olan siparişi mağaza önce düzeltir; bu arada müşteriye ödeme mesajı gitmez.
+        if (result.Warning is null)
+            await transferFollowUpService.StartAsync(widget, order);
         await pushNotifier.NotifyOrderSentAsync(ToPush(order, customer, mobile, payment), CancellationToken.None);
 
         return SentResult(widget, order, payment.Name, payment.Code);
+    }
+
+    /// <summary>Siparişle birlikte açılan üyeyi müşteriye bağlar; bağlanamazsa sipariş etkilenmez, sonraki siparişte yeniden aranır.</summary>
+    private async Task TryLinkCustomerAsync(StorefrontWidget widget, StorefrontCustomer customer, string externalCustomerId)
+    {
+        try
+        {
+            await customerService.LinkSourceCustomerAsync(widget, customer, externalCustomerId, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Storefront siparişinin sitedeki üyesi kaydedilemedi: CustomerId={CustomerId}", customer.Id);
+        }
     }
 
     /// <summary>Telefon bildiriminin konusu: sipariş, müşteri (ad, telefon) ve ödeme.</summary>
@@ -437,6 +461,8 @@ public class StorefrontOrderPlacementService(
         order.ProductTotal = summary.ProductTotal;
         order.ShippingTotal = ShippingTotal;
         order.PaymentFee = summary.PaymentFee ?? 0m;
+        order.DiscountTotal = summary.DiscountTotal ?? 0m;
+        order.CouponCode = summary.DiscountTotal is null ? null : summary.CouponCode;
         order.GrandTotal = summary.GrandTotal;
         order.StatusCode = StorefrontCodes.OrderStatuses.Sending;
         order.ExternalOrderId = null;
@@ -540,6 +566,8 @@ public class StorefrontOrderPlacementService(
         });
         if (order.PaymentFee > 0)
             message.Append($" Toplama {StorefrontProductAlertRules.PriceText(order.PaymentFee, order.CurrencyCode)} kapıda ödeme ücreti dahildir.");
+        if (order.DiscountTotal > 0)
+            message.Append($" {order.CouponCode} kuponuyla {StorefrontProductAlertRules.PriceText(order.DiscountTotal, order.CurrencyCode)} indirim uygulandı.");
 
         return new StorefrontActionResult(
             "Siparişiniz alındı, teşekkür ederiz!",
@@ -635,7 +663,7 @@ public class StorefrontOrderPlacementService(
             }
 
             var lineChanged = false;
-            var limit = Math.Min(variant.StockQuantity, StorefrontCartService.MaxQuantity);
+            var limit = Math.Min(variant.SellableQuantity, StorefrontCartService.MaxQuantity);
             if (line.Quantity > limit)
             {
                 notes.Add($"{name} için stokta {limit} adet kaldı; adet güncellendi.");
@@ -687,20 +715,27 @@ public class StorefrontOrderPlacementService(
         => new($"Stok kontrolünde sepetinizde satın alınabilecek ürün kalmadı; sipariş verilmedi. {string.Join(" ", stock.Notes)}",
             StorefrontCartService.ToCard(cart));
 
+    /// <summary>Sohbette verilen kuponun sepetteki (stok kontrolünden sonraki) indirimi; kupon verilmediyse null.</summary>
+    private Task<StorefrontCouponDiscount?> GetCouponAsync(
+        StorefrontWidget widget, StorefrontChatSession session, StorefrontCart cart, StorefrontCustomer customer, CancellationToken cancellationToken)
+        => couponService.GetDiscountAsync(widget, session, cart, customer.Id, StorefrontCartService.ToCard(cart).Total, cancellationToken);
+
     private StorefrontOrderSummaryCard BuildCard(
         StorefrontChatSession session,
         StorefrontCart cart,
         StorefrontCustomer customer,
         StorefrontCustomerAddress address,
         StorefrontPaymentMethodOption payment,
-        StorefrontStockCheck stock)
+        StorefrontStockCheck stock,
+        StorefrontCouponDiscount? coupon)
     {
         var cartCard = StorefrontCartService.ToCard(cart);
         var mobile = customerService.GetMobile(customer) ?? string.Empty;
         var email = customerService.GetEmail(customer);
         var name = $"{customer.FirstName} {customer.LastName}";
         var paymentFee = StorefrontCashOnDeliveryRules.GetFee(payment, cartCard.Total);
-        var grandTotal = cartCard.Total + ShippingTotal + paymentFee;
+        var discount = coupon?.Amount ?? 0m;
+        var grandTotal = cartCard.Total - discount + ShippingTotal + paymentFee;
 
         // Telefonu doğrulanmamış ziyaretçiye siteden gelen bilgi açık yazılmaz; sohbette kendi yazdığı bilgi açıktır.
         var isVerified = phoneVerification.IsVerified(session, mobile);
@@ -732,15 +767,19 @@ public class StorefrontOrderPlacementService(
             notice,
             stock.CheckedDate,
             stock.Notes,
-            ComputeKey(cart, customer, mobile, email, address, payment, paymentFee));
+            ComputeKey(cart, customer, mobile, email, address, payment, paymentFee, coupon),
+            discount > 0 ? discount : null,
+            coupon?.Code,
+            coupon?.Note);
     }
 
     /// <summary>
-    /// Özetin anahtarı: sepet, satırlar (varyant, adet, fiyat), müşteri, adres, ödeme yöntemi ve kapıda ödeme ücretinden üretilir. Özetteki
+    /// Özetin anahtarı: sepet, satırlar (varyant, adet, fiyat), müşteri, adres, ödeme yöntemi, kapıda ödeme ücreti ve kupon indiriminden üretilir. Özetteki
     /// herhangi bir bilgi değişirse anahtar da değişir; eski özetle onay verilemez. Sipariş kaydında tekrar
     /// gönderimi önleyen anahtar olarak da kullanılır.
     /// </summary>
-    private static string ComputeKey(StorefrontCart cart, StorefrontCustomer customer, string mobile, string? email, StorefrontCustomerAddress address, StorefrontPaymentMethodOption payment, decimal paymentFee)
+    private static string ComputeKey(StorefrontCart cart, StorefrontCustomer customer, string mobile, string? email, StorefrontCustomerAddress address, StorefrontPaymentMethodOption payment, decimal paymentFee,
+        StorefrontCouponDiscount? coupon)
     {
         var builder = new StringBuilder();
         builder.Append(cart.Id.ToString("N")).Append('|');
@@ -758,6 +797,8 @@ public class StorefrontOrderPlacementService(
             .Append('|').Append(payment.Code);
         if (paymentFee > 0)
             builder.Append('|').Append(paymentFee.ToString("0.00", CultureInfo.InvariantCulture));
+        if (coupon is { Amount: > 0 })
+            builder.Append("|coupon:").Append(coupon.Code).Append(':').Append(coupon.Amount.ToString("0.00", CultureInfo.InvariantCulture));
 
         return StorefrontContactRules.Hash(builder.ToString());
     }

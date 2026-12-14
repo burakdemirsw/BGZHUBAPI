@@ -16,6 +16,7 @@ namespace Storefront.Persistance.Concretes.Services.OrderStatus;
 /// <inheritdoc />
 public class StorefrontOrderCancelService(
     StorefrontOrderGatewayResolver gatewayResolver,
+    StorefrontOrderCancellationRecorder recorder,
     IStorefrontPushNotifier pushNotifier,
     ILogger<StorefrontOrderCancelService> logger) : IStorefrontOrderCancelService
 {
@@ -25,7 +26,7 @@ public class StorefrontOrderCancelService(
     /// <inheritdoc />
     public async Task<StorefrontOrderCancelPolicy?> GetPolicyAsync(StorefrontWidget widget, CancellationToken cancellationToken = default)
         => widget is { IsOrderStatusEnabled: true, IsOrderCancelEnabled: true }
-            && await gatewayResolver.FindAsync(widget.CompanyExtensionId, cancellationToken) is { } gateway
+            && await gatewayResolver.FindAsync(widget.CompanyExtensionId, cancellationToken) is IStorefrontOrderCancelGateway gateway
                 ? PolicyOf(widget, gateway)
                 : null;
 
@@ -33,7 +34,7 @@ public class StorefrontOrderCancelService(
     public async Task<StorefrontOrderCancelOutcome> CancelAsync(
         StorefrontWidget widget, StorefrontChatSession session, StorefrontOrderCancelRequest request, CancellationToken cancellationToken = default)
     {
-        if (!widget.IsOrderCancelEnabled || await gatewayResolver.FindAsync(widget.CompanyExtensionId, cancellationToken) is not { } gateway)
+        if (!widget.IsOrderCancelEnabled || await gatewayResolver.FindAsync(widget.CompanyExtensionId, cancellationToken) is not IStorefrontOrderCancelGateway gateway)
             throw StorefrontErrors.OrderCancelUnavailable;
 
         var policy = PolicyOf(widget, gateway);
@@ -62,12 +63,15 @@ public class StorefrontOrderCancelService(
         if (result is null)
             throw StorefrontErrors.OrderCancelUnavailable;
         if (result.IsChanged)
+        {
+            await recorder.RecordAsync(session, request, result);
             await NotifyStoreAsync(session, request, result);
+        }
 
         return new StorefrontOrderCancelOutcome(result.Stage, Describe(request.OrderNumber, result));
     }
 
-    private static StorefrontOrderCancelPolicy PolicyOf(StorefrontWidget widget, IStorefrontOrderGateway gateway) => new(
+    private static StorefrontOrderCancelPolicy PolicyOf(StorefrontWidget widget, IStorefrontOrderCancelGateway gateway) => new(
         widget.OrderCancelMode,
         widget.OrderCancelLimit == StorefrontCodes.OrderCancelLimits.BeforeShipping,
         gateway.GetCancelStage);

@@ -34,6 +34,7 @@
     <ProjectReference Include="..\..\Infrastructure\Ai.Persistance\Ai.Persistance.csproj" />
     <ProjectReference Include="..\..\Infrastructure\Storefront.Persistance\Storefront.Persistance.csproj" />
     <ProjectReference Include="..\..\Infrastructure\OrderSms.Persistance\OrderSms.Persistance.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\SmartAlerts.Persistance\SmartAlerts.Persistance.csproj" />
     <ProjectReference Include="..\..\Infrastructure\Inbox.Persistance\Inbox.Persistance.csproj" />
   </ItemGroup>
 

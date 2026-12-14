@@ -9,9 +9,9 @@ namespace Storefront.Persistance.Concretes.Services.CartReminder;
 /// </summary>
 internal static class StorefrontAdvertSmsConsent
 {
-    /// <summary>Formlarda izin sorulur mu: izni kullanan özellik (sepet hatırlatması) açık ve SMS terminali seçili.</summary>
+    /// <summary>Formlarda izin sorulur mu: sohbetten sipariş alınıyor, izni kullanan özellik (sepet hatırlatması) açık ve SMS terminali seçili.</summary>
     public static bool IsAsked(StorefrontWidget widget)
-        => widget is { IsCartReminderEnabled: true, StockAlertSmsCompanyExtensionId: not null };
+        => widget is { IsOrderEnabled: true, IsCartReminderEnabled: true, StockAlertSmsCompanyExtensionId: not null };
 
     public static void Accept(StorefrontChatSession session, string phone)
     {

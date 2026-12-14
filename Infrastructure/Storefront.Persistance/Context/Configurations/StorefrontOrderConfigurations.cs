@@ -50,6 +50,8 @@ internal sealed class StorefrontOrderConfiguration : IEntityTypeConfiguration<St
         entity.Property(e => e.ProductTotal).HasPrecision(18, 2);
         entity.Property(e => e.ShippingTotal).HasPrecision(18, 2);
         entity.Property(e => e.PaymentFee).HasPrecision(18, 2);
+        entity.Property(e => e.DiscountTotal).HasPrecision(18, 2);
+        entity.Property(e => e.CouponCode).HasMaxLength(50);
         entity.Property(e => e.GrandTotal).HasPrecision(18, 2);
         entity.Property(e => e.ExternalOrderId).HasMaxLength(50);
         entity.Property(e => e.ExternalOrderNumber).HasMaxLength(50);

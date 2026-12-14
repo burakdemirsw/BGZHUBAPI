@@ -20,6 +20,7 @@ using Storefront.Persistance.Concretes.Services.Conversation;
 using Storefront.Persistance.Concretes.Services.Customer;
 using Storefront.Persistance.Concretes.Services.ImageSearch;
 using Storefront.Persistance.Concretes.Services.Geography;
+using Storefront.Persistance.Concretes.Services.Coupon;
 using Storefront.Persistance.Concretes.Services.OperatorRequest;
 using Storefront.Persistance.Concretes.Services.Order;
 using Storefront.Persistance.Concretes.Services.OrderStatus;
@@ -130,8 +131,11 @@ public static class StorefrontServiceRegistration
         services.AddSingleton<global::Ai.Application.Services.IKnowledgeBaseCapacityCalculator, StorefrontKnowledgeCapacityCalculator>();
 
         // Sipariş tamamlama: platform başına bir sipariş uyarlayıcısı (üye, adres, sipariş yazar). Uyarlayıcısı olmayan
-        // platformda (ikas) asistan ürün danışmanıdır: sepet ve sipariş kapalıdır.
+        // platformda ve "Sohbetten sipariş al" kapalıyken asistan ürün danışmanıdır: sepet ve sipariş sunulmaz.
         services.AddScoped<IStorefrontOrderGateway, TicimaxStorefrontOrderGateway>();
+        services.AddScoped<IStorefrontOrderGateway, IkasStorefrontOrderGateway>();
+        services.AddScoped<StorefrontGatewayRequestLog>();
+        services.AddScoped<StorefrontSourceFeatures>();
         services.AddScoped<StorefrontOrderGatewayResolver>();
         services.AddScoped<IStorefrontGeographyService, StorefrontGeographyService>();
         services.AddScoped<IStorefrontCustomerService, StorefrontCustomerService>();
@@ -176,9 +180,23 @@ public static class StorefrontServiceRegistration
         // Sipariş durumu: telefon SMS koduyla doğrulanır, sipariş Sipariş Takip & İade'nin okuyucusuyla siteden okunur.
         services.AddScoped<IStorefrontOrderStatusService, StorefrontOrderStatusService>();
         services.AddScoped<IStorefrontOrderCancelService, StorefrontOrderCancelService>();
+        services.AddScoped<StorefrontOrderCancellationRecorder>();
+        services.AddScoped<StorefrontShownOrderReader>();
+        services.AddScoped<IStorefrontOrderCancellationPanelService, StorefrontOrderCancellationPanelService>();
+        // Sohbetten iade / değişim talebi: talebi Sipariş Takip & İade açar (IOrderReturnRequestService, Wms.Persistance).
+        services.AddScoped<IStorefrontReturnService, StorefrontReturnService>();
+
+        // Kurala bağlı kupon: mağazanın sitesinde açtığı kupon, sepeti ayardaki tutara ulaşan ya da karar veremeyen ziyaretçiye verilir.
+        services.AddScoped<IStorefrontCouponReader, TicimaxStorefrontCouponReader>();
+        services.AddScoped<StorefrontCouponSource>();
+        services.AddScoped<IStorefrontCouponService, StorefrontCouponService>();
+        services.AddScoped<IStorefrontCouponPanelService, StorefrontCouponPanelService>();
 
         // "Yetkiliye bildireyim mi?": asistanın çözemediği konu, müşteri onaylarsa mağazaya bildirilir.
         services.AddScoped<IStorefrontOperatorRequestService, StorefrontOperatorRequestService>();
+        // İdare etme modu: bildirilen talebe cevap yazılmazsa müşteriye "talebiniz iletildi" yazılır.
+        services.AddScoped<IStorefrontOperatorWaitService, StorefrontOperatorWaitService>();
+        services.AddScoped<IScheduledJob, StorefrontOperatorWaitJob>();
 
         // Telefon bildirimleri: tipler API açılırken yazılır; sipariş sonucu ve ürün listesi sorunları bildirilir.
         services.AddSingleton<global::Application.Services.IPushNotificationTypeProvider, StorefrontPushNotificationTypeProvider>();
