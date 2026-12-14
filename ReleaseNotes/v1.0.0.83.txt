@@ -1,0 +1,6 @@
+Sürüm 1.0.0.83 - 15.12.2026 01:13
+
+AI Sohbet - İkas
+- İkas siparişleri en fazla 7 gün okunuyor; tarih söylemezseniz son 7 gün geliyor. Sipariş numarası ya da müşteri e-postasıyla
+  aramada bu sınır yok.
+- Daha uzun dönem sorduğunuzda dönemi kısaltmanız ya da bağlıysa aynı soruyu ERP'nize sormanız öneriliyor.

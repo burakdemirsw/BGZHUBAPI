@@ -10,7 +10,7 @@ namespace Extension.Persistance.Concretes.Services.Website;
 /// </summary>
 internal static class IkasOrderRange
 {
-    public const int MaxDays = 31;
+    public const int MaxDays = 7;
 
     public static readonly TimeSpan MaxLength = TimeSpan.FromDays(MaxDays);
 

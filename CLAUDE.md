@@ -2277,9 +2277,10 @@ Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core
   - Son 1 saatte en az 5 hata varsa ve oran %20'ye ulaştıysa mağazaya 5 dakika istek gitmez, çağırana 429 ve açıklaması döner.
     200 ile dönen hata (GraphQL / MCP) için servis `IkasRequestLimiter.For(mağaza).ReportFailure()` çağırır.
   - Servis ayrıca tekrar denemez ve istekleri paralel dağıtmaz; kayıtlar tek tek değil toplu (`in` filtresi, 200'lük sayfa) okunur.
-  - **AI Sohbet siparişi tek sorguda en fazla 31 gün okur** (`IkasOrderRange`; tarih verilmezse son 31 gün). Belirli sipariş ya da
-    müşteri aranıyorsa aralık gerekmez. Modelin yazdığı MCP sorgusundaki `listOrder`'ı da `IkasOrderQueryGuard` gönderilmeden
-    denetler. Sınır araç açıklamasında "en fazla 31 gün" diye yazar; özel rapor dönemi oradan okuyup böler. Sipariş okuyan yeni ikas
+  - **AI Sohbet siparişi en fazla 7 gün okur** (`IkasOrderRange.MaxDays`, kullanıcı kararı 2026-12-15; tarih verilmezse son 7 gün);
+    model uzun dönemi parçalara bölmez, dönemi kısaltmayı ya da ERP'ye sormayı önerir. Belirli sipariş ya da müşteri aranıyorsa
+    aralık gerekmez. Modelin yazdığı MCP sorgusundaki `listOrder`'ı da `IkasOrderQueryGuard` gönderilmeden denetler. Sınır araç
+    açıklamasında "en fazla 7 gün" diye yazar; özel rapor onu okuyup dönemini 7 günlük parçalarla okur. Sipariş okuyan yeni ikas
     aracı da `IkasOrderRange.Apply`'dan geçer ve açıklamasına `IkasLongPeriodRule`'u ekler.
   - `ikas_get_sales_summary` ilk sayfadaki toplam 2.000'i aşıyorsa kalan sayfaları okumaz, uygun parça uzunluğunu döner
     (`IKAS_036`). Tarihe göre ürün listesi her sayfada baştan tarandığı için Excel onu tek sayfada ister.

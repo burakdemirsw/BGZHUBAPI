@@ -32,8 +32,8 @@ public partial class MarketplaceToolRouter
 
     /// <summary>Sipariş okuyan araçların ortak kuralı: uzun dönem istek sınırını tüketir (<see cref="IkasOrderRange"/>).</summary>
     private const string IkasLongPeriodRule =
-        "Daha uzun dönem istenirse 3 aya kadar art arda parçalar hâlinde çağır; bundan uzununu İkas'a sorma: İkas'ın istek sınırı olduğunu, "
-        + "dönemi kısaltabileceğini ya da ERP'si bağlıysa aynı soruyu ona (ör. @nebim) sorabileceğini söyle.";
+        "Daha uzun dönem istenirse onu parçalara bölüp art arda çağırma: İkas'ın istek sınırı olduğunu, dönemi kısaltabileceğini ya da ERP'si "
+        + "bağlıysa aynı soruyu ona (ör. @nebim) sorabileceğini söyle; istersen son günlerin sonucunu ver ve hangi günler olduğunu yaz.";
 
     /// <summary>
     /// listOrder'ın orderPackageStatus filtresinde kullanılabilen kodlar (ikas Admin API).
@@ -71,7 +71,7 @@ public partial class MarketplaceToolRouter
                 "İkas'ta verilen tarih aralığının satış özeti: sipariş adedi, brüt ciro, iptal / iade hariç net ciro, ortalama sepet; sipariş, "
                 + "gönderim ve ödeme durumuna, satış kanalına göre dağılım; en çok satan 10 ürün (adet). \"Bu ay ne kadar sattık\", "
                 + $"\"en çok satan ürünler\" gibi sorularda kullan. Tarih aralığı en fazla {IkasOrderRange.MaxDays} gün olabilir. Aralıkta {IkasSummaryMaxOrders} "
-                + "siparişten çok varsa özet çıkmaz, sipariş sayısı ve uygun parça uzunluğu döner; o uzunlukta parçalarla yeniden çağır. isTruncated=true "
+                + "siparişten çok varsa özet çıkmaz, sipariş sayısı ve uygun parça uzunluğu döner; yalnız bu durumda o uzunlukta parçalarla yeniden çağır. isTruncated=true "
                 + $"ise sonuç eksiktir, bunu söyle. {IkasLongPeriodRule}",
                 IkasCredentialHint,
                 new()
