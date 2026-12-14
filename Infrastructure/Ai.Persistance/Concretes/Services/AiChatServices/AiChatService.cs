@@ -328,10 +328,12 @@ public class AiChatService : IAiChatService
             CreatedUserId: request.UserId,
             RenderPayloadJson: render.Json));
 
-        conversation.LastMessageId = assistantMessage.Id;
-        conversation.LastMessageDate = assistantMessage.CreatedDate;
-        _conversationRepository.Update(conversation);
-        await _conversationRepository.SaveChangesAsync();
+        // Yalnız bu iki alan yazılır: kayıt sorudan önce okundu, cevap yazılırken arşivlenen sohbet arşivden çıkmamalı
+        await _conversationRepository
+            .GetWhere(c => c.Id == request.ConversationId)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(c => c.LastMessageId, assistantMessage.Id)
+                .SetProperty(c => c.LastMessageDate, assistantMessage.CreatedDate));
 
         if (request.UserId is { } askedByUserId)
             _answerPushQueue.Enqueue(new AiChatAnswerPush(request.CompanyId, askedByUserId, request.ConversationId, assistantMessage.Id, effectiveMessage));
@@ -620,15 +622,22 @@ public class AiChatService : IAiChatService
     private static bool IsAssistantSource(string? source)
         => string.Equals(source, nameof(AiMessageSource.assistant), StringComparison.OrdinalIgnoreCase);
 
-    private Task<Ai.Application.DTOs.Message.MessageResponse> CreateUserMessageAsync(AiChatRequest request)
+    /// <summary>Soruyu kaydeder; sohbet arşivdeyse listeye döner.</summary>
+    private async Task<Ai.Application.DTOs.Message.MessageResponse> CreateUserMessageAsync(AiChatRequest request)
     {
-        return _messageService.CreateAsync(new CreateMessageRequest(
+        var message = await _messageService.CreateAsync(new CreateMessageRequest(
             ConversationId: request.ConversationId,
             MessageContent: request.Message,
             File: request.File,
             FileType: request.FileType,
             Source: nameof(AiMessageSource.user),
             CreatedUserId: request.UserId));
+
+        await _conversationRepository
+            .GetWhere(c => c.Id == request.ConversationId && c.IsArchived)
+            .ExecuteUpdateAsync(set => set.SetProperty(c => c.IsArchived, false));
+
+        return message;
     }
 
     private async Task<List<AiMessageResponse>> FlushAiMessagesAsync(List<CreateAiMessageRequest> pending)

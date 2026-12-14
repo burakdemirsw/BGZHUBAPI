@@ -186,8 +186,12 @@ namespace Ai.Persistance.Concretes.Services.Communication
             await _context.SaveChangesAsync();
         }
 
-        public Task ArchiveAsync(Guid id) => SetFlagAsync(id, c => c.IsArchived = true);
-        public Task UnarchiveAsync(Guid id) => SetFlagAsync(id, c => c.IsArchived = false);
+        /// <inheritdoc />
+        public Task ArchiveAsync(Guid userId, Guid id) => SetArchivedAsync(userId, id, isArchived: true);
+
+        /// <inheritdoc />
+        public Task UnarchiveAsync(Guid userId, Guid id) => SetArchivedAsync(userId, id, isArchived: false);
+
         public Task BlockAsync(Guid id) => SetFlagAsync(id, c => c.IsBlocked = true);
         public Task UnblockAsync(Guid id) => SetFlagAsync(id, c => c.IsBlocked = false);
         public Task FavoriteAsync(Guid id) => SetFlagAsync(id, c => c.IsFavorite = true);
@@ -357,7 +361,7 @@ namespace Ai.Persistance.Concretes.Services.Communication
             var conversation = await _context.Conversations
                 .AsNoTracking()
                 .Where(c => c.Id == conversationId)
-                .Select(c => new { c.CompanyId, c.SourceAppCode, c.SourceRecordId })
+                .Select(c => new { c.CompanyId, c.SourceAppCode, c.SourceRecordId, c.IsArchived })
                 .FirstOrDefaultAsync()
                 ?? throw AppErrors.ConversationNotFound;
 
@@ -412,7 +416,8 @@ namespace Ai.Persistance.Concretes.Services.Communication
                 Notes: new List<ConversationNoteItem>(),
                 Orders: new List<ConversationOrderSummary>(),
                 TotalCount: messages.Count,
-                Source: ToSource(conversation.SourceAppCode, conversation.SourceRecordId, sourceNames));
+                Source: ToSource(conversation.SourceAppCode, conversation.SourceRecordId, sourceNames),
+                IsArchived: conversation.IsArchived);
         }
 
         /// <summary>
@@ -645,6 +650,12 @@ namespace Ai.Persistance.Concretes.Services.Communication
                 ?? throw AppErrors.ConversationNotFound;
 
             await _companyAccessService.EnsureCanAccessCompanyAsync(userId, conversation.CompanyId);
+        }
+
+        private async Task SetArchivedAsync(Guid userId, Guid id, bool isArchived)
+        {
+            await GetAccessibleConversationCompanyIdAsync(userId, id);
+            await SetFlagAsync(id, c => c.IsArchived = isArchived);
         }
 
         private async Task SetFlagAsync(Guid id, Action<Conversation> apply)

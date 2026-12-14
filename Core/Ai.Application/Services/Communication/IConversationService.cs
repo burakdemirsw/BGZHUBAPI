@@ -30,8 +30,15 @@ namespace Ai.Application.Services
         Task<Guid> GetAccessibleConversationCompanyIdAsync(Guid userId, Guid conversationId);
         Task UpdateAsync(Guid id, UpdateConversationRequest request);
         Task DeleteAsync(Guid id);
-        Task ArchiveAsync(Guid id);
-        Task UnarchiveAsync(Guid id);
+
+        /// <summary>
+        /// Sohbeti arşive kaldırır: firmadaki herkesin listesinden çıkar, arşivlenenler listesinde durur, yeniden soru sorulunca
+        /// listeye döner. Konuşma kullanıcının şirketine ait değilse <c>AppErrors.ConversationNotFound</c> (404).
+        /// </summary>
+        Task ArchiveAsync(Guid userId, Guid id);
+
+        /// <summary>Sohbeti arşivden çıkarır; yetki <see cref="ArchiveAsync"/> ile aynıdır.</summary>
+        Task UnarchiveAsync(Guid userId, Guid id);
         Task BlockAsync(Guid id);
         Task UnblockAsync(Guid id);
         Task FavoriteAsync(Guid id);

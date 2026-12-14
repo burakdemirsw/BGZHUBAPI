@@ -333,12 +333,13 @@ public class ConversationsController : ControllerBase
     }
 
     /// <summary>
-    /// Konuşmayı arşivler.
+    /// Konuşmayı arşivler: firmadaki herkesin listesinden çıkar, arşivlenenler listesinde durur (list, Type = ArchivedMessages).
+    /// Yeniden soru sorulunca kendiliğinden listeye döner.
     /// </summary>
     [HttpPost("{id:guid}/archive")]
     public async Task<ActionResult<ApiResponse<object>>> ArchiveAsync(Guid id, CancellationToken cancellationToken)
     {
-        await _conversationService.ArchiveAsync(id);
+        await _conversationService.ArchiveAsync(GetUserIdFromClaims(), id);
         return Ok(ApiResponse<object>.NoContent("Konuşma arşivlendi."));
     }
 
@@ -348,7 +349,7 @@ public class ConversationsController : ControllerBase
     [HttpPost("{id:guid}/unarchive")]
     public async Task<ActionResult<ApiResponse<object>>> UnarchiveAsync(Guid id, CancellationToken cancellationToken)
     {
-        await _conversationService.UnarchiveAsync(id);
+        await _conversationService.UnarchiveAsync(GetUserIdFromClaims(), id);
         return Ok(ApiResponse<object>.NoContent("Konuşma arşivden çıkarıldı."));
     }
 

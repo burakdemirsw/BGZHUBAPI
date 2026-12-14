@@ -115,6 +115,7 @@ public record ChatMessage(
 /// Conversation detay bilgileri (mesajlar, etiketler, notlar, müşteri detayı, siparişler)
 /// </summary>
 /// <param name="Source">Sohbetin bağlı olduğu müşteri kaydı (ör. site sohbeti); AI Sohbet'te açılan sohbette null.</param>
+/// <param name="IsArchived">Sohbet arşivde; yeniden soru sorulunca listeye döner.</param>
 public record ConversationMessagesResponse(
     Guid ConversationId,
     ConversationCustomerDetail? CustomerDetail,
@@ -123,7 +124,8 @@ public record ConversationMessagesResponse(
     List<ConversationNoteItem> Notes,
     List<ConversationOrderSummary> Orders,
     int TotalCount,
-    ConversationSource? Source = null);
+    ConversationSource? Source = null,
+    bool IsArchived = false);
 
 /// <summary>
 /// Conversation reply işleminden dönen detaylı yanıt.

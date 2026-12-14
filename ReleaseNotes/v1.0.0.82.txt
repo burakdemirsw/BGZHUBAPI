@@ -1,0 +1,4 @@
+Sürüm 1.0.0.82 - 15.12.2026 00:10
+
+AI Sohbet
+- Sohbetler arşive kaldırılıp geri alınabiliyor; arşiv firmanızda ortaktır. Arşivdeki sohbete yeni soru sorulunca sohbet listeye döner.

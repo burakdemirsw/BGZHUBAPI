@@ -1133,6 +1133,11 @@ Sistem Yöneticisi'ne atanır (menü script'i `Wms/2026-12-14/MergeOrderTracking
     SMS ile doğrulanmadıysa model bunu bilir ve kişisel bilgiyi cevaba koymadan önce kullanıcıyı uyarır.
 - **`GET conversations/{id}/messages` yalnız kullanıcının kendi şirketinin sohbetini döner** (Sistem Yöneticisi hepsini); sohbet
   yoksa 404, başka şirketinse 403.
+- **Sohbet arşivi** (`Conversations.IsArchived`; `POST conversations/{id}/archive` / `unarchive`, yalnız kendi şirketinin sohbeti,
+  değilse 404): firmanın sohbetleri ortak olduğu için arşiv de ortaktır. Arşivdeki sohbet `list`'te yalnız
+  `Type=ArchivedMessages` ile gelir (adreste enum adı yazılır; `archived-messages` JSON adıdır, sorgu parametresinde 400 döner).
+  Yeni soru kaydedilince arşivden çıkar (`AiChatService.CreateUserMessageAsync`). Cevap kaydedilirken konuşmanın yalnız son
+  mesaj alanları yazılır; bütün kayıt yazılırsa cevap sürerken yapılan arşivleme geri alınır.
 - **Soruyu kimin sorduğu** (`Messages.CreatedUserId`): soru da cevap da soran kullanıcının kimliğiyle kaydedilir; mesajın
   kimden geldiğini `Source` söyler, dolu `CreatedUserId` "AI / temsilci yazdı" demek değildir (`ChatHistoryService`). Eski
   sorularda alan boştur: soran, gelen cevabın kullanıcısından bulunur (`ConversationService.ResolveAskers`), cevapsız kalanda
