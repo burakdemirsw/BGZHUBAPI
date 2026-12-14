@@ -24,7 +24,6 @@ namespace Api.Controllers.Storefront;
 public class StorefrontConversationsController(
     IStorefrontConversationService conversationService,
     IStorefrontChatLabelService labelService,
-    IStorefrontQuickReplyService quickReplyService,
     IStorefrontKnowledgeSuggestionService knowledgeSuggestionService) : ControllerBase
 {
     /// <summary>Dosya isteğinin sınırı; dosyanın kendi sınırı (StorefrontChatOptions.MaxAttachmentBytes) servistedir.</summary>
@@ -252,34 +251,6 @@ public class StorefrontConversationsController(
         CancellationToken cancellationToken)
     {
         await labelService.DeleteAsync(CurrentUserId, request, cancellationToken);
-        return Ok(ApiResponse<bool>.Success(true));
-    }
-
-    /// <summary>Şirketin hızlı yanıtları.</summary>
-    [HttpGet("quick-replies")]
-    public async Task<ActionResult<ApiResponse<List<StorefrontQuickReplyResponse>>>> GetQuickRepliesAsync(CancellationToken cancellationToken)
-    {
-        var data = await quickReplyService.GetAllAsync(CurrentUserId, cancellationToken);
-        return Ok(ApiResponse<List<StorefrontQuickReplyResponse>>.Success(data));
-    }
-
-    /// <summary>Kaydı ekler (id boş) ya da günceller.</summary>
-    [HttpPost("quick-replies/save")]
-    public async Task<ActionResult<ApiResponse<StorefrontQuickReplyResponse>>> SaveQuickRepliesAsync(
-        [FromBody] SaveStorefrontQuickReplyRequest request,
-        CancellationToken cancellationToken)
-    {
-        var data = await quickReplyService.SaveAsync(CurrentUserId, request, cancellationToken);
-        return Ok(ApiResponse<StorefrontQuickReplyResponse>.Success(data));
-    }
-
-    /// <summary>Kaydı siler.</summary>
-    [HttpPost("quick-replies/delete")]
-    public async Task<ActionResult<ApiResponse<bool>>> DeleteQuickRepliesAsync(
-        [FromBody] StorefrontConversationIdRequest request,
-        CancellationToken cancellationToken)
-    {
-        await quickReplyService.DeleteAsync(CurrentUserId, request, cancellationToken);
         return Ok(ApiResponse<bool>.Success(true));
     }
 }

@@ -63,7 +63,7 @@ public class StorefrontWidget : BaseEntity
     public bool IsStockAlertEnabled { get; set; }
     /// <summary>
     /// Asistanın haber SMS'lerinin gideceği terminal (şirketin NetGSM / Telsam eklentisi). "Gelince haber ver", "fiyatı düşünce
-    /// haber ver" ve havale takibinin SMS'i ortak kullanır; biri açıkken zorunludur.
+    /// haber ver", havale takibi ve sepet hatırlatmasının SMS'i ortak kullanır; biri açıkken zorunludur.
     /// </summary>
     public Guid? StockAlertSmsCompanyExtensionId { get; set; }
     /// <summary>"Fiyatı düşünce haber ver": asistan ürünün fiyatını bekleyen ziyaretçinin SMS isteğini alır (varsayılan kapalı).</summary>
@@ -74,6 +74,18 @@ public class StorefrontWidget : BaseEntity
     public bool IsTransferSmsEnabled { get; set; }
     /// <summary>Siparişten kaç saat sonra ödemenin hatırlatılacağı.</summary>
     public int TransferReminderHours { get; set; } = 24;
+    /// <summary>
+    /// Yarım kalan sepet hatırlatması: siparişe dönmeyen sepet için, izin veren ziyaretçiye bir kez SMS gider (varsayılan kapalı).
+    /// </summary>
+    public bool IsCartReminderEnabled { get; set; }
+    /// <summary>Ziyaretçinin son hareketinden kaç saat sonra hatırlatılacağı.</summary>
+    public int CartReminderHours { get; set; } = 3;
+    /// <summary>Sepete eklenen ürünün yanında, sitenin siparişlerinde birlikte alınan ürünler önerilir (varsayılan kapalı).</summary>
+    public bool IsProductPairingEnabled { get; set; }
+    /// <summary>Birlikte alınan ürünlerin son çıkarıldığı an (UTC); boşsa henüz çıkarılmadı.</summary>
+    public DateTime? ProductPairsDate { get; set; }
+    /// <summary>Son hesaplamada bakılan sipariş sayısı.</summary>
+    public int ProductPairsOrderCount { get; set; }
     /// <summary>Asistan, telefonunu SMS koduyla doğrulayan ziyaretçiye siparişlerinin durumunu gösterir (varsayılan kapalı).</summary>
     public bool IsOrderStatusEnabled { get; set; }
     /// <summary>Sipariş durumu için doğrulama kodunu gönderen terminal (şirketin NetGSM / Telsam eklentisi); özellik açıkken zorunludur.</summary>
@@ -87,6 +99,8 @@ public class StorefrontWidget : BaseEntity
     public string OrderCancelMode { get; set; } = StorefrontCodes.OrderCancelModes.Cancel;
     /// <summary>Siparişin hangi aşamaya kadar iptal edilebileceği (<see cref="StorefrontCodes.OrderCancelLimits"/>).</summary>
     public string OrderCancelLimit { get; set; } = StorefrontCodes.OrderCancelLimits.BeforePreparation;
+    /// <summary>Asistan çözemediği konuda "Yetkiliye bildireyim mi?" diye sorar (varsayılan açık).</summary>
+    public bool IsOperatorRequestEnabled { get; set; } = true;
     /// <summary>Sitenin ürün sayfasında "Bedenimi Bul" düğmesi görünsün (varsayılan açık).</summary>
     public bool IsSizeFinderEnabled { get; set; } = true;
     /// <summary>
@@ -94,6 +108,8 @@ public class StorefrontWidget : BaseEntity
     /// kaydedilmemiştir (yalnız sipariş takip); "[]" firmanın bütün yönlendirmeleri kaldırdığını söyler.
     /// </summary>
     public string? ShortcutsJson { get; set; }
+    /// <summary>Ürün sayfasında ve sepette kendiliğinden açılan balonlar (JSON); boşsa hiç kaydedilmemiştir, ikisi de kapalıdır.</summary>
+    public string? PageTeasersJson { get; set; }
     public bool IsActive { get; set; } = true;
     public Guid? CreatedUserId { get; set; }
     public Guid? LastUpdatedUserId { get; set; }

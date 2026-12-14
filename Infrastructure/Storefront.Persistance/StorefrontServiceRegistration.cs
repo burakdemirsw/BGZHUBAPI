@@ -30,6 +30,8 @@ using Storefront.Persistance.Concretes.Services.StockAlert;
 using Storefront.Persistance.Concretes.Services.PriceAlert;
 using Storefront.Persistance.Concretes.Services.ProductAlert;
 using Storefront.Persistance.Concretes.Services.TransferFollowUp;
+using Storefront.Persistance.Concretes.Services.CartReminder;
+using Storefront.Persistance.Concretes.Services.ProductPair;
 using Storefront.Persistance.Context;
 
 namespace Storefront.Persistance;
@@ -86,7 +88,6 @@ public static class StorefrontServiceRegistration
         }).ConfigurePrimaryHttpMessageHandler(StorefrontPublicHttpHandler.Create);
         services.AddScoped<IStorefrontChatAttachmentService, StorefrontChatAttachmentService>();
         services.AddScoped<IStorefrontChatLabelService, StorefrontChatLabelService>();
-        services.AddScoped<IStorefrontQuickReplyService, StorefrontQuickReplyService>();
         services.AddScoped<IStorefrontBlockedPhoneService, StorefrontBlockedPhoneService>();
         // "Temsilci yazıyor" bilgisi bellekte tutulur; panel ve widget uçları aynı örneği kullanır.
         services.AddSingleton<IStorefrontTypingTracker, StorefrontTypingTracker>();
@@ -120,6 +121,7 @@ public static class StorefrontServiceRegistration
         services.AddSingleton<IStorefrontProductNoticeQueue>(provider => provider.GetRequiredService<StorefrontProductNoticeQueue>());
         services.AddHostedService<StorefrontProductNoticeWorker>();
         services.AddScoped<IStorefrontProductService, StorefrontProductService>();
+        services.AddSingleton<StorefrontLiveProductReader>();
         services.AddScoped<IStorefrontSimilarProductService, StorefrontSimilarProductService>();
         services.AddScoped<IStorefrontCartService, StorefrontCartService>();
         services.AddScoped<IStorefrontAssistantService, StorefrontAssistantService>();
@@ -162,6 +164,14 @@ public static class StorefrontServiceRegistration
         services.AddScoped<StorefrontTransferMessenger>();
         services.AddScoped<IExtensionWebhookHandler, TicimaxStorefrontPaymentWebhookHandler>();
         services.AddScoped<IScheduledJob, StorefrontTransferFollowUpJob>();
+        // Yarım kalan sepet: izin veren ziyaretçiye zamanlanmış iş bir kez SMS gönderir, bağlantısı sepeti sohbette açar.
+        services.AddScoped<IStorefrontCartReminderService, StorefrontCartReminderService>();
+        services.AddScoped<IStorefrontCartResumeService, StorefrontCartResumeService>();
+        services.AddScoped<IScheduledJob, StorefrontCartReminderJob>();
+        // Birlikte alınan ürünler: zamanlanmış iş sitenin siparişlerinden çıkarır, sepete ürün eklenince önerilir.
+        services.AddScoped<IStorefrontOrderHistoryReader, TicimaxStorefrontOrderHistoryReader>();
+        services.AddScoped<IStorefrontProductPairService, StorefrontProductPairService>();
+        services.AddScoped<IScheduledJob, StorefrontProductPairJob>();
 
         // Sipariş durumu: telefon SMS koduyla doğrulanır, sipariş Sipariş Takip & İade'nin okuyucusuyla siteden okunur.
         services.AddScoped<IStorefrontOrderStatusService, StorefrontOrderStatusService>();

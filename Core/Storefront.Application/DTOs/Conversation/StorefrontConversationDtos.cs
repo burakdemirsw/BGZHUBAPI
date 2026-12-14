@@ -262,12 +262,6 @@ public record StorefrontChatLabelResponse(Guid Id, string Name, bool IsList);
 /// <summary>Etiketi ekler (Id boş) ya da günceller.</summary>
 public record SaveStorefrontChatLabelRequest(Guid? Id, string? Name, bool IsList = true);
 
-/// <summary>Hızlı yanıt: cevap alanında "/ShortCode" yazınca önerilir (ShortCode başında "/" olmadan).</summary>
-public record StorefrontQuickReplyResponse(Guid Id, string Title, string ShortCode, string Content);
-
-/// <summary>Hızlı yanıtı ekler (Id boş) ya da günceller.</summary>
-public record SaveStorefrontQuickReplyRequest(Guid? Id, string? Title, string? ShortCode, string? Content);
-
 /// <summary>
 /// Panelin canlı bildirimi (StorefrontChatHub, olay "StorefrontChatActivity"). Kind: message (Message dolu) / state /
 /// seen (ziyaretçi cevapları gördü, VisitorReadDate dolu) / typing (ziyaretçi yazıyor) / message_changed (Message mesajın son

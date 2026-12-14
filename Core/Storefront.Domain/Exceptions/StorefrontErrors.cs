@@ -87,9 +87,6 @@ public static class StorefrontErrors
     public static AppException ChatLabelExists(string name) => new("STOREFRONT_054", $"\"{name}\" adında bir etiket zaten var.", (int)HttpStatusCode.Conflict);
     public static AppException ChatLabelNotFound => new("STOREFRONT_055", "Etiket bulunamadı; silinmiş olabilir.", (int)HttpStatusCode.NotFound);
     public static AppException ChatLabelLimitReached(int max) => new("STOREFRONT_056", $"En fazla {max} etiket eklenebilir.", (int)HttpStatusCode.BadRequest);
-    public static AppException QuickReplyInvalid(string message) => new("STOREFRONT_057", message, (int)HttpStatusCode.BadRequest);
-    public static AppException QuickReplyShortCodeExists(string shortCode) => new("STOREFRONT_058", $"/{shortCode} kısayolu başka bir hızlı yanıtta kullanılıyor.", (int)HttpStatusCode.Conflict);
-    public static AppException QuickReplyNotFound => new("STOREFRONT_059", "Hızlı yanıt bulunamadı; silinmiş olabilir.", (int)HttpStatusCode.NotFound);
 
     // ── Engelli numaralar (panel) ──
     public static AppException BlockedPhoneExists(string phone) => new("STOREFRONT_077", $"{phone} zaten engelli numaralar listesinde.", (int)HttpStatusCode.Conflict);
@@ -175,6 +172,11 @@ public static class StorefrontErrors
     public static AppException SmsReportRangeInvalid(int maxDays) => new("STOREFRONT_076", $"Başlangıç tarihi bitişten sonra olamaz; rapor en fazla {maxDays} günlük olabilir.", (int)HttpStatusCode.BadRequest);
 
     // ── Havale takibi (panel) ──
+    public static AppException CartReminderHoursInvalid(int min, int max) => new("STOREFRONT_170", $"Sepet hatırlatması {min} ile {max} saat arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
+    public static AppException PageTeaserInvalid => new("STOREFRONT_172", "Balonun gösterileceği sayfa tanınmadı.", (int)HttpStatusCode.BadRequest);
+    public static AppException PageTeaserDelayInvalid(int min, int max) => new("STOREFRONT_173", $"Balonun çıkacağı süre {min} ile {max} saniye arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
+    public static AppException PageTeaserTextTooLong(int maxLength) => new("STOREFRONT_174", $"Balon yazısı en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
+    public static AppException CartReminderLinkInvalid => new("STOREFRONT_171", "Bu bağlantının süresi dolmuş. Beğendiğiniz ürünleri buradan yeniden sepete ekleyebilirsiniz.", (int)HttpStatusCode.NotFound);
     public static AppException TransferReminderHoursInvalid(int min, int max) => new("STOREFRONT_166", $"Ödeme hatırlatması {min} ile {max} saat arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
 
     // ── Beden önerisi (sohbet içi) ──

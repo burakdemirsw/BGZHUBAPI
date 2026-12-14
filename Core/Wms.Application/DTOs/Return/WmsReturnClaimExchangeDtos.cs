@@ -78,6 +78,8 @@ public sealed record WmsReturnClaimGiftVoucherResponse(
 /// <param name="CanCreateExchangeOrder">Siparişin sitesinde değişim siparişi buradan açılabiliyor.</param>
 /// <param name="CanCreateGiftVoucher">Siparişin sitesinde hediye çeki buradan açılabiliyor.</param>
 /// <param name="SuggestedVoucherAmount">İade tutarı + şirketin ek yüzdesi.</param>
+/// <param name="IsApprovedSmsEnabled">Şirket onay SMS'ini kapatmadı; kapalıysa karar penceresinde SMS seçeneği sunulmaz.</param>
+/// <param name="IsRejectedSmsEnabled">Şirket ret SMS'ini kapatmadı.</param>
 public sealed record WmsReturnClaimResolutionResponse(
     string? ApprovalRuleName,
     decimal? TotalAmount,
@@ -90,6 +92,8 @@ public sealed record WmsReturnClaimResolutionResponse(
     string? GiftVoucherCode,
     decimal? GiftVoucherAmount,
     DateTime? GiftVoucherDate,
+    bool IsApprovedSmsEnabled,
+    bool IsRejectedSmsEnabled,
     List<WmsReturnClaimResolutionLineResponse> Lines);
 
 /// <param name="ExchangeVariantDescription">Müşterinin yerine istediği beden / renk; değişim seçimi yoksa null.</param>

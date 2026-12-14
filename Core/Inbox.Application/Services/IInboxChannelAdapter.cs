@@ -42,8 +42,6 @@ public interface IInboxChannelAdapter
 
     Task SendAsync(Guid userId, Guid sourceId, InboxOutgoingMessage message, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<InboxQuickReplyResponse>> GetQuickRepliesAsync(Guid userId, CancellationToken cancellationToken = default);
-
     /// <summary>Değişikliği kaynakta yapar. Kaynak bu durumu tutmuyorsa false döner, Mesaj Merkezi kendi satırına yazar.</summary>
     Task<bool> ChangeStateAsync(Guid userId, Guid sourceId, InboxStateChange change, CancellationToken cancellationToken = default)
         => Task.FromResult(false);

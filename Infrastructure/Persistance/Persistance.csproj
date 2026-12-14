@@ -77,9 +77,16 @@
     <EmbeddedResource Include="Migrations\Wms\2026-12-14\AddReturnClaimReportFields.sql" LogicalName="ReturnClaimReport.Fields.sql" />
     <EmbeddedResource Include="Migrations\Wms\2026-12-14\AddReturnClaimPolicies.sql" LogicalName="ReturnClaimPolicies.Tables.sql" />
     <EmbeddedResource Include="Migrations\Wms\2026-12-14\AddReturnClaimOrderStatusSettings.sql" LogicalName="ReturnClaimOrderStatus.Tables.sql" />
+    <EmbeddedResource Include="Migrations\Wms\2026-12-14\AddReturnClaimSmsSwitches.sql" LogicalName="ReturnClaimSmsSwitches.Settings.sql" />
+    <EmbeddedResource Include="Migrations\Wms\2026-12-14\AddOrderTrackingPromotions.sql" LogicalName="OrderTrackingPromotions.Tables.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-14\AddStorefrontOrderCancel.sql" LogicalName="StorefrontOrderCancel.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-14\AddStorefrontOperatorRequest.sql" LogicalName="StorefrontOperatorRequest.Fields.sql" />
+    <EmbeddedResource Include="Migrations\Storefront\2026-12-14\AddStorefrontOperatorRequestSetting.sql" LogicalName="StorefrontOperatorRequestSetting.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-14\AddStorefrontOrderSource.sql" LogicalName="StorefrontOrderSource.Fields.sql" />
+    <EmbeddedResource Include="Migrations\Storefront\2026-12-14\AddStorefrontCartReminders.sql" LogicalName="StorefrontCartReminders.Tables.sql" />
+    <EmbeddedResource Include="Migrations\Storefront\2026-12-14\AddStorefrontProductPairs.sql" LogicalName="StorefrontProductPairs.Tables.sql" />
+    <EmbeddedResource Include="Migrations\2026-12-14\AddCannedAnswers.sql" LogicalName="CannedAnswers.Tables.sql" />
+    <EmbeddedResource Include="Migrations\Storefront\2026-12-14\AddStorefrontPageTeasers.sql" LogicalName="StorefrontPageTeasers.Fields.sql" />
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="Concretes\Services\E-Commerce\**" />

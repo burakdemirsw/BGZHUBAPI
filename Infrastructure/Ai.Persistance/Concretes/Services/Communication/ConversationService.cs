@@ -276,9 +276,17 @@ namespace Ai.Persistance.Concretes.Services.Communication
                         .Where(m => m.ConversationId == c.Id && m.Source == UserSource && m.MessageContent != null)
                         .OrderBy(m => m.CreatedDate)
                         .Select(m => m.MessageContent!.Substring(0, FirstMessageMaxLength))
+                        .FirstOrDefault(),
+                    // Kullanıcısız kaydedilmiş eski soruda soran, ilk cevabın kullanıcısıdır (bkz. ResolveAskers)
+                    StartedByUserId = _context.Messages
+                        .Where(m => m.ConversationId == c.Id && m.CreatedUserId != null)
+                        .OrderBy(m => m.CreatedDate)
+                        .Select(m => m.CreatedUserId)
                         .FirstOrDefault()
                 })
                 .ToListAsync();
+
+            var starterNames = await GetUserNamesAsync(conversations.Select(c => c.StartedByUserId).OfType<Guid>());
 
             var sourceNames = await _sourceService.GetCustomerNamesAsync(
                 companyId.Value,
@@ -303,7 +311,10 @@ namespace Ai.Persistance.Concretes.Services.Communication
                     IsEscalateToHuman: c.IsEscalateToHuman,
                     IsTest: c.IsTest,
                     Source: ToSource(c.SourceAppCode, c.SourceRecordId, sourceNames),
-                    FirstMessage: c.FirstMessageText))
+                    FirstMessage: c.FirstMessageText,
+                    StartedBy: c.StartedByUserId is { } starterId && starterNames.TryGetValue(starterId, out var starterName)
+                        ? new ConversationStarter(starterName, starterId == userId)
+                        : null))
                 .ToList();
 
             return new ConversationListResponse(items, totalCount);
@@ -362,14 +373,14 @@ namespace Ai.Persistance.Concretes.Services.Communication
                 .OrderBy(m => m.CreatedDate)
                 .ToListAsync();
 
-            var otherSenderNames = conversation.SourceRecordId is null
-                ? []
-                : await GetOtherSenderNamesAsync(userId, messageEntities);
+            var askers = ResolveAskers(messageEntities);
+            var otherAskerNames = await GetUserNamesAsync(askers.Values.Where(id => id != userId));
 
             var messages = messageEntities
                 .Select(m =>
                 {
                     var renderPayload = DeserializeRenderPayload(m.RenderPayloadJson);
+                    Guid? askerId = askers.TryGetValue(m.Id, out var id) ? id : null;
 
                     return new ChatMessage(
                         m.Id,
@@ -387,8 +398,9 @@ namespace Ai.Persistance.Concretes.Services.Communication
                         renderPayload?.HasExcel ?? false,
                         renderPayload?.ExcelUrl,
                         m.IsLiked,
-                        m.CreatedUserId is { } senderId ? otherSenderNames.GetValueOrDefault(senderId) : null,
-                        renderPayload?.FollowUpQuestions);
+                        askerId is { } otherAskerId ? otherAskerNames.GetValueOrDefault(otherAskerId) : null,
+                        renderPayload?.FollowUpQuestions,
+                        IsMine: askerId == userId);
                 })
                 .ToList();
 
@@ -403,20 +415,45 @@ namespace Ai.Persistance.Concretes.Services.Communication
                 Source: ToSource(conversation.SourceAppCode, conversation.SourceRecordId, sourceNames));
         }
 
-        /// <summary>Soruyu soran diğer kullanıcıların adları; kullanıcının kendisi listede yoktur.</summary>
-        private async Task<Dictionary<Guid, string>> GetOtherSenderNamesAsync(Guid userId, List<Message> messages)
+        /// <summary>
+        /// Soruların (mesaj kimliği) soran kullanıcıları. Eski sorular kullanıcısız kaydedilmiştir (CreatedUserId boş); onlarda soran,
+        /// soruya gelen cevabın kullanıcısıdır. Cevapsız kalmış eski sorunun soranı bilinmez, listede yer almaz.
+        /// </summary>
+        /// <param name="messages">Eskiden yeniye</param>
+        private static Dictionary<Guid, Guid> ResolveAskers(List<Message> messages)
         {
-            var senderIds = messages.Select(m => m.CreatedUserId).OfType<Guid>().Where(id => id != userId).Distinct().ToList();
-            if (senderIds.Count == 0)
+            var askers = new Dictionary<Guid, Guid>();
+            Guid? answeredUserId = null;
+
+            for (var index = messages.Count - 1; index >= 0; index--)
+            {
+                var message = messages[index];
+                if (message.Source != UserSource)
+                    answeredUserId = message.CreatedUserId;
+                else if ((message.CreatedUserId ?? answeredUserId) is { } askerId)
+                    askers[message.Id] = askerId;
+            }
+
+            return askers;
+        }
+
+        /// <summary>Kullanıcıların adı soyadı; silinmiş ya da adı boş kullanıcı listede yoktur.</summary>
+        private async Task<Dictionary<Guid, string>> GetUserNamesAsync(IEnumerable<Guid> userIds)
+        {
+            var ids = userIds.Distinct().ToList();
+            if (ids.Count == 0)
                 return [];
 
-            var senders = await _context.Users
+            var users = await _context.Users
                 .AsNoTracking()
-                .Where(u => senderIds.Contains(u.Id))
+                .Where(u => ids.Contains(u.Id))
                 .Select(u => new { u.Id, u.Name, u.LastName })
                 .ToListAsync();
 
-            return senders.ToDictionary(u => u.Id, u => $"{u.Name} {u.LastName}".Trim());
+            return users
+                .Select(u => (u.Id, Name: $"{u.Name} {u.LastName}".Trim()))
+                .Where(u => u.Name.Length > 0)
+                .ToDictionary(u => u.Id, u => u.Name);
         }
 
         /// <summary>

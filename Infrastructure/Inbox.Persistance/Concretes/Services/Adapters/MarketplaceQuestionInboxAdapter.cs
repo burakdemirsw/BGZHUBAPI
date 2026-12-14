@@ -22,7 +22,6 @@ public sealed class MarketplaceQuestionInboxAdapter(
     IMarketplaceQuestionRepository questionRepository,
     IMarketplaceQuestionService questionService,
     IMarketplaceQuestionAnswerService answerService,
-    IMarketplaceQuestionCannedAnswerService cannedAnswerService,
     IEnumerable<IMarketplaceQuestionAnswerSender> senders) : IInboxChannelAdapter
 {
     /// <summary>Pazaryerinin kabul ettiği en kısa cevap (MarketplaceQuestionAnswerService ile aynı).</summary>
@@ -177,11 +176,4 @@ public sealed class MarketplaceQuestionInboxAdapter(
         var draft = await answerService.CreateAiDraftAsync(new MarketplaceQuestionAiDraftRequest(sourceId), userId, cancellationToken);
         return new InboxDraftResponse(draft.AnswerText, draft.NeedsReview, draft.ReviewReason);
     }
-
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<InboxQuickReplyResponse>> GetQuickRepliesAsync(Guid userId, CancellationToken cancellationToken = default)
-        => (await cannedAnswerService.GetAllAsync(userId, cancellationToken))
-            .Where(a => a.IsActive)
-            .Select(a => new InboxQuickReplyResponse(a.Title, a.ShortCode, a.Content))
-            .ToList();
 }

@@ -37,6 +37,9 @@ public class StorefrontClickService(
         StorefrontCodes.ClickPlacements.ProductSheet,
         StorefrontCodes.ClickPlacements.Footer,
         StorefrontCodes.ClickPlacements.ProductPage,
+        StorefrontCodes.ClickPlacements.CartAdded,
+        StorefrontCodes.ClickPlacements.ProductTeaser,
+        StorefrontCodes.ClickPlacements.CartTeaser,
     ];
 
     private static readonly string[] ProductActions =

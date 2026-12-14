@@ -619,7 +619,7 @@ public class AiChatService : IAiChatService
             File: request.File,
             FileType: request.FileType,
             Source: nameof(AiMessageSource.user),
-            CreatedUserId: null));
+            CreatedUserId: request.UserId));
     }
 
     private async Task<List<AiMessageResponse>> FlushAiMessagesAsync(List<CreateAiMessageRequest> pending)

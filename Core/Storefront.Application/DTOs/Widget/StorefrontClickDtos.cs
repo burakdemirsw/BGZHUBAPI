@@ -8,7 +8,7 @@ namespace Storefront.Application.DTOs.Widget;
 /// ProductId: o ürünün sitedeki numarası.
 /// Url / Message: o adresi / hazır soruyu taşıyan yönlendirme. Üçü de boşsa sohbeti açmıştır; Placement footer ise
 /// "Powered by" bağlantısına tıklamıştır. VisitorId: widget'ın
-/// tarayıcıda ürettiği rastgele değer. Placement: launcher / teaser / chat / assistant / product_card / product_sheet / footer / product_page.
+/// tarayıcıda ürettiği rastgele değer. Placement: launcher / teaser / chat / assistant / product_card / product_sheet / footer / product_page / cart_added.
 /// </summary>
 public sealed record StorefrontClickRequest(string PublicKey, Guid VisitorId, string Placement, string? Url = null, string? Message = null, string? ProductAction = null, string? ProductId = null);
 

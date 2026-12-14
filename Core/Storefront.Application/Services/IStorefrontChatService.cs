@@ -17,6 +17,9 @@ public interface IStorefrontChatService
     /// <summary>Oturumu açar ya da geçerli token'la sürdürür; geçmiş mesajlarla döner.</summary>
     Task<StorefrontChatSessionResponse> StartSessionAsync(StartStorefrontChatSessionRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
 
+    /// <summary>Sepet hatırlatma SMS'indeki bağlantı: oturumu sürdürür ya da açar ve sepeti sohbette gösterir.</summary>
+    Task<StorefrontChatSessionResponse> ResumeCartAsync(ResumeStorefrontCartRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
+
     /// <summary>Ziyaretçinin sohbet başında girdiği cep telefonunu oturuma yazar (widget ayarı açıksa mesajdan önce zorunlu).</summary>
     Task<StorefrontChatPhoneResponse> SetPhoneAsync(SetStorefrontChatPhoneRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
 

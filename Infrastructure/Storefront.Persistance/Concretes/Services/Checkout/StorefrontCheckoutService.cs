@@ -13,6 +13,7 @@ using Storefront.Application.Services;
 using Storefront.Domain.Constants;
 using Storefront.Domain.Entities;
 using Storefront.Domain.Exceptions;
+using Storefront.Persistance.Concretes.Services.CartReminder;
 using Storefront.Persistance.Concretes.Services.Chat;
 using Storefront.Persistance.Concretes.Services.Common;
 using Storefront.Persistance.Concretes.Services.ProductAlert;
@@ -75,7 +76,7 @@ public class StorefrontCheckoutService(
             StorefrontCodes.ChatActions.UseSavedAddress => await UseSavedAddressAsync(widget, session, cart, request, cancellationToken),
             StorefrontCodes.ChatActions.NewAddress => await NewAddressAsync(widget, session, cancellationToken),
             StorefrontCodes.ChatActions.SelectPayment => await SelectPaymentAsync(widget, session, cart, request, cancellationToken),
-            StorefrontCodes.ChatActions.EditCustomer => await EditCustomerAsync(session, cancellationToken),
+            StorefrontCodes.ChatActions.EditCustomer => await EditCustomerAsync(widget, session, cancellationToken),
             StorefrontCodes.ChatActions.EditAddress => await EditAddressAsync(widget, session, cart, cancellationToken),
             StorefrontCodes.ChatActions.EditPayment => await EditPaymentAsync(widget, session, cart, cancellationToken),
             _ => throw StorefrontErrors.ActionInvalid(action),
@@ -112,10 +113,12 @@ public class StorefrontCheckoutService(
         // Bilgileri ziyaretçi kendisi yazdı; artık açık gösterilebilir (kayıtlı adres sepetteki işaretiyle maskeli kalır).
         session.IsCustomerRecognized = false;
         AssignCustomer(cart, customer);
+        var mobile = customerService.GetMobile(customer)!;
+        if (request.Customer is { AcceptsAdvertSms: true })
+            StorefrontAdvertSmsConsent.Accept(session, mobile);
         await cartRepository.SaveChangesAsync();
 
         // Müşteri sipariş beklenmeden e-ticaret sitesinde açılır (doğrulama açıksa kod girildikten sonra).
-        var mobile = customerService.GetMobile(customer)!;
         if (!widget.IsPhoneVerificationEnabled || phoneVerification.IsVerified(session, mobile))
             await TryEnsureCustomerAsync(widget, customer, cancellationToken);
 
@@ -225,17 +228,18 @@ public class StorefrontCheckoutService(
     }
 
     /// <summary>Müşteri formu; yalnız bu oturumda girilen bilgilerle doldurulur.</summary>
-    private async Task<StorefrontActionResult> EditCustomerAsync(StorefrontChatSession session, CancellationToken cancellationToken)
+    private async Task<StorefrontActionResult> EditCustomerAsync(StorefrontWidget widget, StorefrontChatSession session, CancellationToken cancellationToken)
     {
         var customer = session.CustomerId is { } id ? await customerService.GetAsync(id, cancellationToken) : null;
         var mobile = customer is null ? null : customerService.GetMobile(customer);
         var card = customer is null || IsCustomerHidden(session, customer)
-            ? VisitorForm(session)
+            ? VisitorForm(widget, session)
             : new StorefrontCustomerFormCard(
                 customer.FirstName,
                 customer.LastName,
                 mobile is null ? null : StorefrontContactRules.FormatMobile(mobile),
-                customerService.GetEmail(customer));
+                customerService.GetEmail(customer),
+                AsksAdvertSms(widget, session));
         return new StorefrontActionResult("Bilgilerinizi güncelleyin.", card);
     }
 
@@ -283,7 +287,7 @@ public class StorefrontCheckoutService(
         var mobile = customer is null ? null : customerService.GetMobile(customer);
         if (customer is null || mobile is null)
         {
-            return Result(lead, "Siparişinizi tamamlamak için ad, soyad, cep telefonu ve e-posta bilgilerinizi girin.", VisitorForm(session));
+            return Result(lead, "Siparişinizi tamamlamak için ad, soyad, cep telefonu ve e-posta bilgilerinizi girin.", VisitorForm(widget, session));
         }
 
         if (widget.IsPhoneVerificationEnabled && !phoneVerification.IsVerified(session, mobile))
@@ -522,11 +526,14 @@ public class StorefrontCheckoutService(
         => new(lead is null ? text : $"{lead} {text}", card);
 
     /// <summary>Müşteri formu, sohbet başında yazılan ad soyad ve telefonla dolu gelir.</summary>
-    private static StorefrontCustomerFormCard VisitorForm(StorefrontChatSession session)
+    private static StorefrontCustomerFormCard VisitorForm(StorefrontWidget widget, StorefrontChatSession session)
     {
         var name = VisitorName(session);
-        return new StorefrontCustomerFormCard(name?.FirstName, name?.LastName, VisitorPhone(session), null);
+        return new StorefrontCustomerFormCard(name?.FirstName, name?.LastName, VisitorPhone(session), null, AsksAdvertSms(widget, session));
     }
+
+    private static bool AsksAdvertSms(StorefrontWidget widget, StorefrontChatSession session)
+        => StorefrontAdvertSmsConsent.IsAsked(widget) && session.AdvertSmsPhone is null;
 
     private static (string FirstName, string LastName)? VisitorName(StorefrontChatSession session)
         => StorefrontContactRules.SplitName(session.VisitorName, StorefrontContactRules.MaxNamePartLength);

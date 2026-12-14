@@ -334,7 +334,7 @@ public class OrderTrackingController : ControllerBase
     }
 
     // ══════════════════════════════════════════════════════════════════════════════
-    // Müşteri paneli ayarları: personel ekranı (/otp/customer-panel)
+    // Müşteri paneli ayarları: personel ekranı (/otp/settings)
     // ══════════════════════════════════════════════════════════════════════════════
 
     /// <summary>Müşteri panelinin bütün ayarları. Yetki ister; kullanıcı yalnız kendi şirketini okur.</summary>

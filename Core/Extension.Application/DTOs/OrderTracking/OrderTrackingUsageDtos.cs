@@ -14,6 +14,13 @@ public static class OrderTrackingUsageCodes
         public const string OrderView = "order_view";
         public const string CargoTrack = "cargo_track";
         public const string InvoiceView = "invoice_view";
+
+        /// <summary>Kampanya şeridine tıklama.</summary>
+        public const string BannerClick = "banner_click";
+
+        /// <summary>Önerilen ürüne tıklama.</summary>
+        public const string ProductClick = "product_click";
+
         public const string ReturnStart = "return_start";
         public const string ReturnCreated = "return_created";
 
@@ -22,7 +29,7 @@ public static class OrderTrackingUsageCodes
 
         /// <summary>Müşterinin izlediği sırayla, sonda "Powered by" bağlantısı; panel bu sırayla gösterir.</summary>
         public static readonly string[] All =
-            [PageOpen, OrderFound, CodeSent, OrderView, CargoTrack, InvoiceView, ReturnStart, ReturnCreated, PoweredBy];
+            [PageOpen, OrderFound, CodeSent, OrderView, CargoTrack, InvoiceView, BannerClick, ProductClick, ReturnStart, ReturnCreated, PoweredBy];
     }
 
     public static class Sources

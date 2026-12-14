@@ -99,6 +99,8 @@ namespace Wms.Persistance.Concretes.Services.Return
                 claim.GiftVoucherCode,
                 claim.GiftVoucherAmount,
                 claim.GiftVoucherDate,
+                await _context.IsReturnClaimSmsEnabledAsync(claim.CompanyId, WmsReturnClaimSmsType.Approved, cancellationToken),
+                await _context.IsReturnClaimSmsEnabledAsync(claim.CompanyId, WmsReturnClaimSmsType.Rejected, cancellationToken),
                 lines.Select(l => new WmsReturnClaimResolutionLineResponse(
                         l.Id,
                         l.ItemDescription,

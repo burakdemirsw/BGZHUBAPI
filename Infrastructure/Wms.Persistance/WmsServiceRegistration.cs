@@ -64,6 +64,8 @@ namespace Wms.Persistance
             services.AddScoped<IWmsReturnCatalogService, WmsReturnCatalogService>();
             services.AddScoped<IWmsOrderTrackingSettingResolver, WmsOrderTrackingSettingResolver>();
             services.AddScoped<IWmsOrderTrackingPanelSettingService, WmsOrderTrackingPanelSettingService>();
+            // Müşterinin sipariş sayfasındaki kampanya şeridi ve önerilen ürünler (varsayılan kapalı).
+            services.AddScoped<IWmsOrderTrackingPromotionService, WmsOrderTrackingPromotionService>();
             // İade talebinde sitedeki siparişin geçeceği durum (şirket + site): ayar ekranı ve Extension'ın okuduğu kural.
             services.AddScoped<IWmsReturnClaimOrderStatusSettingService, WmsReturnClaimOrderStatusSettingService>();
             services.AddScoped<Extension.Application.Services.IOrderReturnStatusRuleReader, WmsOrderReturnStatusRuleReader>();

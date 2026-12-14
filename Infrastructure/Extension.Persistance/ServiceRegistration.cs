@@ -153,6 +153,9 @@ namespace Extension.Persistance
             services.AddScoped<IOrderExchangeProvider, IkasOrderExchangeProvider>();
             services.AddScoped<IOrderGiftVoucherProvider, TicimaxOrderGiftVoucherProvider>();
             services.AddScoped<IOrderReturnStatusService, OrderReturnStatusService>();
+            // Müşterinin sipariş sayfasında önerilen ürünler; arayüzü uygulamayan sitede ürün önerilmez.
+            services.AddScoped<IOrderRecommendationProvider, TicimaxOrderRecommendationProvider>();
+            services.AddScoped<IOrderRecommendationService, OrderRecommendationService>();
             // Siparişi kargoya bildirmek için sağlayıcıdan okunan durum / kapıda ödeme / alıcı bilgisi.
             services.AddScoped<IOrderShipmentSourceService, OrderShipmentSourceService>();
 
@@ -223,9 +226,6 @@ namespace Extension.Persistance
             services.AddScoped<IMarketplaceQuestionAiModelResolver, MarketplaceQuestionAiModelResolver>();
             // Bilgi kaynakları ortak bilgi bankasında (dbo.KnowledgeBaseEntries, uygulama MARKETPLACE_QUESTIONS)
             services.AddScoped<IMarketplaceQuestionKnowledgeSourceService, MarketplaceQuestionKnowledgeSourceService>();
-            // Hazır cevaplar (şirketin ortak listesi; cevap alanında "/" ile)
-            services.AddScoped<IMarketplaceQuestionCannedAnswerRepository, MarketplaceQuestionCannedAnswerRepository>();
-            services.AddScoped<IMarketplaceQuestionCannedAnswerService, MarketplaceQuestionCannedAnswerService>();
             // Soru & Cevap raporu (cevap süresi, cevap kaynağı, konular, en çok soru alan ürünler)
             services.AddScoped<IMarketplaceQuestionReportService, MarketplaceQuestionReportService>();
 

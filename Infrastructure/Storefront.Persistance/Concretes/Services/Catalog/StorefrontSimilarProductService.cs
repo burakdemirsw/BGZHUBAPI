@@ -1,12 +1,10 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Storefront.Application.DTOs.Catalog;
@@ -25,7 +23,7 @@ namespace Storefront.Persistance.Concretes.Services.Catalog;
 public class StorefrontSimilarProductService(
     IStorefrontRepository<StorefrontCatalogProduct> productRepository,
     IStorefrontImageSearchService imageSearchService,
-    IServiceScopeFactory scopeFactory,
+    StorefrontLiveProductReader liveReader,
     IOptions<StorefrontChatOptions> options,
     ILogger<StorefrontSimilarProductService> logger) : IStorefrontSimilarProductService
 {
@@ -35,7 +33,6 @@ public class StorefrontSimilarProductService(
 
     /// <summary>Bir istekte siteden okunan en fazla aday; ziyaretçi cevabı beklerken okunur.</summary>
     private const int MaxLiveReads = 24;
-    private const int LiveReadParallelism = 4;
 
     private readonly StorefrontChatOptions _options = options.Value;
 
@@ -57,7 +54,7 @@ public class StorefrontSimilarProductService(
         Exception? readError = null;
         foreach (var batch in candidates.Take(MaxLiveReads).Chunk(Math.Max(_options.SearchResultLimit, 1)))
         {
-            var (products, error) = await ReadLiveAsync(widget, batch, cancellationToken);
+            var (products, error) = await liveReader.ReadAsync(widget, batch.Select(c => c.ProductId), cancellationToken);
             readError ??= error;
 
             foreach (var candidate in batch)
@@ -134,7 +131,7 @@ public class StorefrontSimilarProductService(
     {
         try
         {
-            var product = await ReadProductAsync(widget, productId, cancellationToken);
+            var product = await liveReader.ReadAsync(widget, productId, cancellationToken);
             return product is null ? null : StorefrontSimilarityRules.SingleColor(product.ActiveVariants.Select(v => v.Label));
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
@@ -157,39 +154,6 @@ public class StorefrontSimilarProductService(
             ? null
             : new StorefrontSimilarProduct(
                 product, variants, color is null ? null : variants.Any(v => StorefrontSimilarityRules.MatchesColor(v.Label, color)));
-    }
-
-    /// <summary>Okunamayan ürün atlanır; ilk hata da döner.</summary>
-    private async Task<(IReadOnlyDictionary<string, StorefrontCatalogProductModel?> Products, Exception? Error)> ReadLiveAsync(
-        StorefrontWidget widget, IReadOnlyList<Candidate> candidates, CancellationToken cancellationToken)
-    {
-        var products = new ConcurrentDictionary<string, StorefrontCatalogProductModel?>(StringComparer.Ordinal);
-        var errors = new ConcurrentQueue<Exception>();
-
-        await Parallel.ForEachAsync(
-            candidates,
-            new ParallelOptions { MaxDegreeOfParallelism = LiveReadParallelism, CancellationToken = cancellationToken },
-            async (candidate, token) =>
-            {
-                try
-                {
-                    products[candidate.ProductId] = await ReadProductAsync(widget, candidate.ProductId, token);
-                }
-                catch (Exception ex) when (!token.IsCancellationRequested)
-                {
-                    logger.LogWarning(ex, "Benzer ürün siteden okunamadı. Widget={WidgetId}, Product={ProductId}", widget.Id, candidate.ProductId);
-                    errors.Enqueue(ex);
-                }
-            });
-
-        return (products, errors.TryPeek(out var error) ? error : null);
-    }
-
-    /// <summary>Site okuması veritabanını da kullanır; aynı anda birden çok ürün okunabilsin diye her okuma kendi kapsamındadır.</summary>
-    private async Task<StorefrontCatalogProductModel?> ReadProductAsync(StorefrontWidget widget, string productId, CancellationToken cancellationToken)
-    {
-        await using var scope = scopeFactory.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<IStorefrontProductService>().GetProductAsync(widget, productId, cancellationToken);
     }
 
     private static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

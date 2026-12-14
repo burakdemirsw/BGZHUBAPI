@@ -453,9 +453,10 @@ public partial class TicimaxService(
         {
             Aktif = query.IsActive switch { true => 1, false => 0, null => -1 },
             Firsat = -1,
-            Indirimli = -1,
+            Indirimli = query.IsDiscounted switch { true => 1, false => 0, null => -1 },
             Vitrin = -1,
             KasaOnuFirsatlari = -1,
+            KategoriID = query.CategoryId is > 0 ? query.CategoryId.Value : 0,
             UrunKartiID = query.ProductCardId is > 0 ? query.ProductCardId.Value : 0,
             StokKodu = query.ProductCode?.Trim() ?? string.Empty,
             Barkod = query.Barcode?.Trim() ?? string.Empty
@@ -507,7 +508,8 @@ public partial class TicimaxService(
             urun.EklemeTarihi,
             urun.Resimler ?? [],
             (urun.Varyasyonlar ?? []).Select(MapToVariantResponse).ToList(),
-            urun.Aciklama);
+            urun.Aciklama,
+            urun.AnaKategoriID);
 
     private static TicimaxVariantResponse MapToVariantResponse(Varyasyon varyasyon) =>
         new(

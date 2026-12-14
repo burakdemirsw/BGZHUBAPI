@@ -42,10 +42,17 @@ public record StorefrontWidgetResponse(
     bool IsTransferSmsEnabled,
     int TransferReminderHours,
     bool IsSizeFinderEnabled,
+    bool IsOperatorRequestEnabled,
     bool IsOrderCancelEnabled,
     string OrderCancelMode,
     string OrderCancelLimit,
-    string? OrderSourceName);
+    string? OrderSourceName,
+    bool IsCartReminderEnabled,
+    int CartReminderHours,
+    bool IsProductPairingEnabled,
+    DateTime? ProductPairsDate,
+    int ProductPairsOrderCount,
+    IReadOnlyList<StorefrontPageTeaserSetting> PageTeasers);
 
 /// <summary>
 /// Widget'ın bağlanabileceği e-ticaret eklentisi. CanOrder: sohbetten sipariş alınabiliyor; değilse asistan ürün danışmanıdır
@@ -63,7 +70,7 @@ public record StorefrontSourceOptionResponse(
 /// <summary>
 /// Ayar ekranının ilk yüklemesi: kayıtlı widget (yoksa null), seçilebilecek eklentiler, ürün dizininin durumu (widget
 /// yoksa null), müşteriye açık sipariş takip sayfası (site Sipariş Takip &amp; İade'de kullanılmıyorsa null).
-/// SmsTerminals: asistanın haber (stok, fiyat, havale) ve sipariş durumu SMS'lerinin gidebileceği eklentiler (NetGSM, Telsam).
+/// SmsTerminals: asistanın haber (stok, fiyat, havale, sepet) ve sipariş durumu SMS'lerinin gidebileceği eklentiler (NetGSM, Telsam).
 /// </summary>
 public record StorefrontWidgetPageResponse(
     StorefrontWidgetResponse? Widget,
@@ -101,11 +108,17 @@ public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name
 /// IsOrderStatusEnabled: asistan, telefonunu SMS koduyla doğrulayan ziyaretçiye siparişlerinin durumunu gösterir; açıkken
 /// OrderStatusSmsCompanyExtensionId (kodu gönderen SMS terminali) zorunludur. Verilmezse ikisi de korunur.
 /// IsSizeFinderEnabled: sitenin ürün sayfasında "Bedenimi Bul" düğmesi görünür. Verilmezse kayıtlı değer korunur (yeni widget'ta açık).
+/// IsOperatorRequestEnabled: asistan çözemediği konuda "Yetkiliye bildireyim mi?" diye sorar. Verilmezse kayıtlı değer korunur
+/// (yeni widget'ta açık).
 /// IsOrderCancelEnabled: telefonunu doğrulayan ziyaretçi siparişini sohbetten iptal edebilir; yalnız sipariş durumu açıkken
 /// çalışır. OrderCancelMode: cancel (sipariş sitede hemen iptal edilir) ya da request (iptal talebi olur, mağaza sonuçlandırır).
 /// OrderCancelLimit: preparation (hazırlanmaya başlayana kadar) ya da shipping (kargoya verilene kadar). Verilmeyen korunur.
 /// OrderSourceName: sohbetten verilen siparişin sitedeki kaynağı (en fazla 50 karakter). Verilmezse kayıtlı değer korunur; boş
 /// metin sitenin varsayılan kaynağına (DefaultOrderSource) döner.
+/// IsCartReminderEnabled: siparişe dönmeyen sepet için, kampanya SMS'ine izin veren ziyaretçiye son hareketinden
+/// CartReminderHours (1-72) saat sonra bir kez SMS gider; izin formlarda sorulur. Ortak SMS terminalini kullanır. Verilmeyen korunur.
+/// IsProductPairingEnabled: sepete eklenen ürünün yanında birlikte alınan ürünler önerilir. Verilmezse kayıtlı değer korunur.
+/// PageTeasers: ürün sayfasında ve sepette kendiliğinden açılan balonlar; verilmeyen sayfanın kaydı korunur.
 /// </summary>
 public record SaveStorefrontWidgetRequest(
     Guid CompanyExtensionId,
@@ -138,7 +151,12 @@ public record SaveStorefrontWidgetRequest(
     bool? IsTransferSmsEnabled = null,
     int? TransferReminderHours = null,
     bool? IsSizeFinderEnabled = null,
+    bool? IsOperatorRequestEnabled = null,
     bool? IsOrderCancelEnabled = null,
     string? OrderCancelMode = null,
     string? OrderCancelLimit = null,
-    string? OrderSourceName = null);
+    string? OrderSourceName = null,
+    bool? IsCartReminderEnabled = null,
+    int? CartReminderHours = null,
+    bool? IsProductPairingEnabled = null,
+    IReadOnlyList<StorefrontPageTeaserSetting>? PageTeasers = null);

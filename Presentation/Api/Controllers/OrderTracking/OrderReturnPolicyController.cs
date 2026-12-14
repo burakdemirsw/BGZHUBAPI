@@ -90,7 +90,7 @@ public class OrderReturnPolicyController : ControllerBase
         return Ok(ApiResponse<List<WmsExchangeLineOptionsResponse>>.Success(data, data.Count));
     }
 
-    /// <summary>Şirketin iade kuralları (İade Kuralları ekranı). Yetki ister.</summary>
+    /// <summary>Şirketin iade kuralları (Ayarlar ekranı). Yetki ister.</summary>
     [HttpPost("return-claims/policy")]
     public async Task<ActionResult<ApiResponse<WmsReturnClaimPolicyDto>>> GetPolicyAsync(
         [FromBody] WmsReturnClaimPolicyRequest request,

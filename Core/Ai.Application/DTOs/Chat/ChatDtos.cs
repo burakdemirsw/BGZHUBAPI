@@ -49,6 +49,7 @@ public record ConversationNoteItem(
 /// </summary>
 /// <param name="Source">Sohbetin bağlı olduğu müşteri kaydı (ör. site sohbeti); AI Sohbet'te açılan sohbette null.</param>
 /// <param name="FirstMessage">Kullanıcının ilk sorusu (kısaltılmış); listede sohbetin adı olur.</param>
+/// <param name="StartedBy">Sohbeti başlatan (ilk soruyu soran) kullanıcı; bilinmiyorsa null.</param>
 public record ConversationHeader(
     Guid Id,
     string CustomerName,
@@ -64,7 +65,14 @@ public record ConversationHeader(
     bool IsEscalateToHuman,
     bool IsTest,
     ConversationSource? Source = null,
-    string? FirstMessage = null);
+    string? FirstMessage = null,
+    ConversationStarter? StartedBy = null);
+
+/// <summary>
+/// Sohbeti başlatan kullanıcı. Firmanın sohbetleri ortak listelendiği için kimin sohbeti olduğu gösterilir.
+/// </summary>
+/// <param name="IsMe">Listeyi okuyan kullanıcının kendi sohbeti.</param>
+public record ConversationStarter(string Name, bool IsMe);
 
 /// <summary>
 /// Kullanıcının sohbet listesi için response
@@ -80,8 +88,8 @@ public record ConversationListResponse(
 /// <summary>
 /// Sohbet mesajı
 /// </summary>
-/// <param name="SenderName">Müşteri kaydına bağlı sohbeti ekip ortak kullanır: soruyu başka bir kullanıcı sorduysa adı. Diğer
-/// sohbetlerde ve kendi sorusunda null.</param>
+/// <param name="SenderName">Soruyu başka bir kullanıcı sorduysa adı; kendi sorusunda, AI cevabında ve soran bilinmiyorsa null.</param>
+/// <param name="IsMine">Soruyu sohbeti okuyan kullanıcı sordu; AI cevabında false.</param>
 /// <param name="FollowUpQuestions">AI cevabının altında düğme olarak gösterilen devam soruları; yoksa null.</param>
 public record ChatMessage(
     Guid Id,
@@ -100,7 +108,8 @@ public record ChatMessage(
     string? ExcelUrl = null,
     bool? IsLiked = null,
     string? SenderName = null,
-    List<string>? FollowUpQuestions = null);
+    List<string>? FollowUpQuestions = null,
+    bool IsMine = false);
 
 /// <summary>
 /// Conversation detay bilgileri (mesajlar, etiketler, notlar, müşteri detayı, siparişler)

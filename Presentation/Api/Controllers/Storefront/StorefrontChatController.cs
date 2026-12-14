@@ -57,6 +57,17 @@ public class StorefrontChatController(IStorefrontChatService chatService) : Cont
         return Ok(ApiResponse<StorefrontChatSessionResponse>.Success(data));
     }
 
+    /// <summary>Sepet hatırlatma SMS'indeki bağlantı açıldı: sepet bu tarayıcının sohbetinde gösterilir.</summary>
+    [AllowAnonymous]
+    [HttpPost("resume-cart")]
+    public async Task<ActionResult<ApiResponse<StorefrontChatSessionResponse>>> ResumeCartAsync(
+        [FromBody] ResumeStorefrontCartRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await chatService.ResumeCartAsync(request, GetClientContext(), cancellationToken);
+        return Ok(ApiResponse<StorefrontChatSessionResponse>.Success(data));
+    }
+
     /// <summary>Ziyaretçinin sohbet başında girdiği cep telefonu (widget ayarı açıksa mesajdan önce zorunlu).</summary>
     [AllowAnonymous]
     [HttpPost("phone")]

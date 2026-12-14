@@ -48,7 +48,7 @@ public class StorefrontCustomerService(
         var phone = StorefrontContactRules.NormalizeMobile(input.Phone);
         var email = StorefrontContactRules.NormalizeEmail(input.Email);
 
-        return await UpsertAsync(companyId, firstName, lastName, phone, email, createdIp, cancellationToken);
+        return await UpsertAsync(companyId, firstName, lastName, phone, email, createdIp, cancellationToken, input.AcceptsAdvertSms);
     }
 
     /// <inheritdoc />
@@ -71,8 +71,11 @@ public class StorefrontCustomerService(
         return customer;
     }
 
-    /// <summary>Müşteriyi cep telefonuyla bulur ya da açar; ad son gelen değer olur, e-posta verilmediyse değişmez. Kaydetmez.</summary>
-    private async Task<StorefrontCustomer> UpsertAsync(Guid companyId, string firstName, string lastName, string phone, string? email, string? createdIp, CancellationToken cancellationToken)
+    /// <summary>
+    /// Müşteriyi cep telefonuyla bulur ya da açar; ad son gelen değer olur, e-posta verilmediyse değişmez. acceptsAdvertSms
+    /// kampanya SMS'i iznini yazar (işaretlenmediyse var olan izin kalkmaz). Kaydetmez.
+    /// </summary>
+    private async Task<StorefrontCustomer> UpsertAsync(Guid companyId, string firstName, string lastName, string phone, string? email, string? createdIp, CancellationToken cancellationToken, bool acceptsAdvertSms = false)
     {
         var now = DateTime.UtcNow;
 
@@ -110,6 +113,12 @@ public class StorefrontCustomerService(
             customer.LastName = lastName;
             customer.IsActive = true;
             customer.UpdatedDate = now;
+        }
+
+        if (acceptsAdvertSms)
+        {
+            customer.IsSendAdvertSms = true;
+            mobile.CanSendAdvert = true;
         }
 
         var defaults = await GetOrAddDefaultAsync(customer, now);

@@ -27,9 +27,16 @@ namespace Persistance.Concretes.Services.Settings
             "ReturnClaimReport.Fields.sql",
             "ReturnClaimPolicies.Tables.sql",
             "ReturnClaimOrderStatus.Tables.sql",
+            "ReturnClaimSmsSwitches.Settings.sql",
+            "OrderTrackingPromotions.Tables.sql",
             "StorefrontOrderCancel.Fields.sql",
             "StorefrontOperatorRequest.Fields.sql",
+            "StorefrontOperatorRequestSetting.Fields.sql",
             "StorefrontOrderSource.Fields.sql",
+            "StorefrontCartReminders.Tables.sql",
+            "StorefrontProductPairs.Tables.sql",
+            "CannedAnswers.Tables.sql",
+            "StorefrontPageTeasers.Fields.sql",
         ];
 
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);

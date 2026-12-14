@@ -106,6 +106,17 @@ public static class StorefrontCodes
         public const byte Closed = 3;
     }
 
+    /// <summary>dbo.StorefrontCartReminders.StatusCode</summary>
+    public static class CartReminderStatuses
+    {
+        /// <summary>SMS'ten önce yazılır; API tam o sırada kapanırsa sepet ikinci kez hatırlatılmaz.</summary>
+        public const byte Sending = 1;
+        public const byte Sent = 2;
+        public const byte Failed = 3;
+        /// <summary>Gönderilmedi: sepetteki ürünler tükendi ya da müşteri sitede sipariş verdi.</summary>
+        public const byte Skipped = 4;
+    }
+
     /// <summary>dbo.StorefrontSmsMessages.SmsType: asistanın SMS gönderdiği durum.</summary>
     public static class SmsTypes
     {
@@ -119,6 +130,8 @@ public static class StorefrontCodes
         public const string TransferReminder = "transfer_reminder";
         /// <summary>Havaleyle verilen siparişin ödemesi alındı.</summary>
         public const string TransferPaid = "transfer_paid";
+        /// <summary>Siparişe dönmeyen sepetin hatırlatması; yalnız kampanya SMS'ine izin verene gider.</summary>
+        public const string CartReminder = "cart_reminder";
     }
 
     /// <summary>"Gelince haber ver" ve sipariş durumu SMS'lerinin gönderilebileceği terminaller (dbo.ExtensionDefinitions.Code).</summary>
@@ -238,6 +251,19 @@ public static class StorefrontCodes
         public const string Footer = "footer";
         /// <summary>Sitenin ürün sayfası ("Bedenimi Bul" düğmesi).</summary>
         public const string ProductPage = "product_page";
+        /// <summary>"Sepetinize eklendi" kartındaki birlikte alınan ürün.</summary>
+        public const string CartAdded = "cart_added";
+        /// <summary>Ürün sayfasında kendiliğinden açılan balon.</summary>
+        public const string ProductTeaser = "product_teaser";
+        /// <summary>Sitenin sepetinde kendiliğinden açılan balon.</summary>
+        public const string CartTeaser = "cart_teaser";
+    }
+
+    /// <summary>dbo.StorefrontWidgets.PageTeasersJson → page: balonun kendiliğinden açıldığı sayfa.</summary>
+    public static class PageTeaserPages
+    {
+        public const string Product = "product";
+        public const string Cart = "cart";
     }
 
     /// <summary>Müşteri / adres kaynağı (dbo.StorefrontCustomerSources.SourceProvider).</summary>
@@ -323,6 +349,8 @@ public static class StorefrontCodes
         public const string ViewCart = "view_cart";
         public const string UpdateCartQuantity = "update_cart_quantity";
         public const string RemoveFromCart = "remove_from_cart";
+        /// <summary>Sepet kartındaki "Hatırlatma SMS'i istemiyorum": numaranın izni geri alınır. Sipariş gerektirmez.</summary>
+        public const string StopCartReminders = "stop_cart_reminders";
 
         /// <summary>"Gelince haber ver" (productId, variantId; oturumda telefon yoksa phone).</summary>
         public const string CreateStockAlert = "create_stock_alert";

@@ -204,7 +204,10 @@ public sealed record StorefrontProductCardVariant(
     decimal? ListPrice,
     bool IsInStock);
 
-/// <summary>"Sepetinize eklendi" kartı: "Sepete git" (action: view_cart) ve "Alışverişe devam" (widget'ta kapanır).</summary>
+/// <summary>
+/// "Sepetinize eklendi" kartı: "Sepete git" (action: view_cart) ve "Alışverişe devam" (widget'ta kapanır). Suggestions: sitenin
+/// siparişlerinde bu ürünle birlikte alınanlar (add_to_cart); ayar kapalıysa ya da öneri yoksa null.
+/// </summary>
 public sealed record StorefrontCartAddedCard(
     Guid LineId,
     string ProductName,
@@ -214,18 +217,21 @@ public sealed record StorefrontCartAddedCard(
     decimal UnitPrice,
     string CurrencyCode,
     int CartItemCount,
-    decimal CartTotal) : StorefrontChatCard;
+    decimal CartTotal,
+    IReadOnlyList<StorefrontProductCard>? Suggestions = null) : StorefrontChatCard;
 
 /// <summary>
 /// Sepet kartı: satırda adet artır / azalt (update_cart_quantity), çıkar (remove_from_cart) ve sepet boş değilse
 /// "Siparişi tamamla" (start_checkout). Changes yalnız "Siparişi tamamla"daki stok kontrolü sepeti değiştirdiyse doludur.
+/// CanStopReminders: sepet hatırlatma SMS'iyle açıldı; altında "Hatırlatma SMS'i istemiyorum" (stop_cart_reminders) durur.
 /// </summary>
 public sealed record StorefrontCartCard(
     IReadOnlyList<StorefrontCartCardLine> Lines,
     int ItemCount,
     decimal Total,
     string CurrencyCode,
-    IReadOnlyList<string>? Changes = null) : StorefrontChatCard;
+    IReadOnlyList<string>? Changes = null,
+    bool CanStopReminders = false) : StorefrontChatCard;
 
 /// <summary>Sepet kartının satırı.</summary>
 public sealed record StorefrontCartCardLine(
@@ -247,13 +253,15 @@ public sealed record StorefrontActionResult(string Text, StorefrontChatCard Card
 
 /// <summary>
 /// Müşteri bilgisi formu (action: save_customer, customer alanıyla). Alanlar yalnız bu oturumda girilen bilgilerle
-/// doldurulur; aynı telefonla daha önce açılmış kaydın ya da sitedeki üyenin bilgisi gösterilmez.
+/// doldurulur; aynı telefonla daha önce açılmış kaydın ya da sitedeki üyenin bilgisi gösterilmez. AsksAdvertSms: formda
+/// kampanya ve hatırlatma SMS'i izni de sorulur (customer.acceptsAdvertSms); izin verilmişse yeniden sorulmaz.
 /// </summary>
 public sealed record StorefrontCustomerFormCard(
     string? FirstName,
     string? LastName,
     string? Phone,
-    string? Email) : StorefrontChatCard;
+    string? Email,
+    bool AsksAdvertSms = false) : StorefrontChatCard;
 
 /// <summary>
 /// Telefon doğrulama kartı (widget ayarı açıksa): verify_phone (code), resend_code, edit_customer.

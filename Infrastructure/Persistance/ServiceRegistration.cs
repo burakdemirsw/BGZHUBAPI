@@ -227,6 +227,10 @@ namespace Persistance
             // Şirket verisine erişim: kendi şirketi ya da Sistem Yöneticisi
             services.AddScoped<ICompanyAccessService, CompanyAccessService>();
 
+            // Hazır cevaplar (cevap alanında "/" ile): bütün uygulamaların ortak listesi
+            services.AddScoped<ICannedAnswerRepository, CannedAnswerRepository>();
+            services.AddScoped<ICannedAnswerService, CannedAnswerService>();
+
             // Ekranlardaki "Excel'den Aktar": şablon ve dosya okuma (durumsuz, kayıt yapmaz)
             services.AddScoped<IExcelSheetService, ExcelSheetService>();
         }

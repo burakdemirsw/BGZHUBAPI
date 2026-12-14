@@ -1,7 +1,6 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.Services;
 using Storefront.Application.DTOs.Chat;
 using Storefront.Application.DTOs.Conversation;
 using Storefront.Application.DTOs.Order;
@@ -17,7 +16,6 @@ namespace Storefront.Persistance.Concretes.Services.OperatorRequest;
 /// <inheritdoc />
 public sealed class StorefrontOperatorRequestService(
     IStorefrontRepository<StorefrontChatSession> sessionRepository,
-    IPushNotificationPublisher pushPublisher,
     IStorefrontPushNotifier pushNotifier,
     IStorefrontChatNotifier chatNotifier) : IStorefrontOperatorRequestService
 {
@@ -27,8 +25,7 @@ public sealed class StorefrontOperatorRequestService(
     private static readonly TimeSpan ReminderInterval = TimeSpan.FromHours(1);
 
     /// <inheritdoc />
-    public async Task<bool> IsEnabledAsync(Guid companyId, CancellationToken cancellationToken = default)
-        => (await pushPublisher.GetTypeStateAsync(companyId, StorefrontPushTypes.OperatorRequested, cancellationToken)).IsEnabled;
+    public bool IsEnabled(StorefrontWidget widget) => widget.IsOperatorRequestEnabled;
 
     /// <inheritdoc />
     public StorefrontOperatorRequestCard? Offer(StorefrontChatSession session, string? reason)
@@ -71,7 +68,7 @@ public sealed class StorefrontOperatorRequestService(
     /// <inheritdoc />
     public async Task<StorefrontActionResult> HandleAsync(StorefrontWidget widget, StorefrontChatSession session, CancellationToken cancellationToken = default)
     {
-        if (!await IsEnabledAsync(session.CompanyId, cancellationToken))
+        if (!IsEnabled(widget))
             throw StorefrontErrors.OperatorRequestUnavailable;
 
         var status = await SendAsync(session, reason: null, cancellationToken);

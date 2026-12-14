@@ -2998,6 +2998,35 @@ BEGIN
 END
 GO
 
+-- Müşterinin sipariş takip sayfasındaki kampanya şeridi ve önerilen ürünler (bkz. Wms/2026-12-14/AddOrderTrackingPromotions.sql).
+IF OBJECT_ID(N'dbo.WmsOrderTrackingPromotions', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsOrderTrackingPromotions
+    (
+        Id                UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsOrderTrackingPromotions PRIMARY KEY DEFAULT NEWID(),
+        CompanyId         UNIQUEIDENTIFIER NOT NULL,
+        IsBannerEnabled   BIT              NOT NULL DEFAULT 0,
+        BannerTitle       NVARCHAR(80)     NULL,
+        BannerText        NVARCHAR(200)    NULL,
+        BannerButtonText  NVARCHAR(30)     NULL,
+        BannerUrl         NVARCHAR(500)    NULL,
+        BannerImageUrl    NVARCHAR(500)    NULL,
+        BannerEndDate     DATE             NULL,          -- bu gün dahil (Türkiye günü); boşsa süresiz
+        IsProductsEnabled BIT              NOT NULL DEFAULT 0,
+        ProductsTitle     NVARCHAR(80)     NULL,
+        ProductSource     NVARCHAR(20)     NOT NULL DEFAULT N'related',
+        CreatedUserId     UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate       DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate       DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsOrderTrackingPromotions_Company UNIQUE (CompanyId),
+        CONSTRAINT FK_WmsOrderTrackingPromotions_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsOrderTrackingPromotions_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsOrderTrackingPromotions_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+END
+GO
+
 -- İade kuralları: değişim, fotoğraf, hediye çeki ve otomatik onay (bkz. Wms/2026-12-14/AddReturnClaimPolicies.sql).
 IF OBJECT_ID(N'dbo.WmsReturnClaimPolicies', N'U') IS NULL
 BEGIN

@@ -26,7 +26,8 @@ OUT = {
 
 # El yazimi servis/controller'i olanlar; bunlar uretilmez.
 MANUAL = {'WmsWarehouse', 'WmsOrderImportSetting', 'WmsOperationLog', 'WmsCompanySetting',
-          'WmsReturnClaimOrderStatusSetting'}
+          'WmsReturnClaimOrderStatusSetting', 'WmsReturnClaimPolicy', 'WmsReturnClaimAutoApprovalRule',
+          'WmsReturnClaimPhoto', 'WmsOrderTrackingPromotion'}
 
 # Hata mesajlarinda kullanilan Turkce adlar.
 TR = {

@@ -17,6 +17,7 @@ using Storefront.Application.Services;
 using Storefront.Domain.Constants;
 using Storefront.Domain.Entities;
 using Storefront.Domain.Exceptions;
+using Storefront.Persistance.Concretes.Services.CartReminder;
 using Storefront.Persistance.Concretes.Services.Chat;
 using Storefront.Persistance.Concretes.Services.Checkout;
 using Storefront.Persistance.Concretes.Services.Common;
@@ -33,6 +34,8 @@ public class StorefrontChatService(
     IStorefrontVoiceService voiceService,
     IStorefrontLinkPreviewService linkPreviewService,
     IStorefrontCartService cartService,
+    IStorefrontCartResumeService cartResumeService,
+    IStorefrontProductPairService productPairService,
     IStorefrontCheckoutService checkoutService,
     IStorefrontStockAlertService stockAlertService,
     IStorefrontPriceAlertService priceAlertService,
@@ -80,7 +83,8 @@ public class StorefrontChatService(
             isVisible, changesInSeconds, shortcuts, widget.ThemeCode,
             widget.PrivacyNoticeUrl, canOrder,
             await voiceService.IsTranscriptionEnabledAsync(cancellationToken), _options.MaxVoiceSeconds,
-            widget.LauncherStyle, widget.IsSizeFinderEnabled);
+            widget.LauncherStyle, widget.IsSizeFinderEnabled, canOrder && StorefrontAdvertSmsConsent.IsAsked(widget),
+            StorefrontPageTeasers.GetActive(widget));
     }
 
     /// <summary>Mağaza açılış mesajı yazmadıysa giden hazır mesaj: asistanın bu mağazada açık olan özelliklerini sayar.</summary>
@@ -119,6 +123,41 @@ public class StorefrontChatService(
             }
         }
 
+        var (session, token) = await CreateSessionAsync(widget, client, now);
+        return new StorefrontChatSessionResponse(token, session.ExpireDate, true, [], NeedsPhone(widget, session));
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontChatSessionResponse> ResumeCartAsync(ResumeStorefrontCartRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
+    {
+        var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
+        var reminder = await cartResumeService.FindAsync(widget, request.Code, cancellationToken);
+        if (!await CanOrderAsync(widget, cancellationToken))
+            throw StorefrontErrors.OrderingNotAvailable;
+
+        var now = DateTime.UtcNow;
+        var token = request.SessionToken?.Trim() ?? string.Empty;
+        var session = await FindActiveSessionAsync(widget.Id, token, now, cancellationToken);
+        var isNew = session is null;
+        if (session is null)
+            (session, token) = await CreateSessionAsync(widget, client, now);
+
+        EnsureNotBlocked(session);
+        if (session.MessageCount >= _options.MaxMessagesPerSession)
+            throw StorefrontErrors.SessionMessageLimitReached;
+
+        var result = await cartResumeService.ResumeAsync(widget, session, reminder, cancellationToken);
+        session.MessageCount++;
+        Touch(session, DateTime.UtcNow);
+        await messageWriter.AddAsync(session, result.Text, [result.Card]);
+
+        return new StorefrontChatSessionResponse(token, session.ExpireDate, isNew, await GetRecentMessagesAsync(session.Id, cancellationToken),
+            NeedsPhone(widget, session), ToRating(session), session.IsBlocked);
+    }
+
+    /// <summary>Yeni oturum; token yalnız burada açık döner.</summary>
+    private async Task<(StorefrontChatSession Session, string Token)> CreateSessionAsync(StorefrontWidget widget, StorefrontClientContext client, DateTime now)
+    {
         var token = StorefrontTokens.NewSessionToken();
         var session = new StorefrontChatSession
         {
@@ -137,8 +176,7 @@ public class StorefrontChatService(
 
         await sessionRepository.AddAsync(session);
         await sessionRepository.SaveChangesAsync();
-
-        return new StorefrontChatSessionResponse(token, session.ExpireDate, true, [], NeedsPhone(widget, session));
+        return (session, token);
     }
 
     /// <inheritdoc />
@@ -160,6 +198,11 @@ public class StorefrontChatService(
 
         session.VisitorPhone = phone;
         session.VisitorName = name ?? session.VisitorName;
+        // İzin numaraya aittir: düzeltilen numaranın izni yeniden sorulur.
+        if (session.AdvertSmsPhone != phone)
+            StorefrontAdvertSmsConsent.Withdraw(session);
+        if (request.AcceptsAdvertSms)
+            StorefrontAdvertSmsConsent.Accept(session, phone);
         await ApplyPhoneBlockAsync(session, cancellationToken);
         Touch(session, now);
         await sessionRepository.SaveChangesAsync();
@@ -276,6 +319,9 @@ public class StorefrontChatService(
             now = DateTime.UtcNow;
         }
 
+        var teaser = await AddPageTeaserAsync(widget, session, request.PageTeaser, cancellationToken);
+        if (teaser is not null)
+            now = DateTime.UtcNow;
         var message = new StorefrontChatMessage
         {
             Id = Guid.NewGuid(),
@@ -315,14 +361,30 @@ public class StorefrontChatService(
         {
             var notice = await AddOutOfHoursNoticeAsync(widget, session)
                 ?? (session.IsAiPaused ? null : await AddWaitingOperatorNoticeAsync(session));
-            return new SendStorefrontChatMessageResponse(notice is null ? [ToResponse(message)] : [ToResponse(message), ToResponse(notice)]);
+            return ToSendResponse(teaser, message, notice);
         }
 
         var reply = await assistantService.ReplyAsync(widget, session, photo, cancellationToken);
         var answer = await messageWriter.AddAsync(session, reply.Text, reply.Cards);
 
-        return new SendStorefrontChatMessageResponse([ToResponse(message), ToResponse(answer)]);
+        return ToSendResponse(teaser, message, answer);
     }
+
+    /// <summary>
+    /// Ziyaretçinin bastığı sayfa balonunun yazısını asistanın mesajı olarak yazar: "evet" gibi cevabın neye verildiği asistanda ve
+    /// panelde görünür. Son cevap zaten o yazıysa tekrarlanmaz; balon artık kapalıysa yazılmaz (null).
+    /// </summary>
+    private async Task<StorefrontChatMessage?> AddPageTeaserAsync(
+        StorefrontWidget widget, StorefrontChatSession session, string? page, CancellationToken cancellationToken)
+    {
+        if (StorefrontPageTeasers.FindText(widget, page) is not { } text || await GetLastAnswerAsync(session.Id, cancellationToken) == text)
+            return null;
+
+        return await messageWriter.AddAsync(session, text, [], updatesSummary: false);
+    }
+
+    private static SendStorefrontChatMessageResponse ToSendResponse(params StorefrontChatMessage?[] messages)
+        => new(messages.OfType<StorefrontChatMessage>().Select(ToResponse).ToList());
 
     /// <inheritdoc />
     public async Task<SendStorefrontChatMessageResponse> ExecuteActionAsync(StorefrontChatActionRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
@@ -332,21 +394,24 @@ public class StorefrontChatService(
         var session = await FindActiveSessionAsync(widget.Id, request.SessionToken, now, cancellationToken)
             ?? throw StorefrontErrors.SessionNotFound;
 
+        var action = request.Action?.Trim().ToLowerInvariant() ?? string.Empty;
         EnsureNotBlocked(session);
-        EnsurePhone(widget, session);
+        // SMS iznini geri almak için telefon istenmez: numara, açılan hatırlatmadan bilinir.
+        if (action != StorefrontCodes.ChatActions.StopCartReminders)
+            EnsurePhone(widget, session);
         if (session.MessageCount >= _options.MaxMessagesPerSession)
             throw StorefrontErrors.SessionMessageLimitReached;
 
         await EnsurePhoneAllowedAsync(widget.CompanyId, request, cancellationToken);
 
         // "Gelince haber ver", beden önerisi, yetkiliye bildirme ve sipariş durumu sepet gerektirmez; sipariş alınmayan platformda (ikas) da çalışır.
-        var action = request.Action?.Trim().ToLowerInvariant() ?? string.Empty;
         var result = action switch
         {
             StorefrontCodes.ChatActions.CreateStockAlert => await stockAlertService.RegisterAsync(widget, session, request, cancellationToken),
             StorefrontCodes.ChatActions.CreatePriceAlert => await priceAlertService.RegisterAsync(widget, session, request, cancellationToken),
             StorefrontCodes.ChatActions.RecommendSize => await sizeAdviceService.HandleFormAsync(widget, request, cancellationToken),
             StorefrontCodes.ChatActions.RequestOperator => await operatorRequestService.HandleAsync(widget, session, cancellationToken),
+            StorefrontCodes.ChatActions.StopCartReminders => await cartResumeService.StopAsync(session, cancellationToken),
             _ when orderStatusService.CanHandle(action) => await orderStatusService.HandleAsync(action, widget, session, request, client, cancellationToken),
             _ => await ExecuteOrderActionAsync(action, widget, session, request, client, cancellationToken),
         };
@@ -395,7 +460,8 @@ public class StorefrontChatService(
             throw StorefrontErrors.ProductNotFound;
 
         var card = await cartService.AddAsync(widget, session, request.ProductId, request.VariantId, request.Quantity ?? 1, cancellationToken);
-        return new StorefrontActionResult("Ürün sepetinize eklendi.", card);
+        var suggestions = await productPairService.SuggestAsync(widget, session.Id, request.ProductId, cancellationToken);
+        return new StorefrontActionResult("Ürün sepetinize eklendi.", suggestions.Count > 0 ? card with { Suggestions = suggestions } : card);
     }
 
     private static StorefrontActionResult CartResult(StorefrontCartCard cart, string text)
@@ -493,13 +559,18 @@ public class StorefrontChatService(
     /// <summary>Ekibin cevap vereceğini yazar; ziyaretçinin son gördüğü cevap zaten buysa tekrarlanmaz (null).</summary>
     private async Task<StorefrontChatMessage?> AddWaitingOperatorNoticeAsync(StorefrontChatSession session)
     {
-        var lastAnswer = await messageRepository
-            .GetWhere(m => m.SessionId == session.Id && m.RoleCode != StorefrontCodes.MessageRoles.Visitor, tracking: false)
+        return await GetLastAnswerAsync(session.Id) == WaitingOperatorText
+            ? null
+            : await AddNoticeAsync(session, WaitingOperatorText, DateTime.UtcNow);
+    }
+
+    /// <summary>Ziyaretçinin son gördüğü cevap (asistan, temsilci ya da bilgi mesajı).</summary>
+    private Task<string?> GetLastAnswerAsync(Guid sessionId, CancellationToken cancellationToken = default)
+        => messageRepository
+            .GetWhere(m => m.SessionId == sessionId && m.RoleCode != StorefrontCodes.MessageRoles.Visitor, tracking: false)
             .OrderByDescending(m => m.CreatedDate)
             .Select(m => m.Content)
-            .FirstOrDefaultAsync();
-        return lastAnswer == WaitingOperatorText ? null : await AddNoticeAsync(session, WaitingOperatorText, DateTime.UtcNow);
-    }
+            .FirstOrDefaultAsync(cancellationToken);
 
     /// <summary>
     /// Ziyaretçiye bilgi mesajı yazar: temsilci mesajıdır ama göndereni yoktur. Oturumun özetine işlenmez; son mesaj

@@ -131,11 +131,14 @@ public class ChatHistoryService : IChatHistoryService
     }
 
     /// <summary>
-    /// AI yanıtları CreatedUserId olmadan (arka plan işleme) kaydedilebildiği için
-    /// Source alanı öncelikli, CreatedUserId (insan temsilci yanıtı) ikincil ölçüttür.
+    /// Source alanı belirleyicidir: soru da cevap da soran kullanıcının kimliğiyle (CreatedUserId) kaydedilir.
+    /// Kaynağı "user" olmayan kayıtta kullanıcı kimliği varsa insan temsilci yanıtıdır.
     /// </summary>
     private static string ResolveMessageSource(string? source, Guid? createdUserId)
     {
+        if (string.Equals(source, nameof(AiMessageSource.user), StringComparison.OrdinalIgnoreCase))
+            return nameof(AiMessageSource.user);
+
         var isAssistant = string.Equals(source, nameof(AiMessageSource.assistant), StringComparison.OrdinalIgnoreCase)
             || createdUserId.HasValue;
 

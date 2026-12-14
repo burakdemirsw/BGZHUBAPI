@@ -187,6 +187,12 @@ namespace Domain.Exceptions
         public static AppException KnowledgeBaseAccessDenied => new("KNOWLEDGE_003", "Kullanıcının şirketi bulunamadı; bilgi bankası açılamaz.", (int)HttpStatusCode.Forbidden);
         public static AppException KnowledgeBaseTypeNotFound => new("KNOWLEDGE_004", "Bilgi bankası tipi bulunamadı.", (int)HttpStatusCode.NotFound);
 
+        // ── Hazır cevaplar (bütün uygulamalar) ──
+        public static AppException CannedAnswerNotFound => new("CANNED_ANSWER_001", "Hazır cevap bulunamadı; silinmiş olabilir.", (int)HttpStatusCode.NotFound);
+        public static AppException CannedAnswerInvalid(string message) => new("CANNED_ANSWER_002", message, (int)HttpStatusCode.BadRequest);
+        public static AppException CannedAnswerShortCodeExists(string shortCode) => new("CANNED_ANSWER_003", $"'/{shortCode}' kısayolu başka bir hazır cevapta kullanılıyor.", (int)HttpStatusCode.Conflict);
+        public static AppException CannedAnswerAccessDenied => new("CANNED_ANSWER_004", "Kullanıcının şirketi bulunamadı; hazır cevaplar açılamaz.", (int)HttpStatusCode.Forbidden);
+
         // ── Excel (ekranlardaki "Excel'den Aktar") ──
         public static AppException ExcelInvalidRequest(string message) => new("EXCEL_001", message, (int)HttpStatusCode.BadRequest);
 
@@ -514,9 +520,6 @@ namespace Domain.Exceptions
         public static AppException MarketplaceQuestionKnowledgeNotFound => new("MPQUESTION_011", "Bilgi kaynağı bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException MarketplaceQuestionAlreadyAnswered => new("MPQUESTION_013", "Bu soru pazaryerinde daha önce cevaplanmış; cevabınız gönderilmedi. Soru pazaryerinden yeniden okundu.", (int)HttpStatusCode.Conflict);
         public static AppException MarketplaceQuestionKnowledgeGenerateFailed(string detail) => new("MPQUESTION_012", $"Bilgi kaynağı önerileri oluşturulamadı: {detail}", (int)HttpStatusCode.BadGateway);
-        public static AppException MarketplaceQuestionCannedAnswerNotFound => new("MPQUESTION_014", "Hazır cevap bulunamadı.", (int)HttpStatusCode.NotFound);
-        public static AppException MarketplaceQuestionCannedAnswerShortCodeExists(string shortCode) => new("MPQUESTION_015", $"'/{shortCode}' kısayolu başka bir hazır cevapta kullanılıyor.", (int)HttpStatusCode.Conflict);
-        public static AppException MarketplaceQuestionCannedAnswerInvalid(string detail) => new("MPQUESTION_016", detail, (int)HttpStatusCode.BadRequest);
 
         // ── Ham GraphQL (İkas, Shopify) ──
         public static AppException ExtensionGraphQlQueryRequired => new("GRAPHQL_001", "GraphQL sorgusu (query) zorunludur.", (int)HttpStatusCode.BadRequest);

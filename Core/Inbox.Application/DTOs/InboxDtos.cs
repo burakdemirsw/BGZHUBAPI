@@ -180,7 +180,7 @@ public sealed record SetInboxPinnedRequest(Guid Id, bool IsPinned);
 
 public sealed record InboxAssigneeResponse(Guid Id, string FullName);
 
-/// <summary>Kanalın hızlı yanıtı; cevap alanında "/ShortCode" ile önerilir.</summary>
+/// <summary>Hazır cevap; cevap alanında "/ShortCode" ile önerilir.</summary>
 public sealed record InboxQuickReplyResponse(string Title, string ShortCode, string Content);
 
 /// <summary>Ekranın canlı bildirimi (InboxHub, olay "InboxActivity"). Kind: message / state / typing.</summary>

@@ -22,7 +22,7 @@ public sealed class StorefrontPushNotificationTypeProvider : IPushNotificationTy
     [
         new(StorefrontPushTypes.OperatorRequested,
             "Müşteri yetkili bekliyor",
-            "Asistan bir konuyu çözemediğinde müşteriye \"Yetkiliye bildireyim mi?\" diye sorar; müşteri onaylarsa gelir. Konu ve müşterinin telefonu bildirimde yazar, cevabınızı sohbete yazarsınız. Kapatırsanız asistan bildirmeyi önermez.",
+            "Asistan bir konuyu çözemediğinde müşteriye \"Yetkiliye bildireyim mi?\" diye sorar; müşteri onaylarsa gelir. Konu ve müşterinin telefonu bildirimde yazar, cevabınızı sohbete yazarsınız. Kapatırsanız yalnız bildirim gelmez, sohbet yine Cevap Bekleyen'e düşer; asistanın hiç sormamasını Ayarlar → Çalışma Saatleri'nden seçersiniz.",
             StorefrontPushTypes.ConversationsUrl,
             IsDefaultEnabled: true,
             SortOrder: 0),

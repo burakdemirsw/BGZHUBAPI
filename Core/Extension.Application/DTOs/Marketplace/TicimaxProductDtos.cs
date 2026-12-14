@@ -13,7 +13,9 @@ public sealed record TicimaxProductQuery(
     string? Barcode = null,
     bool? IsActive = null,
     int Page = 1,
-    int PageSize = 20);
+    int PageSize = 20,
+    int? CategoryId = null,
+    bool? IsDiscounted = null);
 
 /// <summary>
 /// Ürün kodu (varyasyon stok kodu) ile ürün kartı sorgusu.
@@ -105,7 +107,8 @@ public sealed record TicimaxProductResponse(
     DateTime CreatedDate,
     List<string> Images,
     List<TicimaxVariantResponse> Variants,
-    [property: JsonIgnore] string? Description = null);
+    [property: JsonIgnore] string? Description = null,
+    [property: JsonIgnore] int MainCategoryId = 0);
 
 /// <summary>
 /// Ticimax varyasyon (stok kalemi) bilgisi.

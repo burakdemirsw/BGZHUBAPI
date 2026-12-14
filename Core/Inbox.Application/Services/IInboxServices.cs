@@ -35,7 +35,7 @@ public interface IInboxService
 
     Task<List<InboxAssigneeResponse>> GetAssigneesAsync(Guid userId, CancellationToken cancellationToken = default);
 
-    /// <summary>Konuşmanın kanalındaki hızlı yanıtlar.</summary>
+    /// <summary>Konuşmanın uygulamasındaki aktif hazır cevaplar; uygulamada hazır cevap kullanılmıyorsa boş liste.</summary>
     Task<IReadOnlyList<InboxQuickReplyResponse>> GetQuickRepliesAsync(Guid userId, InboxConversationIdRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>Canlı bildirim grubunun şirketi (InboxHub bağlanırken); kullanıcı şirketsizse null.</summary>

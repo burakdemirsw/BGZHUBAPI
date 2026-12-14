@@ -5,7 +5,7 @@ using System.Linq;
 namespace Wms.Application.DTOs.Return;
 
 /// <summary>
-/// Şirketin iade kuralları (Sipariş Takip &amp; İade → İade Kuralları). Kaydı olmayan şirkette hepsi kapalıdır
+/// Şirketin iade kuralları (Sipariş Takip &amp; İade → Ayarlar → Değişim, Fotoğraf, Hediye Çeki, Otomatik Onay). Kaydı olmayan şirkette hepsi kapalıdır
 /// (<see cref="Default"/>).
 /// </summary>
 /// <param name="IsExchangeEnabled">Değişim isteyen müşteri yerine istediği bedeni / rengi seçer.</param>

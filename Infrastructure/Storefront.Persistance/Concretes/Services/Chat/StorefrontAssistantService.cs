@@ -107,7 +107,7 @@ public class StorefrontAssistantService(
             turn.CanAlertPrice = priceAlertService.IsEnabled(widget);
             turn.CanShowOrderStatus = orderStatusService.IsEnabled(widget);
             turn.CancelPolicy = turn.CanShowOrderStatus ? await orderCancelService.GetPolicyAsync(widget, cancellationToken) : null;
-            turn.CanNotifyOperator = await operatorRequestService.IsEnabledAsync(widget.CompanyId, cancellationToken);
+            turn.CanNotifyOperator = operatorRequestService.IsEnabled(widget);
             turn.Links = await GetLinksAsync(widget, cancellationToken);
             var instructions = await BuildInstructionsAsync(turn, cancellationToken);
             var input = await BuildHistoryAsync(session.Id, cancellationToken);
@@ -442,6 +442,8 @@ public class StorefrontAssistantService(
                         break;
                     case StorefrontCodes.CardTypes.CartAdded:
                         notes.Add($"sepete eklendi: {GetString(card, "productName")} {GetString(card, "variantLabel")}".TrimEnd());
+                        if (card.TryGetProperty("suggestions", out var suggestions) && suggestions.ValueKind == JsonValueKind.Array)
+                            notes.AddRange(suggestions.EnumerateArray().Select(s => $"yanında önerilen ürün: {GetString(s, "name")} (product_id: {GetString(s, "productId")})"));
                         break;
                     case StorefrontCodes.CardTypes.Cart:
                         notes.Add($"sepet gösterildi ({GetNumber(card, "itemCount")} ürün)");

@@ -26,7 +26,6 @@ public class MarketplaceQuestionController : ControllerBase
     private readonly IMarketplaceQuestionAiSettingService _aiSettingService;
     private readonly IMarketplaceQuestionKnowledgeSourceService _knowledgeService;
     private readonly IMarketplaceQuestionAiModelMappingService _modelMappingService;
-    private readonly IMarketplaceQuestionCannedAnswerService _cannedAnswerService;
     private readonly IMarketplaceQuestionReportService _reportService;
 
     public MarketplaceQuestionController(
@@ -36,10 +35,8 @@ public class MarketplaceQuestionController : ControllerBase
         IMarketplaceQuestionAiSettingService aiSettingService,
         IMarketplaceQuestionKnowledgeSourceService knowledgeService,
         IMarketplaceQuestionAiModelMappingService modelMappingService,
-        IMarketplaceQuestionCannedAnswerService cannedAnswerService,
         IMarketplaceQuestionReportService reportService)
     {
-        _cannedAnswerService = cannedAnswerService;
         _reportService = reportService;
         _questionService = questionService;
         _syncService = syncService;
@@ -269,42 +266,6 @@ public class MarketplaceQuestionController : ControllerBase
     {
         var data = await _knowledgeService.GenerateAsync(CurrentUserId, request, cancellationToken);
         return Ok(ApiResponse<GenerateMarketplaceQuestionKnowledgeResponse>.Success(data));
-    }
-
-    // ══════════════════════════════════════
-    //  HAZIR CEVAPLAR (şirketin ortak listesi; şirket token'daki kullanıcıdan)
-    // ══════════════════════════════════════
-
-    /// <summary>Kullanıcının şirketinin hazır cevapları (pasifler dahil), aktifler önce.</summary>
-    [HttpGet("canned-answers")]
-    public async Task<ActionResult<ApiResponse<List<MarketplaceQuestionCannedAnswerResponse>>>> GetCannedAnswersAsync(CancellationToken cancellationToken)
-    {
-        var data = await _cannedAnswerService.GetAllAsync(CurrentUserId, cancellationToken);
-        return Ok(ApiResponse<List<MarketplaceQuestionCannedAnswerResponse>>.Success(data));
-    }
-
-    /// <summary>Hazır cevap ekler; kısayol şirket içinde tekil.</summary>
-    [HttpPost("canned-answers/create")]
-    public async Task<ActionResult<ApiResponse<MarketplaceQuestionCannedAnswerResponse>>> CreateCannedAnswerAsync([FromBody] CreateMarketplaceQuestionCannedAnswerRequest request, CancellationToken cancellationToken)
-    {
-        var data = await _cannedAnswerService.CreateAsync(CurrentUserId, request, cancellationToken);
-        return Ok(ApiResponse<MarketplaceQuestionCannedAnswerResponse>.Success(data));
-    }
-
-    /// <summary>Hazır cevabı günceller (aktif / pasif dahil).</summary>
-    [HttpPost("canned-answers/update")]
-    public async Task<ActionResult<ApiResponse<MarketplaceQuestionCannedAnswerResponse>>> UpdateCannedAnswerAsync([FromBody] UpdateMarketplaceQuestionCannedAnswerRequest request, CancellationToken cancellationToken)
-    {
-        var data = await _cannedAnswerService.UpdateAsync(CurrentUserId, request, cancellationToken);
-        return Ok(ApiResponse<MarketplaceQuestionCannedAnswerResponse>.Success(data));
-    }
-
-    /// <summary>Hazır cevabı siler.</summary>
-    [HttpPost("canned-answers/delete")]
-    public async Task<ActionResult<ApiResponse<bool>>> DeleteCannedAnswerAsync([FromBody] MarketplaceQuestionCannedAnswerIdRequest request, CancellationToken cancellationToken)
-    {
-        await _cannedAnswerService.DeleteAsync(CurrentUserId, request, cancellationToken);
-        return Ok(ApiResponse<bool>.Success(true));
     }
 
     // ══════════════════════════════════════

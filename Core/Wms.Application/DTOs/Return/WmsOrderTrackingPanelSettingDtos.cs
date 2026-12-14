@@ -11,7 +11,9 @@ public sealed record WmsOrderTrackingPanelSettingsRequest(Guid CompanyId);
 /// SMS metinleri geçerli hâliyle (şirket değeri → varsayılan), yanında varsayılanlarıyla döner.
 /// </summary>
 /// <param name="CompanyName">Marka adı boşsa müşteriye gösterilen ad.</param>
+/// <param name="SmsEnabled">Hangi iade SMS'lerinin gönderileceği; hiç kaydedilmediyse hepsi açıktır.</param>
 /// <param name="OrderStatusSettings">İade talebinde sitedeki siparişin geçeceği durumlar, kullanılan her site için.</param>
+/// <param name="Promotion">Müşterinin sipariş sayfasındaki kampanya şeridi ve önerilen ürünler.</param>
 public sealed record WmsOrderTrackingPanelSettingsResponse(
     string CompanyName,
     string? BrandName,
@@ -31,10 +33,14 @@ public sealed record WmsOrderTrackingPanelSettingsResponse(
     int ReturnClaimValidDayLimit,
     WmsReturnClaimSmsTemplatesDto SmsTemplates,
     WmsReturnClaimSmsTemplatesDto DefaultSmsTemplates,
-    IReadOnlyList<WmsReturnClaimOrderStatusSettingResponse> OrderStatusSettings);
+    WmsReturnClaimSmsEnabledDto SmsEnabled,
+    IReadOnlyList<WmsReturnClaimOrderStatusSettingResponse> OrderStatusSettings,
+    WmsOrderTrackingPromotionDto Promotion);
 
 /// <summary>Ekranın bütün alanları birlikte kaydedilir; boş metin varsayılana döner.</summary>
 /// <param name="OrderStatusSettings">Site bazındaki sipariş durumu ayarları; null ise dokunulmaz.</param>
+/// <param name="Promotion">Kampanya şeridi ve önerilen ürünler; null ise dokunulmaz.</param>
+/// <param name="SmsEnabled">Hangi iade SMS'lerinin gönderileceği; null ise dokunulmaz.</param>
 public sealed record SaveWmsOrderTrackingPanelSettingsRequest(
     Guid CompanyId,
     string? BrandName,
@@ -53,7 +59,12 @@ public sealed record SaveWmsOrderTrackingPanelSettingsRequest(
     int ReturnRequestDayLimit,
     int ReturnClaimValidDayLimit,
     WmsReturnClaimSmsTemplatesDto? SmsTemplates,
-    IReadOnlyList<SaveWmsReturnClaimOrderStatusSettingRequest>? OrderStatusSettings = null);
+    IReadOnlyList<SaveWmsReturnClaimOrderStatusSettingRequest>? OrderStatusSettings = null,
+    WmsOrderTrackingPromotionDto? Promotion = null,
+    WmsReturnClaimSmsEnabledDto? SmsEnabled = null);
 
 /// <summary>İade talebi SMS metinleri; {claimNumber}, {orderNumber}, {brandName}, {note} ve {cargoCode} yer tutucularını taşır.</summary>
 public sealed record WmsReturnClaimSmsTemplatesDto(string? Created, string? Approved, string? Rejected);
+
+/// <summary>İade talebi SMS'lerinin açık / kapalı durumu; kapalı SMS hiçbir durumda gönderilmez.</summary>
+public sealed record WmsReturnClaimSmsEnabledDto(bool Created, bool Approved, bool Rejected);

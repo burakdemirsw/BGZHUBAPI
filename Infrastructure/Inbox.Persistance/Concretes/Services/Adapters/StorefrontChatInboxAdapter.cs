@@ -30,7 +30,6 @@ public sealed class StorefrontChatInboxAdapter(
     IStorefrontRepository<StorefrontCustomer> customerRepository,
     IStorefrontRepository<StorefrontCustomerCommunication> communicationRepository,
     IStorefrontConversationService conversationService,
-    IStorefrontQuickReplyService quickReplyService,
     IAiCreditService aiCreditService) : IInboxChannelAdapter
 {
     private const string ChannelCode = "website";
@@ -277,12 +276,6 @@ public sealed class StorefrontChatInboxAdapter(
     /// <inheritdoc />
     public Task NotifyTypingAsync(Guid userId, Guid sourceId, CancellationToken cancellationToken = default)
         => conversationService.NotifyTypingAsync(userId, new StorefrontConversationIdRequest(sourceId), cancellationToken);
-
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<InboxQuickReplyResponse>> GetQuickRepliesAsync(Guid userId, CancellationToken cancellationToken = default)
-        => (await quickReplyService.GetAllAsync(userId, cancellationToken))
-            .Select(r => new InboxQuickReplyResponse(r.Title, r.ShortCode, r.Content))
-            .ToList();
 
     private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

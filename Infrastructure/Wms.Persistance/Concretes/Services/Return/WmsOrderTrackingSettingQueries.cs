@@ -28,6 +28,21 @@ namespace Wms.Persistance.Concretes.Services.Return
                     .FirstOrDefault() ?? d.DefaultValue)
                 .FirstOrDefaultAsync(cancellationToken);
 
+        /// <summary>Şirket bu iade SMS'ini kapatmadı mı? Ayar hiç kaydedilmediyse SMS açıktır.</summary>
+        public static async Task<bool> IsReturnClaimSmsEnabledAsync(
+            this WmsDbContext context,
+            Guid companyId,
+            WmsReturnClaimSmsType smsType,
+            CancellationToken cancellationToken)
+        {
+            var value = await context.ResolveOrderTrackingSettingAsync(companyId, smsType.EnabledKey, cancellationToken);
+            return IsEnabled(value);
+        }
+
+        /// <summary>Varsayılanı açık olan anahtarın değeri; yalnız açıkça "false" yazıldıysa kapalıdır.</summary>
+        public static bool IsEnabled(string? value) =>
+            !string.Equals(value?.Trim(), "false", StringComparison.OrdinalIgnoreCase);
+
         /// <summary>Müşteriye giden mesajlardaki marka adı; ayarlanmamışsa şirketin adı.</summary>
         public static async Task<string> ResolveBrandNameAsync(
             this WmsDbContext context,

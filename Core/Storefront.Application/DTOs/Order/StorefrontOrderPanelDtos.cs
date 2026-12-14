@@ -137,7 +137,8 @@ public record StorefrontDraftOrderListRequest(
 
 /// <summary>
 /// Listedeki taslak. Müşteri bilgisi girilmediyse CustomerName boştur, telefon sohbet başında girilendir. Total sepetteki
-/// son okunan fiyatlarla hesaplanır. IsOnline: ziyaretçi şu an sitede, alışverişi sürüyor olabilir.
+/// son okunan fiyatlarla hesaplanır. IsOnline: ziyaretçi şu an sitede, alışverişi sürüyor olabilir. Reminder: sepetin
+/// hatırlatma SMS'i; sırası gelmediyse ya da müşteri izin vermediyse null.
 /// </summary>
 public record StorefrontDraftOrderListItemResponse(
     Guid Id,
@@ -151,7 +152,14 @@ public record StorefrontDraftOrderListItemResponse(
     decimal Total,
     string CurrencyCode,
     DateTime CreatedDate,
-    DateTime UpdatedDate);
+    DateTime UpdatedDate,
+    StorefrontCartReminderResponse? Reminder = null);
+
+/// <summary>
+/// Yarım kalan sepetin hatırlatma SMS'i. Status: sending / sent / failed / skipped. OpenedDate: müşteri SMS'teki bağlantıyla
+/// sepetine döndü. Note: gönderilemediyse ya da gönderilmediyse nedeni.
+/// </summary>
+public record StorefrontCartReminderResponse(string Status, DateTime Date, DateTime? OpenedDate, string? Note);
 
 /// <summary>Arama ve tarihe uyan taslakların adımlara dağılımı (seçili adımdan bağımsız).</summary>
 public record StorefrontDraftOrderCountsResponse(int All, int Cart, int Info, int Confirm, int Payment);
@@ -175,4 +183,5 @@ public record StorefrontDraftOrderDetailResponse(
     string CurrencyCode,
     DateTime CreatedDate,
     DateTime UpdatedDate,
-    IReadOnlyList<StorefrontOrderPanelLineResponse> Lines);
+    IReadOnlyList<StorefrontOrderPanelLineResponse> Lines,
+    StorefrontCartReminderResponse? Reminder = null);

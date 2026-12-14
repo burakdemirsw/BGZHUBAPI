@@ -1,0 +1,18 @@
+Sürüm 1.0.0.75 - 14.12.2026 16:06
+
+Sipariş Takip & İade
+- Müşterinin sipariş sayfasında kampanya şeridi ve sitenizden önerilen ürünler gösterilebilir.
+- İade talebi alındı, onaylandı ve reddedildi SMS'leri ayrı ayrı kapatılabilir. Kapatılan SMS müşteriye gönderilmez, metin
+  yazmanız da gerekmez.
+
+E-Ticaret AI Asistanı
+- Asistanın "Yetkiliye bildireyim mi?" sorusunun kendi ayarı var (Ayarlar → Çalışma Saatleri). "Müşteri yetkili bekliyor" bildirimini
+  kapatan mağazada asistan artık sormaya devam eder, sohbet Cevap Bekleyen'e düşer; yalnız telefona bildirim gelmez.
+- Yarım kalan sepet için izin veren müşteriye hatırlatma SMS'i gönderilebilir. SMS yalnız 09:00 ile 21:00 arasında gider.
+- Birlikte alınan ürünler sitenizin siparişlerinden haftada bir çıkarılır. Tükenen ve sepette olan ürünler önerilmez.
+- Ürün sayfasında ve sepette kendiliğinden açılan balondan gelen müşterinin cevabını asistan doğru anlar: balondaki soru sohbette de görünür.
+- Hızlı yanıtlar, Soru & Cevap Merkezi'ndeki hazır cevaplarla aynı yapıya taşındı. Kayıtlar korunur, iki uygulamanın listesi ayrı
+  kalır ve hazır cevaplar artık pasife de alınabilir.
+
+AI Sohbet
+- Sorular artık soran kişiyle birlikte kaydedilir; sohbeti kimin başlattığı ve her soruyu kimin sorduğu gösterilir.

@@ -38,13 +38,15 @@ public class StorefrontCartService(
         if (!variant.IsAvailable)
             throw StorefrontErrors.VariantOutOfStock;
 
-        var cart = await GetOpenCartAsync(session.Id, cancellationToken) ?? await AddCartAsync(session, variant.CurrencyCode);
-        var line = cart.Lines.FirstOrDefault(l => l.ExternalVariantId == variant.ExternalVariantId);
+        var cart = await GetOpenCartAsync(session.Id, cancellationToken);
+        var line = cart?.Lines.FirstOrDefault(l => l.ExternalVariantId == variant.ExternalVariantId);
         var currentQuantity = line?.Quantity ?? 0;
         var limit = Math.Min(variant.StockQuantity, MaxQuantity);
         if (currentQuantity + quantity > limit)
             throw StorefrontErrors.QuantityExceedsStock(Math.Max(limit - currentQuantity, 0));
 
+        // Sepet ancak ürün eklenebiliyorsa açılır; aynı istekte birden çok ürün eklenirken boş sepet birikmez.
+        cart ??= await AddCartAsync(session, variant.CurrencyCode);
         var now = DateTime.UtcNow;
         if (line is null)
         {

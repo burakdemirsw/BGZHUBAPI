@@ -300,7 +300,8 @@ namespace Wms.Persistance.Concretes.Services.Return
                 CancellationToken.None);
 
             // Müşteri talebin alındığını SMS ile öğrenir; talep commit edildiği için gönderim hatası talebi kesmez.
-            var sms = approval is null
+            // Onay SMS'i kapalıysa kendiliğinden onaylanan talepte de bu SMS gider, müşteri habersiz kalmaz.
+            var sms = approval is null || approval.Decision.IsSmsDisabled
                 ? await TrySendCreatedSmsAsync(
                     companyId, extensionId, normalizedOrderNumber, claimNumber, request.CustomerNote,
                     cargoResult?.Cargo.CargoReferenceId, cancellationToken)
@@ -309,7 +310,7 @@ namespace Wms.Persistance.Concretes.Services.Return
             // Mağaza yeni talebi telefonundan öğrenir. Talep yazıldı; müşteri sayfayı kapatsa da bildirim gider.
             await _pushNotifier.NotifyCreatedAsync(new WmsReturnClaimCreatedPush(
                 companyId, claimId, claimNumber, normalizedOrderNumber, request.ReturnReasonCode,
-                request.Items.Sum(i => i.Quantity), cargoResult is null, !sms.IsSent, approval?.RuleName), CancellationToken.None);
+                request.Items.Sum(i => i.Quantity), cargoResult is null, sms.Error is not null, approval?.RuleName), CancellationToken.None);
 
             return new WmsReturnClaimResultResponse(
                 claimNumber,
@@ -400,8 +401,7 @@ namespace Wms.Persistance.Concretes.Services.Return
 
                 var decision = await DecideAsync(
                     companyId, claimNumber, new WmsReturnClaimDecisionRequest(companyId, claimNumber), AcceptedStatusCode,
-                    WmsOrderTrackingSettingKeys.ReturnClaimApprovedSmsTemplate, WmsReturnClaimSmsDefaults.Approved,
-                    cancellationToken, rule.Name);
+                    WmsReturnClaimSmsType.Approved, cancellationToken, rule.Name);
                 return new RuleApproval(rule.Name, decision);
             }
             catch (Exception ex)
@@ -434,7 +434,7 @@ namespace Wms.Persistance.Concretes.Services.Return
 
         /// <summary>
         /// Talep oluşturma SMS'ini gönderir. Talep zaten yazılmış olduğundan hiçbir hata dışarı taşınmaz:
-        /// sağlayıcı hatası da, beklenmeyen hata da sonuçta sebebiyle döner.
+        /// sağlayıcı hatası da, beklenmeyen hata da sonuçta sebebiyle döner. Şirket bu SMS'i kapattıysa hatasız "gönderilmedi" döner.
         /// </summary>
         private async Task<(bool IsSent, string? MaskedPhone, string? Error)> TrySendCreatedSmsAsync(
             Guid companyId,
@@ -447,9 +447,11 @@ namespace Wms.Persistance.Concretes.Services.Return
         {
             try
             {
+                if (!await _context.IsReturnClaimSmsEnabledAsync(companyId, WmsReturnClaimSmsType.Created, cancellationToken))
+                    return (false, null, null);
+
                 var message = await BuildClaimSmsMessageAsync(
-                    companyId, claimNumber, orderNumber, note, cargoCode,
-                    WmsOrderTrackingSettingKeys.ReturnClaimCreatedSmsTemplate, WmsReturnClaimSmsDefaults.Created, cancellationToken);
+                    companyId, claimNumber, orderNumber, note, cargoCode, WmsReturnClaimSmsType.Created, cancellationToken);
                 var smsProviderCode = await _context.ResolveOrderTrackingSettingAsync(companyId, WmsOrderTrackingSettingKeys.SmsExtensionCode, cancellationToken);
 
                 var maskedPhone = await _orderTrackingService.SendOrderSmsAsync(
@@ -916,8 +918,7 @@ namespace Wms.Persistance.Concretes.Services.Return
             string claimNumber,
             WmsReturnClaimDecisionRequest request,
             CancellationToken cancellationToken = default)
-            => DecideAsync(companyId, claimNumber, request, AcceptedStatusCode,
-                WmsOrderTrackingSettingKeys.ReturnClaimApprovedSmsTemplate, WmsReturnClaimSmsDefaults.Approved, cancellationToken);
+            => DecideAsync(companyId, claimNumber, request, AcceptedStatusCode, WmsReturnClaimSmsType.Approved, cancellationToken);
 
         /// <summary>
         /// İade talebini reddeder: durum 5 (Red) olur ve müşteriye bilgilendirme SMS'i gönderilir.
@@ -927,8 +928,7 @@ namespace Wms.Persistance.Concretes.Services.Return
             string claimNumber,
             WmsReturnClaimDecisionRequest request,
             CancellationToken cancellationToken = default)
-            => DecideAsync(companyId, claimNumber, request, RejectedStatusCode,
-                WmsOrderTrackingSettingKeys.ReturnClaimRejectedSmsTemplate, WmsReturnClaimSmsDefaults.Rejected, cancellationToken);
+            => DecideAsync(companyId, claimNumber, request, RejectedStatusCode, WmsReturnClaimSmsType.Rejected, cancellationToken);
 
         /// <summary>
         /// Onay ve ret aynı akıştır: talep bulunur, durumu yazılır, sonra müşteriye SMS gönderilir.
@@ -940,8 +940,7 @@ namespace Wms.Persistance.Concretes.Services.Return
             string claimNumber,
             WmsReturnClaimDecisionRequest request,
             byte statusCode,
-            string templateKey,
-            string defaultTemplate,
+            WmsReturnClaimSmsType smsType,
             CancellationToken cancellationToken,
             string? approvalRuleName = null)
         {
@@ -971,12 +970,13 @@ namespace Wms.Persistance.Concretes.Services.Return
             string? smsError = null;
             var isSmsSent = false;
 
-            // Personel bilgilendirmeyi kapatabilir; kapalıysa şablon da hazırlanmaz, sağlayıcıya gidilmez.
-            if (request?.IsSendSms ?? true)
+            // Şirket bu SMS'i Ayarlar'dan, personel de yalnız bu karar için kapatabilir; kapalıysa şablon da hazırlanmaz,
+            // sağlayıcıya gidilmez.
+            var isSmsDisabled = !await _context.IsReturnClaimSmsEnabledAsync(companyId, smsType, cancellationToken);
+            if (!isSmsDisabled && (request?.IsSendSms ?? true))
             {
                 var message = await BuildClaimSmsMessageAsync(
-                    companyId, claim.ClaimNumber, claim.OrderNumber, claim.Note, claim.CargoReferenceId,
-                    templateKey, defaultTemplate, cancellationToken);
+                    companyId, claim.ClaimNumber, claim.OrderNumber, claim.Note, claim.CargoReferenceId, smsType, cancellationToken);
                 var smsProviderCode = await _context.ResolveOrderTrackingSettingAsync(companyId, WmsOrderTrackingSettingKeys.SmsExtensionCode, cancellationToken);
 
                 try
@@ -1010,7 +1010,8 @@ namespace Wms.Persistance.Concretes.Services.Return
                 isSmsSent,
                 maskedPhone,
                 smsError,
-                orderStatusError);
+                orderStatusError,
+                isSmsDisabled);
         }
 
         /// <summary>
@@ -1122,13 +1123,12 @@ namespace Wms.Persistance.Concretes.Services.Return
             string orderNumber,
             string? note,
             string? cargoCode,
-            string templateKey,
-            string defaultTemplate,
+            WmsReturnClaimSmsType smsType,
             CancellationToken cancellationToken)
         {
-            var template = await _context.ResolveOrderTrackingSettingAsync(companyId, templateKey, cancellationToken);
+            var template = await _context.ResolveOrderTrackingSettingAsync(companyId, smsType.TemplateKey, cancellationToken);
             if (string.IsNullOrWhiteSpace(template))
-                template = defaultTemplate;
+                template = smsType.DefaultTemplate;
 
             var brandName = await _context.ResolveBrandNameAsync(companyId, cancellationToken);
 

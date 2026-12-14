@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.CannedAnswer;
+using Application.Services;
 using Inbox.Application.DTOs;
 using Inbox.Application.Repositories;
 using Inbox.Application.Services;
@@ -22,6 +24,7 @@ public sealed class InboxService(
     IInboxRepository<InboxConversation> conversationRepository,
     IInboxRepository<InboxMessage> messageRepository,
     IInboxReferenceRepository referenceRepository,
+    ICannedAnswerService cannedAnswerService,
     IInboxProjector projector,
     IInboxNotifier notifier) : IInboxService
 {
@@ -309,7 +312,13 @@ public sealed class InboxService(
     public async Task<IReadOnlyList<InboxQuickReplyResponse>> GetQuickRepliesAsync(Guid userId, InboxConversationIdRequest request, CancellationToken cancellationToken = default)
     {
         var (_, _, adapter) = await OpenAsync(userId, request.Id, cancellationToken);
-        return await adapter.GetQuickRepliesAsync(userId, cancellationToken);
+        if (!CannedAnswerApps.IsSupported(adapter.AppCode))
+            return [];
+
+        return (await cannedAnswerService.GetListAsync(userId, new CannedAnswerListRequest(adapter.AppCode), cancellationToken))
+            .Where(a => a.IsActive)
+            .Select(a => new InboxQuickReplyResponse(a.Title, a.ShortCode, a.Content))
+            .ToList();
     }
 
     /// <inheritdoc />

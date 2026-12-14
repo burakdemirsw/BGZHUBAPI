@@ -22,6 +22,7 @@ internal sealed class StorefrontChatSessionConfiguration : IEntityTypeConfigurat
         entity.Property(e => e.LastMessagePreview).HasMaxLength(200);
         entity.Property(e => e.RatingComment).HasMaxLength(500);
         entity.Property(e => e.OperatorRequestReason).HasMaxLength(300);
+        entity.Property(e => e.AdvertSmsPhone).HasMaxLength(20);
         entity.HasIndex(e => e.TokenHash).IsUnique();
 
         entity.HasOne(e => e.Widget).WithMany().HasForeignKey(e => e.WidgetId).OnDelete(DeleteBehavior.Restrict);
@@ -72,17 +73,5 @@ internal sealed class StorefrontBlockedPhoneConfiguration : IEntityTypeConfigura
         entity.Property(e => e.Phone).HasMaxLength(20).IsRequired();
         entity.Property(e => e.Note).HasMaxLength(200);
         entity.HasIndex(e => new { e.CompanyId, e.Phone }).IsUnique();
-    }
-}
-
-internal sealed class StorefrontQuickReplyConfiguration : IEntityTypeConfiguration<StorefrontQuickReply>
-{
-    public void Configure(EntityTypeBuilder<StorefrontQuickReply> entity)
-    {
-        entity.ToTable("StorefrontQuickReplies", "dbo");
-        entity.HasKey(e => e.Id);
-        entity.Property(e => e.Title).HasMaxLength(100).IsRequired();
-        entity.Property(e => e.ShortCode).HasMaxLength(30).IsRequired();
-        entity.Property(e => e.Content).HasMaxLength(2000).IsRequired();
     }
 }

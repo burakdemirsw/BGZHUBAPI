@@ -52,7 +52,7 @@ namespace Persistance.Concretes.Services
             new("SUBSCRIPTION", "Abonelik", false, "Plan", "Subscription", "PayTr"),
             new("SYSTEM", "Sistem & Ayarlar", false,
                 "AppLog", "BackgroundJob", "Deploy", "BlockedIp", "ReleaseNote", "ExchangeRate", "Mail",
-                "Cloudinary", "AwsS3", "FeedSyncJob", "Cities", "Countries", "Districts", "Neighbourhoods"),
+                "Cloudinary", "AwsS3", "FeedSyncJob", "CannedAnswer", "Cities", "Countries", "Districts", "Neighbourhoods"),
             new(OtherCode, "Diğer", false),
             new(BackupCode, "Yedek Tablolar", false)
         };

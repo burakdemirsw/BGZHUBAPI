@@ -25,6 +25,8 @@ public record StorefrontChatConfigRequest(string PublicKey);
 /// LauncherStyle: sohbet düğmesinin biçimi (StorefrontCodes.LauncherStyles); çubukta Title yazar.
 /// CanOrder: sohbetten sepete ekleme ve sipariş yapılabilir; değilse ürün kartında "Sepete ekle" yerine ürün sayfası açılır.
 /// IsSizeFinderEnabled: widget ürün sayfasına "Bedenimi Bul" düğmesini koyar (ürün uygunsa; storefront-chat/size-advice söyler).
+/// AsksAdvertSms: sohbet başındaki telefon kartında kampanya ve hatırlatma SMS'i izni sorulur (sepet hatırlatması açık).
+/// PageTeasers: ürün sayfasında ve sepette ziyaretçi bir süre kalınca açılan balonlar (yalnız açık olanlar).
 /// </summary>
 public record StorefrontChatConfigResponse(
     string Title,
@@ -42,7 +44,9 @@ public record StorefrontChatConfigResponse(
     bool CanSendVoice = false,
     int MaxVoiceSeconds = 0,
     string? LauncherStyle = null,
-    bool IsSizeFinderEnabled = false);
+    bool IsSizeFinderEnabled = false,
+    bool AsksAdvertSms = false,
+    IReadOnlyList<StorefrontPageTeaserResponse>? PageTeasers = null);
 
 /// <summary>Sohbet oturumu açar; tarayıcıda saklanan token verilirse ve geçerliyse aynı oturum sürdürülür.</summary>
 public record StartStorefrontChatSessionRequest(string PublicKey, string? SessionToken);
@@ -65,8 +69,17 @@ public record StorefrontChatSessionResponse(
 /// <summary>
 /// Ziyaretçinin sohbet başında girdiği cep telefonu (05XX XXX XX XX, +90 ile ya da boşluksuz da yazılabilir) ve tek kutudaki
 /// ad soyadı. Name sitede önbellekte kalmış eski widget'tan gelmez; gelirse ad ve soyadı birlikte taşımalıdır.
+/// AcceptsAdvertSms: ziyaretçi bu numaraya kampanya ve hatırlatma SMS'i gönderilmesine izin verdi.
 /// </summary>
-public record SetStorefrontChatPhoneRequest(string PublicKey, string SessionToken, string? Phone, string? Name = null);
+public record SetStorefrontChatPhoneRequest(
+    string PublicKey, string SessionToken, string? Phone, string? Name = null, bool AcceptsAdvertSms = false);
+
+/// <summary>
+/// Sepet hatırlatma SMS'indeki bağlantı açıldı (Code: adresteki bgz_cart). SessionToken tarayıcıda kalan sohbettir: sepet o
+/// sohbetinse kaldığı yerden sürer, değilse (başka cihaz) yalnız ürünleri bu sohbetin sepetine eklenir; önceki sohbetin
+/// mesajları ve kişisel bilgileri dönmez. Cevap storefront-chat/session ile aynıdır.
+/// </summary>
+public record ResumeStorefrontCartRequest(string PublicKey, string? SessionToken, string? Code);
 
 /// <summary>
 /// Kaydedilen telefon, okunur biçimde ("0532 123 45 67"). IsRecognized: numara sitede kayıtlı bir üyenin; siparişte ad ve
@@ -82,11 +95,12 @@ public record StorefrontChatPhoneResponse(string Phone, bool IsRecognized = fals
 /// base64 (WebM / MP4 / OGG), VoiceSeconds süresi; ses varsa mesajın metni kaydın yazıya dökülmüş hâlidir, Text ve Photo
 /// kullanılmaz. PagePath: ziyaretçinin sitede bulunduğu sayfanın yolu ("/saten-elbise-17719"; sorgu ve alan adı gelmez),
 /// PageTitle: sayfanın başlığı. Ürün sayfasıysa ürün yoldan bulunur, değilse sayfanın kendisi yazılır; ProductId bulunursa ikisi
-/// de kullanılmaz.
+/// de kullanılmaz. PageTeaser: sohbet sayfaya göre açılan balondan geldiyse balonun sayfası (product / cart); balonun yazısı
+/// ayardan bulunup asistanın mesajı olarak bu mesajın önüne yazılır, böylece "evet" gibi cevabın neye verildiği bilinir.
 /// </summary>
 public record SendStorefrontChatMessageRequest(
     string PublicKey, string SessionToken, string? Text, string? ProductId = null, string? Photo = null, string? Voice = null, int? VoiceSeconds = null,
-    string? PagePath = null, string? PageTitle = null);
+    string? PagePath = null, string? PageTitle = null, string? PageTeaser = null);
 
 /// <summary>
 /// Ziyaretçinin bir cevaba bıraktığı emoji (StorefrontReactions); Emoji boşsa tepki kalkar.
@@ -209,12 +223,16 @@ public record StorefrontChatActionRequest(
     string? OrderNumber = null,
     bool IsCancel = false);
 
-/// <summary>Müşteri bilgisi formu. Telefon cep telefonudur (05XX XXX XX XX); e-posta zorunludur.</summary>
+/// <summary>
+/// Müşteri bilgisi formu. Telefon cep telefonudur (05XX XXX XX XX); e-posta zorunludur. AcceptsAdvertSms: müşteri bu numaraya
+/// kampanya ve hatırlatma SMS'i gönderilmesine izin verdi.
+/// </summary>
 public record StorefrontCheckoutCustomerInput(
     string? FirstName,
     string? LastName,
     string? Phone,
-    string? Email);
+    string? Email,
+    bool AcceptsAdvertSms = false);
 
 /// <summary>
 /// Teslimat adresi formu. Alıcı adı / telefonu boşsa müşteri bilgisi kullanılır. İl, ilçe ve mahalle

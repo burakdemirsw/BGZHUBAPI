@@ -8,7 +8,7 @@
  *
  * - Bağımlılığı yoktur. Görünüm Shadow DOM içinde çizilir; sitenin stilleri widget'ı, widget'ın stilleri siteyi etkilemez.
  * - Sunucudan gelen metin her zaman metin olarak basılır (innerHTML yalnız sabit SVG simgeleri ve stil için kullanılır).
- * - Uçlar: POST {api}/storefront-chat/config | session | phone | message | action | history | typing | rate | feedback | click | size-advice. Fiyat istekte gönderilmez; sunucu canlı okur.
+ * - Uçlar: POST {api}/storefront-chat/config | session | resume-cart | phone | message | action | history | typing | rate | feedback | click | size-advice. Fiyat istekte gönderilmez; sunucu canlı okur.
  * - Widget ayarında "sohbetten önce telefon" açıksa (session cevabında isPhoneRequired) yazma alanı kapalı kalır; ziyaretçi
  *   ad soyadını (tek kutu) ve cep telefonunu girince (phone) açılır. Sunucu telefonsuz mesajı / kart işlemini STOREFRONT_129 ile reddeder; widget o
  *   durumda telefon kartını yeniden gösterir. Numara sitedeki üyelerde arka planda aranır (phone isteği beklemez); kayıtlı bir
@@ -17,6 +17,12 @@
  *   sunucudan maskeli gelir.
  * - KVKK: ayarda aydınlatma metni adresi varsa (config.privacyNoticeUrl) ad / telefon istenen formlarda (başlangıç kartı,
  *   siparişteki iletişim bilgileri) bağlantısı gösterilir (privacyNotice); yeni sekmede açılır.
+ * - Yarım kalan sepet: mağaza açtıysa (config.asksAdvertSms) telefon istenen formlarda kampanya ve hatırlatma SMS'i izni
+ *   sorulur (işaretsiz gelir). İzin verene giden SMS'teki adres "?bgz_cart=<kod>" taşır: widget kodu okuyup adresten siler,
+ *   sohbeti açar ve sepeti sunucudan ister (resume-cart). Başka cihazda yalnız ürünler yeni sohbetin sepetine gelir. Sepet
+ *   kartının altındaki "Hatırlatma SMS'i istemiyorum" izni geri alır (stop_cart_reminders).
+ * - Birlikte alınanlar: mağaza açtıysa "Sepetinize eklendi" kartı sunucudan gelen ürünleri (card.suggestions) altında
+ *   gösterir (suggestions). Tek seçenekli ürün "Ekle" ile sepete girer, beden / renk seçilecekse ürün detayı açılır.
  * - Müşteri temsilcisi panelden yazabilir: oturum açıldıktan sonra yeni mesajlar history (after) ile yoklanır (sohbet
  *   açıkken 5, kapalıyken 20 sn'de bir; sekme arka plandayken yoklanmaz). Kapalıyken gelen mesaj düğmede sayı gösterir.
  * - Görüldü bilgisi: sohbet ekranda açıkken görünen son cevabın tarihi yoklamayla birlikte gider (history readUntil); panelde
@@ -38,6 +44,11 @@
  *   kontrolün saati (stockCheckedDate), sepet ve özet kartında kontrolde değişenler (changes) yazar. Stoğa widget karar vermez.
  * - Sohbet o ziyarette (sekmede) açılmadıysa açma düğmesi hareketlenir; ayarda balon yazısı (launcherText) varsa birkaç
  *   saniye sonra düğmeden balon çıkar. Balon × ile kapatılınca ya da sohbet açılınca o sekmede bir daha çıkmaz.
+ * - Sayfaya göre balon: config.pageTeasers (page, text, delaySeconds; yalnız açık olanlar). Ziyaretçi ürün sayfasında ya da
+ *   sepette o kadar saniye kalınca balon çıkar (startPageTeasers); o sayfada karşılama balonunun yerine geçer, sayfa türü
+ *   başına ziyarette bir kez. Beden önerilebilen üründe "Bedeninizi bulalım mı?" yazar ve Bedenimi Bul'u açar, diğerlerinde
+ *   sohbeti açar ve balonun yazısı asistanın mesajı olarak durur (prompt); ziyaretçinin ilk mesajıyla balonun sayfası da
+ *   gider (message pageTeaser), sunucu yazıyı sohbete işler. Boş sepette ve ödeme adımlarında çıkmaz.
  * - Yönlendirmeler: config.shortcuts (type, label, url, message, isShownInLauncher). Fare açma düğmesinin üstüne gelince
  *   (ya da klavyeyle odaklanınca) isShownInLauncher olanlar düğmenin çevresinde yelpaze gibi açılır (sf-fan); düğmeye ve
  *   balona basınca yine sohbet açılır. Dokunmatik ekranda üstüne gelme olmadığından aynı düğmeler balonun altında durur.
@@ -126,6 +137,7 @@
   let host = null;
   let pollTimer = null;
   let teaserTimer = null;
+  let pageTimer = null;
   let visibilityTimer = null;
   let stopPlacement = null;
   let sizeFinder = null;
@@ -135,6 +147,7 @@
       destroyed = true;
       clearTimeout(pollTimer);
       clearTimeout(teaserTimer);
+      clearInterval(pageTimer);
       clearTimeout(visibilityTimer);
       if (stopPlacement) stopPlacement();
       window.removeEventListener('message', onPaymentReturn);
@@ -183,6 +196,8 @@
   const MAX_QUANTITY = 99;
   const MOBILE_QUERY = '(max-width: 480px)';
   const SESSION_EXPIRED = 'STOREFRONT_102';
+  /** Sepet hatırlatma SMS'indeki adresin sorgu adı (API: StorefrontCartReminderText.QueryName). */
+  const CART_PARAM = 'bgz_cart';
   /** Temsilci mesajlarının yoklama aralığı: sohbet açıkken / kapalıyken. */
   const POLL_OPEN_MS = 5000;
   const POLL_CLOSED_MS = 20000;
@@ -910,9 +925,19 @@ textarea.sf-input { resize: vertical; }
 .sf-qty { min-width: 44px; padding: 0 4px; text-align: center; font-weight: 600; font-size: 13px; }
 .sf-remove { color: var(--sf-muted); }
 .sf-remove:hover { color: var(--sf-danger); background: var(--sf-danger-soft); }
+.sf-suggestions-title { font-size: 13px; font-weight: 700; }
+.sf-suggestions { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--sf-border); }
+.sf-suggestion { align-items: center; }
+.sf-suggestion-media { flex: none; padding: 0; border: 0; border-radius: 10px; background: none; cursor: pointer; line-height: 0; }
+.sf-suggestion-media:focus-visible { outline: 3px solid var(--sf-accent-ring); outline-offset: 1px; }
+.sf-suggestion-btn { flex: none; width: auto; min-width: 68px; padding-inline: 12px; }
 .sf-total { display: flex; justify-content: space-between; gap: 8px; padding-top: 12px; border-top: 1px solid var(--sf-border); font-weight: 700; font-size: 15px; }
 
 .sf-form { display: flex; flex-direction: column; gap: 12px; }
+.sf-consent { align-items: flex-start; color: var(--sf-muted); cursor: pointer; display: flex; font-size: 12px; gap: 8px; line-height: 1.45; }
+.sf-consent input { accent-color: var(--sf-accent); flex: none; height: 18px; margin: 0; width: 18px; }
+.sf-stop-reminders { align-self: center; background: none; border: 0; color: var(--sf-muted); cursor: pointer; font: inherit; font-size: 12px; min-height: 36px; padding: 0 8px; text-decoration: underline; }
+.sf-stop-reminders:focus-visible { border-radius: 3px; outline: 2px solid var(--sf-accent-ring); outline-offset: 2px; }
 .sf-privacy { color: var(--sf-muted); font-size: 12px; line-height: 1.45; }
 .sf-privacy a { color: inherit; font-weight: 600; text-decoration: underline; }
 .sf-privacy a:focus-visible { border-radius: 3px; outline: 2px solid var(--sf-accent-ring); outline-offset: 2px; }
@@ -1223,7 +1248,7 @@ label.sf-star:hover { transform: scale(1.12); }
 
   /**
    * Tıklamayı bildirir; cevabı beklenmez, hatası ziyaretçiyi etkilemez. placement: launcher / teaser / chat / assistant /
-   * product_card / product_sheet / footer ("Powered by" bağlantısı). target: yönlendirmenin { url } ya da { message } değeri, ürün düğmesinde { productAction, productId };
+   * product_card / product_sheet / footer ("Powered by" bağlantısı) / product_teaser / cart_teaser. target: yönlendirmenin { url } ya da { message } değeri, ürün düğmesinde { productAction, productId };
    * footer dışında verilmezse sohbet açılmıştır.
    */
   function trackClick(placement, target) {
@@ -1251,12 +1276,50 @@ label.sf-star:hover { transform: scale(1.12); }
   /** Oturumu sürdürür (reuse) ya da yenisini açar. Süresi dolmuş sohbet "Mesajlar" listesinden düşer. */
   async function startSession(reuse) {
     const previous = sessionToken;
-    const data = await post('session', { publicKey, sessionToken: reuse ? previous : null });
+    const data = (reuse && await resumeCart(previous)) || await post('session', { publicKey, sessionToken: reuse ? previous : null });
     if (previous && previous !== data.sessionToken) forgetChat(previous);
     setToken(data.sessionToken);
     setRating(data.rating);
     setBlocked(data.isBlocked);
     return data;
+  }
+
+  /** Hatırlatma SMS'indeki sepet bağlantısının kodu; sepet istenince boşalır. */
+  let cartCode = null;
+  /** Bağlantıyla sepet açılamadıysa sohbet yüklenince yazılacak neden. */
+  let cartNotice = null;
+
+  /** Bağlantının kodunu adresten alır; kod adres çubuğunda, yenilemede ve paylaşılan adreste kalmaz. */
+  function readCartCode() {
+    if (isPreview) return;
+    try {
+      const url = new URL(window.location.href);
+      cartCode = url.searchParams.get(CART_PARAM);
+      if (cartCode === null) return;
+      // Sohbet görünme saatleri dışında da açılır: ziyaretçi onu görmek için geldi.
+      tab.set('view', 'chat');
+      tab.set('open', '1');
+      url.searchParams.delete(CART_PARAM);
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    } catch (e) { /* adres okunamadı: sohbet her zamanki gibi açılır */ }
+  }
+
+  /** Bağlantıyla gelen sepeti bu sohbette ister. Bağlantının süresi dolduysa nedeni yazılır ve sohbet her zamanki gibi açılır. */
+  async function resumeCart(token) {
+    if (!cartCode) return null;
+    const code = cartCode;
+    cartCode = null;
+    try {
+      return await post('resume-cart', { publicKey, sessionToken: token, code });
+    } catch (e) {
+      // Bağlantı hatasında "Tekrar dene" sepeti yeniden ister.
+      if (!e.code) {
+        cartCode = code;
+        throw e;
+      }
+      cartNotice = e.message;
+      return null;
+    }
   }
 
   /** Oturumlu istek. Oturumun süresi dolduysa yeni oturum açılır ve istek bir kez tekrarlanır. */
@@ -1886,31 +1949,166 @@ label.sf-star:hover { transform: scale(1.12); }
     if (tab.get('teaser') === 'off') return;
     ui.root.classList.add('sf-attn');
     const text = String(ui.config.launcherText || '').trim();
-    if (text) teaserTimer = setTimeout(() => showTeaser(text), TEASER_DELAY_MS);
+    if (text) {
+      teaserTimer = setTimeout(() => {
+        // Sayfanın kendi balonu varsa karşılama balonu orada çıkmaz.
+        if (!currentPageTeaser()) showTeaser({ text, onOpen: () => { trackClick('teaser'); toggle(true); }, hasShortcuts: true });
+      }, TEASER_DELAY_MS);
+    }
+    startPageTeasers();
   }
 
-  function showTeaser(text) {
+  /** onOpen: balona basılınca. symbol: balonun simgesi. hasShortcuts: dokunmatik ekranda altında yönlendirmeler durur. */
+  function showTeaser({ text, onOpen, symbol, hasShortcuts }) {
     if (destroyed || state.open || ui.teaser) return;
     const teaser = el('div', { class: 'sf-teaser', role: 'status' },
-      el('button', { type: 'button', class: 'sf-teaser-body', onclick: () => { trackClick('teaser'); toggle(true); } },
-        el('span', { class: 'sf-teaser-icon', 'aria-hidden': 'true' }, icon('spark')),
+      el('button', { type: 'button', class: 'sf-teaser-body', onclick: onOpen },
+        el('span', { class: 'sf-teaser-icon', 'aria-hidden': 'true' }, icon(symbol || 'spark')),
         el('span', null, text)),
       el('button', { type: 'button', class: 'sf-teaser-close', 'aria-label': 'Kapat', title: 'Kapat', onclick: () => stopAttention() }, icon('close')),
-      shortcutButtons('teaser', inLauncher, () => stopAttention()));
+      hasShortcuts ? shortcutButtons('teaser', inLauncher, () => stopAttention()) : null);
     ui.teaser = teaser;
     ui.root.append(teaser);
   }
 
-  /** Balonu düğmeye geri çekip kaldırır, düğmenin hareketini durdurur; bu ziyarette bir daha çıkmaz. */
-  function stopAttention() {
-    clearTimeout(teaserTimer);
-    tab.set('teaser', 'off');
-    ui.root.classList.remove('sf-attn');
+  function hideTeaser() {
     const teaser = ui.teaser;
     if (!teaser) return;
     ui.teaser = null;
     teaser.classList.add('sf-teaser-out');
     setTimeout(() => teaser.remove(), 200);
+  }
+
+  /** Balonu düğmeye geri çekip kaldırır, düğmenin hareketini durdurur; bu ziyarette bir daha çıkmaz. */
+  function stopAttention() {
+    clearTimeout(teaserTimer);
+    clearInterval(pageTimer);
+    tab.set('teaser', 'off');
+    ui.root.classList.remove('sf-attn');
+    hideTeaser();
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Sayfaya göre açılan balonlar
+  // ---------------------------------------------------------------------------------------------------------------
+
+  const PAGE_TICK_MS = 1000;
+  const SIZE_TEASER_TEXT = 'Bedeninizi bulalım mı?';
+  /** Adresin başında dil olabilir ("/en/cart"). */
+  const LANGUAGE_PREFIX = /^\/[a-z]{2}(?=\/)/i;
+
+  /** Sitelerin sepet sayfaları. isCart: adres tek başına yetmiyorsa ek koşul. Yeni platform buraya eklenir. */
+  const CART_PAGES = [
+    // Ticimax: eski temada /Sepetim, yenisinde ödeme sayfasının ilk adımı. Adres ve ödeme adımlarında müşteri bölünmez.
+    { path: /^\/sepetim(\.aspx)?$/i },
+    {
+      path: /^\/checkout$/i,
+      isCart: () => 'checkout_basket' in window && /^(basket|cart)?$/i.test(new URLSearchParams(window.location.search).get('step') || ''),
+    },
+    // ikas
+    { path: /^\/cart$/i },
+  ];
+
+  function isCartPage() {
+    const path = window.location.pathname.replace(LANGUAGE_PREFIX, '').replace(/\/+$/, '');
+    return CART_PAGES.some((page) => page.path.test(path) && (!page.isCart || page.isCart()));
+  }
+
+  /** Sayfada sepetin boş olduğu yazıyor mu ("Sepetin Boş", "Sepetinizde ürün bulunmamaktadır"); büyük / küçük harf ve ı / i ayrımı yok. */
+  function isCartEmpty() {
+    const text = document.body.innerText.replace(/[İIı]/g, 'i').toLowerCase();
+    return /sepetin(iz)?(de)?( (şu anda|henüz|hiç))* (boş|ürün (yok|bulunm))|(cart|bag) is empty/.test(text);
+  }
+
+  /** Ticimax ürünü sayfanın değişkeninde, diğer siteler arama motorlarına verdikleri bilgide (og:type, JSON-LD) söyler. */
+  function isProductPage() {
+    if (currentProductPage()) return true;
+    const type = document.querySelector('meta[property="og:type"]');
+    if (type && /^product/i.test(type.content)) return true;
+    return Array.from(document.querySelectorAll('script[type="application/ld+json"]')).some((node) => {
+      try { return /^Product(Group)?$/.test(JSON.parse(node.textContent)['@type']); } catch (e) { return false; }
+    });
+  }
+
+  /** canShow: süre dolduğu anda sayfanın balona uygun olup olmadığı. */
+  const TEASER_PAGES = {
+    cart: { isPage: isCartPage, canShow: () => !isCartEmpty() },
+    product: { isPage: isProductPage, canShow: () => true },
+  };
+
+  /** Ziyaretçinin bulunduğu sayfanın balonu; o sayfada balon yoksa undefined. */
+  function currentPageTeaser() {
+    return list(ui.config.pageTeasers).find((teaser) => TEASER_PAGES[teaser.page] && TEASER_PAGES[teaser.page].isPage());
+  }
+
+  /**
+   * Sayfada geçen süreyi sayar (sekme arka plandayken durur); site sayfayı yenilemeden değiştirirse baştan başlar. Sayfaya
+   * yalnız balonun süresi dolduğu anda bir kez bakılır.
+   */
+  function startPageTeasers() {
+    const teasers = list(ui.config.pageTeasers).filter((teaser) => TEASER_PAGES[teaser.page]);
+    if (isPreview || !teasers.length) return;
+    let place = null;
+    let seconds = 0;
+    let shown = null;
+    pageTimer = setInterval(() => {
+      const next = window.location.pathname + window.location.search;
+      if (next !== place) {
+        place = next;
+        seconds = 0;
+        if (shown && shown === ui.teaser) hideTeaser();
+        shown = null;
+      }
+      if (document.visibilityState === 'hidden' || host.style.display === 'none') return;
+      seconds += 1;
+      const teaser = teasers.find((item) => item.delaySeconds === seconds && TEASER_PAGES[item.page].isPage());
+      if (!teaser || ui.page || state.open || tab.get(`teaser-${teaser.page}`) || !TEASER_PAGES[teaser.page].canShow()) return;
+      // Önceki sayfadan kalan karşılama balonunun yerine geçer.
+      hideTeaser();
+      showTeaser(pageTeaserView(teaser));
+      shown = ui.teaser;
+      tab.set(`teaser-${teaser.page}`, '1');
+    }, PAGE_TICK_MS);
+  }
+
+  /** Beden önerilebilen üründe balon beden penceresini, diğerlerinde sohbeti açar. */
+  function pageTeaserView(teaser) {
+    const placement = `${teaser.page}_teaser`;
+    if (teaser.page === 'product' && pageSize) {
+      const { form, productId } = pageSize;
+      return {
+        text: SIZE_TEASER_TEXT,
+        symbol: 'ruler',
+        onOpen: () => {
+          trackClick(placement, { productAction: 'product_size', productId });
+          hideTeaser();
+          openSizeFinder(form, ui.launcher);
+        },
+      };
+    }
+    return { text: teaser.text, onOpen: () => { trackClick(placement); openPrompt(teaser); } };
+  }
+
+  /** Balondan açılan sohbette asistanın sorusu { page, text, node }; ziyaretçi yazınca sunucudaki kaydı yerine geçer. */
+  let prompt = null;
+
+  function openPrompt(teaser) {
+    prompt = { page: teaser.page, text: teaser.text, node: null };
+    state.view = 'chat';
+    toggle(true);
+    showPrompt();
+  }
+
+  /** Sohbet yazılmaya hazır olunca (yüklenince, telefon girilince) soruyu sohbetin sonuna ekler. */
+  function showPrompt() {
+    if (!prompt || (prompt.node && prompt.node.isConnected) || !state.loaded || state.phoneRequired || state.blocked) return;
+    prompt.node = addMessage({ role: 'assistant', text: prompt.text }, true);
+    scrollToBottom();
+  }
+
+  function clearPrompt() {
+    if (prompt && prompt.node) prompt.node.remove();
+    prompt = null;
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -2085,6 +2283,7 @@ label.sf-star:hover { transform: scale(1.12); }
   }
 
   function sendQuestion() {
+    showPrompt();
     if (!question || state.busy || !state.loaded || state.phoneRequired || state.blocked) return;
     // Yazılmakta olan mesaj kaybolmaz; hazır sorudan sonra yazma alanına geri konur.
     const draft = ui.textarea.value;
@@ -2336,6 +2535,8 @@ label.sf-star:hover { transform: scale(1.12); }
       activeAt = lastCreated ? messageDate(lastCreated).getTime() : Date.now();
       updateRate();
       markStale();
+      if (cartNotice) appendSystem(cartNotice);
+      cartNotice = null;
       if (needsPhone) showPhoneGate();
       else setPhoneRequired(false);
     } catch (e) {
@@ -2557,8 +2758,9 @@ label.sf-star:hover { transform: scale(1.12); }
     pending.classList.add('sf-pending', 'sf-msg-new');
     setBusy(true, VOICE_BUSY_LABEL);
     try {
-      const data = await call('message', { text: '', productId: product ? product.productId : null, pagePath: window.location.pathname, pageTitle: document.title, voice: await readBase64(voice.blob), voiceSeconds: voice.seconds });
+      const data = await call('message', { text: '', productId: product ? product.productId : null, pagePath: window.location.pathname, pageTitle: document.title, pageTeaser: prompt ? prompt.page : null, voice: await readBase64(voice.blob), voiceSeconds: voice.seconds });
       pending.remove();
+      clearPrompt();
       URL.revokeObjectURL(voice.url);
       appendMessages(data && data.messages);
     } catch (e) {
@@ -2701,6 +2903,7 @@ label.sf-star:hover { transform: scale(1.12); }
         el('div', { class: 'sf-muted' }, 'Size daha iyi yardımcı olabilmemiz ve gerektiğinde ulaşabilmemiz için bilgilerinizi girin.'),
         field('Ad Soyad', name),
         field('Cep telefonu', phone),
+        ui.config.asksAdvertSms ? advertSmsField() : null,
         privacyNotice(),
         error,
         el('div', { class: 'sf-actions' }, el('button', { type: 'submit', class: 'sf-btn sf-btn-primary' }, 'Sohbete başla')));
@@ -2749,10 +2952,11 @@ label.sf-star:hover { transform: scale(1.12); }
     const phone = String(phoneInput.value || '').trim();
     if (!phone) return fail(phoneInput, 'Cep telefonunuzu girin.');
     error.hidden = true;
+    const consent = ui.phoneGate.elements.namedItem('acceptsAdvertSms');
     const stopWaiting = showGateWaiting(ui.phoneGate);
     setBusy(true);
     try {
-      const saved = await call('phone', { name, phone });
+      const saved = await call('phone', { name, phone, acceptsAdvertSms: !!(consent && consent.checked) });
       lastName = name;
       lastPhone = phone;
       ui.phoneGate.remove();
@@ -2959,8 +3163,9 @@ label.sf-star:hover { transform: scale(1.12); }
     pending.classList.add('sf-pending', 'sf-msg-new');
     setBusy(true, photo ? PHOTO_BUSY_LABEL : null);
     try {
-      const data = await call('message', { text, productId: product ? product.productId : null, pagePath: window.location.pathname, pageTitle: document.title, photo: photo ? photo.slice(PHOTO_PREFIX.length) : null });
+      const data = await call('message', { text, productId: product ? product.productId : null, pagePath: window.location.pathname, pageTitle: document.title, pageTeaser: prompt ? prompt.page : null, photo: photo ? photo.slice(PHOTO_PREFIX.length) : null });
       pending.remove();
+      clearPrompt();
       // Fotoğraf sunucuda saklanamadıysa bu ekranda yine görünsün.
       if (photo) {
         list(data && data.messages).forEach((message) => list(message.cards).forEach((card) => {
@@ -3752,7 +3957,44 @@ label.sf-star:hover { transform: scale(1.12); }
         el('span', null, `Toplam ${money(card.cartTotal, card.currencyCode)}`)),
       el('div', { class: 'sf-actions' },
         el('button', { type: 'button', class: 'sf-btn sf-btn-primary', onclick: () => runAction('view_cart', {}) }, 'Sepete git'),
-        el('button', { type: 'button', class: 'sf-btn', onclick: () => toggle(false) }, 'Alışverişe devam')));
+        el('button', { type: 'button', class: 'sf-btn', onclick: () => toggle(false) }, 'Alışverişe devam')),
+      suggestions(card));
+  }
+
+  /**
+   * Sepete eklenen ürünle birlikte alınanlar (sunucu sitenin siparişlerinden çıkarır). Tek seçenekli ürün doğrudan sepete
+   * eklenir, beden / renk seçilecekse ürün detayı açılır. Öneri yoksa null.
+   */
+  function suggestions(card) {
+    const products = list(card.suggestions);
+    if (!products.length) return null;
+    const error = errorBox();
+    return el('div', { class: 'sf-suggestions' },
+      el('div', { class: 'sf-suggestions-title' }, 'Bununla birlikte alınanlar'),
+      products.map((product) => suggestionRow(product, error)),
+      error);
+  }
+
+  function suggestionRow(product, error) {
+    const choice = productChoice(product);
+    const price = el('div', { class: 'sf-price-row' });
+    fillPrice(price, choice);
+    const open = (e) => {
+      trackClick('cart_added', { productAction: 'product_details', productId: product.productId });
+      openDetails(choice, e.currentTarget);
+    };
+    const add = () => {
+      trackClick('cart_added', { productAction: 'product_cart', productId: product.productId });
+      runAction('add_to_cart', { productId: product.productId, variantId: choice.selected.variantId, quantity: 1 }, error);
+    };
+    return el('div', { class: 'sf-line sf-suggestion' },
+      el('button', { type: 'button', class: 'sf-suggestion-media', 'aria-label': `${product.name}: ürün detayları`, onclick: open }, image(product.imageUrl, 'sf-thumb')),
+      el('div', { class: 'sf-line-info' },
+        el('button', { type: 'button', class: 'sf-product-link', title: product.name, onclick: open }, el('span', { class: 'sf-product-name' }, product.name)),
+        price),
+      choice.selected
+        ? el('button', { type: 'button', class: 'sf-btn sf-suggestion-btn', 'aria-label': `${product.name}: sepete ekle`, onclick: add }, icon('cart'), 'Ekle')
+        : el('button', { type: 'button', class: 'sf-btn sf-suggestion-btn', 'aria-label': `${product.name}: beden / renk seç`, onclick: open }, 'Seç'));
   }
 
   /** Sepet: adet artır / azalt, çıkar ve "Siparişi tamamla". */
@@ -3760,8 +4002,12 @@ label.sf-star:hover { transform: scale(1.12); }
     const lines = list(card.lines);
     const error = errorBox();
     const view = el('div', { class: 'sf-card' }, el('div', { class: 'sf-card-title' }, icon('cart'), 'Sepetiniz'), cartChanges(card));
+    const stopReminders = card.canStopReminders
+      ? el('button', { type: 'button', class: 'sf-stop-reminders', onclick: () => runAction('stop_cart_reminders', {}, error) }, "Hatırlatma SMS'i istemiyorum")
+      : null;
     if (lines.length === 0) {
-      view.append(el('div', { class: 'sf-muted' }, 'Sepetiniz boş.'));
+      view.append(el('div', { class: 'sf-muted' }, 'Sepetiniz boş.'), error);
+      if (stopReminders) view.append(stopReminders);
       return view;
     }
 
@@ -3786,6 +4032,7 @@ label.sf-star:hover { transform: scale(1.12); }
       error,
       el('div', { class: 'sf-actions' },
         el('button', { type: 'button', class: 'sf-btn sf-btn-primary', onclick: () => runAction('start_checkout', {}, error) }, 'Siparişi tamamla')));
+    if (stopReminders) view.append(stopReminders);
     return view;
   }
 
@@ -3828,6 +4075,8 @@ label.sf-star:hover { transform: scale(1.12); }
         if (!control.name) return;
         if (control.type === 'radio') {
           if (control.checked) values[control.name] = control.value;
+        } else if (control.type === 'checkbox') {
+          values[control.name] = control.checked;
         } else {
           values[control.name] = String(control.value || '').trim();
         }
@@ -3847,6 +4096,13 @@ label.sf-star:hover { transform: scale(1.12); }
     return form;
   }
 
+  /** Kampanya ve hatırlatma SMS'i izni; hiç işaretli gelmez, zorunlu değildir. */
+  function advertSmsField() {
+    return el('label', { class: 'sf-consent' },
+      el('input', { type: 'checkbox', name: 'acceptsAdvertSms' }),
+      el('span', null, "Kampanyalar ve sepetimde kalan ürünler için bu numaraya SMS gönderilmesini kabul ediyorum. (İsteğe bağlı)"));
+  }
+
   function customerFormCard(card) {
     return formCard({
       title: 'İletişim bilgileriniz',
@@ -3858,6 +4114,7 @@ label.sf-star:hover { transform: scale(1.12); }
           field('Soyad', input('lastName', card.lastName, { autocomplete: 'family-name', maxlength: 100 }))),
         field('Cep telefonu', input('phone', card.phone, { type: 'tel', inputmode: 'tel', autocomplete: 'tel', placeholder: '05XX XXX XX XX', maxlength: 20 })),
         field('E-posta', input('email', card.email, { type: 'email', inputmode: 'email', autocomplete: 'email', maxlength: 150 })),
+        card.asksAdvertSms ? advertSmsField() : null,
         privacyNotice(),
       ],
       required: [
@@ -3868,7 +4125,7 @@ label.sf-star:hover { transform: scale(1.12); }
       ],
       submitLabel: 'Devam',
       action: 'save_customer',
-      payload: (v) => ({ customer: { firstName: v.firstName, lastName: v.lastName, phone: v.phone, email: v.email } }),
+      payload: (v) => ({ customer: { firstName: v.firstName, lastName: v.lastName, phone: v.phone, email: v.email, acceptsAdvertSms: !!v.acceptsAdvertSms } }),
     });
   }
 
@@ -4081,18 +4338,26 @@ svg { width: 18px; height: 18px; }
 
   /** Ürün sayfa başına bir kez sorulur. */
   let sizeFinderStarted = false;
+  /** Sayfanın ürününe beden önerilebiliyorsa { form, productId }. */
+  let pageSize = null;
+
+  /** Sayfanın ürünü ve düğmenin yerleri; ürün sayfası değilse ya da platform tanınmıyorsa undefined. */
+  function currentProductPage() {
+    return PRODUCT_PAGES.map((item) => ({ productId: item.productId(), places: item.places })).find((item) => item.productId);
+  }
 
   /** Sayfanın ürününe beden önerilebiliyorsa düğmeyi koyar; hata olursa sayfa düğmesiz kalır. */
   async function startSizeFinder() {
     if (!ui || !ui.config.isSizeFinderEnabled || isPreview || sizeFinderStarted) return;
     sizeFinderStarted = true;
-    const page = PRODUCT_PAGES.map((item) => ({ productId: item.productId(), places: item.places })).find((item) => item.productId);
+    const page = currentProductPage();
     if (!page) return;
 
     const productId = String(page.productId);
     let form = null;
     try { form = (await post('size-advice', { publicKey, productId })).form; } catch (e) { return; }
     if (!form || destroyed) return;
+    pageSize = { form, productId };
 
     const place = page.places
       .map(([selector, position]) => ({ node: document.querySelector(selector), position }))
@@ -4863,6 +5128,7 @@ svg { width: 18px; height: 18px; }
   }
 
   function init() {
+    readCartCode();
     window.addEventListener('message', onPaymentReturn);
     loadConfig().then(applyVisibility, (e) => {
       console.warn(`[Sohbet] Widget yüklenemedi: ${e.message} (anahtar doğru ve bu alan adı widget ayarlarında izinli mi?)`);

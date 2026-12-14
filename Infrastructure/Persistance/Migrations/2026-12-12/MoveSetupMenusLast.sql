@@ -3,7 +3,7 @@
     "Bildirim Ayarları" (adresi "/notifications" ile biten menü). İkisi de aynı başlıktaki diğer menülerin altına
     taşınır.
 
-    Sipariş Takip & İade'de ikisinin arasında "Ayarlar" (/otp/customer-panel) durur (2026-12-14).
+    Sipariş Takip & İade'de ikisinin arasında "Ayarlar" (/otp/settings) durur (2026-12-14).
 
     Bildirim Ayarları uygulamanın kendi başlığının altında durur: Sipariş Takip & İade'de "Sipariş Takip Ayarları"
     grubundaydı, diğer uygulamalardaki gibi başlığın altına alınır.
@@ -35,7 +35,7 @@ CROSS APPLY (
     SELECT MAX(s.OrderIndex) AS MaxOrderIndex
     FROM dbo.Menus s
     WHERE s.ParentId = m.ParentId AND s.Id <> m.Id AND ISNULL(s.Url, N'') NOT LIKE N'%/notifications'
-      AND ISNULL(s.Url, N'') <> N'/otp/customer-panel'
+      AND ISNULL(s.Url, N'') <> N'/otp/settings'
 ) x
 WHERE m.ParentId IS NOT NULL
   AND m.Url LIKE N'%/setup'
@@ -52,7 +52,7 @@ CROSS APPLY (
     WHERE s.ParentId = m.ParentId AND s.Id <> m.Id AND ISNULL(s.Url, N'') NOT LIKE N'%/notifications'
 ) x
 WHERE m.ParentId IS NOT NULL
-  AND m.Url = N'/otp/customer-panel'
+  AND m.Url = N'/otp/settings'
   AND x.MaxOrderIndex IS NOT NULL
   AND m.OrderIndex <= x.MaxOrderIndex;
 

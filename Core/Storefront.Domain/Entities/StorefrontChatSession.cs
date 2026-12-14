@@ -52,6 +52,13 @@ public class StorefrontChatSession : BaseEntity
     public int PhoneCodeAttemptCount { get; set; }
     public int PhoneCodeSentCount { get; set; }
 
+    /// <summary>
+    /// Ziyaretçinin kampanya ve hatırlatma SMS'ine izin verdiği numara (5XXXXXXXXX); izin vermediyse ya da geri aldıysa null.
+    /// İzin numaraya aittir: başka numara yazılırsa yeniden sorulur.
+    /// </summary>
+    public string? AdvertSmsPhone { get; set; }
+    public DateTime? AdvertSmsConsentDate { get; set; }
+
     // ── Panel (Sohbetler ekranı) ──
     /// <summary>Temsilci sohbeti devraldı: ziyaretçi mesajına AI cevap vermez; panelden "AI'ya devret" ile açılır.</summary>
     public bool IsAiPaused { get; set; }

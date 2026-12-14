@@ -56,5 +56,14 @@
 
         /// <summary>İade talebi reddedildiğinde müşteriye gidecek SMS metni ({claimNumber}, {orderNumber}, {brandName}, {note}, {cargoCode}).</summary>
         public const string ReturnClaimRejectedSmsTemplate = "return_claim_rejected_sms";
+
+        /// <summary>İade talebi oluşturulduğunda SMS gönderilsin mi; kaydedilmediyse gönderilir.</summary>
+        public const string ReturnClaimCreatedSmsEnabled = "return_claim_created_sms_enabled";
+
+        /// <summary>İade talebi onaylandığında SMS gönderilsin mi; kaydedilmediyse gönderilir.</summary>
+        public const string ReturnClaimApprovedSmsEnabled = "return_claim_approved_sms_enabled";
+
+        /// <summary>İade talebi reddedildiğinde SMS gönderilsin mi; kaydedilmediyse gönderilir.</summary>
+        public const string ReturnClaimRejectedSmsEnabled = "return_claim_rejected_sms_enabled";
     }
 }

@@ -22,6 +22,7 @@ public class StorefrontDraftOrderPanelService(
     IStorefrontRepository<StorefrontChatSession> sessionRepository,
     IStorefrontRepository<StorefrontCustomer> customerRepository,
     IStorefrontRepository<StorefrontCustomerCommunication> communicationRepository,
+    IStorefrontRepository<StorefrontCartReminder> reminderRepository,
     StorefrontOrderPanelReader reader) : IStorefrontDraftOrderPanelService
 {
     private const int MaxPageSize = 100;
@@ -86,6 +87,7 @@ public class StorefrontDraftOrderPanelService(
 
         var contacts = await reader.GetContactsAsync(
             rows.Select(r => r.CustomerId ?? r.Session?.CustomerId).OfType<Guid>(), cancellationToken);
+        var reminders = await GetRemindersAsync(rows.Select(r => r.Id).ToList(), cancellationToken);
         var items = rows.Select(r =>
             {
                 var contact = (r.CustomerId ?? r.Session?.CustomerId) is { } customerId ? contacts.GetValueOrDefault(customerId) : null;
@@ -101,7 +103,8 @@ public class StorefrontDraftOrderPanelService(
                     r.Lines.Sum(l => l.UnitPrice * l.Quantity),
                     r.CurrencyCode,
                     r.CreatedDate,
-                    r.UpdatedDate);
+                    r.UpdatedDate,
+                    reminders.GetValueOrDefault(r.Id));
             })
             .ToList();
 
@@ -149,8 +152,29 @@ public class StorefrontDraftOrderPanelService(
             cart.CurrencyCode,
             cart.CreatedDate,
             cart.UpdatedDate,
-            lines);
+            lines,
+            (await GetRemindersAsync([cart.Id], cancellationToken)).GetValueOrDefault(cart.Id));
     }
+
+    /// <summary>Sepetlerin hatırlatma SMS'i (sepet başına en çok bir tane).</summary>
+    private async Task<Dictionary<Guid, StorefrontCartReminderResponse>> GetRemindersAsync(IReadOnlyCollection<Guid> cartIds, CancellationToken cancellationToken)
+    {
+        var reminders = await reminderRepository
+            .GetWhere(r => cartIds.Contains(r.CartId), tracking: false)
+            .Select(r => new { r.CartId, r.StatusCode, r.SentDate, r.CreatedDate, r.OpenedDate, r.ErrorMessage })
+            .ToListAsync(cancellationToken);
+        return reminders.ToDictionary(
+            r => r.CartId,
+            r => new StorefrontCartReminderResponse(ReminderStatus(r.StatusCode), r.SentDate ?? r.CreatedDate, r.OpenedDate, r.ErrorMessage));
+    }
+
+    private static string ReminderStatus(byte statusCode) => statusCode switch
+    {
+        StorefrontCodes.CartReminderStatuses.Sending => "sending",
+        StorefrontCodes.CartReminderStatuses.Sent => "sent",
+        StorefrontCodes.CartReminderStatuses.Failed => "failed",
+        _ => "skipped",
+    };
 
     /// <summary>
     /// Dolu ve siparişe dönüşmemiş sepetler; sipariş kaydı açılan sepet Siparişler ekranındadır. Kartla ödemesi beklenen

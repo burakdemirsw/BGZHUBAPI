@@ -1,4 +1,3 @@
-using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Storefront.Application.DTOs.Chat;
@@ -13,8 +12,10 @@ namespace Storefront.Application.Services;
 /// </summary>
 public interface IStorefrontOperatorRequestService
 {
-    /// <summary>Şirket "Müşteri yetkili bekliyor" bildirimini kapattıysa false: haber kimseye gitmeyeceği için önerilmez.</summary>
-    Task<bool> IsEnabledAsync(Guid companyId, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Ayarlar → Çalışma Saatleri'ndeki anahtar. Telefon bildirimine bakılmaz: o kapalıyken de sohbet "Cevap Bekleyen"e düşer.
+    /// </summary>
+    bool IsEnabled(StorefrontWidget widget);
 
     /// <summary>
     /// Onay kartını hazırlar ve konuyu oturuma yazar; oturumu kaydetmez (asistan mesajıyla birlikte kaydedilir). İstek zaten

@@ -48,17 +48,20 @@ namespace Wms.Persistance.Concretes.Services.Queries
         private readonly ICompanySettingService _companySettingService;
         private readonly ICompanyAccessService _companyAccessService;
         private readonly IWmsReturnClaimOrderStatusSettingService _orderStatusSettingService;
+        private readonly IWmsOrderTrackingPromotionService _promotionService;
 
         public WmsOrderTrackingPanelSettingService(
             WmsDbContext context,
             ICompanySettingService companySettingService,
             ICompanyAccessService companyAccessService,
-            IWmsReturnClaimOrderStatusSettingService orderStatusSettingService)
+            IWmsReturnClaimOrderStatusSettingService orderStatusSettingService,
+            IWmsOrderTrackingPromotionService promotionService)
         {
             _context = context;
             _companySettingService = companySettingService;
             _companyAccessService = companyAccessService;
             _orderStatusSettingService = orderStatusSettingService;
+            _promotionService = promotionService;
         }
 
         /// <summary>Takip ekranı ayarının kaydedilecek değeri. Fallback: tanımda varsayılan yoksa geçerli olan değer.</summary>
@@ -90,6 +93,8 @@ namespace Wms.Persistance.Concretes.Services.Queries
             if (request.OrderStatusSettings is not null)
                 await _orderStatusSettingService.ApplyAsync(
                     userId, request.CompanyId, request.OrderStatusSettings, cancellationToken);
+            if (request.Promotion is not null)
+                await _promotionService.ApplyAsync(userId, request.CompanyId, request.Promotion, cancellationToken);
 
             if (companyValues.Count > 0)
                 await _companySettingService.UpdateByCompanyIdAsync(
@@ -126,6 +131,8 @@ namespace Wms.Persistance.Concretes.Services.Queries
 
             string? Text(string key) => NullIfEmpty(values.GetValueOrDefault(key));
             string DefaultText(string key, string fallback) => NullIfEmpty(defaults.GetValueOrDefault(key)) ?? fallback;
+            bool IsSmsEnabled(WmsReturnClaimSmsType smsType) =>
+                WmsOrderTrackingSettingQueries.IsEnabled(values.GetValueOrDefault(smsType.EnabledKey));
 
             var defaultSms = new WmsReturnClaimSmsTemplatesDto(
                 DefaultText(WmsOrderTrackingSettingKeys.ReturnClaimCreatedSmsTemplate, WmsReturnClaimSmsDefaults.Created),
@@ -133,6 +140,7 @@ namespace Wms.Persistance.Concretes.Services.Queries
                 DefaultText(WmsOrderTrackingSettingKeys.ReturnClaimRejectedSmsTemplate, WmsReturnClaimSmsDefaults.Rejected));
             var company = await _companySettingService.GetValuesAsync(companyId);
             var orderStatusSettings = await _orderStatusSettingService.GetAsync(companyId, cancellationToken);
+            var promotion = await _promotionService.GetAsync(companyId, cancellationToken);
 
             return new WmsOrderTrackingPanelSettingsResponse(
                 companyName,
@@ -158,7 +166,12 @@ namespace Wms.Persistance.Concretes.Services.Queries
                     Text(WmsOrderTrackingSettingKeys.ReturnClaimApprovedSmsTemplate) ?? defaultSms.Approved,
                     Text(WmsOrderTrackingSettingKeys.ReturnClaimRejectedSmsTemplate) ?? defaultSms.Rejected),
                 defaultSms,
-                orderStatusSettings);
+                new WmsReturnClaimSmsEnabledDto(
+                    IsSmsEnabled(WmsReturnClaimSmsType.Created),
+                    IsSmsEnabled(WmsReturnClaimSmsType.Approved),
+                    IsSmsEnabled(WmsReturnClaimSmsType.Rejected)),
+                orderStatusSettings,
+                promotion);
         }
 
         // ── Kayıt ──
@@ -255,9 +268,18 @@ namespace Wms.Persistance.Concretes.Services.Queries
         {
             EnsureRange("İade talebinin geçerlilik süresi", request.ReturnClaimValidDayLimit, 1, 365, "gün");
             var sms = request.SmsTemplates ?? new WmsReturnClaimSmsTemplatesDto(null, null, null);
+            List<PanelValue> smsSwitches = request.SmsEnabled is not { } enabled
+                ? []
+                :
+                [
+                    SwitchValue(WmsReturnClaimSmsType.Created, "Talep alındı SMS'i", enabled.Created),
+                    SwitchValue(WmsReturnClaimSmsType.Approved, "Talep onaylandı SMS'i", enabled.Approved),
+                    SwitchValue(WmsReturnClaimSmsType.Rejected, "Talep reddedildi SMS'i", enabled.Rejected)
+                ];
 
             return
             [
+                ..smsSwitches,
                 TextValue(WmsOrderTrackingSettingKeys.BrandName, "Marka adı", request.BrandName, MaxBrandNameLength),
                 new(WmsOrderTrackingSettingKeys.LogoUrl, "Logo adresi",
                     NormalizeUrl("Logo adresi", request.LogoUrl, isHttpsOnly: false)),
@@ -280,6 +302,9 @@ namespace Wms.Persistance.Concretes.Services.Queries
                     sms.Rejected, MaxSmsLength, WmsReturnClaimSmsDefaults.Rejected)
             ];
         }
+
+        private static PanelValue SwitchValue(WmsReturnClaimSmsType smsType, string label, bool isEnabled) =>
+            new(smsType.EnabledKey, label, isEnabled ? "true" : "false", "true");
 
         private static PanelValue TextValue(string key, string label, string? value, int maxLength, string? fallback = null)
         {

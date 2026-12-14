@@ -36,6 +36,8 @@ public partial class StorefrontWidgetService(
     private const int MaxCriticalStock = 1000;
     private const int MinTransferReminderHours = 1;
     private const int MaxTransferReminderHours = 168;
+    private const int MinCartReminderHours = 1;
+    private const int MaxCartReminderHours = 72;
 
     /// <inheritdoc />
     public async Task<StorefrontWidgetPageResponse> GetAsync(Guid userId, CancellationToken cancellationToken = default)
@@ -104,6 +106,8 @@ public partial class StorefrontWidgetService(
             throw StorefrontErrors.CriticalStockInvalid(MaxCriticalStock);
         if (request.TransferReminderHours is < MinTransferReminderHours or > MaxTransferReminderHours)
             throw StorefrontErrors.TransferReminderHoursInvalid(MinTransferReminderHours, MaxTransferReminderHours);
+        if (request.CartReminderHours is < MinCartReminderHours or > MaxCartReminderHours)
+            throw StorefrontErrors.CartReminderHoursInvalid(MinCartReminderHours, MaxCartReminderHours);
 
         var privacyNoticeUrl = NormalizePrivacyNoticeUrl(request.PrivacyNoticeUrl);
         var orderSourceName = NormalizeOrderSourceName(request.OrderSourceName);
@@ -139,6 +143,9 @@ public partial class StorefrontWidgetService(
             await widgetRepository.AddAsync(widget);
         }
 
+        // Birlikte alınan ürünler siteye özeldir; site değişince yeniden çıkarılır.
+        if (widget.CompanyExtensionId != request.CompanyExtensionId)
+            widget.ProductPairsDate = null;
         widget.CompanyExtensionId = request.CompanyExtensionId;
         widget.AllowedDomains = string.Join(',', domains);
         widget.Position = position;
@@ -162,6 +169,8 @@ public partial class StorefrontWidgetService(
         StorefrontWorkingHours.ApplyVisibility(widget, request.VisibilityMode);
         if (request.Shortcuts is { } shortcuts)
             shortcutService.Apply(widget, shortcuts);
+        if (request.PageTeasers is { } pageTeasers)
+            StorefrontPageTeasers.Apply(widget, pageTeasers);
         widget.MaxAiCostPerChat = request.MaxAiCostPerChat is { } maxCost ? Math.Round(maxCost, 2) : null;
         widget.CriticalStock = request.CriticalStock ?? widget.CriticalStock;
         widget.IsStockAlertEnabled = request.IsStockAlertEnabled ?? widget.IsStockAlertEnabled;
@@ -169,7 +178,11 @@ public partial class StorefrontWidgetService(
         widget.IsTransferFollowUpEnabled = request.IsTransferFollowUpEnabled ?? widget.IsTransferFollowUpEnabled;
         widget.IsTransferSmsEnabled = request.IsTransferSmsEnabled ?? widget.IsTransferSmsEnabled;
         widget.TransferReminderHours = request.TransferReminderHours ?? widget.TransferReminderHours;
+        widget.IsCartReminderEnabled = request.IsCartReminderEnabled ?? widget.IsCartReminderEnabled;
+        widget.CartReminderHours = request.CartReminderHours ?? widget.CartReminderHours;
+        widget.IsProductPairingEnabled = request.IsProductPairingEnabled ?? widget.IsProductPairingEnabled;
         widget.IsSizeFinderEnabled = request.IsSizeFinderEnabled ?? widget.IsSizeFinderEnabled;
+        widget.IsOperatorRequestEnabled = request.IsOperatorRequestEnabled ?? widget.IsOperatorRequestEnabled;
         // SMS gönderen özellikler kapatılınca seçim silinmez; yeniden açılınca hazır gelir.
         if (needsAlertTerminal)
             widget.StockAlertSmsCompanyExtensionId = request.StockAlertSmsCompanyExtensionId;
@@ -218,6 +231,7 @@ public partial class StorefrontWidgetService(
     private static bool NeedsAlertTerminal(SaveStorefrontWidgetRequest request)
         => request.IsStockAlertEnabled == true
             || request.IsPriceAlertEnabled == true
+            || request.IsCartReminderEnabled == true
             || request is { IsTransferFollowUpEnabled: true, IsTransferSmsEnabled: true };
 
     /// <summary>Alan adlarını okunur biçime çevirir, tekrarları atar; en az bir geçerli alan adı ister.</summary>
@@ -305,10 +319,17 @@ public partial class StorefrontWidgetService(
         w.IsTransferSmsEnabled,
         w.TransferReminderHours,
         w.IsSizeFinderEnabled,
+        w.IsOperatorRequestEnabled,
         w.IsOrderCancelEnabled,
         w.OrderCancelMode,
         w.OrderCancelLimit,
-        w.OrderSourceName);
+        w.OrderSourceName,
+        w.IsCartReminderEnabled,
+        w.CartReminderHours,
+        w.IsProductPairingEnabled,
+        w.ProductPairsDate,
+        w.ProductPairsOrderCount,
+        StorefrontPageTeasers.GetSettings(w));
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexColorRegex();

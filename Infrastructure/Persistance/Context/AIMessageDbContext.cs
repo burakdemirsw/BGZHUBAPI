@@ -31,6 +31,7 @@ namespace Persistance.Context
         public DbSet<DeployNotifyEmail> DeployNotifyEmails { get; set; }
         public DbSet<ReleaseNote> ReleaseNotes { get; set; }
         public DbSet<SiteReference> SiteReferences { get; set; }
+        public DbSet<CannedAnswer> CannedAnswers { get; set; }
         public DbSet<MailTemplate> MailTemplates { get; set; }
         public DbSet<MailCampaign> MailCampaigns { get; set; }
         public DbSet<MailDelivery> MailDeliveries { get; set; }
@@ -155,7 +156,6 @@ namespace Persistance.Context
         public DbSet<MarketplaceQuestionAiChannelSetting> MarketplaceQuestionAiChannelSettings { get; set; }
         public DbSet<MarketplaceQuestionAiDraft> MarketplaceQuestionAiDrafts { get; set; }
         public DbSet<MarketplaceQuestionAiAttempt> MarketplaceQuestionAiAttempts { get; set; }
-        public DbSet<MarketplaceQuestionCannedAnswer> MarketplaceQuestionCannedAnswers { get; set; }
         public DbSet<MarketplaceQuestionAiModelMapping> MarketplaceQuestionAiModelMappings { get; set; }
 
         // Feed Sync Jobs
@@ -273,6 +273,17 @@ namespace Persistance.Context
                 entity.Property(r => r.SiteUrl).HasMaxLength(500);
                 entity.Property(r => r.LogoUrl).HasMaxLength(500);
                 entity.HasIndex(r => r.Name).IsUnique();
+            });
+            // Tablo: Migrations/2026-12-14/AddCannedAnswers.sql
+            modelBuilder.Entity<CannedAnswer>(entity =>
+            {
+                entity.ToTable("CannedAnswers");
+                entity.Property(c => c.AppCode).IsRequired().HasMaxLength(50);
+                entity.Property(c => c.Title).IsRequired().HasMaxLength(100);
+                entity.Property(c => c.ShortCode).IsRequired().HasMaxLength(30);
+                entity.Property(c => c.Content).IsRequired().HasMaxLength(2000);
+                entity.HasOne(c => c.Company).WithMany().HasForeignKey(c => c.CompanyId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasIndex(c => new { c.CompanyId, c.AppCode, c.ShortCode }).IsUnique();
             });
             // Tablolar: Migrations/2026-12-13/AddCustomerMails.sql
             modelBuilder.Entity<MailTemplate>().ToTable("MailTemplates");
@@ -2622,25 +2633,6 @@ namespace Persistance.Context
 
                 entity.HasIndex(e => new { e.CompanyId, e.CreatedDate })
                     .HasDatabaseName("IX_MarketplaceQuestionAiAttempts_Company_Created");
-            });
-
-            modelBuilder.Entity<MarketplaceQuestionCannedAnswer>(entity =>
-            {
-                entity.ToTable("MarketplaceQuestionCannedAnswers");
-                entity.HasKey(e => e.Id);
-
-                entity.Property(e => e.Title).IsRequired().HasMaxLength(100);
-                entity.Property(e => e.ShortCode).IsRequired().HasMaxLength(30);
-                entity.Property(e => e.Content).IsRequired().HasMaxLength(2000);
-
-                entity.HasOne(e => e.Company)
-                    .WithMany()
-                    .HasForeignKey(e => e.CompanyId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasIndex(e => new { e.CompanyId, e.ShortCode })
-                    .IsUnique()
-                    .HasDatabaseName("UQ_MarketplaceQuestionCannedAnswers_Company_ShortCode");
             });
 
             modelBuilder.Entity<MarketplaceQuestionAiModelMapping>(entity =>
