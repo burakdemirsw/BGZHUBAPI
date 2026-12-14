@@ -1,0 +1,7 @@
+Sürüm 1.0.0.72 - 14.12.2026 14:32
+
+E-Ticaret AI Asistanı
+- Sohbetten verilen kapıda ödemeli siparişler Ticimax'te artık ödemesi "Onaylandı" olarak açılıyor; önceden "Onay Bekliyor"
+  görünüyordu. Havale / EFT siparişleri siz onaylayana kadar yine onay bekler.
+- Sohbetten verilen siparişlerin toplamı Ticimax'te artık doğru görünüyor; önceden KDV fiyatın üstüne bir kez daha ekleniyordu
+  (600 TL'lik sipariş 654,55 TL). Daha önce açılmış siparişler değişmez, tutarlarını Ticimax'ten düzeltmeniz gerekir.

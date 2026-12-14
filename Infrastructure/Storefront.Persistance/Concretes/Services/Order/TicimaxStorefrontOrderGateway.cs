@@ -24,7 +24,8 @@ namespace Storefront.Persistance.Concretes.Services.Order;
 /// <summary>
 /// Ticimax'e üye (UyeServis.SaveUye), adres (SaveUyeAdres) ve sipariş (SiparisServis.SaveSiparis) yazar.
 /// Çağrılar ExtensionRequestLogs'a yazılır; kayda kişisel veri (ad, telefon, adres) girmez, yalnız kimlikler ve tutarlar.
-/// Fiyatlar KDV dahil gönderilir: satır Tutar = KDV dahil birim fiyat, KdvTutari = birim fiyatın içindeki KDV.
+/// Ticimax sipariş toplamını UrunTutari + UrunTutariKdv olarak hesaplar: satır Tutar = KDV hariç birim fiyat, KdvTutari = birim
+/// KDV; ikisinin toplamı müşterinin gördüğü KDV dahil fiyattır. Ödeme tutarı KDV dahil gönderilir.
 /// </summary>
 public class TicimaxStorefrontOrderGateway(
     IMarketplaceCredentialProvider credentialProvider,
@@ -274,8 +275,9 @@ public class TicimaxStorefrontOrderGateway(
         var lines = order.Lines.Select(l =>
         {
             var unitVat = l.VatRate > 0 ? Math.Round(l.UnitPrice - l.UnitPrice / (1 + l.VatRate / 100), 2, MidpointRounding.AwayFromZero) : 0;
-            return new { Line = l, UnitVat = unitVat };
+            return new { Line = l, UnitVat = unitVat, UnitPriceExcludingVat = l.UnitPrice - unitVat };
         }).ToList();
+        var vatTotal = lines.Sum(x => x.UnitVat * x.Line.Quantity);
         var now = DateTime.Now;
         var phone = ToTicimaxPhone(order.Customer.MobilePhone);
         var address = order.ShippingAddress;
@@ -321,20 +323,19 @@ public class TicimaxStorefrontOrderGateway(
             {
                 UrunID = ParseId(x.Line.ExternalVariantId, "ürün"),
                 Adet = x.Line.Quantity,
-                Tutar = (double)x.Line.UnitPrice,
+                Tutar = (double)x.UnitPriceExcludingVat,
                 KdvOrani = (double)x.Line.VatRate,
                 KdvTutari = (double)x.UnitVat,
             }).ToList(),
-            UrunTutari = (double)order.ProductTotal,
-            UrunTutariKdv = (double)lines.Sum(x => x.UnitVat * x.Line.Quantity),
+            UrunTutari = (double)(order.ProductTotal - vatTotal),
+            UrunTutariKdv = (double)vatTotal,
             Odeme = new WebSiparisSaveOdeme
             {
                 OdemeTipi = order.Payment.ExternalPaymentType,
                 OdemeSecenekID = order.Payment.ExternalPaymentOptionId ?? 0,
                 HavaleHesapID = order.Payment.ExternalBankAccountId ?? 0,
                 Tutar = (double)order.GrandTotal,
-                // Deneme ödemesinde para çekilmedi; sipariş sitede ödenmiş görünmez.
-                OdemeDurumu = (int)(order.Payment.CardPayment is { IsTest: false } ? WebOdemeDurumlari.Onaylandi : WebOdemeDurumlari.OnayBekliyor),
+                OdemeDurumu = (int)PaymentStatusOf(order.Payment),
                 OdemeNotu = order.Payment.CardPayment is { } card ? $"PayTR sipariş no: {card.Reference}" : string.Empty,
                 Tarih = now,
             },
@@ -348,6 +349,7 @@ public class TicimaxStorefrontOrderGateway(
             paymentType = order.Payment.ExternalPaymentType,
             cardPayment = order.Payment.CardPayment,
             total = order.GrandTotal,
+            vatTotal,
             lines = order.Lines.Select(l => new { variantId = l.ExternalVariantId, l.Quantity, l.UnitPrice }),
         };
 
@@ -416,6 +418,17 @@ public class TicimaxStorefrontOrderGateway(
         KayitSayisi = 1,
         SiralamaDegeri = "ID",
         SiralamaYonu = "DESC",
+    };
+
+    /// <summary>
+    /// Ödemenin Ticimax'teki onay durumu. Mağazanın kontrol edeceği ödeme (havale) onay bekler; kapıda ödemede beklenecek
+    /// bir ödeme yoktur, sipariş onaylı açılır. Deneme kart ödemesinde para çekilmedi; sipariş sitede ödenmiş görünmez.
+    /// </summary>
+    private static WebOdemeDurumlari PaymentStatusOf(StorefrontGatewayPayment payment) => payment switch
+    {
+        { CardPayment: { } card } => card.IsTest ? WebOdemeDurumlari.OnayBekliyor : WebOdemeDurumlari.Onaylandi,
+        { IsCashOnDelivery: true } => WebOdemeDurumlari.Onaylandi,
+        _ => WebOdemeDurumlari.OnayBekliyor,
     };
 
     private static string BuildNote(StorefrontGatewayOrder order)
