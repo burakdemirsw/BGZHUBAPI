@@ -171,7 +171,8 @@ namespace Wms.Persistance.Concretes.Services.Queries
                     IsSmsEnabled(WmsReturnClaimSmsType.Approved),
                     IsSmsEnabled(WmsReturnClaimSmsType.Rejected)),
                 orderStatusSettings,
-                promotion);
+                promotion,
+                company.GetBool(CompanySettingKeys.ReturnClaimRequiresDelivery, false));
         }
 
         // ── Kayıt ──
@@ -204,6 +205,10 @@ namespace Wms.Persistance.Concretes.Services.Queries
             if (current.GetBool(CompanySettingKeys.ReturnClaimRequestEnabled, true) != request.IsReturnRequestEnabled)
                 changes.Add(new CompanySettingValueRequest(
                     CompanySettingKeys.ReturnClaimRequestEnabled, request.IsReturnRequestEnabled ? "true" : "false"));
+            if (request.ReturnRequiresDelivery is { } requiresDelivery
+                && current.GetBool(CompanySettingKeys.ReturnClaimRequiresDelivery, false) != requiresDelivery)
+                changes.Add(new CompanySettingValueRequest(
+                    CompanySettingKeys.ReturnClaimRequiresDelivery, requiresDelivery ? "true" : "false"));
 
             return changes;
         }

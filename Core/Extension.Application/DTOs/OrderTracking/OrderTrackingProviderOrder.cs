@@ -12,7 +12,10 @@ public enum OrderTrackingOrderState
     /// <summary>Sipariş alındı, henüz hazırlanmaya / gönderilmeye başlanmadı — iade edilecek bir şey yok.</summary>
     Received,
 
-    /// <summary>Hazırlanıyor, kargoda vb.; teslim edilmedi ama iade talebi açılabilir (kapıda ödeme hariç).</summary>
+    /// <summary>
+    /// Hazırlanıyor, kargoda vb.; teslim edilmedi ama iade talebi açılabilir (kapıda ödeme ve şirketin teslimat şartı
+    /// — <c>return_claim_requires_delivery</c> — hariç).
+    /// </summary>
     InProgress,
 
     /// <summary>Teslim edildi.</summary>

@@ -31,6 +31,12 @@
         public const string ReturnClaimRequestEnabled = "return_claim_request_enabled";
 
         /// <summary>
+        /// İade talebi yalnız teslim edilen siparişe açılır mı. Varsayılan false: teslimat şartı yalnız kapıda ödemeli
+        /// siparişlerdedir; açıkken havale ve kartla ödenen siparişte de talep teslimattan sonra açılır.
+        /// </summary>
+        public const string ReturnClaimRequiresDelivery = "return_claim_requires_delivery";
+
+        /// <summary>
         /// Müşteriye gönderilen sipariş bağlantısının (SMS doğrulamasız erişim) geçerlilik süresi, gün. Varsayılan 30.
         /// </summary>
         public const string OrderTrackingLinkLifetimeDays = "order_tracking_link_lifetime_days";

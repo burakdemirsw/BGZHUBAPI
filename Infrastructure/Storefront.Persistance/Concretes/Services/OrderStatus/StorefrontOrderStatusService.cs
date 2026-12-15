@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.Services;
 using Domain.Exceptions;
 using Extension.Application.DTOs.OrderTracking;
 using Extension.Application.Services;
@@ -18,6 +19,7 @@ using Storefront.Domain.Exceptions;
 using Storefront.Persistance.Concretes.Services.Checkout;
 using Storefront.Persistance.Concretes.Services.Common;
 using Statuses = Storefront.Domain.Constants.StorefrontCodes.OrderLookupStatuses;
+using CompanySettingKeys = Domain.Entities.CompanySettingKeys;
 
 namespace Storefront.Persistance.Concretes.Services.OrderStatus;
 
@@ -31,6 +33,7 @@ public class StorefrontOrderStatusService(
     IStorefrontReturnService returnService,
     StorefrontOrderGatewayResolver gatewayResolver,
     StorefrontShownOrderReader shownOrders,
+    ICompanySettingService companySettings,
     ILogger<StorefrontOrderStatusService> logger) : IStorefrontOrderStatusService
 {
     /// <summary>Üyenin siparişlerinden okunan en fazla kayıt; yazılan sipariş numarası önce bunlarda aranır.</summary>
@@ -307,7 +310,10 @@ public class StorefrontOrderStatusService(
                 return ToReturnLookup(form, orders[0], widget);
 
             var policy = await cancelService.GetPolicyAsync(widget, cancellationToken);
-            return new StorefrontOrderStatusLookup(Statuses.Found, new StorefrontOrderStatusCard(orders.Select(o => ToItem(o, widget, policy)).ToList()));
+            var returnRequiresDelivery = returnService.IsEnabled(widget) && (await companySettings.GetValuesAsync(widget.CompanyId))
+                .GetBool(CompanySettingKeys.ReturnClaimRequiresDelivery, false);
+            return new StorefrontOrderStatusLookup(
+                Statuses.Found, new StorefrontOrderStatusCard(orders.Select(o => ToItem(o, widget, policy, returnRequiresDelivery)).ToList()));
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
@@ -463,23 +469,25 @@ public class StorefrontOrderStatusService(
     };
 
     /// <summary>İptal kuralı varsa siparişin aşaması ve iptal düğmesi, iade açıksa iade düğmesi de yazılır.</summary>
-    private StorefrontOrderStatusItem ToItem(OrderTrackingProviderOrder order, StorefrontWidget widget, StorefrontOrderCancelPolicy? policy)
+    private StorefrontOrderStatusItem ToItem(
+        OrderTrackingProviderOrder order, StorefrontWidget widget, StorefrontOrderCancelPolicy? policy, bool returnRequiresDelivery)
     {
         var stage = policy?.GetStage(order.StatusCode, order.CargoTrackingNumber is not null);
         var cancelMode = stage is { } value && policy!.Allows(value) ? policy.Mode : null;
-        var canReturn = cancelMode is null && returnService.IsEnabled(widget) && MayReturn(order)
+        var canReturn = cancelMode is null && returnService.IsEnabled(widget) && MayReturn(order, returnRequiresDelivery)
             && stage is not (StorefrontOrderCancelStage.Cancelled or StorefrontOrderCancelStage.CancelRequested);
         return ToItem(order, widget, stage, cancelMode, canReturn);
     }
 
     /// <summary>
-    /// Siparişin durumuna göre talep açılabilir mi; yalnız düğmenin görünmesini belirler. Süre, kalan adet ve mağazanın ayarı
-    /// düğmeye basılınca Sipariş Takip &amp; İade'nin kuralıyla denetlenir.
+    /// Siparişin durumuna göre talep açılabilir mi; yalnız düğmenin görünmesini belirler. Teslim edilmemiş siparişte düğme
+    /// kapıda ödemede ve mağaza teslimat şartı koyduysa (<c>return_claim_requires_delivery</c>) görünmez. Süre, kalan adet ve
+    /// mağazanın diğer ayarları düğmeye basılınca Sipariş Takip &amp; İade'nin kuralıyla denetlenir.
     /// </summary>
-    private static bool MayReturn(OrderTrackingProviderOrder order) => order.State switch
+    private static bool MayReturn(OrderTrackingProviderOrder order, bool requiresDelivery) => order.State switch
     {
         OrderTrackingOrderState.Delivered or OrderTrackingOrderState.ReturnRequested => true,
-        OrderTrackingOrderState.InProgress => order.CashOnDelivery is null,
+        OrderTrackingOrderState.InProgress => !requiresDelivery && order.CashOnDelivery is null,
         _ => false,
     };
 

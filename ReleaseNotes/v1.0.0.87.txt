@@ -1,0 +1,6 @@
+Sürüm 1.0.0.87 - 15.12.2026 10:48
+
+Sipariş Takip & İade
+- İade talebi isteğe bağlı olarak yalnız teslim edilen siparişe açılabiliyor (ödeme tipi ne olursa olsun). Ayar açıksa
+  teslim edilmemiş siparişte müşteri sayfası "siparişinizi teslim aldıktan sonra iade talebi oluşturabilirsiniz" yazar,
+  E-Ticaret AI Asistanı'nın sipariş kartında İade düğmesi görünmez.

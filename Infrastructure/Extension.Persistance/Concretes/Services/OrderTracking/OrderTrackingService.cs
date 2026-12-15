@@ -337,8 +337,10 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
         /// <summary>
         /// İade talebi açılabilirliği: sipariş henüz hazırlanmaya başlamamış, iptal ya da iadesi yapılmış
         /// olmamalı; kapıda ödemeli siparişte teslim edilmiş olmalı (tahsilat teslimatta yapıldığı için
-        /// teslimattan önce iade edilecek bir ödeme yoktur) ve sipariş tarihinden bu yana şirket ayarındaki gün
-        /// sayısı (<c>return_claim_request_day_limit</c>, varsayılan 30; 0 = sınırsız) geçmemiş olmalıdır.
+        /// teslimattan önce iade edilecek bir ödeme yoktur), şirket teslimat şartını açtıysa
+        /// (<c>return_claim_requires_delivery</c>) her siparişte teslim edilmiş olmalı ve sipariş tarihinden bu yana
+        /// şirket ayarındaki gün sayısı (<c>return_claim_request_day_limit</c>, varsayılan 30; 0 = sınırsız)
+        /// geçmemiş olmalıdır.
         ///
         /// İade ürün satırı ve adet bazındadır: bir siparişe birden çok talep açılabilir, ancak bir adet
         /// yalnızca bir kez iade edilir (iptal edilmemiş her talep adedi tüketir). Satırların tamamı talep
@@ -353,6 +355,7 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
         {
             var settings = await _companySettingService.GetValuesAsync(companyId);
             var isRequestEnabled = settings.GetBool(CompanySettingKeys.ReturnClaimRequestEnabled, true);
+            var requiresDelivery = settings.GetBool(CompanySettingKeys.ReturnClaimRequiresDelivery, false);
             var dayLimit = ResolveReturnClaimRequestDayLimit(settings);
 
             var lines = GetReturnLineReferences(order);
@@ -365,6 +368,7 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
             var reasons = EvaluateReturnEligibility(
                 order.State,
                 order.CashOnDelivery is not null,
+                requiresDelivery,
                 order.OrderDate,
                 dayLimit);
 
@@ -387,11 +391,13 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
         /// <summary>
         /// Sipariş düzeyindeki kural: durum, ödeme tipi ve sipariş tarihi kontrolü. Saf fonksiyondur,
         /// engel gerekçelerini döner (boşsa engel yok). Durum gerekçeleri tek seferde yazılır: hazırlanan,
-        /// iptal ya da iade edilen siparişe ayrıca kapıda ödeme gerekçesi eklenmez.
+        /// iptal ya da iade edilen siparişe ayrıca teslimat gerekçesi eklenmez. İade talebi alınmış sipariş teslim
+        /// edilmiş sayılır. Şirketin teslimat şartı her ödeme tipini kapsadığından kapıda ödeme gerekçesinin yerine geçer.
         /// </summary>
         private static List<string> EvaluateReturnEligibility(
             OrderTrackingOrderState state,
             bool isCashOnDelivery,
+            bool requiresDelivery,
             DateTime? orderDate,
             int dayLimit)
         {
@@ -408,8 +414,12 @@ namespace Extension.Persistance.Concretes.Services.OrderTracking
                 case OrderTrackingOrderState.Refunded:
                     reasons.Add("Siparişinizin iadesi yapıldığı için yeni iade talebi oluşturulamaz.");
                     break;
+                case OrderTrackingOrderState.Delivered or OrderTrackingOrderState.ReturnRequested:
+                    break;
                 default:
-                    if (isCashOnDelivery && state is not (OrderTrackingOrderState.Delivered or OrderTrackingOrderState.ReturnRequested))
+                    if (requiresDelivery)
+                        reasons.Add("Siparişiniz henüz teslim edilmediği için iade talebi oluşturulamaz. Siparişinizi teslim aldıktan sonra iade talebi oluşturabilirsiniz.");
+                    else if (isCashOnDelivery)
                         reasons.Add("Kapıda ödemeli siparişlerde iade talebi, sipariş teslim edildikten sonra oluşturulabilir.");
                     break;
             }
