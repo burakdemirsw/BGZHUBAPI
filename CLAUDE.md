@@ -1263,6 +1263,24 @@ Sistem Yöneticisi'ne atanır (menü script'i `Wms/2026-12-14/MergeOrderTracking
   eklentilerin araçları birden sunulmaz.
 - **Sorunun akışı:** `AiChatService` soruyu hazırlar ve kaydeder, `AiChatAnswerLoop` model ↔ araç döngüsünü yürütür,
   `AiChatToolExecutor` aracı çalıştırır. Yeni sohbet aracı `AiChatToolsetBuilder` + `AiChatToolExecutor`'a eklenir.
+- **Uygulama işleri: sohbetten ayar / kayıt okuma ve değiştirme** (2026-12-16; `Api/Common/AiActionAttribute.cs`,
+  `Api/Services/AiActions/`, `IAiAppActionGateway`, sohbet aracı `AppActionChatTool`): bir uygulamanın işini AI Sohbet'e açmak
+  için **ayrı araç yazılmaz**, ucuna `[AiAction("uygulama.is_adi", AiAppActionKind.Read|Change, "müşterinin diliyle açıklama",
+  MenuUrl = …, CurrentValueAction = …)]`, sınıfına `[AiActionApp("Uygulamanın adı")]` yazılır. Model dört araç görür:
+  `app_list_actions` → `app_get_action` (şema + `CurrentValueAction`'ın okuduğu bugünkü hâl) → `app_read` / `app_change`
+  (onay kapılı, `AiChatActionApproval`: ilk çağrı yalnız özet, iş kullanıcının sonraki mesajındaki onayla bir kez yapılır).
+  - **Uç soranın adına ve ağa çıkmadan çalışır** (`AiActionInvoker`: MVC çağırıcısı, her çağrıda ayrı scope): sınıfın ve ucun
+    filtreleri (`AppAccessRequired`, `MenuAccessRequired`, `SystemAdminRequired` …) ve model doğrulaması ekrandaki gibi
+    uygulanır; `[Authorize]` ve hız sınırı ara katmanda olduğu için çalışmaz. Ucun kendi `MenuAccessRequired`'ı yoksa
+    `MenuUrl` yazılır (`MenuUrls`); lisansı ya da menüsü olmayan kullanıcıya iş listelenmez, çalıştırılmaz da. İstekteki
+    `CompanyId` sohbetin şirketiyle doldurulur ve modele gösterilmez. Rotasında parametre olan uç açılmaz.
+  - **İşaretlenmez:** silme, ödeme, şifre / anahtar / bağlantı bilgisi, kullanıcı / rol / yetki, müşteriye ya da pazaryerine
+    giden işler (SMS, cevap, iade onayı; ayrı onay kuralı gelene kadar) ve Sistem Yöneticisi'nin bütün şirketleri etkileyen
+    tanımları.
+  - Araç İzinleri'nde yer almaz (yetki ekranınkidir). Müşteri kaydına bağlı sohbette sunulmaz; internetten sayfa okunan soruda
+    yalnız okuyanlar çalışır. Kayıt sohbetin kendisidir (soran, onaylanan özet, sonuç `AiMessages`'ta); ayrıca loglanır.
+  - Açık olanlar: Akıllı Uyarılar (ayarlar, otomasyonlar, ürünler, uyarılar), E-Ticaret SMS (ayarlar, metinler, kargo eşleme,
+    sipariş kaynakları, gönderim kayıtları, rapor), Sipariş Takip & İade (Ayarlar, iade kuralları).
 - **Canlı adımlar ve durdurma** (`IAiChatRunTracker`, singleton, sunucunun belleğinde): her adım SignalR `AiChatStep` olayıyla
   soran kullanıcıya gider; `messages` yanıtında süren cevabın adımları `progress`, biten cevabınki `summary`'dedir (cevapla
   saklanır). Adımın metni `AiChatStepDescriber`'dadır, araç adı / ham hata yazılmaz; modelin araç çağrısına yazdığı kısa not

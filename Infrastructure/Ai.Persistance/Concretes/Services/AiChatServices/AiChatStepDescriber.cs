@@ -44,6 +44,10 @@ internal static class AiChatStepDescriber
         [NebimCustomQueryTools.Save] = new(AiChatStepKinds.Tool, "Kayıtlı sorgu", "Sorgu kaydediliyor"),
         [NebimCustomQueryTools.Read] = new(AiChatStepKinds.Tool, "Kayıtlı sorgu", "Sorgu inceleniyor"),
         [AiChatFileTool.ToolName] = new(AiChatStepKinds.File, "Dosya", "Dosya okunuyor"),
+        [AppActionChatTool.ListToolName] = new(AiChatStepKinds.Tool, "Uygulamalar", "Yapılabilecek işlere bakılıyor"),
+        [AppActionChatTool.DescribeToolName] = new(AiChatStepKinds.Tool, "Uygulamalar", "Ayarlar okunuyor"),
+        [AppActionChatTool.ReadToolName] = new(AiChatStepKinds.Tool, "Uygulamalar", "Bilgi alınıyor"),
+        [AppActionChatTool.ChangeToolName] = new(AiChatStepKinds.Tool, "Uygulamalar", "Değişiklik hazırlanıyor"),
     };
 
     /// <param name="owner">Aracın ait olduğu açık kaynak; bilinmiyorsa null.</param>

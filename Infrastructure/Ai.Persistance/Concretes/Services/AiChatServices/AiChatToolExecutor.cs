@@ -35,6 +35,7 @@ internal sealed class AiChatToolExecutor(
     IMarketplaceChangeChatTool marketplaceChangeChatTool,
     IMarketplaceToolRouter marketplaceToolRouter,
     IMarketplaceListReader marketplaceListReader,
+    IAppActionChatTool appActionChatTool,
     AiChatFileTool fileTool,
     ILogger<AiChatToolExecutor> logger)
 {
@@ -42,7 +43,9 @@ internal sealed class AiChatToolExecutor(
 
     /// <summary>Kayıt değiştirmeden önce kendisi özet gösterip kullanıcının sonraki mesajdaki onayını arayan araç.</summary>
     public bool AsksForApproval(string toolName)
-        => marketplaceChangeChatTool.RequiresApproval(toolName) || reportMailChatTool.IsReportMailTool(toolName);
+        => marketplaceChangeChatTool.RequiresApproval(toolName)
+            || reportMailChatTool.IsReportMailTool(toolName)
+            || appActionChatTool.RequiresApproval(toolName);
 
     /// <param name="argumentsJson">Aracın argümanları, adım açıklaması çıkarılmış.</param>
     public async Task<NebimToolExecutionResponse> ExecuteAsync(
@@ -94,6 +97,10 @@ internal sealed class AiChatToolExecutor(
         if (customQueryChatTool.IsCustomQueryChatTool(toolName))
             return await customQueryChatTool.ExecuteAsync(
                 new NebimCustomQueryChatContext(request.CompanyId, request.UserId, request.ConversationId, context.PreviousExecutions), toolName, arguments, cancellationToken);
+
+        if (appActionChatTool.IsAppActionTool(toolName))
+            return await appActionChatTool.ExecuteAsync(
+                new AppActionChatContext(request.CompanyId, request.UserId, request.ConversationId, context.PreviousExecutions), toolName, arguments, cancellationToken);
 
         return null;
     }

@@ -179,6 +179,10 @@ builder.Services.AddScoped<INotificationInboxNotifier, NotificationInboxNotifier
 builder.Services.AddScoped<IUserSessionNotifier, UserSessionNotifier>();
 // Mesaj Merkezi ekranının canlı bildirimi (InboxHub)
 builder.Services.AddScoped<Inbox.Application.Services.IInboxNotifier, InboxNotifier>();
+// AI Sohbet'ten uygulama işleri: [AiAction] ile işaretli uçlar, soranın adına ve ucun yetki filtreleriyle
+builder.Services.AddSingleton<Api.Services.AiActions.AiAppActionCatalog>();
+builder.Services.AddSingleton<Api.Services.AiActions.AiActionInvoker>();
+builder.Services.AddScoped<IAiAppActionGateway, Api.Services.AiActions.AiAppActionGateway>();
 
 // JWT Authentication
 builder.Services

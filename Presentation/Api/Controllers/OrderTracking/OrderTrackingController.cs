@@ -1,3 +1,4 @@
+using Ai.Application.Services;
 using System;
 using System.Security.Claims;
 using System.Threading;
@@ -29,6 +30,7 @@ namespace Api.Controllers.OrderTracking;
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [AppAccessRequired("ORDER_TRACKING")]
+[AiActionApp("Sipariş Takip & İade")]
 [ApiController]
 [Route("order-tracking")]
 public class OrderTrackingController : ControllerBase
@@ -337,6 +339,7 @@ public class OrderTrackingController : ControllerBase
     // ══════════════════════════════════════════════════════════════════════════════
 
     /// <summary>Müşteri panelinin bütün ayarları. Yetki ister; kullanıcı yalnız kendi şirketini okur.</summary>
+    [AiAction("order_tracking.get_settings", AiAppActionKind.Read, "Müşteri sayfasının (sipariş takip ve iade paneli) bütün ayarları: marka adı, logo, renk, destek iletişim bilgileri, doğrulama kodu ve bağlantı süreleri, iade talebi açık mı ve gün sınırı, teslimat şartı, iade SMS'leri, iade talebinde sitedeki sipariş durumu, kampanya şeridi.", MenuUrl = MenuUrls.OrderTrackingSettings)]
     [HttpPost("panel-settings")]
     public async Task<ActionResult<ApiResponse<WmsOrderTrackingPanelSettingsResponse>>> GetPanelSettingsAsync(
         [FromBody] WmsOrderTrackingPanelSettingsRequest request,
@@ -349,6 +352,7 @@ public class OrderTrackingController : ControllerBase
     /// <summary>
     /// Müşteri panelinin ayarlarını birlikte kaydeder; müşteri sayfasına hemen yansır. Rolünde Ayarlar menüsü olan kaydeder.
     /// </summary>
+    [AiAction("order_tracking.save_settings", AiAppActionKind.Change, "Müşteri sayfasının ayarlarını birlikte kaydeder; müşteri sayfasına hemen yansır. Bugünkü hâldeki bütün alanları gönder, yalnız istenen alanı değiştir (null bırakılan liste alanlarına dokunulmaz).", CurrentValueAction = "order_tracking.get_settings")]
     [HttpPost("panel-settings/save")]
     [MenuAccessRequired(MenuUrls.OrderTrackingSettings)]
     public async Task<ActionResult<ApiResponse<WmsOrderTrackingPanelSettingsResponse>>> SavePanelSettingsAsync(

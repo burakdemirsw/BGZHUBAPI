@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
+using Ai.Application.Services;
 using Api.Common;
 using Api.Common.Models;
 using Application.DTOs.Common;
@@ -20,6 +21,7 @@ namespace Api.Controllers.SmartAlerts;
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [AppAccessRequired("SMART_ALERTS")]
+[AiActionApp("Akıllı Uyarılar")]
 [ApiController]
 [Route("api/[controller]")]
 public class SmartAlertsController(
@@ -34,6 +36,7 @@ public class SmartAlertsController(
             : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
 
     /// <summary>Uygulamanın durumu, izlenebilecek siteler, ürün listesinin durumu ve sayılar.</summary>
+    [AiAction("smart_alerts.get_settings", AiAppActionKind.Read, "Uygulama açık mı, izlenen siteler, ürün listesinin durumu ve sayılar.", MenuUrl = MenuUrls.SmartAlertSettings)]
     [HttpGet("overview")]
     public async Task<ActionResult<ApiResponse<SmartAlertOverviewResponse>>> GetOverviewAsync(CancellationToken cancellationToken)
     {
@@ -42,6 +45,7 @@ public class SmartAlertsController(
     }
 
     /// <summary>Uygulamayı açar / kapatır ve izlenecek siteleri seçer. Kapanınca süren uyarılar da kapanır.</summary>
+    [AiAction("smart_alerts.save_settings", AiAppActionKind.Change, "Uygulamayı açar / kapatır ve izlenecek siteleri seçer (sourceIds: izlenecek sitelerin tamamı). Kapanınca süren uyarılar da kapanır.", CurrentValueAction = "smart_alerts.get_settings")]
     [HttpPost("settings/save")]
     [MenuAccessRequired(MenuUrls.SmartAlertSettings)]
     public async Task<ActionResult<ApiResponse<SmartAlertOverviewResponse>>> SaveSettingsAsync(
@@ -53,6 +57,7 @@ public class SmartAlertsController(
     }
 
     /// <summary>İzlenen sitelerin ürün listesini yeniden okur (ürün seçimi ve karşılaştırma için); birkaç dakika sürer.</summary>
+    [AiAction("smart_alerts.sync_products", AiAppActionKind.Change, "İzlenen sitelerin ürün listesini yeniden okutur (birkaç dakika sürer); otomasyonda seçilecek ürün bulunamıyorsa kullanılır.")]
     [HttpPost("products/sync")]
     [MenuAccessRequired(MenuUrls.SmartAlertSettings)]
     public async Task<ActionResult<ApiResponse<SmartAlertOverviewResponse>>> SyncProductsAsync(CancellationToken cancellationToken)
@@ -62,11 +67,13 @@ public class SmartAlertsController(
     }
 
     /// <summary>Otomasyon kurarken seçilebilen konular, olaylar ve olayların koşulları.</summary>
+    [AiAction("smart_alerts.get_catalog", AiAppActionKind.Read, "Otomasyon kurarken seçilebilen konular (Ürün, Sipariş, Müşteri), olaylar (triggerCode) ve olayların sınırları (values anahtarları, varsayılan / en az / en çok).", MenuUrl = MenuUrls.SmartAlertSettings)]
     [HttpGet("automations/catalog")]
     public ActionResult<ApiResponse<SmartAlertCatalogResponse>> GetCatalog()
         => Ok(ApiResponse<SmartAlertCatalogResponse>.Success(automationService.GetCatalog()));
 
     /// <summary>Şirketin otomasyonları, kurulma sırasıyla.</summary>
+    [AiAction("smart_alerts.list_automations", AiAppActionKind.Read, "Şirketin kurduğu otomasyonlar: olay, açık / kapalı, sınırlar, seçili ürünler ve müşteri listesi, süren uyarı sayısı.", MenuUrl = MenuUrls.SmartAlertSettings)]
     [HttpGet("automations")]
     public async Task<ActionResult<ApiResponse<List<SmartAlertAutomationResponse>>>> GetAutomationsAsync(CancellationToken cancellationToken)
     {
@@ -75,6 +82,7 @@ public class SmartAlertsController(
     }
 
     /// <summary>Otomasyonu kurar ya da düzenler (kimlik varsa); düzenlemede olay değişmez.</summary>
+    [AiAction("smart_alerts.save_automation", AiAppActionKind.Change, "Otomasyon kurar (id boş) ya da düzenler (id dolu; olay değişmez). Olay kodunu ve sınırları önce smart_alerts.get_catalog ile oku; ürün seçilecekse ürün kimliklerini smart_alerts.list_products ile bul. Düzenlemede ürün ve müşteri listesinin tamamı gönderilir.", CurrentValueAction = "smart_alerts.list_automations")]
     [HttpPost("automations/save")]
     [MenuAccessRequired(MenuUrls.SmartAlertSettings)]
     public async Task<ActionResult<ApiResponse<SmartAlertAutomationResponse>>> SaveAutomationAsync(
@@ -86,6 +94,7 @@ public class SmartAlertsController(
     }
 
     /// <summary>Otomasyonu açar / kapatır; kapanınca süren uyarıları da kapanır.</summary>
+    [AiAction("smart_alerts.set_automation_enabled", AiAppActionKind.Change, "Otomasyonu açar / kapatır; kapanan otomasyonun süren uyarıları sona erer.", CurrentValueAction = "smart_alerts.list_automations")]
     [HttpPost("automations/set-enabled")]
     [MenuAccessRequired(MenuUrls.SmartAlertSettings)]
     public async Task<ActionResult<ApiResponse<SmartAlertAutomationResponse>>> SetAutomationEnabledAsync(
@@ -108,6 +117,7 @@ public class SmartAlertsController(
     }
 
     /// <summary>İzlenen sitelerin ürünleri; otomasyonda elle seçilir. Ürünler sitenin ilk okumasından sonra gelir.</summary>
+    [AiAction("smart_alerts.list_products", AiAppActionKind.Read, "İzlenen sitelerin ürünleri, ada / stok koduna göre aranır (searchTerm); otomasyonda elle seçilecek ürünün kimliği buradan alınır.")]
     [HttpPost("products/paged")]
     [MenuAccessRequired(MenuUrls.SmartAlertSettings)]
     public async Task<ActionResult<ApiResponse<PagedResult<SmartAlertProductResponse>>>> GetProductsAsync(
@@ -119,6 +129,7 @@ public class SmartAlertsController(
     }
 
     /// <summary>Uyarıların sayfası: sürenler önce, sonra yeniden eskiye.</summary>
+    [AiAction("smart_alerts.list_alerts", AiAppActionKind.Read, "Gerçekleşen uyarılar: önce sürenler, sonra yeniden eskiye; otomasyona, duruma ve tarihe göre süzülür.", MenuUrl = MenuUrls.SmartAlerts)]
     [HttpPost("alerts/paged")]
     public async Task<ActionResult<ApiResponse<PagedResult<SmartAlertResponse>>>> GetAlertsAsync(
         [FromBody] SmartAlertPagedRequest request,
@@ -129,6 +140,7 @@ public class SmartAlertsController(
     }
 
     /// <summary>Süren uyarıyı kapatır; durum düzelip yeniden bozulana kadar tekrar bildirilmez.</summary>
+    [AiAction("smart_alerts.dismiss_alert", AiAppActionKind.Change, "Süren uyarıyı kapatır; durum düzelip yeniden bozulana kadar tekrar bildirilmez.", MenuUrl = MenuUrls.SmartAlerts)]
     [HttpPost("alerts/dismiss")]
     public async Task<ActionResult<ApiResponse<SmartAlertResponse>>> DismissAlertAsync(
         [FromBody] DismissSmartAlertRequest request,

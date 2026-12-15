@@ -71,6 +71,7 @@ namespace Ai.Persistance
             services.AddScoped<INebimCustomQueryChatTool, NebimCustomQueryChatTool>();
             services.AddScoped<AiChatActionApproval>();
             services.AddScoped<IMarketplaceChangeChatTool, MarketplaceChangeChatTool>();
+            services.AddScoped<IAppActionChatTool, AppActionChatTool>();
             services.AddScoped<AiChatExtensionLoader>();
             services.AddScoped<AiChatToolsetBuilder>();
             services.AddScoped<AiChatToolExecutor>();

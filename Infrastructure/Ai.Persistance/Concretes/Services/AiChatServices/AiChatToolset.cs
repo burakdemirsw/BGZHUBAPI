@@ -59,7 +59,8 @@ internal sealed class AiChatToolsetBuilder(
     IAiSavedReportChatTool savedReportChatTool,
     IAiReportMailChatTool reportMailChatTool,
     IKnowledgeBaseChatTool knowledgeBaseChatTool,
-    INebimCustomQueryChatTool customQueryChatTool)
+    INebimCustomQueryChatTool customQueryChatTool,
+    IAppActionChatTool appActionChatTool)
 {
     public async Task<AiChatToolset> BuildAsync(
         AiChatTurnSetup setup, IReadOnlyList<AiChatOpenExtension> openExtensions, CancellationToken cancellationToken)
@@ -86,6 +87,14 @@ internal sealed class AiChatToolsetBuilder(
             tools.Add(knowledgeBaseChatTool.GetTool());
             if (erp is not null)
                 tools.AddRange(customQueryChatTool.GetTools(erp.ToolSelection));
+
+            // Uygulamaların (Akıllı Uyarılar, E-Ticaret SMS …) ayarları ve kayıtları, soranın adına ve yetkisiyle
+            if (setup.UserId is not null)
+            {
+                foreach (var appActionTool in appActionChatTool.GetReadTools())
+                    AddReadOnly(appActionTool);
+                tools.Add(appActionChatTool.GetChangeTool());
+            }
         }
 
         var definitions = tools

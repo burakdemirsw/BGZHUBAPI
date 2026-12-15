@@ -1,3 +1,4 @@
+using Ai.Application.Services;
 using System;
 using System.Security.Claims;
 using System.Threading;
@@ -19,6 +20,7 @@ namespace Api.Controllers.OrderSms;
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [AppAccessRequired("ORDER_SMS")]
+[AiActionApp("E-Ticaret SMS")]
 [ApiController]
 [Route("api/[controller]")]
 public class OrderSmsController(
@@ -39,6 +41,7 @@ public class OrderSmsController(
     #region Ayarlar ve durum
 
     /// <summary>Şirketin ayarı ve seçilebilecek e-ticaret siteleri / SMS terminalleri.</summary>
+    [AiAction("order_sms.get_settings", AiAppActionKind.Read, "Uygulama açık mı, siparişleri izlenen e-ticaret sitesi, SMS terminali, geriye bakma süresi ve sessiz saatler; seçilebilecek siteler ve SMS terminalleri.", MenuUrl = MenuUrls.OrderSmsSettings)]
     [HttpGet("settings")]
     public async Task<ActionResult<ApiResponse<OrderSmsSettingsResponse>>> GetSettingsAsync(CancellationToken cancellationToken)
     {
@@ -47,6 +50,7 @@ public class OrderSmsController(
     }
 
     /// <summary>Ayarı kaydeder. Uygulama açılırsa gönderim o andan başlar; önceki siparişlere SMS gitmez.</summary>
+    [AiAction("order_sms.save_settings", AiAppActionKind.Change, "Uygulamayı açar / kapatır; e-ticaret sitesini, SMS terminalini, geriye bakma süresini (saat) ve sessiz saatleri (ss:dd) kaydeder. Açılınca gönderim o andan başlar, önceki siparişlere SMS gitmez.", MenuUrl = MenuUrls.OrderSmsSettings, CurrentValueAction = "order_sms.get_settings")]
     [HttpPost("settings/save")]
     public async Task<ActionResult<ApiResponse<OrderSmsSettingsResponse>>> SaveSettingsAsync(
         [FromBody] SaveOrderSmsSettingsRequest request,
@@ -57,6 +61,7 @@ public class OrderSmsController(
     }
 
     /// <summary>Uygulamanın çalışmaya hazır olup olmadığı, bildirim (webhook) durumu ve gönderim sayıları.</summary>
+    [AiAction("order_sms.get_status", AiAppActionKind.Read, "Uygulama çalışmaya hazır mı, çalışmayı engelleyen eksikler, sitenin bildirim (webhook) durumu ve gönderim sayıları.", MenuUrl = MenuUrls.OrderSmsSettings)]
     [HttpGet("status")]
     public async Task<ActionResult<ApiResponse<OrderSmsStatusResponse>>> GetStatusAsync(CancellationToken cancellationToken)
     {
@@ -89,6 +94,7 @@ public class OrderSmsController(
     #region SMS metinleri
 
     /// <summary>Seçili e-ticaret sitesinin bütün sipariş durumları, şirketin metinleri ve kullanılabilecek yer tutucular.</summary>
+    [AiAction("order_sms.list_templates", AiAppActionKind.Read, "Seçili sitenin bütün sipariş durumları, her durumun SMS metni ve açık / kapalı olduğu; metinde kullanılabilecek yer tutucular.", MenuUrl = MenuUrls.OrderSmsSettings)]
     [HttpGet("templates")]
     public async Task<ActionResult<ApiResponse<OrderSmsTemplatesResponse>>> GetTemplatesAsync(CancellationToken cancellationToken)
     {
@@ -97,6 +103,7 @@ public class OrderSmsController(
     }
 
     /// <summary>Seçili sitedeki bir durumun metnini ekler ya da günceller.</summary>
+    [AiAction("order_sms.save_template", AiAppActionKind.Change, "Bir sipariş durumunun SMS metnini yazar ve durumu açar / kapatır (statusCode: order_sms.list_templates'teki durum kodu). Yalnız listedeki yer tutucular kullanılır.", MenuUrl = MenuUrls.OrderSmsSettings, CurrentValueAction = "order_sms.list_templates")]
     [HttpPost("templates/save")]
     public async Task<ActionResult<ApiResponse<OrderSmsTemplateResponse>>> SaveTemplateAsync(
         [FromBody] SaveOrderSmsTemplateRequest request,
@@ -121,6 +128,7 @@ public class OrderSmsController(
     #region Kargo eşleme
 
     /// <summary>Seçili e-ticaret sitesinin kargo firmaları ve uygulamadaki karşılıkları.</summary>
+    [AiAction("order_sms.list_cargo_mappings", AiAppActionKind.Read, "Sitenin kargo firmaları ve uygulamadaki karşılıkları (kargo eklentisi, takip bağlantısı).", MenuUrl = MenuUrls.OrderSmsSettings)]
     [HttpGet("cargo-mappings")]
     public async Task<ActionResult<ApiResponse<OrderSmsCargoMappingsResponse>>> GetCargoMappingsAsync(CancellationToken cancellationToken)
     {
@@ -129,6 +137,7 @@ public class OrderSmsController(
     }
 
     /// <summary>Eşlemeyi ekler (Id boşsa) ya da günceller.</summary>
+    [AiAction("order_sms.save_cargo_mapping", AiAppActionKind.Change, "Kargo eşlemesi ekler (id boş) ya da düzenler: sitenin kargo firması, karşılığı olan kargo eklentisi ve takip bağlantısı kalıbı.", MenuUrl = MenuUrls.OrderSmsSettings, CurrentValueAction = "order_sms.list_cargo_mappings")]
     [HttpPost("cargo-mappings/save")]
     public async Task<ActionResult<ApiResponse<OrderSmsCargoMappingResponse>>> SaveCargoMappingAsync(
         [FromBody] SaveOrderSmsCargoMappingRequest request,
@@ -153,6 +162,7 @@ public class OrderSmsController(
     #region Sipariş kaynakları
 
     /// <summary>Seçili e-ticaret sitesinin sipariş kaynakları (sitenin kendisi, pazaryerleri …) ve SMS açık mı.</summary>
+    [AiAction("order_sms.list_channels", AiAppActionKind.Read, "Sitenin sipariş kaynakları (sitenin kendisi, pazaryerleri …) ve her birinde SMS açık mı.", MenuUrl = MenuUrls.OrderSmsSettings)]
     [HttpGet("channels")]
     public async Task<ActionResult<ApiResponse<OrderSmsChannelsResponse>>> GetChannelsAsync(CancellationToken cancellationToken)
     {
@@ -161,6 +171,7 @@ public class OrderSmsController(
     }
 
     /// <summary>Bir sipariş kaynağının SMS'ini açar / kapatır.</summary>
+    [AiAction("order_sms.save_channel", AiAppActionKind.Change, "Bir sipariş kaynağının SMS'ini açar / kapatır (channelKey: order_sms.list_channels'taki anahtar).", MenuUrl = MenuUrls.OrderSmsSettings, CurrentValueAction = "order_sms.list_channels")]
     [HttpPost("channels/save")]
     public async Task<ActionResult<ApiResponse<OrderSmsChannelResponse>>> SaveChannelAsync(
         [FromBody] SaveOrderSmsChannelRequest request,
@@ -175,6 +186,7 @@ public class OrderSmsController(
     #region Gönderim kayıtları
 
     /// <summary>Gönderim kayıtlarının filtreli sayfası (en yeni önce).</summary>
+    [AiAction("order_sms.list_messages", AiAppActionKind.Read, "Gönderilen SMS kayıtları (en yeni önce): sipariş numarası / telefonla arama, sipariş durumu, gönderim durumu ve tarih aralığıyla süzülür. Telefonlar maskelidir.", MenuUrl = MenuUrls.OrderSmsMessages)]
     [HttpPost("messages/paged")]
     public async Task<ActionResult<ApiResponse<PagedResult<OrderSmsMessageResponse>>>> GetMessagesPagedAsync(
         [FromBody] OrderSmsMessagePagedRequest request,
@@ -216,6 +228,7 @@ public class OrderSmsController(
     /// Gönderim raporu: toplamlar, günlük dağılım, sipariş durumu / SMS terminali kırılımı ve hata nedenleri. Aralık
     /// verilmezse son 30 gün; en fazla 366 gün.
     /// </summary>
+    [AiAction("order_sms.get_report", AiAppActionKind.Read, "Gönderim raporu: toplam / giden / hatalı / bekleyen, günlere göre, sipariş durumuna ve SMS terminaline göre sayılar, hata nedenleri. Aralık verilmezse son 30 gün, en çok 366 gün.", MenuUrl = MenuUrls.OrderSmsReports)]
     [HttpPost("report")]
     public async Task<ActionResult<ApiResponse<OrderSmsReportResponse>>> GetReportAsync(
         [FromBody] OrderSmsReportRequest request,

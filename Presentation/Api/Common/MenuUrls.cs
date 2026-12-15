@@ -11,4 +11,16 @@ public static class MenuUrls
 
     /// <summary>Akıllı Uyarılar → Uyarı Ayarları.</summary>
     public const string SmartAlertSettings = "/smart-alerts/settings";
+
+    /// <summary>Akıllı Uyarılar → Uyarılar (gerçekleşen uyarıların listesi).</summary>
+    public const string SmartAlerts = "/smart-alerts";
+
+    /// <summary>E-Ticaret SMS → Ayarlar.</summary>
+    public const string OrderSmsSettings = "/order-sms/settings";
+
+    /// <summary>E-Ticaret SMS → Gönderim Kayıtları.</summary>
+    public const string OrderSmsMessages = "/order-sms/messages";
+
+    /// <summary>E-Ticaret SMS → Raporlar.</summary>
+    public const string OrderSmsReports = "/order-sms/reports";
 }

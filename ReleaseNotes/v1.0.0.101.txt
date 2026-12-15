@@ -1,0 +1,8 @@
+Sürüm 1.0.0.101 - 16.12.2026 02:32
+
+AI Sohbet
+- Uygulamalarınızın ayarlarını AI Sohbet'e yazarak okuyup değiştirebilirsiniz: Akıllı Uyarılar (otomasyon kurma, açma /
+  kapatma, uyarıları görme), E-Ticaret SMS (ayarlar, SMS metinleri, kargo eşleme, sipariş kaynakları, gönderim kayıtları ve
+  raporlar) ve Sipariş Takip & İade (Ayarlar, iade kuralları). Örnek: "Stoku 5'in altına düşen ürün için bildirim gelsin."
+  AI değişikliği önce size gösterir, siz onaylamadan hiçbir şey değişmez. Yalnız ekrandan yapmaya yetkiniz olan işler
+  yapılır.

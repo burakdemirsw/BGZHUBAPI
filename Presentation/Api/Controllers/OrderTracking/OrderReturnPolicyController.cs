@@ -1,3 +1,4 @@
+using Ai.Application.Services;
 using System;
 using System.Collections.Generic;
 using System.Security.Claims;
@@ -21,6 +22,7 @@ namespace Api.Controllers.OrderTracking;
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [AppAccessRequired("ORDER_TRACKING")]
+[AiActionApp("Sipariş Takip & İade")]
 [ApiController]
 [Route("order-tracking")]
 public class OrderReturnPolicyController : ControllerBase
@@ -90,6 +92,7 @@ public class OrderReturnPolicyController : ControllerBase
     }
 
     /// <summary>Şirketin iade kuralları (Ayarlar ekranı). Yetki ister.</summary>
+    [AiAction("order_tracking.get_return_policy", AiAppActionKind.Read, "Şirketin iade kuralları: iade / değişim seçenekleri, otomatik onay kuralları ve sonraki taleplere uygulanan diğer kurallar.", MenuUrl = MenuUrls.OrderTrackingSettings)]
     [HttpPost("return-claims/policy")]
     public async Task<ActionResult<ApiResponse<WmsReturnClaimPolicyDto>>> GetPolicyAsync(
         [FromBody] WmsReturnClaimPolicyRequest request,
@@ -100,6 +103,7 @@ public class OrderReturnPolicyController : ControllerBase
     }
 
     /// <summary>İade kurallarının tamamını kaydeder; sonraki taleplere uygulanır. Rolünde Ayarlar menüsü olan kaydeder.</summary>
+    [AiAction("order_tracking.save_return_policy", AiAppActionKind.Change, "İade kurallarının tamamını kaydeder (policy: bugünkü kuralların tamamı, yalnız istenen değişiklikle); listede olmayan otomatik onay kuralı silinir. Sonraki taleplere uygulanır.", CurrentValueAction = "order_tracking.get_return_policy")]
     [HttpPost("return-claims/policy/save")]
     [MenuAccessRequired(MenuUrls.OrderTrackingSettings)]
     public async Task<ActionResult<ApiResponse<WmsReturnClaimPolicyDto>>> SavePolicyAsync(
