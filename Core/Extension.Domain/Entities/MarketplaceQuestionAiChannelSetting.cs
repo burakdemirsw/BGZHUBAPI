@@ -19,6 +19,12 @@ namespace Extension.Domain.Entities
         public string AutoAnswerCategories { get; set; } = string.Empty;
 
         /// <summary>
+        /// AI kontrol istese de cevabı gönderilecek konular, virgülle (<see cref="AutoAnswerCategories"/> içinden). Listede
+        /// olmayan konuda AI'ın emin olmadığı cevap taslakta onay bekler.
+        /// </summary>
+        public string AlwaysSendCategories { get; set; } = string.Empty;
+
+        /// <summary>
         /// Test modu: otomatik cevaplama soruları AI ile cevaplar ama pazaryerine göndermez; gönderilecek cevap taslak
         /// olarak kontrol bekler. Kullanıcının elle gönderdiği cevabı etkilemez.
         /// </summary>

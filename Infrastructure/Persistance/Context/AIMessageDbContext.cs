@@ -2569,6 +2569,8 @@ namespace Persistance.Context
                 entity.HasKey(e => e.Id);
 
                 entity.Property(e => e.AutoAnswerCategories).IsRequired().HasMaxLength(500);
+                // Migrations/Extension/2026-12-15/AddMarketplaceQuestionAlwaysSendCategories.sql (API açılırken yoksa kurulur)
+                entity.Property(e => e.AlwaysSendCategories).IsRequired().HasMaxLength(500);
 
                 entity.HasOne(e => e.CompanyExtension)
                     .WithMany()

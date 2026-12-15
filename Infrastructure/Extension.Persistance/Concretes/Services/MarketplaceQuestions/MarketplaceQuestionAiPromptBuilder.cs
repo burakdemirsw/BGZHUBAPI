@@ -147,6 +147,12 @@ public static partial class MarketplaceQuestionAiPromptBuilder
         {LENGTH}
         Her durumda en az {MIN}, en fazla {MAX} karakter (pazaryeri sınırı; dışındaki cevap reddedilir).
 
+        KONU
+        Cevap konuya göre müşteriye kendiliğinden gidebilir. Bu yüzden soruda başka konu da geçse:
+        - Şikâyet, öfke, hakaret, tehdit, kalite ya da sahtelik iddiası varsa category "complaint" yaz.
+        - Verilmiş bir siparişle ilgili sorun ya da istek varsa category "order_issue" yaz.
+        - Siyasi, dini ya da ayrımcı içerik varsa category "other" yaz.
+
         ÇIKTI
         Yalnızca şu JSON nesnesini döndür, başka hiçbir metin yazma:
         {"answer": "müşteriye gidecek cevap", "category": "size_recommendation | measurement | stock | product_info | shipping | order_issue | complaint | price | other", "needsReview": true, "reviewReason": "needsReview true ise kısa neden, değilse null", "reasoning": "mağaza için en fazla 2 cümle: cevabı hangi bilgiye (ürün bilgisi, bilgi kaynağı, onaylı cevap, müşterinin önceki sorusu) dayanarak verdin; müşteriye gitmez"}

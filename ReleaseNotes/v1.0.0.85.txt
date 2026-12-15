@@ -1,0 +1,6 @@
+Sürüm 1.0.0.85 - 15.12.2026 03:01
+
+Soru & Cevap Merkezi
+- Yapay zekâ cevabının doğrudan gönderilmesi ya da onay beklemesi her pazaryerinde konu konu seçilebiliyor: otomatik
+  gönder, emin değilse onay bekle, her zaman onay bekle. Seçim yapılmayan konularda eskisi gibi çalışır.
+- Şikâyet ve sipariş sorunu içeren sorular, başka bir konu da sorulmuş olsa onay bekliyor.

@@ -24,6 +24,10 @@ public sealed record MarketplaceQuestionAiDraftRequest(
 /// <param name="HasProductInfo">Pazaryerinden ürün bilgisi (açıklama, özellik, stok) alınabildi mi.</param>
 /// <param name="Model">Cevabı üreten model kodu.</param>
 /// <param name="SizeAdvice">Müşteri ölçüsünü yazıp beden sorduysa yapılan beden hesabı; yoksa boş.</param>
+/// <param name="IsReviewMandatory">
+/// Cevap, konuda "Otomatik gönder" seçili olsa da onay bekler: ürün bilgisi ya da mağaza bilgisi alınamadı, metin
+/// pazaryeri kuralına uymuyor.
+/// </param>
 public sealed record MarketplaceQuestionAiDraftResponse(
     string AnswerText,
     string Category,
@@ -31,7 +35,8 @@ public sealed record MarketplaceQuestionAiDraftResponse(
     string? ReviewReason,
     bool HasProductInfo,
     string? Model,
-    MarketplaceQuestionSizeAdvice? SizeAdvice = null);
+    MarketplaceQuestionSizeAdvice? SizeAdvice = null,
+    bool IsReviewMandatory = false);
 
 /// <summary>Cevabı soru pazaryerine gönderme isteği.</summary>
 public sealed record SendMarketplaceQuestionAnswerRequest(
@@ -135,6 +140,7 @@ public sealed record MarketplaceQuestionAiSettingsResponse(
 /// <param name="AutoAnswerCategories">Otomatik gönderilebilecek konular.</param>
 /// <param name="IsTestMode">Test modu: otomatik cevaplama cevapları üretir ama pazaryerine göndermez, taslak olarak bekletir.</param>
 /// <param name="PendingTestDraftCount">Test modunda hazırlanıp gönderilmeyi bekleyen, hâlâ cevaplanabilir soru sayısı.</param>
+/// <param name="AlwaysSendCategories">AI emin olmasa da cevabı gönderilecek konular (AutoAnswerCategories içinden).</param>
 public sealed record MarketplaceQuestionAiChannelSettingResponse(
     Guid CompanyExtensionId,
     string ProviderCode,
@@ -146,7 +152,8 @@ public sealed record MarketplaceQuestionAiChannelSettingResponse(
     bool IsAutoAnswerEnabled,
     List<string> AutoAnswerCategories,
     bool IsTestMode = false,
-    int PendingTestDraftCount = 0);
+    int PendingTestDraftCount = 0,
+    List<string>? AlwaysSendCategories = null);
 
 /// <summary>
 /// Bir pazaryerinde test modunda hazırlanan cevapları pazaryerine gönderme isteği (test modu kapatılırken). Şirket
@@ -177,13 +184,21 @@ public sealed record SaveMarketplaceQuestionAiSettingsRequest(
 /// <summary>Bir pazaryerinin ayarını kaydetme isteği.</summary>
 /// <param name="CompanyExtensionId">Kullanıcının şirketine ait pazaryeri kaydı.</param>
 /// <param name="IsAutoAnswerEnabled">Otomatik cevaplama açık mı; pazaryerine AI modeli eşleştirilmemişse açılamaz.</param>
-/// <param name="AutoAnswerCategories">Otomatik gönderilebilecek konular (<see cref="MarketplaceQuestionAiCategories.AutoAnswerable"/> içinden).</param>
+/// <param name="AutoAnswerCategories">
+/// Otomatik gönderilebilecek konular (<see cref="MarketplaceQuestionAiCategories.AutoAnswerable"/> içinden). Boşsa AI
+/// cevapları yalnız hazırlar, hepsi onay bekler.
+/// </param>
 /// <param name="IsTestMode">Test modu (cevap üretilir, pazaryerine gönderilmez); boşsa kayıtlı değer korunur (yoksa kapalı).</param>
+/// <param name="AlwaysSendCategories">
+/// AI emin olmasa da cevabı gönderilecek konular; AutoAnswerCategories'te olmayan konu yok sayılır. Gönderilmezse kayıtlı
+/// değer korunur.
+/// </param>
 public sealed record SaveMarketplaceQuestionAiChannelSettingRequest(
     Guid CompanyExtensionId,
     bool IsAutoAnswerEnabled,
     List<string>? AutoAnswerCategories,
-    bool? IsTestMode = null);
+    bool? IsTestMode = null,
+    List<string>? AlwaysSendCategories = null);
 
 // ══════════════════════════════════════════════════════════════
 // Pazaryeri başına AI modeli (tüm şirketler için ortak; yalnız Sistem Yöneticisi)

@@ -61,7 +61,7 @@ public sealed class MarketplaceQuestionAiSettingService(
         // Pazaryeri ayarları önce doğrulanır; biri hatalıysa hiçbir şey kaydedilmez.
         var channels = (await GetCompanyChannelsAsync(companyId, cancellationToken)).ToDictionary(c => c.CompanyExtensionId);
         var channelRequests = request.Channels ?? [];
-        var validated = new List<(SaveMarketplaceQuestionAiChannelSettingRequest Request, string Categories)>();
+        var validated = new List<(SaveMarketplaceQuestionAiChannelSettingRequest Request, List<string> Categories, List<string>? AlwaysSend)>();
         foreach (var channel in channelRequests)
         {
             if (!channels.TryGetValue(channel.CompanyExtensionId, out var info))
@@ -72,11 +72,10 @@ public sealed class MarketplaceQuestionAiSettingService(
                 throw AppErrors.MarketplaceQuestionInvalidRequest($"{info.ProviderName} için AI modeli tanımlanmadığından otomatik cevaplama açılamaz; uygulama yöneticisine başvurun.");
             if (channel.IsAutoAnswerEnabled && !info.CanSendAnswer)
                 throw AppErrors.MarketplaceQuestionInvalidRequest($"{info.ProviderName} sorularına panelden cevap gönderilemediği için otomatik cevaplama açılamaz.");
-            if (channel.IsAutoAnswerEnabled && categories.Count == 0)
-                throw AppErrors.MarketplaceQuestionInvalidRequest($"{info.ProviderName} için otomatik cevaplanacak en az bir konu seçin.");
 
-            // Sabit sırada saklanır; ekranda ve karşılaştırmada fark çıkmaz.
-            validated.Add((channel, string.Join(",", MarketplaceQuestionAiCategories.AutoAnswerable.Where(categories.Contains))));
+            // Konu seçilmemesi geçerlidir: AI cevapları hazırlar, hepsi onay bekler.
+            validated.Add((channel, categories,
+                channel.AlwaysSendCategories is null ? null : NormalizeCategories(channel.AlwaysSendCategories, info.ProviderName)));
         }
 
         var now = DateTime.UtcNow;
@@ -97,7 +96,7 @@ public sealed class MarketplaceQuestionAiSettingService(
             .GetWhere(c => ids.Contains(c.CompanyExtensionId))
             .ToDictionaryAsync(c => c.CompanyExtensionId, cancellationToken);
 
-        foreach (var (channel, categories) in validated)
+        foreach (var (channel, categories, alwaysSend) in validated)
         {
             if (!existing.TryGetValue(channel.CompanyExtensionId, out var entity))
             {
@@ -112,8 +111,9 @@ public sealed class MarketplaceQuestionAiSettingService(
             }
 
             entity.IsAutoAnswerEnabled = channel.IsAutoAnswerEnabled;
-            entity.AutoAnswerCategories = categories;
-            // Gönderilmediyse (eski ekran) kayıtlı değer korunur.
+            entity.AutoAnswerCategories = JoinCategories(categories);
+            // Gönderilmediyse (eski ekran) kayıtlı değer korunur; otomatik gönderilmeyen konu listede kalmaz.
+            entity.AlwaysSendCategories = JoinCategories((alwaysSend ?? ParseCategories(entity.AlwaysSendCategories)).Intersect(categories));
             if (channel.IsTestMode is { } isTestMode)
                 entity.IsTestMode = isTestMode;
             entity.UpdatedDate = now;
@@ -161,6 +161,13 @@ public sealed class MarketplaceQuestionAiSettingService(
             ? []
             : value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
 
+    /// <summary>Konular sabit sırada saklanır; ekranda ve karşılaştırmada fark çıkmaz.</summary>
+    private static string JoinCategories(IEnumerable<string> categories)
+    {
+        var selected = categories.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return string.Join(",", MarketplaceQuestionAiCategories.AutoAnswerable.Where(selected.Contains));
+    }
+
     private async Task<MarketplaceQuestionAiSettingsResponse> BuildResponseAsync(Guid companyId, CancellationToken cancellationToken)
     {
         var setting = await settingRepository
@@ -193,7 +200,8 @@ public sealed class MarketplaceQuestionAiSettingService(
                     cs?.IsAutoAnswerEnabled ?? false,
                     cs is null ? [.. MarketplaceQuestionAiCategories.AutoAnswerable] : ParseCategories(cs.AutoAnswerCategories),
                     cs?.IsTestMode ?? false,
-                    pendingTestDrafts.GetValueOrDefault(c.CompanyExtensionId));
+                    pendingTestDrafts.GetValueOrDefault(c.CompanyExtensionId),
+                    ParseCategories(cs?.AlwaysSendCategories));
             })
             .ToList();
 

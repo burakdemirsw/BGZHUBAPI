@@ -297,6 +297,14 @@ public sealed class MarketplaceQuestionAnswerService(
             .ToList();
     }
 
+    // Test Alanı'nda cevabın neden gönderilmeyeceği (MarketplaceQuestionAutoSendPolicy.FindHold).
+    private static readonly Dictionary<string, string> AutoSendHoldNotes = new(StringComparer.Ordinal)
+    {
+        [MarketplaceQuestionAiHoldReasons.NeedsReview] = "AI emin değil; cevap gönderilmez, taslakta onayınızı beklerdi.",
+        [MarketplaceQuestionAiHoldReasons.EmptyAnswer] = "Cevap boş; taslakta onayınızı beklerdi.",
+        [MarketplaceQuestionAiHoldReasons.CategoryNotAllowed] = "Bu konudaki cevaplar her zaman onay bekler; cevap taslakta beklerdi."
+    };
+
     /// <summary>Otomatik cevaplamanın bu taslağı göndereceğini mi bekleteceğini, nedeniyle döner (AutoAnswerQuestionAsync ile aynı kural).</summary>
     private async Task<(bool WouldSend, string Note)> ExplainAutoSendAsync(CompanyExtension channel, MarketplaceQuestionAiDraftResponse draft, CancellationToken cancellationToken)
     {
@@ -310,19 +318,15 @@ public sealed class MarketplaceQuestionAnswerService(
             .FirstOrDefaultAsync(cancellationToken);
         if (channelSetting?.IsAutoAnswerEnabled != true)
             return (false, "Bu pazaryerinde otomatik cevaplama kapalı; cevap kontrol için bekletilirdi.");
-        if (draft.NeedsReview)
-            return (false, "AI kontrol istedi; cevap gönderilmez, kontrol için bekletilirdi.");
-        if (string.IsNullOrWhiteSpace(draft.AnswerText))
-            return (false, "Cevap boş; kontrol için bekletilirdi.");
 
-        var allowed = MarketplaceQuestionAiSettingService.ParseCategories(channelSetting.AutoAnswerCategories)
-            .Intersect(MarketplaceQuestionAiCategories.AutoAnswerable, StringComparer.OrdinalIgnoreCase)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (!allowed.Contains(draft.Category))
-            return (false, "Bu konu otomatik cevaplanacak konular arasında seçili değil; cevap kontrol için bekletilirdi.");
-        return channelSetting.IsTestMode
-            ? (false, "Otomatik cevaplama bu cevabı gönderecekti; ancak bu pazaryerinde test modu açık olduğu için pazaryerine gönderilmez, taslak olarak bekletilirdi.")
-            : (true, "Otomatik cevaplamada bu cevap müşteriye gönderilirdi.");
+        var policy = new MarketplaceQuestionAutoSendPolicy(channelSetting);
+        if (policy.FindHold(draft) is { } hold)
+            return (false, AutoSendHoldNotes.GetValueOrDefault(hold.Reason, "Cevap taslakta onayınızı beklerdi."));
+        if (channelSetting.IsTestMode)
+            return (false, "Otomatik cevaplama bu cevabı gönderecekti; ancak bu pazaryerinde test modu açık olduğu için pazaryerine gönderilmez, taslak olarak bekletilirdi.");
+        return (true, policy.SkipsReview(draft)
+            ? "AI emin değil; ancak bu konuda \"Otomatik gönder\" seçili olduğu için cevap müşteriye gönderilirdi."
+            : "Otomatik cevaplamada bu cevap müşteriye gönderilirdi.");
     }
 
     /// <inheritdoc />
@@ -340,13 +344,9 @@ public sealed class MarketplaceQuestionAnswerService(
         if (channels.Count == 0)
             return new MarketplaceQuestionAutoAnswerResult(0, 0, 0, 0);
 
-        var allowedByChannel = channels.ToDictionary(
-            c => c.CompanyExtensionId,
-            c => (IReadOnlySet<string>)MarketplaceQuestionAiSettingService.ParseCategories(c.AutoAnswerCategories)
-                .Intersect(MarketplaceQuestionAiCategories.AutoAnswerable, StringComparer.OrdinalIgnoreCase)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase));
+        var policies = channels.ToDictionary(c => c.CompanyExtensionId, c => new MarketplaceQuestionAutoSendPolicy(c));
         var testModeChannelIds = channels.Where(c => c.IsTestMode).Select(c => c.CompanyExtensionId).ToHashSet();
-        var channelIds = allowedByChannel.Keys.ToList();
+        var channelIds = policies.Keys.ToList();
 
         var setting = await GetSettingAsync(companyId, cancellationToken);
         var senderCodes = answerSenders.Select(s => s.ProviderCode).ToList();
@@ -402,7 +402,7 @@ public sealed class MarketplaceQuestionAnswerService(
             if (model is null)
                 continue;
 
-            var (entity, attempt) = await AutoAnswerQuestionAsync(question, setting, model, allowedByChannel[question.CompanyExtensionId],
+            var (entity, attempt) = await AutoAnswerQuestionAsync(question, setting, model, policies[question.CompanyExtensionId],
                 testModeChannelIds.Contains(question.CompanyExtensionId), cancellationToken);
             switch (entity.Status)
             {
@@ -452,7 +452,7 @@ public sealed class MarketplaceQuestionAnswerService(
         MarketplaceQuestion question,
         MarketplaceQuestionAiSetting? setting,
         MarketplaceQuestionAiModelSelection model,
-        IReadOnlySet<string> allowedCategories,
+        MarketplaceQuestionAutoSendPolicy policy,
         bool isTestMode,
         CancellationToken cancellationToken)
     {
@@ -498,15 +498,8 @@ public sealed class MarketplaceQuestionAnswerService(
         entity.HasProductInfo = draft.HasProductInfo;
         entity.Model = draft.Model;
 
-        // Kural ExplainAutoSendAsync ile aynıdır; bekletme nedeni raporda gruplanmak için kodla yazılır.
-        (string Reason, string Note)? hold = draft.NeedsReview
-            ? (MarketplaceQuestionAiHoldReasons.NeedsReview, $"Kontrol istendiği için gönderilmedi: {draft.ReviewReason}")
-            : string.IsNullOrWhiteSpace(draft.AnswerText)
-                ? (MarketplaceQuestionAiHoldReasons.EmptyAnswer, "AI boş cevap döndü; gönderilmedi.")
-                : !allowedCategories.Contains(draft.Category)
-                    ? (MarketplaceQuestionAiHoldReasons.CategoryNotAllowed, "Bu konu, pazaryerinin otomatik cevaplanacak konuları arasında seçili değil; gönderilmedi.")
-                    : null;
-        if (hold is { } held)
+        // Bekletme nedeni raporda gruplanmak için kodla yazılır.
+        if (policy.FindHold(draft) is { } held)
         {
             entity.Status = MarketplaceQuestionAiDraftStatuses.PendingReview;
             SetOutcome(attempt, MarketplaceQuestionAiAttemptOutcomes.Held, held.Reason, held.Note);
@@ -531,7 +524,9 @@ public sealed class MarketplaceQuestionAnswerService(
             entity.Status = MarketplaceQuestionAiDraftStatuses.Sent;
             entity.IsAutoSent = true;
             entity.SentDate = DateTime.UtcNow;
-            SetOutcome(attempt, MarketplaceQuestionAiAttemptOutcomes.AutoSent, null, "Otomatik cevaplama cevabı müşteriye gönderdi.");
+            SetOutcome(attempt, MarketplaceQuestionAiAttemptOutcomes.AutoSent, null, policy.SkipsReview(draft)
+                ? $"AI emin değildi ({draft.ReviewReason}); bu konuda \"Otomatik gönder\" seçili olduğu için cevap müşteriye gönderildi."
+                : "Otomatik cevaplama cevabı müşteriye gönderdi.");
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -759,15 +754,19 @@ public sealed class MarketplaceQuestionAnswerService(
         var reasons = new List<string>();
         if (draft.NeedsReview)
             reasons.Add(draft.ReviewReason ?? "AI cevabın kontrol edilmesini istedi.");
-        if (productContext is null && ProductDependentCategories.Contains(draft.Category))
-            reasons.Add("Ürün bilgisi pazaryerinden alınamadı; ölçü / stok bilgisini kontrol edin.");
         if (sizeAdvice is not null && draft.Category == MarketplaceQuestionAiCategories.SizeRecommendation
             && MarketplaceQuestionSizeAdviceService.FindReviewReason(sizeAdvice, draft.Answer) is { } sizeReason)
             reasons.Add(sizeReason);
+
+        // Bilgiye dayanmayan ya da pazaryerinin reddedeceği cevap, konuda "Otomatik gönder" seçili olsa da onay bekler.
+        var mandatoryReasons = new List<string>();
+        if (productContext is null && ProductDependentCategories.Contains(draft.Category))
+            mandatoryReasons.Add("Ürün bilgisi pazaryerinden alınamadı; ölçü / stok bilgisini kontrol edin.");
         if (MarketplaceQuestionAiPromptBuilder.FindRuleViolation(draft.Answer, MinAnswerLength, maxLength) is { } violation)
-            reasons.Add(violation);
+            mandatoryReasons.Add(violation);
         if (knowledge.Count == 0)
-            reasons.Add("Aktif bilgi kaynağı yok; kargo / iade bilgisini kontrol edin.");
+            mandatoryReasons.Add("Aktif bilgi kaynağı yok; kargo / iade bilgisini kontrol edin.");
+        reasons.AddRange(mandatoryReasons);
 
         return generation with
         {
@@ -779,7 +778,8 @@ public sealed class MarketplaceQuestionAnswerService(
                 reasons.Count > 0 ? string.Join(" ", reasons.Distinct()) : null,
                 productContext is not null,
                 result.Model,
-                sizeAdvice)
+                sizeAdvice,
+                mandatoryReasons.Count > 0)
         };
     }
 

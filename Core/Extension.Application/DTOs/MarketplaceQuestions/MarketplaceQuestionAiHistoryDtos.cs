@@ -69,7 +69,7 @@ public static class MarketplaceQuestionAiHoldReasons
     /// <summary>AI ya da kural kontrolü inceleme istedi (bilgi yok, şikâyet, çelişki, kural dışı metin…).</summary>
     public const string NeedsReview = "needs_review";
 
-    /// <summary>Konu, pazaryerinin otomatik cevaplanacak konuları arasında değil.</summary>
+    /// <summary>Konunun cevapları her zaman onay bekler (ayarda öyle seçili ya da şikâyet, sipariş sorunu, diğer).</summary>
     public const string CategoryNotAllowed = "category_not_allowed";
 
     /// <summary>Cevap gönderilecekti ama pazaryerinde test modu açık; pazaryerine gönderilmedi.</summary>
