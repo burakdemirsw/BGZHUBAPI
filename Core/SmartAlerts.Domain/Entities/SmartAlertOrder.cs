@@ -5,15 +5,15 @@ using Domain.Entities.Common;
 namespace SmartAlerts.Domain.Entities;
 
 /// <summary>
-/// Kanaldan okunan siparişin uyarılara yeten özeti. Müşteri adı, telefonu ve adresi tutulmaz. Bölünmüş gönderide her paket
-/// ayrı satırdır.
+/// Sitenin bildirdiği siparişin son bilinen durumu; durum değişikliği (iptal, kargoya verme) buna göre anlaşılır. Müşteri adı,
+/// telefonu ve adresi tutulmaz. Bölünmüş gönderide her paket ayrı satırdır.
 /// </summary>
 public class SmartAlertOrder : BaseEntity
 {
     public Guid CompanyId { get; set; }
     public Guid CompanyExtensionId { get; set; }
 
-    /// <summary>Siparişin kanaldaki tekil anahtarı (sipariş ya da paket kimliği).</summary>
+    /// <summary>Siparişin sitedeki tekil anahtarı (sipariş ya da paket kimliği).</summary>
     public string SourceOrderKey { get; set; } = string.Empty;
     public string OrderNumber { get; set; } = string.Empty;
 
@@ -23,14 +23,11 @@ public class SmartAlertOrder : BaseEntity
     /// <summary>SmartAlertCodes.OrderStatuses.</summary>
     public byte StatusCode { get; set; }
 
-    /// <summary>Kargoya verilmesi gereken son an (UTC); bildirmeyen kanalda null.</summary>
-    public DateTime? ShipByDate { get; set; }
-
     /// <summary>
-    /// Müşterisi şirketin kara listesindeyse o kayıt (dbo.SmartAlertBlacklistCustomers); sipariş okunurken telefon ya da e-postayla
-    /// eşleşir. Müşterinin kendi bilgisi yine tutulmaz. Kayıt listeden çıkarılınca boşalır.
+    /// Siparişin iptal edildiğinin fark edildiği an (UTC). Tamamlanmamış sepet ve silinen sipariş için null kalır; iptal geri alınınca
+    /// boşalır. Aynı iptal ikinci kez bildirilince uyarı yeniden açılmaz.
     /// </summary>
-    public Guid? BlacklistCustomerId { get; set; }
+    public DateTime? CancelledDate { get; set; }
 
     public ICollection<SmartAlertOrderLine> Lines { get; set; } = [];
 }
@@ -41,10 +38,10 @@ public class SmartAlertOrderLine : BaseEntity
     public Guid OrderId { get; set; }
     public Guid CompanyId { get; set; }
 
-    /// <summary>Satırın sitedeki ürünü (dbo.SmartAlertProducts); ürün taramasında eşleşir, eşleşmediyse null.</summary>
+    /// <summary>Satırın sitedeki ürünü (dbo.SmartAlertProducts); ürün sitede bulunamadıysa null.</summary>
     public Guid? ProductId { get; set; }
 
-    /// <summary>Ürünün kanaldaki kimliği; yalnız aynı kanalın ürünleriyle eşleştirilir.</summary>
+    /// <summary>Ürünün sitedeki kimliği.</summary>
     public string? ExternalProductId { get; set; }
     public string? Barcode { get; set; }
     public string? StockCode { get; set; }

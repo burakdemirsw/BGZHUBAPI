@@ -1,25 +1,24 @@
 using System;
 using Application.Services;
-using Application.Services.BackgroundJobs;
+using Extension.Application.Services.Webhook;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using SmartAlerts.Application.DTOs;
 using SmartAlerts.Application.Repositories;
 using SmartAlerts.Application.Services;
 using SmartAlerts.Persistance.Concretes.Repositories;
 using SmartAlerts.Persistance.Concretes.Services;
-using SmartAlerts.Persistance.Concretes.Services.Check;
-using SmartAlerts.Persistance.Concretes.Services.Common;
+using SmartAlerts.Persistance.Concretes.Services.Evaluation;
 using SmartAlerts.Persistance.Concretes.Services.Reading;
-using SmartAlerts.Persistance.Concretes.Services.Rules;
+using SmartAlerts.Persistance.Concretes.Services.Webhook;
 using SmartAlerts.Persistance.Context;
 
 namespace SmartAlerts.Persistance;
 
 /// <summary>
-/// Akıllı Uyarılar uygulamasının DI kayıt merkezi. Kanal okuyucuları (IWmsOrderSourceAdapter, IStorefrontCatalogProvider)
-/// WMS ve Storefront kayıtlarından gelir.
+/// Akıllı Uyarılar uygulamasının DI kayıt merkezi. Uyarılar yalnız sitenin bildirimiyle (webhook) çalışır; zamanlanmış iş
+/// yoktur. Kanal okuyucuları (IWmsOrderSourceAdapter, IStorefrontCatalogProvider, IStorefrontProductLookupProvider) WMS ve
+/// Storefront kayıtlarından gelir.
 /// </summary>
 public static class SmartAlertsServiceRegistration
 {
@@ -37,31 +36,24 @@ public static class SmartAlertsServiceRegistration
         services.AddScoped<ISmartAlertOrderRepository, SmartAlertOrderRepository>();
         services.AddScoped<ISmartAlertProductRepository, SmartAlertProductRepository>();
 
-        services.Configure<SmartAlertCheckOptions>(configuration.GetSection(SmartAlertCheckOptions.SectionName));
-
-        services.AddScoped<SmartAlertOrderReader>();
         services.AddScoped<SmartAlertProductReader>();
-        services.AddScoped<SmartAlertRuleSettingsReader>();
+        services.AddScoped<SmartAlertAutomationReader>();
+        services.AddScoped<SmartAlertEvaluator>();
+        services.AddScoped<SmartAlertExpiry>();
 
         services.AddScoped<ISmartAlertSettingService, SmartAlertSettingService>();
-        services.AddScoped<ISmartAlertRuleService, SmartAlertRuleService>();
+        services.AddScoped<ISmartAlertAutomationService, SmartAlertAutomationService>();
         services.AddScoped<ISmartAlertProductService, SmartAlertProductService>();
         services.AddScoped<ISmartAlertService, SmartAlertService>();
 
-        // Uyarı durumları: her biri bir sınıf; tanımları SmartAlertRuleCatalog'dadır.
-        services.AddScoped<ISmartAlertRule, BestSellerOutRule>();
-        services.AddScoped<ISmartAlertRule, BestSellerLowRule>();
-        services.AddScoped<ISmartAlertRule, ShipDeadlineRule>();
-        services.AddScoped<ISmartAlertRule, OrderFlowStoppedRule>();
-        services.AddScoped<ISmartAlertRule, PriceDropRule>();
-        services.AddScoped<ISmartAlertRule, ReturnRateRule>();
-        services.AddScoped<ISmartAlertRule, BlacklistOrderRule>();
+        // Ticimax'in sipariş ve ürün bildirimleri eklenti katmanından (api/integrations/ticimax/webhook/{order|product}/…)
+        // buraya gelir; istek kuyruğa alınır, tüketici siteden okuyup otomasyonları kendi scope'unda çalıştırır.
+        services.AddScoped<IExtensionWebhookHandler, TicimaxSmartAlertWebhookHandler>();
+        services.AddScoped<SmartAlertWebhookProcessor>();
+        services.AddSingleton<SmartAlertWebhookQueue>();
+        services.AddHostedService<SmartAlertWebhookWorker>();
 
-        // Şirket başına kontrol turu kendi kapsamında çalışır (SmartAlertCheckService yeni scope açıp bunu çözer).
-        services.AddScoped<SmartAlertEvaluator>();
-        services.AddScoped<SmartAlertCompanyChecker>();
-        services.AddScoped<ISmartAlertCheckService, SmartAlertCheckService>();
-        services.AddScoped<IScheduledJob, SmartAlertCheckJob>();
+        // Telefon bildirimi tipleri: olay başına bir tip, API açılırken yazılır.
         services.AddSingleton<IPushNotificationTypeProvider, SmartAlertPushNotificationTypeProvider>();
     }
 }

@@ -8,7 +8,7 @@ using Extension.Application.Services.Marketplace;
 using SmartAlerts.Application.DTOs;
 using SmartAlerts.Application.Repositories;
 using SmartAlerts.Domain.Entities;
-using SmartAlerts.Persistance.Concretes.Services.Common;
+using SmartAlerts.Persistance.Concretes.Services.Triggers;
 using SmartAlerts.Persistance.Context.Configurations;
 using Storefront.Application.DTOs.Catalog;
 using Storefront.Application.Services;
@@ -16,29 +16,37 @@ using Storefront.Application.Services;
 namespace SmartAlerts.Persistance.Concretes.Services.Reading;
 
 /// <summary>
-/// Sitenin bütün ürünlerinin stoğunu ve fiyatını okur, sipariş satırlarını ürünlere bağlar. Hata fırlatır; okuma durumunu
-/// çağıran yazar.
+/// Sitenin ürünlerinin stoğunu ve fiyatını okuyup kaydeder; her ürünün önceki hâliyle birlikte döner (otomasyonlar buna bakar).
+/// Bildirilen ürün tek tek, bütün liste ise yalnız site seçilince ya da Ürün listesini yenile'ye basılınca okunur. Hata
+/// fırlatır; okuma durumunu çağıran yazar.
 /// </summary>
 public sealed class SmartAlertProductReader(
-    IEnumerable<IStorefrontCatalogProvider> providers,
+    IEnumerable<IStorefrontCatalogProvider> catalogProviders,
+    IEnumerable<IStorefrontProductLookupProvider> lookupProviders,
     ISmartAlertProductRepository productRepository,
-    ISmartAlertOrderRepository orderRepository,
     IMarketplaceCredentialProvider credentialProvider)
 {
+    /// <summary>Bir tam okumada okunan en fazla sayfa.</summary>
+    private const int MaxPages = 300;
+
     private const int PageSize = 100;
 
-    private readonly Dictionary<string, IStorefrontCatalogProvider> _providers = providers.ToDictionary(p => ExtensionCodeNormalizer.Normalize(p.ProviderCode));
+    private readonly Dictionary<string, IStorefrontCatalogProvider> _catalogs =
+        catalogProviders.ToDictionary(p => ExtensionCodeNormalizer.Normalize(p.ProviderCode));
 
-    /// <summary>Stok ve fiyatı okunabilen kanal mı (e-ticaret sitesi).</summary>
-    internal bool IsSupported(string providerCode) => _providers.ContainsKey(providerCode);
+    private readonly Dictionary<string, IStorefrontProductLookupProvider> _lookups =
+        lookupProviders.ToDictionary(p => ExtensionCodeNormalizer.Normalize(p.ProviderCode));
 
-    /// <param name="linesSince">Bu andan sonraki siparişlerin eşleşmemiş satırları ürünlere bağlanır.</param>
-    internal async Task<int> ReadAsync(SmartAlertChannel channel, int maxPages, DateTime linesSince, CancellationToken cancellationToken)
+    /// <summary>
+    /// Sitenin bütün ürünlerini okur. Önceden bilinen ve stoğu ya da fiyatı değişen ürünler döner (bildirimi kaçan değişiklik);
+    /// ilk kez okunan ürün yalnız kaydedilir. Tam okumada görülmeyen ürün siteden kalkmış sayılır.
+    /// </summary>
+    internal async Task<SmartAlertProductSyncResult> ReadAllAsync(SmartAlertChannel channel, CancellationToken cancellationToken)
     {
-        var provider = _providers[channel.ProviderCode];
+        var provider = _catalogs[channel.ProviderCode];
         var siteUri = await GetSiteUriAsync(channel, cancellationToken);
-        var index = new SmartAlertProductIndex();
         var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var changes = new List<SmartAlertProductChange>();
         var page = 1;
         bool hasNext;
         do
@@ -48,36 +56,69 @@ public sealed class SmartAlertProductReader(
                 () => provider.GetPageAsync(channel.CompanyId, current, PageSize, cancellationToken), cancellationToken);
             hasNext = next;
 
-            // Tarama sürerken eklenen ürün sayfaları kaydırabilir; aynı ürün iki kez yazılmaz.
-            var products = items.Where(p => p.ExternalProductId.Length is > 0 and <= SmartAlertColumnLengths.ExternalId && seenIds.Add(p.ExternalProductId)).ToList();
-            await SavePageAsync(channel, products, siteUri, cancellationToken);
-            foreach (var product in products)
-                index.Add(product);
+            // Okuma sürerken eklenen ürün sayfaları kaydırabilir; aynı ürün iki kez yazılmaz.
+            var products = items.Where(p => IsValidId(p.ExternalProductId) && seenIds.Add(p.ExternalProductId)).ToList();
+            changes.AddRange((await SaveAsync(channel, products, siteUri, cancellationToken))
+                .Where(c => c.Before is { } before && (before.StockDiffers(c.After) || before.PriceDiffers(c.After))));
             page++;
         }
-        while (hasNext && page <= maxPages);
+        while (hasNext && page <= MaxPages);
 
-        // Sınıra takılan tarama yarımdır; görülmeyen ürün silinmiş sayılmaz.
-        if (!hasNext)
-            await productRepository.MarkMissingAsRemovedAsync(channel.CompanyExtensionId, seenIds, cancellationToken);
-
-        await MatchLinesAsync(channel, index, linesSince, cancellationToken);
-        return seenIds.Count;
+        // Sınıra takılan okuma yarımdır; görülmeyen ürün silinmiş sayılmaz.
+        var removedIds = hasNext ? new List<Guid>() : await productRepository.MarkMissingAsRemovedAsync(channel.CompanyExtensionId, seenIds, cancellationToken);
+        return new SmartAlertProductSyncResult(seenIds.Count, changes, removedIds);
     }
 
-    private async Task SavePageAsync(
-        SmartAlertChannel channel, List<StorefrontCatalogProductModel> products, Uri? siteUri, CancellationToken cancellationToken)
+    /// <summary>Bildirilen ürünleri siteden okur ve kaydeder; sitede bulunamayan ürün atlanır.</summary>
+    internal async Task<List<SmartAlertProductChange>> ReadAsync(
+        SmartAlertChannel channel, IReadOnlyCollection<StorefrontProductLookup> lookups, CancellationToken cancellationToken)
     {
-        if (products.Count == 0)
-            return;
+        if (lookups.Count == 0)
+            return [];
+
+        var provider = _lookups[channel.ProviderCode];
+        var products = new List<StorefrontCatalogProductModel>();
+        foreach (var lookup in lookups)
+        {
+            var product = await SmartAlertReadRetry.RunAsync(
+                () => provider.FindProductAsync(channel.CompanyId, lookup, cancellationToken), cancellationToken);
+            if (product is not null && IsValidId(product.ExternalProductId) && products.All(p => p.ExternalProductId != product.ExternalProductId))
+                products.Add(product);
+        }
+
+        return await SaveAsync(channel, products, await GetSiteUriAsync(channel, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>Sitedeki kimliği bilinen ürünlerin kayıt kimlikleri; henüz okunmamış ürün gelmez.</summary>
+    internal async Task<Dictionary<string, Guid>> GetIdsAsync(
+        SmartAlertChannel channel, IReadOnlyCollection<string> externalProductIds, CancellationToken cancellationToken)
+        => externalProductIds.Count == 0
+            ? new Dictionary<string, Guid>()
+            : (await productRepository.GetForUpdateAsync(channel.CompanyExtensionId, externalProductIds, cancellationToken))
+                .ToDictionary(p => p.Key, p => p.Value.Id, StringComparer.OrdinalIgnoreCase);
+
+    private static bool IsValidId(string? externalProductId)
+        => externalProductId is { Length: > 0 and <= SmartAlertColumnLengths.ExternalId };
+
+    private async Task<List<SmartAlertProductChange>> SaveAsync(
+        SmartAlertChannel channel, List<StorefrontCatalogProductModel> items, Uri? siteUri, CancellationToken cancellationToken)
+    {
+        if (items.Count == 0)
+            return [];
 
         var now = DateTime.UtcNow;
         var existing = await productRepository.GetForUpdateAsync(
-            channel.CompanyExtensionId, products.Select(p => p.ExternalProductId).ToList(), cancellationToken);
+            channel.CompanyExtensionId, items.Select(p => p.ExternalProductId).ToList(), cancellationToken);
         var added = new List<SmartAlertProduct>();
-        foreach (var item in products)
+        var changes = new List<SmartAlertProductChange>();
+        foreach (var item in items)
         {
-            if (!existing.TryGetValue(item.ExternalProductId, out var product))
+            SmartAlertProductSnapshot? before = null;
+            if (existing.TryGetValue(item.ExternalProductId, out var product))
+            {
+                before = SmartAlertProductSnapshot.Of(product);
+            }
+            else
             {
                 product = new SmartAlertProduct
                 {
@@ -85,36 +126,21 @@ public sealed class SmartAlertProductReader(
                     CompanyId = channel.CompanyId,
                     CompanyExtensionId = channel.CompanyExtensionId,
                     ExternalProductId = item.ExternalProductId,
-                    CreatedDate = now,
-                    UpdatedDate = now
+                    CreatedDate = now
                 };
                 added.Add(product);
             }
 
             SmartAlertProductState.Apply(product, item, siteUri, now);
+            product.UpdatedDate = now;
+            changes.Add(new SmartAlertProductChange(before, product));
         }
 
-        await productRepository.SavePageAsync(added, cancellationToken);
+        await productRepository.SaveAsync(added, cancellationToken);
+        return changes;
     }
 
-    private async Task MatchLinesAsync(SmartAlertChannel channel, SmartAlertProductIndex index, DateTime since, CancellationToken cancellationToken)
-    {
-        var lines = await orderRepository.GetUnmatchedLinesAsync(channel.CompanyId, since, cancellationToken);
-        if (lines.Count == 0)
-            return;
-
-        var ids = await productRepository.GetIdsAsync(channel.CompanyExtensionId, cancellationToken);
-        var matches = new Dictionary<Guid, Guid>();
-        foreach (var line in lines)
-        {
-            if (index.Find(line, channel.CompanyExtensionId) is { } externalId && ids.TryGetValue(externalId, out var productId))
-                matches[line.LineId] = productId;
-        }
-
-        await orderRepository.SetLineProductsAsync(matches, cancellationToken);
-    }
-
-    /// <summary>Ürün adresleri göreli gelen sitenin adresi; kanal bildirmiyorsa null (uyarıda bağlantı gösterilmez).</summary>
+    /// <summary>Ürün adresleri göreli gelen sitenin adresi; site bildirmiyorsa null (uyarıda bağlantı gösterilmez).</summary>
     private async Task<Uri?> GetSiteUriAsync(SmartAlertChannel channel, CancellationToken cancellationToken)
     {
         if (SmartAlertChannels.Get(channel.ProviderCode).SiteUrlSettingKey is not { } key)
@@ -131,47 +157,8 @@ public sealed class SmartAlertProductReader(
     }
 }
 
-/// <summary>Taranan ürünlerin sipariş satırlarıyla eşleştirme anahtarları.</summary>
-internal sealed class SmartAlertProductIndex
-{
-    private readonly Dictionary<string, string> _byExternalId = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, string> _byBarcode = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, string> _byStockCode = new(StringComparer.OrdinalIgnoreCase);
-
-    public void Add(StorefrontCatalogProductModel product)
-    {
-        var id = product.ExternalProductId;
-        _byExternalId[id] = id;
-        foreach (var variant in product.Variants)
-        {
-            // ikas siparişinde ürünün değil varyantın kimliği yazar.
-            _byExternalId.TryAdd(variant.ExternalVariantId, id);
-            TryAdd(_byStockCode, variant.StockCode, id);
-            TryAdd(_byBarcode, variant.Barcode, id);
-            foreach (var barcode in variant.Barcodes)
-                TryAdd(_byBarcode, barcode, id);
-        }
-    }
-
-    /// <summary>
-    /// Satırın ürünü (sitedeki kimliği). Sitenin kendi siparişi kimlikle, pazaryeri siparişi barkodla, o da yoksa stok
-    /// koduyla eşleşir.
-    /// </summary>
-    public string? Find(SmartAlertUnmatchedLine line, Guid siteExtensionId)
-    {
-        if (line.CompanyExtensionId == siteExtensionId && line.ExternalProductId is not null
-            && _byExternalId.TryGetValue(line.ExternalProductId, out var byId))
-            return byId;
-
-        if (line.Barcode is not null && _byBarcode.TryGetValue(line.Barcode, out var byBarcode))
-            return byBarcode;
-
-        return line.StockCode is not null && _byStockCode.TryGetValue(line.StockCode, out var byStockCode) ? byStockCode : null;
-    }
-
-    private static void TryAdd(Dictionary<string, string> map, string? key, string id)
-    {
-        if (!string.IsNullOrWhiteSpace(key))
-            map.TryAdd(key.Trim(), id);
-    }
-}
+/// <summary>Tam okumanın sonucu.</summary>
+/// <param name="Count">Okunan ürün.</param>
+/// <param name="Changes">Önceden bilinen ve stoğu ya da fiyatı değişen ürünler.</param>
+/// <param name="RemovedIds">Siteden kalktığı anlaşılan ürünler.</param>
+internal sealed record SmartAlertProductSyncResult(int Count, List<SmartAlertProductChange> Changes, List<Guid> RemovedIds);

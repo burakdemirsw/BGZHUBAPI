@@ -7,28 +7,36 @@ using SmartAlerts.Application.DTOs;
 
 namespace SmartAlerts.Application.Services;
 
-/// <summary>Uygulamanın açılıp kapanması ve izlenecek satış kanalları.</summary>
+/// <summary>Uygulamanın açılıp kapanması ve izlenecek siteler.</summary>
 public interface ISmartAlertSettingService
 {
     Task<SmartAlertOverviewResponse> GetOverviewAsync(Guid userId, CancellationToken cancellationToken = default);
 
-    /// <summary>Ayarı kaydeder; uygulama kapanırsa süren uyarılar da kapanır.</summary>
+    /// <summary>
+    /// Ayarı kaydeder; uygulama kapanırsa süren uyarılar da kapanır. Yeni seçilen sitenin ürün listesi arka planda okunur.
+    /// </summary>
     Task<SmartAlertOverviewResponse> SaveAsync(Guid userId, SaveSmartAlertSettingsRequest request, CancellationToken cancellationToken = default);
 
-    /// <summary>Seçili kanalları sıraya alır; arka plan işi birkaç dakika içinde okur ve uyarıları yeniler.</summary>
-    Task RequestCheckAsync(Guid userId, CancellationToken cancellationToken = default);
+    /// <summary>Seçili sitelerin ürün listesini yeniden okutur (arka planda); bildirimi kaçan değişiklikler de bulunur.</summary>
+    Task<SmartAlertOverviewResponse> RequestProductSyncAsync(Guid userId, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Uyarı durumlarının şirketteki seçimi, sınırları ve izlenecek ürünleri.</summary>
-public interface ISmartAlertRuleService
+/// <summary>Şirketin otomasyonları: konu → olay → koşullar.</summary>
+public interface ISmartAlertAutomationService
 {
-    Task<List<SmartAlertRuleResponse>> GetAllAsync(Guid userId, CancellationToken cancellationToken = default);
+    SmartAlertCatalogResponse GetCatalog();
 
-    /// <summary>Önce bütün değerler doğrulanır, sonra tek seferde yazılır; güncel listeyi döner.</summary>
-    Task<List<SmartAlertRuleResponse>> SaveAsync(Guid userId, SaveSmartAlertRulesRequest request, CancellationToken cancellationToken = default);
+    Task<List<SmartAlertAutomationResponse>> GetAllAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>Önce bütün değerler doğrulanır, sonra tek seferde yazılır.</summary>
+    Task<SmartAlertAutomationResponse> SaveAsync(Guid userId, SaveSmartAlertAutomationRequest request, CancellationToken cancellationToken = default);
+
+    Task<SmartAlertAutomationResponse> SetEnabledAsync(Guid userId, SetSmartAlertAutomationEnabledRequest request, CancellationToken cancellationToken = default);
+
+    Task DeleteAsync(Guid userId, DeleteSmartAlertAutomationRequest request, CancellationToken cancellationToken = default);
 }
 
-/// <summary>İzlenen sitelerin ürünleri; ürün bazlı uyarılar için elle seçilir.</summary>
+/// <summary>İzlenen sitelerin ürünleri; otomasyon için elle seçilir.</summary>
 public interface ISmartAlertProductService
 {
     Task<PagedResult<SmartAlertProductResponse>> GetPagedAsync(Guid userId, SmartAlertProductPagedRequest request, CancellationToken cancellationToken = default);
@@ -40,11 +48,4 @@ public interface ISmartAlertService
     Task<PagedResult<SmartAlertResponse>> GetPagedAsync(Guid userId, SmartAlertPagedRequest request, CancellationToken cancellationToken = default);
 
     Task<SmartAlertResponse> DismissAsync(Guid userId, DismissSmartAlertRequest request, CancellationToken cancellationToken = default);
-}
-
-/// <summary>Zamanı gelen şirketlerin kanallarını okur ve uyarılarını değerlendirir (arka plan işi).</summary>
-public interface ISmartAlertCheckService
-{
-    /// <summary>Kontrol edilen şirket sayısını döner; bir şirketin hatası diğerlerini durdurmaz.</summary>
-    Task<int> RunDueAsync(int? maxParallelism, CancellationToken cancellationToken = default);
 }

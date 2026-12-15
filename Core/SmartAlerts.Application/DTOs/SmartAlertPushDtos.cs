@@ -1,8 +1,8 @@
 namespace SmartAlerts.Application.DTOs;
 
 /// <summary>
-/// Akıllı Uyarılar'ın telefon bildirimi tipleri (dbo.PushNotificationTypes.Code): her uyarı durumu ayrı tiptir, şirket Bildirim
-/// Ayarları'ndan aç / kapatır.
+/// Akıllı Uyarılar'ın telefon bildirimi tipleri (dbo.PushNotificationTypes.Code): her olay ayrı tiptir, şirket Bildirim
+/// Ayarları'ndan aç / kapatır. Aynı olaydan kurulan otomasyonlar aynı tipi kullanır.
 /// </summary>
 public static class SmartAlertPushTypes
 {
@@ -11,5 +11,5 @@ public static class SmartAlertPushTypes
 
     private const string Prefix = "SA_";
 
-    public static string CodeOf(string ruleCode) => Prefix + ruleCode;
+    public static string CodeOf(string triggerCode) => Prefix + triggerCode;
 }

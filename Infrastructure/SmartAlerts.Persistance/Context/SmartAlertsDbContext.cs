@@ -10,8 +10,8 @@ namespace SmartAlerts.Persistance.Context;
 
 /// <summary>
 /// Akıllı Uyarılar uygulamasının veri erişim bağlamı. Ana sistemle <b>aynı veritabanını</b> kullanır ancak yalnız
-/// dbo.SmartAlert* tablolarını ve salt okunur Users / CompanyExtensions / ExtensionDefinitions / WmsReturnClaims*
-/// tablolarını map'ler. Diğer bağlamlara dokunulmaz.
+/// dbo.SmartAlert* tablolarını ve salt okunur Users / CompanyExtensions / ExtensionDefinitions tablolarını map'ler. Diğer
+/// bağlamlara dokunulmaz.
 /// </summary>
 public class SmartAlertsDbContext(DbContextOptions<SmartAlertsDbContext> options) : DbContext(options)
 {
@@ -24,15 +24,6 @@ public class SmartAlertsDbContext(DbContextOptions<SmartAlertsDbContext> options
     /// <summary>Eklenti tanımları — yalnız okuma.</summary>
     public DbSet<SmartAlertExtensionRef> ExtensionDefinitions => Set<SmartAlertExtensionRef>();
 
-    /// <summary>İade talepleri — yalnız okuma.</summary>
-    public DbSet<SmartAlertReturnClaimRef> ReturnClaims => Set<SmartAlertReturnClaimRef>();
-
-    /// <summary>İade taleplerinin ürünleri — yalnız okuma.</summary>
-    public DbSet<SmartAlertReturnClaimLineRef> ReturnClaimLines => Set<SmartAlertReturnClaimLineRef>();
-
-    /// <summary>İade nedenleri — yalnız okuma.</summary>
-    public DbSet<SmartAlertReturnReasonRef> ReturnReasons => Set<SmartAlertReturnReasonRef>();
-
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -42,9 +33,6 @@ public class SmartAlertsDbContext(DbContextOptions<SmartAlertsDbContext> options
 
         modelBuilder.Entity<SmartAlertUserRef>().ToTable("Users", "dbo").HasKey(e => e.Id);
         modelBuilder.Entity<SmartAlertCompanyExtensionRef>().ToTable("CompanyExtensions", "dbo").HasKey(e => e.Id);
-        modelBuilder.Entity<SmartAlertReturnClaimRef>().ToTable("WmsReturnClaims", "dbo").HasKey(e => e.Id);
-        modelBuilder.Entity<SmartAlertReturnClaimLineRef>().ToTable("WmsReturnClaimLines", "dbo").HasKey(e => e.Id);
-        modelBuilder.Entity<SmartAlertReturnReasonRef>().ToTable("WmsReturnClaimReasons", "dbo").HasKey(e => e.Id);
         modelBuilder.Entity<SmartAlertExtensionRef>().ToTable("ExtensionDefinitions", "dbo").HasKey(e => e.Id);
     }
 
@@ -66,8 +54,7 @@ public class SmartAlertsDbContext(DbContextOptions<SmartAlertsDbContext> options
         var changed = ChangeTracker.Entries()
             .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             .Select(e => e.Entity)
-            .FirstOrDefault(e => e is SmartAlertUserRef or SmartAlertCompanyExtensionRef or SmartAlertExtensionRef
-                or SmartAlertReturnClaimRef or SmartAlertReturnClaimLineRef or SmartAlertReturnReasonRef);
+            .FirstOrDefault(e => e is SmartAlertUserRef or SmartAlertCompanyExtensionRef or SmartAlertExtensionRef);
 
         if (changed is not null)
             throw new InvalidOperationException(

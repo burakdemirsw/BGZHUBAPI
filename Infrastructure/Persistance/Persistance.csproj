@@ -102,6 +102,8 @@
     <EmbeddedResource Include="Migrations\SmartAlerts\2026-12-14\AddSmartAlerts.sql" LogicalName="SmartAlerts.Tables.sql" />
     <EmbeddedResource Include="Migrations\SmartAlerts\2026-12-15\AddSmartAlertRuleProducts.sql" LogicalName="SmartAlertRuleProducts.Tables.sql" />
     <EmbeddedResource Include="Migrations\SmartAlerts\2026-12-15\AddSmartAlertBlacklist.sql" LogicalName="SmartAlertBlacklist.Tables.sql" />
+    <EmbeddedResource Include="Migrations\SmartAlerts\2026-12-15\AddSmartAlertOrderCancelledDate.sql" LogicalName="SmartAlertOrderCancelledDate.Fields.sql" />
+    <EmbeddedResource Include="Migrations\SmartAlerts\2026-12-15\AddSmartAlertAutomations.sql" LogicalName="SmartAlertAutomations.Tables.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-14\AddStorefrontOrderReturn.sql" LogicalName="StorefrontOrderReturn.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-14\AddStorefrontOrderEnabled.sql" LogicalName="StorefrontOrderEnabled.Fields.sql" />
     <EmbeddedResource Include="Migrations\OrderSms\2026-12-14\AddOrderSmsQuietHours.sql" LogicalName="OrderSmsQuietHours.Fields.sql" />

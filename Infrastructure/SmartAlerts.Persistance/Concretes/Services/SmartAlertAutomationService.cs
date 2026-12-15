@@ -1,0 +1,375 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using SmartAlerts.Application.DTOs;
+using SmartAlerts.Application.Repositories;
+using SmartAlerts.Application.Services;
+using SmartAlerts.Domain.Entities;
+using SmartAlerts.Domain.Exceptions;
+using SmartAlerts.Persistance.Concretes.Services.Common;
+using SmartAlerts.Persistance.Concretes.Services.Evaluation;
+using SmartAlerts.Persistance.Concretes.Services.Reading;
+using SmartAlerts.Persistance.Concretes.Services.Triggers;
+using SmartAlerts.Persistance.Context.Configurations;
+
+namespace SmartAlerts.Persistance.Concretes.Services;
+
+/// <inheritdoc />
+public sealed class SmartAlertAutomationService(
+    ISmartAlertReferenceRepository referenceRepository,
+    ISmartAlertRepository<SmartAlertAutomation> automationRepository,
+    ISmartAlertRepository<SmartAlertAutomationValue> valueRepository,
+    ISmartAlertRepository<SmartAlertAutomationProduct> automationProductRepository,
+    ISmartAlertRepository<SmartAlertBlacklistCustomer> customerRepository,
+    ISmartAlertRepository<SmartAlert> alertRepository,
+    ISmartAlertProductRepository productRepository,
+    SmartAlertExpiry expiry) : ISmartAlertAutomationService
+{
+    private const string Separator = " · ";
+
+    /// <inheritdoc />
+    public SmartAlertCatalogResponse GetCatalog() => new(
+        SmartAlertTriggerCatalog.Subjects
+            .Select(subject => new SmartAlertSubjectResponse(
+                subject.Code,
+                subject.Name,
+                subject.Description,
+                subject.Icon,
+                SmartAlertTriggerCatalog.All
+                    .Select(t => t.Definition)
+                    .Where(d => d.SubjectCode == subject.Code)
+                    .Select(d => new SmartAlertTriggerResponse(d.Code, d.Name, d.Description, d.Icon, d.Parameters.ToList(), d.ProductSelection, d.CustomerList))
+                    .ToList()))
+            .ToList(),
+        SmartAlertTriggerCatalog.MaxAutomations,
+        SmartAlertTriggerCatalog.MaxSelectedProducts,
+        SmartAlertTriggerCatalog.MaxCustomers);
+
+    /// <inheritdoc />
+    public async Task<List<SmartAlertAutomationResponse>> GetAllAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var companyId = await referenceRepository.ResolveCompanyIdAsync(userId, cancellationToken);
+        await expiry.ResolveExpiredAsync(companyId, cancellationToken);
+
+        var automations = (await automationRepository.GetWhere(a => a.CompanyId == companyId, tracking: false)
+                .OrderBy(a => a.CreatedDate)
+                .ToListAsync(cancellationToken))
+            .Where(a => SmartAlertTriggerCatalog.Find(a.TriggerCode) is not null)
+            .ToList();
+        return await BuildAsync(companyId, automations, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<SmartAlertAutomationResponse> SaveAsync(Guid userId, SaveSmartAlertAutomationRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var companyId = await referenceRepository.ResolveCompanyIdAsync(userId, cancellationToken);
+        var automation = request.Id is { } id ? await FindAsync(companyId, id) : null;
+        var trigger = SmartAlertTriggerCatalog.Find(automation?.TriggerCode ?? request.TriggerCode?.Trim())
+                      ?? throw SmartAlertErrors.TriggerNotFound(request.TriggerCode ?? string.Empty);
+        var definition = trigger.Definition;
+        if (automation is null && await automationRepository.GetWhere(a => a.CompanyId == companyId, tracking: false).CountAsync(cancellationToken)
+                >= SmartAlertTriggerCatalog.MaxAutomations)
+            throw SmartAlertErrors.TooManyAutomations(SmartAlertTriggerCatalog.MaxAutomations);
+
+        var values = ValidateValues(definition, request.Values);
+        var productIds = await ValidateProductsAsync(companyId, definition, request, cancellationToken);
+        var customers = ValidateCustomers(definition, request.Customers);
+
+        var now = DateTime.UtcNow;
+        if (automation is null)
+        {
+            automation = new SmartAlertAutomation
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = companyId,
+                TriggerCode = definition.Code,
+                CreatedDate = now
+            };
+            await automationRepository.AddAsync(automation);
+        }
+
+        automation.Name = SmartAlertText.Clean(request.Name, SmartAlertColumnLengths.AutomationName) ?? definition.Name;
+        automation.IsEnabled = request.IsEnabled;
+        automation.OnlySelectedProducts = definition.ProductSelection is not null && request.OnlySelectedProducts;
+        automation.UpdatedDate = now;
+
+        await SaveValuesAsync(automation.Id, values, now, cancellationToken);
+        await SaveProductsAsync(automation.Id, productIds, now, cancellationToken);
+        if (customers is not null)
+            await SaveCustomersAsync(companyId, automation.Id, customers, now, cancellationToken);
+        if (!automation.IsEnabled)
+            await ResolveOpenAlertsAsync(automation.Id, now, cancellationToken);
+
+        await automationRepository.SaveChangesAsync();
+        return (await BuildAsync(companyId, [automation], cancellationToken)).Single();
+    }
+
+    /// <inheritdoc />
+    public async Task<SmartAlertAutomationResponse> SetEnabledAsync(
+        Guid userId, SetSmartAlertAutomationEnabledRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var companyId = await referenceRepository.ResolveCompanyIdAsync(userId, cancellationToken);
+        var automation = await FindAsync(companyId, request.Id);
+        if (automation.IsEnabled != request.IsEnabled)
+        {
+            var now = DateTime.UtcNow;
+            automation.IsEnabled = request.IsEnabled;
+            automation.UpdatedDate = now;
+            if (!request.IsEnabled)
+                await ResolveOpenAlertsAsync(automation.Id, now, cancellationToken);
+            await automationRepository.SaveChangesAsync();
+        }
+
+        return (await BuildAsync(companyId, [automation], cancellationToken)).Single();
+    }
+
+    /// <inheritdoc />
+    public async Task DeleteAsync(Guid userId, DeleteSmartAlertAutomationRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var companyId = await referenceRepository.ResolveCompanyIdAsync(userId, cancellationToken);
+        var automation = await FindAsync(companyId, request.Id);
+
+        // Geçmiş uyarılar listede kalır (otomasyonu boşalır); süren uyarılar sona erer. Sınırlar, ürünler ve müşteri listesi
+        // otomasyonla birlikte silinir (veritabanında ON DELETE CASCADE).
+        await ResolveOpenAlertsAsync(automation.Id, DateTime.UtcNow, cancellationToken);
+        automationRepository.Remove(automation);
+        await automationRepository.SaveChangesAsync();
+    }
+
+    private async Task<SmartAlertAutomation> FindAsync(Guid companyId, Guid id)
+        => await automationRepository.GetSingleAsync(a => a.Id == id && a.CompanyId == companyId) ?? throw SmartAlertErrors.AutomationNotFound;
+
+    /// <summary>Bütün sınırların değeri: gelen değer, yoksa varsayılan.</summary>
+    private static Dictionary<string, int> ValidateValues(SmartAlertTriggerDefinition definition, Dictionary<string, int>? values)
+    {
+        foreach (var (key, value) in values ?? [])
+        {
+            var parameter = definition.Parameters.FirstOrDefault(p => p.Key == key) ?? throw SmartAlertErrors.ParameterNotFound(key);
+            if (value < parameter.MinValue || value > parameter.MaxValue)
+                throw SmartAlertErrors.ParameterOutOfRange(parameter.Label, parameter.MinValue, parameter.MaxValue);
+        }
+
+        return definition.Parameters.ToDictionary(p => p.Key, p => values?.GetValueOrDefault(p.Key, p.DefaultValue) ?? p.DefaultValue);
+    }
+
+    private async Task<List<Guid>> ValidateProductsAsync(
+        Guid companyId, SmartAlertTriggerDefinition definition, SaveSmartAlertAutomationRequest request, CancellationToken cancellationToken)
+    {
+        var productIds = (request.ProductIds ?? []).Distinct().ToList();
+        if (definition.ProductSelection is null)
+        {
+            if (request.OnlySelectedProducts || productIds.Count > 0)
+                throw SmartAlertErrors.ProductSelectionNotSupported(definition.Name);
+            return [];
+        }
+
+        if (productIds.Count > SmartAlertTriggerCatalog.MaxSelectedProducts)
+            throw SmartAlertErrors.TooManyProducts(SmartAlertTriggerCatalog.MaxSelectedProducts);
+        if (request.OnlySelectedProducts && productIds.Count == 0)
+            throw SmartAlertErrors.ProductRequired;
+        if (productIds.Count > 0 && (await productRepository.GetSummariesAsync(companyId, productIds, cancellationToken)).Count != productIds.Count)
+            throw SmartAlertErrors.ProductNotFound;
+
+        return productIds;
+    }
+
+    /// <summary>Müşteri listesinin boşlukları atılmış hâli; listeye bakmayan olayda null.</summary>
+    private static List<SaveSmartAlertCustomer>? ValidateCustomers(SmartAlertTriggerDefinition definition, List<SaveSmartAlertCustomer>? customers)
+    {
+        if (definition.CustomerList is null)
+        {
+            if (customers is { Count: > 0 })
+                throw SmartAlertErrors.CustomerListNotSupported(definition.Name);
+            return null;
+        }
+
+        if (customers is null || customers.Count == 0)
+            throw SmartAlertErrors.CustomerRequired;
+        if (customers.Count > SmartAlertTriggerCatalog.MaxCustomers)
+            throw SmartAlertErrors.TooManyCustomers(SmartAlertTriggerCatalog.MaxCustomers);
+
+        return customers.Select(customer =>
+        {
+            var name = SmartAlertText.Clean(customer.FullName, SmartAlertColumnLengths.CustomerName) ?? throw SmartAlertErrors.CustomerNameRequired;
+            var phone = SmartAlertText.Clean(customer.Phone, SmartAlertColumnLengths.Phone);
+            var email = SmartAlertText.Clean(customer.Email, SmartAlertColumnLengths.Email);
+            if (phone is null && email is null)
+                throw SmartAlertErrors.CustomerContactRequired(name);
+            if (phone is not null && SmartAlertCustomerList.PhoneKey(phone) is null)
+                throw SmartAlertErrors.CustomerPhoneInvalid(name);
+            if (email is not null && SmartAlertCustomerList.EmailKey(email) is null)
+                throw SmartAlertErrors.CustomerEmailInvalid(name);
+
+            return new SaveSmartAlertCustomer(customer.Id, name, phone, email, SmartAlertText.Clean(customer.Note, SmartAlertColumnLengths.CustomerNote));
+        }).ToList();
+    }
+
+    private async Task SaveValuesAsync(Guid automationId, Dictionary<string, int> values, DateTime now, CancellationToken cancellationToken)
+    {
+        var saved = await valueRepository.GetWhere(v => v.AutomationId == automationId).ToListAsync(cancellationToken);
+        valueRepository.RemoveRange(saved.Where(v => !values.ContainsKey(v.ParameterKey)));
+        foreach (var (key, value) in values)
+        {
+            var row = saved.FirstOrDefault(v => v.ParameterKey == key);
+            if (row is null)
+            {
+                row = new SmartAlertAutomationValue { Id = Guid.NewGuid(), AutomationId = automationId, ParameterKey = key, CreatedDate = now };
+                await valueRepository.AddAsync(row);
+            }
+            else if (row.Value == value)
+            {
+                continue;
+            }
+
+            row.Value = value;
+            row.UpdatedDate = now;
+        }
+    }
+
+    private async Task SaveProductsAsync(Guid automationId, List<Guid> productIds, DateTime now, CancellationToken cancellationToken)
+    {
+        var saved = await automationProductRepository.GetWhere(p => p.AutomationId == automationId).ToListAsync(cancellationToken);
+        var selected = productIds.ToHashSet();
+        automationProductRepository.RemoveRange(saved.Where(p => !selected.Contains(p.ProductId)));
+        selected.ExceptWith(saved.Select(p => p.ProductId));
+        await automationProductRepository.AddRangeAsync(selected.Select(id => new SmartAlertAutomationProduct
+        {
+            Id = Guid.NewGuid(),
+            AutomationId = automationId,
+            ProductId = id,
+            CreatedDate = now,
+            UpdatedDate = now
+        }));
+    }
+
+    /// <summary>
+    /// Müşteri listesini verilen listeyle değiştirir: kimliği tutan kayıt güncellenir, listede olmayan silinir, kalanlar eklenir.
+    /// </summary>
+    private async Task SaveCustomersAsync(
+        Guid companyId, Guid automationId, List<SaveSmartAlertCustomer> customers, DateTime now, CancellationToken cancellationToken)
+    {
+        var saved = await customerRepository.GetWhere(c => c.CompanyId == companyId && c.AutomationId == automationId)
+            .ToDictionaryAsync(c => c.Id, cancellationToken);
+        var kept = new HashSet<Guid>();
+        foreach (var customer in customers)
+        {
+            if (customer.Id is { } id && saved.TryGetValue(id, out var row) && kept.Add(id))
+            {
+                if (row.FullName == customer.FullName && row.Phone == customer.Phone && row.Email == customer.Email && row.Note == customer.Note)
+                    continue;
+            }
+            else
+            {
+                row = new SmartAlertBlacklistCustomer { Id = Guid.NewGuid(), CompanyId = companyId, AutomationId = automationId, CreatedDate = now };
+                await customerRepository.AddAsync(row);
+            }
+
+            row.FullName = customer.FullName!;
+            row.Phone = customer.Phone;
+            row.Email = customer.Email;
+            row.Note = customer.Note;
+            row.UpdatedDate = now;
+        }
+
+        customerRepository.RemoveRange(saved.Values.Where(c => !kept.Contains(c.Id)));
+    }
+
+    private async Task ResolveOpenAlertsAsync(Guid automationId, DateTime now, CancellationToken cancellationToken)
+    {
+        var open = await alertRepository.GetWhere(a => a.AutomationId == automationId && a.ResolvedDate == null).ToListAsync(cancellationToken);
+        foreach (var alert in open)
+        {
+            alert.ResolvedDate = now;
+            alert.UpdatedDate = now;
+        }
+    }
+
+    private async Task<List<SmartAlertAutomationResponse>> BuildAsync(
+        Guid companyId, List<SmartAlertAutomation> automations, CancellationToken cancellationToken)
+    {
+        if (automations.Count == 0)
+            return [];
+
+        var ids = automations.Select(a => a.Id).ToList();
+        var values = (await valueRepository.GetWhere(v => ids.Contains(v.AutomationId), tracking: false).ToListAsync(cancellationToken))
+            .ToLookup(v => v.AutomationId);
+        var selections = (await automationProductRepository.GetWhere(p => ids.Contains(p.AutomationId), tracking: false)
+                .Select(p => new { p.AutomationId, p.ProductId })
+                .ToListAsync(cancellationToken))
+            .ToLookup(p => p.AutomationId, p => p.ProductId);
+        var customers = (await customerRepository.GetWhere(c => c.CompanyId == companyId && c.AutomationId != null && ids.Contains(c.AutomationId.Value), tracking: false)
+                .OrderBy(c => c.FullName)
+                .ToListAsync(cancellationToken))
+            .ToLookup(c => c.AutomationId!.Value);
+        var alertStats = (await alertRepository.GetWhere(a => a.CompanyId == companyId && a.AutomationId != null && ids.Contains(a.AutomationId.Value), tracking: false)
+                .GroupBy(a => a.AutomationId!.Value)
+                .Select(g => new
+                {
+                    AutomationId = g.Key,
+                    OpenCount = g.Count(a => a.ResolvedDate == null && a.DismissedDate == null),
+                    LastDate = g.Max(a => (DateTime?)a.CreatedDate)
+                })
+                .ToListAsync(cancellationToken))
+            .ToDictionary(s => s.AutomationId);
+
+        var productIds = selections.SelectMany(g => g).Distinct().ToList();
+        var siteNames = (await referenceRepository.GetChannelsAsync(companyId, SmartAlertChannels.Codes, cancellationToken))
+            .ToDictionary(c => c.CompanyExtensionId, c => c.Name);
+        var products = productIds.Count == 0
+            ? new Dictionary<Guid, SmartAlertProductResponse>()
+            : (await productRepository.GetSummariesAsync(companyId, productIds, cancellationToken))
+                .ToDictionary(p => p.Id, p => SmartAlertProductService.Map(p, siteNames.GetValueOrDefault(p.CompanyExtensionId)));
+
+        return automations
+            .Select(a =>
+            {
+                var definition = SmartAlertTriggerCatalog.Find(a.TriggerCode)!.Definition;
+                var automationValues = SmartAlertAutomationReader.ValuesOf(definition, values[a.Id]);
+                var selected = selections[a.Id].Where(products.ContainsKey).Select(id => products[id]).OrderBy(p => p.Name).ToList();
+                var list = customers[a.Id].Select(c => new SmartAlertCustomerResponse(c.Id, c.FullName, c.Phone, c.Email, c.Note)).ToList();
+                var stats = alertStats.GetValueOrDefault(a.Id);
+                return new SmartAlertAutomationResponse(
+                    a.Id,
+                    a.Name,
+                    definition.SubjectCode,
+                    definition.Code,
+                    definition.Name,
+                    definition.Icon,
+                    a.IsEnabled,
+                    Summarize(definition, automationValues, a.OnlySelectedProducts, selected.Count, list.Count),
+                    automationValues,
+                    a.OnlySelectedProducts,
+                    selected,
+                    list,
+                    stats?.OpenCount ?? 0,
+                    stats?.LastDate,
+                    a.CreatedDate);
+            })
+            .ToList();
+    }
+
+    /// <summary>Koşulların kısa yazılışı: sınırlar, ürün seçimi, müşteri listesi ("Stok sınırı: 5 adet · Bütün ürünler").</summary>
+    private static string Summarize(
+        SmartAlertTriggerDefinition definition, Dictionary<string, int> values, bool onlySelected, int productCount, int customerCount)
+    {
+        var parts = definition.Parameters
+            .Select(p => p.Unit == "%"
+                ? $"{p.Label}: %{SmartAlertText.Count(values[p.Key])}"
+                : $"{p.Label}: {SmartAlertText.Count(values[p.Key])} {p.Unit}")
+            .ToList();
+        if (definition.ProductSelection is { } selection)
+            parts.Add(onlySelected ? $"{selection.OnlySelected.Label} ({SmartAlertText.Count(productCount)})" : selection.Default.Label);
+        if (definition.CustomerList is not null)
+            parts.Add($"{SmartAlertText.Count(customerCount)} müşteri");
+        return string.Join(Separator, parts);
+    }
+}

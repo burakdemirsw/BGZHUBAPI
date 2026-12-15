@@ -9,7 +9,7 @@ public class SmartAlertUserRef
     public Guid? CompanyId { get; set; }
 }
 
-/// <summary>dbo.CompanyExtensions — izlenebilecek satış kanalları için okunur.</summary>
+/// <summary>dbo.CompanyExtensions — izlenebilecek siteler için okunur.</summary>
 public class SmartAlertCompanyExtensionRef
 {
     public Guid Id { get; set; }
@@ -25,41 +25,11 @@ public class SmartAlertCompanyExtensionRef
     public bool IsLegacyConnection { get; set; }
 }
 
-/// <summary>dbo.ExtensionDefinitions — kanalın kodu ve adı için okunur.</summary>
+/// <summary>dbo.ExtensionDefinitions — sitenin kodu ve adı için okunur.</summary>
 public class SmartAlertExtensionRef
 {
     public Guid Id { get; set; }
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public bool IsActive { get; set; }
-}
-
-/// <summary>dbo.WmsReturnClaims — Sipariş Takip &amp; İade'deki iade talepleri; iade oranı için okunur.</summary>
-public class SmartAlertReturnClaimRef
-{
-    public Guid Id { get; set; }
-    public Guid CompanyId { get; set; }
-    public DateTime ClaimDate { get; set; }
-    public byte StatusCode { get; set; }
-    public string? ReturnReasonCode { get; set; }
-}
-
-/// <summary>dbo.WmsReturnClaimLines — iade talebinin ürünleri.</summary>
-public class SmartAlertReturnClaimLineRef
-{
-    public Guid Id { get; set; }
-    public Guid ClaimHeaderId { get; set; }
-    public string? Barcode { get; set; }
-    public string? ItemDescription { get; set; }
-    public int Quantity { get; set; }
-    public string? ReturnReasonCode { get; set; }
-}
-
-/// <summary>dbo.WmsReturnClaimReasons — iade nedeninin adı.</summary>
-public class SmartAlertReturnReasonRef
-{
-    public Guid Id { get; set; }
-    public Guid CompanyId { get; set; }
-    public string ReturnCode { get; set; } = string.Empty;
-    public string ReturnReasonDescription { get; set; } = string.Empty;
 }

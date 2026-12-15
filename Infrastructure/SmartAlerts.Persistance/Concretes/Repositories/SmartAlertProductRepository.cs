@@ -22,7 +22,7 @@ public class SmartAlertProductRepository(SmartAlertsDbContext context) : ISmartA
             .ToDictionaryAsync(p => p.ExternalProductId, StringComparer.OrdinalIgnoreCase, cancellationToken);
 
     /// <inheritdoc />
-    public async Task SavePageAsync(IReadOnlyCollection<SmartAlertProduct> newProducts, CancellationToken cancellationToken = default)
+    public async Task SaveAsync(IReadOnlyCollection<SmartAlertProduct> newProducts, CancellationToken cancellationToken = default)
     {
         context.AddRange(newProducts);
         try
@@ -37,7 +37,7 @@ public class SmartAlertProductRepository(SmartAlertsDbContext context) : ISmartA
     }
 
     /// <inheritdoc />
-    public async Task MarkMissingAsRemovedAsync(
+    public async Task<List<Guid>> MarkMissingAsRemovedAsync(
         Guid companyExtensionId, IReadOnlySet<string> seenExternalIds, CancellationToken cancellationToken = default)
     {
         var current = await context.Set<SmartAlertProduct>().AsNoTracking()
@@ -45,8 +45,9 @@ public class SmartAlertProductRepository(SmartAlertsDbContext context) : ISmartA
             .Select(p => new { p.Id, p.ExternalProductId })
             .ToListAsync(cancellationToken);
 
+        var removed = current.Where(p => !seenExternalIds.Contains(p.ExternalProductId)).Select(p => p.Id).ToList();
         var now = DateTime.UtcNow;
-        foreach (var ids in current.Where(p => !seenExternalIds.Contains(p.ExternalProductId)).Select(p => p.Id).Chunk(SmartAlertBatch.Size))
+        foreach (var ids in removed.Chunk(SmartAlertBatch.Size))
         {
             await context.Set<SmartAlertProduct>()
                 .Where(p => ids.Contains(p.Id))
@@ -55,20 +56,9 @@ public class SmartAlertProductRepository(SmartAlertsDbContext context) : ISmartA
                     .SetProperty(p => p.IsActive, false)
                     .SetProperty(p => p.UpdatedDate, now), cancellationToken);
         }
+
+        return removed;
     }
-
-    /// <inheritdoc />
-    public Task<Dictionary<string, Guid>> GetIdsAsync(Guid companyExtensionId, CancellationToken cancellationToken = default)
-        => context.Set<SmartAlertProduct>().AsNoTracking()
-            .Where(p => p.CompanyExtensionId == companyExtensionId)
-            .Select(p => new { p.ExternalProductId, p.Id })
-            .ToDictionaryAsync(p => p.ExternalProductId, p => p.Id, StringComparer.OrdinalIgnoreCase, cancellationToken);
-
-    /// <inheritdoc />
-    public Task<Dictionary<Guid, SmartAlertProduct>> GetByIdsAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken = default)
-        => context.Set<SmartAlertProduct>().AsNoTracking()
-            .Where(p => productIds.Contains(p.Id) && !p.IsRemoved)
-            .ToDictionaryAsync(p => p.Id, cancellationToken);
 
     /// <inheritdoc />
     public async Task<(List<SmartAlertProductSummary> Items, int TotalCount)> GetPagedAsync(
@@ -95,14 +85,16 @@ public class SmartAlertProductRepository(SmartAlertsDbContext context) : ISmartA
                 .OrderBy(p => p.Name).ThenBy(p => p.Id))
             .ToListAsync(cancellationToken);
 
+    /// <inheritdoc />
+    public Task<Dictionary<Guid, int>> CountBySiteAsync(Guid companyId, CancellationToken cancellationToken = default)
+        => context.Set<SmartAlertProduct>().AsNoTracking()
+            .Where(p => p.CompanyId == companyId && !p.IsRemoved)
+            .GroupBy(p => p.CompanyExtensionId)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Key, x => x.Count, cancellationToken);
+
     private static IQueryable<SmartAlertProductSummary> Summaries(IQueryable<SmartAlertProduct> products)
         => products.Select(p => new SmartAlertProductSummary(p.Id, p.CompanyExtensionId, p.Name, p.StockCode, p.StockQuantity, p.IsActive, p.IsRemoved));
-
-    /// <inheritdoc />
-    public Task<List<SmartAlertProduct>> GetCheapenedAsync(Guid companyId, DateTime since, CancellationToken cancellationToken = default)
-        => context.Set<SmartAlertProduct>().AsNoTracking()
-            .Where(p => p.CompanyId == companyId && p.ReferencePriceDate >= since && p.IsActive && p.Price < p.ReferencePrice)
-            .ToListAsync(cancellationToken);
 }
 
 /// <summary>Toplu güncellemelerin tek seferdeki satır sayısı.</summary>

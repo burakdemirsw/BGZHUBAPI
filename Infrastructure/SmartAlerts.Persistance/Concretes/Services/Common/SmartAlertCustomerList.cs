@@ -6,47 +6,44 @@ using SmartAlerts.Domain.Entities;
 namespace SmartAlerts.Persistance.Concretes.Services.Common;
 
 /// <summary>
-/// Şirketin kara listesi: siparişin müşterisini telefonundan (son 10 hane; ülke kodu, baştaki 0 ve boşluklar fark etmez) ya da
-/// e-postasından (büyük / küçük harf fark etmez) tanır. Ad soyad eşleşmede kullanılmaz: adaşlar yanlış uyarı verir.
+/// Otomasyonun müşteri listesi: siparişin müşterisini telefonundan (son 10 hane; ülke kodu, baştaki 0 ve boşluklar fark etmez) ya
+/// da e-postasından (büyük / küçük harf fark etmez) tanır. Ad soyad eşleşmede kullanılmaz: adaşlar yanlış uyarı verir.
 /// </summary>
-internal sealed class SmartAlertBlacklist
+internal sealed class SmartAlertCustomerList
 {
     /// <summary>Telefonun karşılaştırılan son haneleri; daha kısa (ya da yıldızla gizlenmiş) numara eşleşmez.</summary>
     private const int PhoneDigits = 10;
 
-    private readonly Dictionary<string, Guid> _phones = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, Guid> _emails = new(StringComparer.Ordinal);
+    public static readonly SmartAlertCustomerList Empty = new([]);
 
-    public SmartAlertBlacklist(IEnumerable<SmartAlertBlacklistCustomer> customers)
+    private readonly Dictionary<string, SmartAlertBlacklistCustomer> _phones = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, SmartAlertBlacklistCustomer> _emails = new(StringComparer.Ordinal);
+
+    public SmartAlertCustomerList(IEnumerable<SmartAlertBlacklistCustomer> customers)
     {
         // Aynı numara iki kayıtta varsa ilki geçer.
         foreach (var customer in customers)
         {
             if (PhoneKey(customer.Phone) is { } phone)
-                _phones.TryAdd(phone, customer.Id);
+                _phones.TryAdd(phone, customer);
             if (EmailKey(customer.Email) is { } email)
-                _emails.TryAdd(email, customer.Id);
+                _emails.TryAdd(email, customer);
         }
     }
 
-    public bool IsEmpty => _phones.Count == 0 && _emails.Count == 0;
-
     /// <summary>Siparişteki telefonlardan ya da e-postalardan biri listedeyse müşterinin kaydı; değilse null.</summary>
-    public Guid? Match(IEnumerable<string?> phones, IEnumerable<string?> emails)
+    public SmartAlertBlacklistCustomer? Match(IEnumerable<string?> phones, IEnumerable<string?> emails)
     {
-        if (IsEmpty)
-            return null;
-
         foreach (var key in phones.Select(PhoneKey).OfType<string>())
         {
-            if (_phones.TryGetValue(key, out var id))
-                return id;
+            if (_phones.TryGetValue(key, out var customer))
+                return customer;
         }
 
         foreach (var key in emails.Select(EmailKey).OfType<string>())
         {
-            if (_emails.TryGetValue(key, out var id))
-                return id;
+            if (_emails.TryGetValue(key, out var customer))
+                return customer;
         }
 
         return null;

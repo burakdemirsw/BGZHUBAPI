@@ -3,22 +3,36 @@ namespace SmartAlerts.Domain.Constants;
 /// <summary>Akıllı Uyarılar uygulamasının sabit kodları.</summary>
 public static class SmartAlertCodes
 {
-    /// <summary>Uyarı durumları (dbo.SmartAlerts.RuleCode, dbo.SmartAlertRuleSettings.RuleCode).</summary>
-    public static class Rules
+    /// <summary>Otomasyonun izlediği konu: önce bu seçilir, olaylar konuya göre listelenir.</summary>
+    public static class Subjects
     {
-        public const string BestSellerOut = "BEST_SELLER_OUT";
-        public const string BestSellerLow = "BEST_SELLER_LOW";
-        public const string ShipDeadline = "SHIP_DEADLINE";
-        public const string OrderFlowStopped = "ORDER_FLOW_STOPPED";
+        public const string Product = "PRODUCT";
+        public const string Order = "ORDER";
+        public const string Customer = "CUSTOMER";
+    }
+
+    /// <summary>
+    /// Otomasyonun olayı (dbo.SmartAlertAutomations.TriggerCode, dbo.SmartAlerts.RuleCode). Hepsi sitenin bildirimiyle (webhook)
+    /// tetiklenir; zamanlanmış okuma yoktur. Eski uyarı kodları (fiyat, sıfır fiyat, iptal, kara liste) aynı kalır: telefon
+    /// bildirimi seçimleri ve geçmiş uyarılar bozulmaz.
+    /// </summary>
+    public static class Triggers
+    {
+        public const string StockBelow = "STOCK_BELOW";
+        public const string StockOut = "STOCK_OUT";
+        public const string StockAdded = "STOCK_ADDED";
+        public const string BackInStock = "BACK_IN_STOCK";
         public const string PriceDrop = "PRICE_DROP";
-        public const string ReturnRate = "RETURN_RATE";
+        public const string ZeroPrice = "ZERO_PRICE";
+        public const string OrderCreated = "ORDER_CREATED";
+        public const string OrderCancelled = "ORDER_CANCELLED";
         public const string BlacklistOrder = "BLACKLIST_ORDER";
     }
 
-    /// <summary>Siparişin kanallar arası ortak durumu (dbo.SmartAlertOrders.StatusCode).</summary>
+    /// <summary>Siparişin ortak durumu (dbo.SmartAlertOrders.StatusCode).</summary>
     public static class OrderStatuses
     {
-        /// <summary>Tanınmayan durum: satışa sayılır, kargo süresi uyarısına girmez.</summary>
+        /// <summary>Tanınmayan durum.</summary>
         public const byte Unknown = 0;
 
         /// <summary>Kargoya henüz verilmedi.</summary>
@@ -27,7 +41,7 @@ public static class SmartAlertCodes
         /// <summary>Kargoya verildi, teslim ya da iade edildi.</summary>
         public const byte Shipped = 2;
 
-        /// <summary>İptal edildi ya da paketi bölündüğü için yerine yenileri açıldı; satışa sayılmaz.</summary>
+        /// <summary>İptal edildi ya da satışa sayılmıyor (tamamlanmamış sepet, silinen sipariş).</summary>
         public const byte Cancelled = 3;
     }
 

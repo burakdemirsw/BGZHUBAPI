@@ -1,0 +1,10 @@
+Sürüm 1.0.0.98 - 15.12.2026 21:19
+
+Akıllı Uyarılar
+- Uyarılar otomasyon olarak kurulur: konu (Ürün, Sipariş, Müşteri), olay ve sınır seçilir; aynı olay için birden çok otomasyon
+  kurulabilir. Olaylar: stok azaldı, stok tükendi, stok eklendi, stoğa yeniden girdi, fiyat birden düştü, sıfır fiyatlı ürün
+  satışta, yeni sipariş geldi (isterseniz belli tutarın üstünde), sipariş iptal edildi, listemdeki müşteri sipariş verdi.
+- Uyarılar artık Ticimax sitenizden gelen değişiklik haberiyle anında çalışır; düzenli kontrol yapılmaz. Bu yüzden çok satan
+  ürün tükendi / bitmek üzere, kargoya verme süresi doluyor, sipariş akışı durdu ve iade arttı uyarıları kaldırıldı, süren
+  kayıtları kapatıldı. Pazaryerleri ve ikas artık izlenmez.
+- Telefondaki bildirime basınca uyarı listesi, uyarıyı açan otomasyonla açılır.

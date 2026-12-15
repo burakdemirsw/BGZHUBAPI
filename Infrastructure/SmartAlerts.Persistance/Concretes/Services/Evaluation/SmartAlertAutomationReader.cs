@@ -1,0 +1,69 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using SmartAlerts.Application.DTOs;
+using SmartAlerts.Application.Repositories;
+using SmartAlerts.Domain.Entities;
+using SmartAlerts.Persistance.Concretes.Services.Common;
+using SmartAlerts.Persistance.Concretes.Services.Triggers;
+
+namespace SmartAlerts.Persistance.Concretes.Services.Evaluation;
+
+/// <summary>Şirketin açık otomasyonlarını sınırları, seçili ürünleri ve müşteri listeleriyle okur.</summary>
+public sealed class SmartAlertAutomationReader(
+    ISmartAlertRepository<SmartAlertAutomation> automationRepository,
+    ISmartAlertRepository<SmartAlertAutomationValue> valueRepository,
+    ISmartAlertRepository<SmartAlertAutomationProduct> productRepository,
+    ISmartAlertRepository<SmartAlertBlacklistCustomer> customerRepository)
+{
+    /// <summary>Şirketin açık otomasyonları; olayı artık tanımlı olmayan otomasyon gelmez.</summary>
+    internal async Task<List<SmartAlertAutomationState>> GetEnabledAsync(Guid companyId, CancellationToken cancellationToken)
+    {
+        var automations = (await automationRepository.GetWhere(a => a.CompanyId == companyId && a.IsEnabled, tracking: false)
+                .ToListAsync(cancellationToken))
+            .Where(a => SmartAlertTriggerCatalog.Find(a.TriggerCode) is not null)
+            .ToList();
+        if (automations.Count == 0)
+            return [];
+
+        var ids = automations.Select(a => a.Id).ToList();
+        var values = (await valueRepository.GetWhere(v => ids.Contains(v.AutomationId), tracking: false).ToListAsync(cancellationToken))
+            .ToLookup(v => v.AutomationId);
+        var products = (await productRepository.GetWhere(p => ids.Contains(p.AutomationId), tracking: false)
+                .Select(p => new { p.AutomationId, p.ProductId })
+                .ToListAsync(cancellationToken))
+            .ToLookup(p => p.AutomationId, p => p.ProductId);
+
+        var listIds = automations.Where(a => SmartAlertTriggerCatalog.Find(a.TriggerCode)!.Definition.CustomerList is not null).Select(a => a.Id).ToList();
+        var customers = listIds.Count == 0
+            ? Enumerable.Empty<SmartAlertBlacklistCustomer>().ToLookup(c => Guid.Empty)
+            : (await customerRepository.GetWhere(c => c.AutomationId != null && listIds.Contains(c.AutomationId.Value), tracking: false)
+                .ToListAsync(cancellationToken))
+                .ToLookup(c => c.AutomationId!.Value);
+
+        return automations
+            .Select(a =>
+            {
+                var trigger = SmartAlertTriggerCatalog.Find(a.TriggerCode)!;
+                return new SmartAlertAutomationState(
+                    a,
+                    trigger,
+                    ValuesOf(trigger.Definition, values[a.Id]),
+                    new SmartAlertProductScope(a.OnlySelectedProducts, products[a.Id].ToHashSet()),
+                    customers.Contains(a.Id) ? new SmartAlertCustomerList(customers[a.Id]) : SmartAlertCustomerList.Empty);
+            })
+            .ToList();
+    }
+
+    /// <summary>Sınırların geçerli değeri: kayıtlı değer, yoksa varsayılan; tanımın sınırları sonradan daralırsa sınıra çekilir.</summary>
+    internal static Dictionary<string, int> ValuesOf(SmartAlertTriggerDefinition definition, IEnumerable<SmartAlertAutomationValue> rows)
+    {
+        var saved = rows.GroupBy(r => r.ParameterKey).ToDictionary(g => g.Key, g => g.Last().Value);
+        return definition.Parameters.ToDictionary(
+            p => p.Key,
+            p => Math.Clamp(saved.GetValueOrDefault(p.Key, p.DefaultValue), p.MinValue, p.MaxValue));
+    }
+}

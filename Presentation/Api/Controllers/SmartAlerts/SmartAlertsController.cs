@@ -14,8 +14,8 @@ using SmartAlerts.Application.Services;
 namespace Api.Controllers.SmartAlerts;
 
 /// <summary>
-/// Panel: Akıllı Uyarılar uygulaması. E-ticaret sitesi ve pazaryerinde dikkat gerektiren durumlar (çok satan ürün tükendi,
-/// kargo süresi doluyor …) bulununca uyarı açılır ve telefona bildirilir. Şirket istekte gelmez, oturumdaki kullanıcıdan
+/// Panel: Akıllı Uyarılar uygulaması. Şirket otomasyon kurar (konu → olay → koşullar); Ticimax'in sipariş ve ürün bildirimi
+/// (webhook) gelince koşulu tutan otomasyon uyarı açar ve telefona bildirir. Şirket istekte gelmez, oturumdaki kullanıcıdan
 /// okunur; başka şirketin kaydı bulunamadı döner.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
@@ -24,7 +24,7 @@ namespace Api.Controllers.SmartAlerts;
 [Route("api/[controller]")]
 public class SmartAlertsController(
     ISmartAlertSettingService settingService,
-    ISmartAlertRuleService ruleService,
+    ISmartAlertAutomationService automationService,
     ISmartAlertProductService productService,
     ISmartAlertService alertService) : ControllerBase
 {
@@ -33,7 +33,7 @@ public class SmartAlertsController(
             ? id
             : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
 
-    /// <summary>Uygulamanın durumu, izlenebilecek satış kanalları ve uyarı sayıları.</summary>
+    /// <summary>Uygulamanın durumu, izlenebilecek siteler, ürün listesinin durumu ve sayılar.</summary>
     [HttpGet("overview")]
     public async Task<ActionResult<ApiResponse<SmartAlertOverviewResponse>>> GetOverviewAsync(CancellationToken cancellationToken)
     {
@@ -41,7 +41,7 @@ public class SmartAlertsController(
         return Ok(ApiResponse<SmartAlertOverviewResponse>.Success(data));
     }
 
-    /// <summary>Uygulamayı açar / kapatır ve izlenecek kanalları seçer. Kapanınca süren uyarılar da kapanır.</summary>
+    /// <summary>Uygulamayı açar / kapatır ve izlenecek siteleri seçer. Kapanınca süren uyarılar da kapanır.</summary>
     [HttpPost("settings/save")]
     [MenuAccessRequired(MenuUrls.SmartAlertSettings)]
     public async Task<ActionResult<ApiResponse<SmartAlertOverviewResponse>>> SaveSettingsAsync(
@@ -52,34 +52,62 @@ public class SmartAlertsController(
         return Ok(ApiResponse<SmartAlertOverviewResponse>.Success(data));
     }
 
-    /// <summary>Kanalları sıraya alır; siparişler, stoklar ve uyarılar birkaç dakika içinde yenilenir.</summary>
-    [HttpPost("check")]
-    public async Task<ActionResult<ApiResponse<object>>> RequestCheckAsync(CancellationToken cancellationToken)
+    /// <summary>İzlenen sitelerin ürün listesini yeniden okur (ürün seçimi ve karşılaştırma için); birkaç dakika sürer.</summary>
+    [HttpPost("products/sync")]
+    [MenuAccessRequired(MenuUrls.SmartAlertSettings)]
+    public async Task<ActionResult<ApiResponse<SmartAlertOverviewResponse>>> SyncProductsAsync(CancellationToken cancellationToken)
     {
-        await settingService.RequestCheckAsync(CurrentUserId, cancellationToken);
+        var data = await settingService.RequestProductSyncAsync(CurrentUserId, cancellationToken);
+        return Ok(ApiResponse<SmartAlertOverviewResponse>.Success(data));
+    }
+
+    /// <summary>Otomasyon kurarken seçilebilen konular, olaylar ve olayların koşulları.</summary>
+    [HttpGet("automations/catalog")]
+    public ActionResult<ApiResponse<SmartAlertCatalogResponse>> GetCatalog()
+        => Ok(ApiResponse<SmartAlertCatalogResponse>.Success(automationService.GetCatalog()));
+
+    /// <summary>Şirketin otomasyonları, kurulma sırasıyla.</summary>
+    [HttpGet("automations")]
+    public async Task<ActionResult<ApiResponse<List<SmartAlertAutomationResponse>>>> GetAutomationsAsync(CancellationToken cancellationToken)
+    {
+        var data = await automationService.GetAllAsync(CurrentUserId, cancellationToken);
+        return Ok(ApiResponse<List<SmartAlertAutomationResponse>>.Success(data));
+    }
+
+    /// <summary>Otomasyonu kurar ya da düzenler (kimlik varsa); düzenlemede olay değişmez.</summary>
+    [HttpPost("automations/save")]
+    [MenuAccessRequired(MenuUrls.SmartAlertSettings)]
+    public async Task<ActionResult<ApiResponse<SmartAlertAutomationResponse>>> SaveAutomationAsync(
+        [FromBody] SaveSmartAlertAutomationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await automationService.SaveAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<SmartAlertAutomationResponse>.Success(data));
+    }
+
+    /// <summary>Otomasyonu açar / kapatır; kapanınca süren uyarıları da kapanır.</summary>
+    [HttpPost("automations/set-enabled")]
+    [MenuAccessRequired(MenuUrls.SmartAlertSettings)]
+    public async Task<ActionResult<ApiResponse<SmartAlertAutomationResponse>>> SetAutomationEnabledAsync(
+        [FromBody] SetSmartAlertAutomationEnabledRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await automationService.SetEnabledAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<SmartAlertAutomationResponse>.Success(data));
+    }
+
+    /// <summary>Otomasyonu siler; geçmiş uyarılar listede kalır.</summary>
+    [HttpPost("automations/delete")]
+    [MenuAccessRequired(MenuUrls.SmartAlertSettings)]
+    public async Task<ActionResult<ApiResponse<object>>> DeleteAutomationAsync(
+        [FromBody] DeleteSmartAlertAutomationRequest request,
+        CancellationToken cancellationToken)
+    {
+        await automationService.DeleteAsync(CurrentUserId, request, cancellationToken);
         return Ok(ApiResponse<object>.Success(new { }));
     }
 
-    /// <summary>Uyarı durumları: açık / kapalı, sınırları ve seçili kanallarla çalışıp çalışamayacağı.</summary>
-    [HttpGet("rules")]
-    public async Task<ActionResult<ApiResponse<List<SmartAlertRuleResponse>>>> GetRulesAsync(CancellationToken cancellationToken)
-    {
-        var data = await ruleService.GetAllAsync(CurrentUserId, cancellationToken);
-        return Ok(ApiResponse<List<SmartAlertRuleResponse>>.Success(data));
-    }
-
-    /// <summary>Uyarı durumlarını topluca kaydeder; istekte olmayan uyarı, sınır ve ürün seçimi değişmez.</summary>
-    [HttpPost("rules/save")]
-    [MenuAccessRequired(MenuUrls.SmartAlertSettings)]
-    public async Task<ActionResult<ApiResponse<List<SmartAlertRuleResponse>>>> SaveRulesAsync(
-        [FromBody] SaveSmartAlertRulesRequest request,
-        CancellationToken cancellationToken)
-    {
-        var data = await ruleService.SaveAsync(CurrentUserId, request, cancellationToken);
-        return Ok(ApiResponse<List<SmartAlertRuleResponse>>.Success(data));
-    }
-
-    /// <summary>İzlenen sitelerin ürünleri; ürün bazlı uyarılar için elle seçilir. Ürünler sitenin ilk okumasından sonra gelir.</summary>
+    /// <summary>İzlenen sitelerin ürünleri; otomasyonda elle seçilir. Ürünler sitenin ilk okumasından sonra gelir.</summary>
     [HttpPost("products/paged")]
     [MenuAccessRequired(MenuUrls.SmartAlertSettings)]
     public async Task<ActionResult<ApiResponse<PagedResult<SmartAlertProductResponse>>>> GetProductsAsync(

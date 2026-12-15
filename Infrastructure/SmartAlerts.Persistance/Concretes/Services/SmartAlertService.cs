@@ -12,17 +12,23 @@ using SmartAlerts.Domain.Constants;
 using SmartAlerts.Domain.Entities;
 using SmartAlerts.Domain.Exceptions;
 using SmartAlerts.Persistance.Concretes.Services.Common;
+using SmartAlerts.Persistance.Concretes.Services.Evaluation;
 using SmartAlerts.Persistance.Concretes.Services.Reading;
-using SmartAlerts.Persistance.Concretes.Services.Rules;
+using SmartAlerts.Persistance.Concretes.Services.Triggers;
 
 namespace SmartAlerts.Persistance.Concretes.Services;
 
 /// <inheritdoc />
 public sealed class SmartAlertService(
     ISmartAlertReferenceRepository referenceRepository,
-    ISmartAlertRepository<SmartAlert> alertRepository) : ISmartAlertService
+    ISmartAlertRepository<SmartAlert> alertRepository,
+    ISmartAlertRepository<SmartAlertAutomation> automationRepository,
+    SmartAlertExpiry expiry) : ISmartAlertService
 {
     private const int MaxPageSize = 100;
+
+    /// <summary>Olayı artık tanımlı olmayan eski uyarıların simgesi.</summary>
+    private const string DefaultIcon = "fa-solid fa-bell";
 
     /// <inheritdoc />
     public async Task<PagedResult<SmartAlertResponse>> GetPagedAsync(Guid userId, SmartAlertPagedRequest request, CancellationToken cancellationToken = default)
@@ -30,6 +36,8 @@ public sealed class SmartAlertService(
         ArgumentNullException.ThrowIfNull(request);
 
         var companyId = await referenceRepository.ResolveCompanyIdAsync(userId, cancellationToken);
+        await expiry.ResolveExpiredAsync(companyId, cancellationToken);
+
         var pageNumber = Math.Max(1, request.PageNumber);
         var pageSize = Math.Clamp(request.PageSize, 1, MaxPageSize);
         var query = Filter(alertRepository.GetWhere(a => a.CompanyId == companyId, tracking: false), request);
@@ -44,8 +52,8 @@ public sealed class SmartAlertService(
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
-        var sourceNames = await GetSourceNamesAsync(companyId, cancellationToken);
-        return PagedResult<SmartAlertResponse>.Create(alerts.Select(a => Map(a, sourceNames)).ToList(), pageNumber, pageSize, totalCount);
+        var names = await GetNamesAsync(companyId, cancellationToken);
+        return PagedResult<SmartAlertResponse>.Create(alerts.Select(a => Map(a, names)).ToList(), pageNumber, pageSize, totalCount);
     }
 
     /// <inheritdoc />
@@ -63,16 +71,13 @@ public sealed class SmartAlertService(
         alert.DismissedByUserId = userId;
         alert.UpdatedDate = now;
         await alertRepository.SaveChangesAsync();
-        return Map(alert, await GetSourceNamesAsync(companyId, cancellationToken));
+        return Map(alert, await GetNamesAsync(companyId, cancellationToken));
     }
 
     private static IQueryable<SmartAlert> Filter(IQueryable<SmartAlert> query, SmartAlertPagedRequest request)
     {
-        if (!string.IsNullOrWhiteSpace(request.RuleCode))
-        {
-            var ruleCode = request.RuleCode.Trim();
-            query = query.Where(a => a.RuleCode == ruleCode);
-        }
+        if (request.AutomationId is { } automationId)
+            query = query.Where(a => a.AutomationId == automationId);
 
         query = request.Status?.Trim().ToLowerInvariant() switch
         {
@@ -103,22 +108,34 @@ public sealed class SmartAlertService(
         return query;
     }
 
-    private async Task<Dictionary<Guid, string>> GetSourceNamesAsync(Guid companyId, CancellationToken cancellationToken)
-        => (await referenceRepository.GetChannelsAsync(companyId, SmartAlertChannels.Codes, cancellationToken))
+    private async Task<AlertNames> GetNamesAsync(Guid companyId, CancellationToken cancellationToken)
+    {
+        var sources = (await referenceRepository.GetChannelsAsync(companyId, SmartAlertChannels.Codes, cancellationToken))
             .ToDictionary(c => c.CompanyExtensionId, c => c.Name);
+        var automations = await automationRepository.GetWhere(a => a.CompanyId == companyId, tracking: false)
+            .ToDictionaryAsync(a => a.Id, a => a.Name, cancellationToken);
+        return new AlertNames(sources, automations);
+    }
 
-    private static SmartAlertResponse Map(SmartAlert alert, Dictionary<Guid, string> sourceNames) => new(
-        alert.Id,
-        alert.RuleCode,
-        SmartAlertRuleCatalog.Find(alert.RuleCode)?.Name ?? alert.RuleCode,
-        alert.Title,
-        alert.Detail,
-        alert.CompanyExtensionId is { } sourceId ? sourceNames.GetValueOrDefault(sourceId) : null,
-        alert.LinkUrl,
-        StatusOf(alert),
-        alert.CreatedDate,
-        alert.ResolvedDate,
-        alert.DismissedDate);
+    private static SmartAlertResponse Map(SmartAlert alert, AlertNames names)
+    {
+        var definition = SmartAlertTriggerCatalog.Find(alert.RuleCode)?.Definition;
+        return new SmartAlertResponse(
+            alert.Id,
+            alert.AutomationId,
+            alert.AutomationId is { } automationId ? names.Automations.GetValueOrDefault(automationId) : null,
+            alert.RuleCode,
+            definition?.Name ?? alert.RuleCode,
+            definition?.Icon ?? DefaultIcon,
+            alert.Title,
+            alert.Detail,
+            alert.CompanyExtensionId is { } sourceId ? names.Sources.GetValueOrDefault(sourceId) : null,
+            alert.LinkUrl,
+            StatusOf(alert),
+            alert.CreatedDate,
+            alert.ResolvedDate,
+            alert.DismissedDate);
+    }
 
     private static string StatusOf(SmartAlert alert) => alert switch
     {
@@ -126,4 +143,6 @@ public sealed class SmartAlertService(
         { DismissedDate: not null } => SmartAlertCodes.AlertStatuses.Dismissed,
         _ => SmartAlertCodes.AlertStatuses.Open
     };
+
+    private sealed record AlertNames(Dictionary<Guid, string> Sources, Dictionary<Guid, string> Automations);
 }
