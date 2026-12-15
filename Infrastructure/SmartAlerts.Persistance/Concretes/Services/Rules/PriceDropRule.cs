@@ -29,7 +29,7 @@ public sealed class PriceDropRule(ISmartAlertProductRepository productRepository
         var limit = context.Value(SmartAlertRuleCatalog.Keys.Percent);
         var products = await productRepository.GetCheapenedAsync(context.CompanyId, context.Now - AlertLifetime, cancellationToken);
         var findings = products
-            .Where(p => freshSites.Contains(p.CompanyExtensionId))
+            .Where(p => freshSites.Contains(p.CompanyExtensionId) && context.Products.Covers(p.Id))
             .Select(p => (Product: p, Percent: DropPercent(p)))
             .Where(x => x.Percent >= limit)
             .OrderByDescending(x => x.Percent)

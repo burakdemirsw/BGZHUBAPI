@@ -19,13 +19,19 @@ public interface ISmartAlertSettingService
     Task RequestCheckAsync(Guid userId, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Uyarı durumlarının şirketteki seçimi ve sınırları.</summary>
+/// <summary>Uyarı durumlarının şirketteki seçimi, sınırları ve izlenecek ürünleri.</summary>
 public interface ISmartAlertRuleService
 {
     Task<List<SmartAlertRuleResponse>> GetAllAsync(Guid userId, CancellationToken cancellationToken = default);
 
     /// <summary>Önce bütün değerler doğrulanır, sonra tek seferde yazılır; güncel listeyi döner.</summary>
     Task<List<SmartAlertRuleResponse>> SaveAsync(Guid userId, SaveSmartAlertRulesRequest request, CancellationToken cancellationToken = default);
+}
+
+/// <summary>İzlenen sitelerin ürünleri; ürün bazlı uyarılar için elle seçilir.</summary>
+public interface ISmartAlertProductService
+{
+    Task<PagedResult<SmartAlertProductResponse>> GetPagedAsync(Guid userId, SmartAlertProductPagedRequest request, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Gerçekleşen uyarılar.</summary>

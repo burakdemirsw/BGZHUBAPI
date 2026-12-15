@@ -19,6 +19,8 @@ public sealed record SmartAlertOverviewResponse(
 /// <param name="IsReady">Bağlantı testi geçti, veri okunabilir.</param>
 /// <param name="HasProducts">Stok ve fiyatı okunur (e-ticaret sitesi).</param>
 /// <param name="HasShipDeadline">Kargoya son verme süresini bildirir (pazaryeri).</param>
+/// <param name="LastOrderDate">Siparişlerin eksiksiz okunduğu son an (UTC).</param>
+/// <param name="IsCatchingUp">Geçmiş siparişler hâlâ okunuyor (ilk okuma ya da uzun kesinti sonrası); <c>LastOrderDate</c>'ten sonrası henüz alınmadı.</param>
 /// <param name="OrderError">Son sipariş okuması başarısızsa nedeni.</param>
 /// <param name="ProductError">Son ürün okuması başarısızsa nedeni.</param>
 public sealed record SmartAlertSourceResponse(
@@ -30,6 +32,7 @@ public sealed record SmartAlertSourceResponse(
     bool HasProducts,
     bool HasShipDeadline,
     DateTime? LastOrderDate,
+    bool IsCatchingUp,
     string? OrderError,
     DateTime? LastProductDate,
     string? ProductError);
@@ -40,6 +43,7 @@ public sealed record SaveSmartAlertSettingsRequest(bool IsEnabled, List<Guid> So
 /// <summary>Uyarı durumu ve şirketin seçimi.</summary>
 /// <param name="IsAvailable">Seçili kanallarla çalışabilir mi.</param>
 /// <param name="UnavailableReason">Çalışamıyorsa neyin eksik olduğu.</param>
+/// <param name="ProductSelection">Ürünlerin elle seçilmesi; ürüne bakmayan uyarıda null.</param>
 public sealed record SmartAlertRuleResponse(
     string Code,
     string Name,
@@ -48,7 +52,21 @@ public sealed record SmartAlertRuleResponse(
     bool IsEnabled,
     bool IsAvailable,
     string? UnavailableReason,
-    List<SmartAlertRuleParameterResponse> Parameters);
+    List<SmartAlertRuleParameterResponse> Parameters,
+    SmartAlertRuleProductSelectionResponse? ProductSelection);
+
+/// <summary>Uyarının hangi ürünlere bakacağı: iki seçenek, şirketin seçimi ve elle seçtiği ürünler.</summary>
+/// <param name="Default">Uyarının kendi ölçüsü (ör. "Bütün ürünler").</param>
+/// <param name="OnlySelected">Yalnız elle seçilen ürünler.</param>
+/// <param name="AddsToDefault">Elle seçilenler birinci seçenekte de izlenir; false ise liste yalnız ikinci seçenekte kullanılır.</param>
+/// <param name="IsOnlySelected">Şirketin seçimi ikinci seçenek mi.</param>
+public sealed record SmartAlertRuleProductSelectionResponse(
+    SmartAlertProductOption Default,
+    SmartAlertProductOption OnlySelected,
+    bool AddsToDefault,
+    bool IsOnlySelected,
+    int MaxCount,
+    List<SmartAlertProductResponse> Products);
 
 /// <summary>Uyarının şirketin değiştirebildiği sınırı.</summary>
 public sealed record SmartAlertRuleParameterResponse(
@@ -65,4 +83,11 @@ public sealed record SmartAlertRuleParameterResponse(
 public sealed record SaveSmartAlertRulesRequest(List<SaveSmartAlertRuleItem> Rules);
 
 /// <summary>Bir uyarının seçimi; <see cref="Values"/>'da olmayan sınır değişmez.</summary>
-public sealed record SaveSmartAlertRuleItem(string Code, bool IsEnabled, Dictionary<string, int>? Values = null);
+/// <param name="OnlySelectedProducts">Yalnız elle seçilen ürünlere mi bakılsın; null ise seçim değişmez.</param>
+/// <param name="ProductIds">Elle seçilen ürünlerin tamamı (listede olmayan ürün seçimden çıkar); null ise liste değişmez.</param>
+public sealed record SaveSmartAlertRuleItem(
+    string Code,
+    bool IsEnabled,
+    Dictionary<string, int>? Values = null,
+    bool? OnlySelectedProducts = null,
+    List<Guid>? ProductIds = null);

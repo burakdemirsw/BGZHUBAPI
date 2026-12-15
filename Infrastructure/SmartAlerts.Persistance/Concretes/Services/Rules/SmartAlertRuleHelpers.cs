@@ -27,16 +27,29 @@ internal static class SmartAlertSubjects
 /// <summary>Kuralların ortak satış hesapları.</summary>
 internal static class SmartAlertSales
 {
-    /// <summary>Son <paramref name="days"/> günde şirketin "en az satış" sınırını geçen ürünler ve satılan adetleri.</summary>
-    public static async Task<Dictionary<Guid, int>> GetBestSellersAsync(
+    /// <summary>
+    /// Stoğu izlenecek ürünler ve son <paramref name="days"/> günde satılan adetleri: şirketin "en az satış" sınırını geçenler ve
+    /// elle ekledikleri (satılmadıysa 0). Yalnız eklenenler seçildiyse sınıra bakılmaz.
+    /// </summary>
+    public static async Task<Dictionary<Guid, int>> GetWatchedProductsAsync(
         ISmartAlertOrderRepository orderRepository, SmartAlertRuleContext context, int days, CancellationToken cancellationToken)
     {
-        var minSales = context.Value(SmartAlertRuleCatalog.Keys.MinSales);
         var sold = await orderRepository.GetSoldQuantitiesAsync(context.CompanyId, context.Now.AddDays(-days), cancellationToken);
-        return sold.Where(s => s.Value >= minSales).ToDictionary();
+        var minSales = context.Value(SmartAlertRuleCatalog.Keys.MinSales);
+        var watched = context.Products.OnlySelected ? [] : sold.Where(s => s.Value >= minSales).ToDictionary();
+        foreach (var productId in context.Products.SelectedIds)
+            watched[productId] = sold.GetValueOrDefault(productId);
+
+        return watched;
     }
 
-    /// <summary>En eski siparişi bilinen kanala göre kaç günlük satış biliniyor.</summary>
+    /// <summary>Bir kanalın geçmiş siparişleri hâlâ okunuyor: satış adetleri eksik, çok satanlar henüz bilinmiyor.</summary>
+    public static bool IsIncomplete(SmartAlertRuleContext context) => context.Sources.Any(s => s.IsCatchingUp);
+
+    /// <summary>
+    /// En eski siparişi bilinen kanala göre kaç günlük satış biliniyor. Siparişleri güncel olmayan (ilk okuması süren, okunamayan)
+    /// kanalın aradaki günleri eksiktir, sayılmaz.
+    /// </summary>
     public static double CoveredDays(SmartAlertRuleContext context)
-        => context.Sources.Min(s => s.OrdersCoveredFrom) is { } coveredFrom ? (context.Now - coveredFrom).TotalDays : 0;
+        => context.Sources.Where(s => s.AreOrdersFresh).Min(s => s.OrdersCoveredFrom) is { } coveredFrom ? (context.Now - coveredFrom).TotalDays : 0;
 }

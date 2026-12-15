@@ -42,6 +42,7 @@ namespace Persistance.Concretes.Services.Settings
             "StorefrontCoupons.Tables.sql",
             "StorefrontChatTools.Fields.sql",
             "SmartAlerts.Tables.sql",
+            "SmartAlertRuleProducts.Tables.sql",
             "StorefrontOrderReturn.Fields.sql",
             "StorefrontOrderEnabled.Fields.sql",
             "OrderSmsQuietHours.Fields.sql",

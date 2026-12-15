@@ -1,0 +1,10 @@
+Sürüm 1.0.0.89 - 15.12.2026 13:32
+
+Akıllı Uyarılar
+- Ticimax siparişleri ve ürünleri artık okunuyor. Siparişi çok olan mağazada ilk sayfadan sonrası gelmiyor, okuma hata
+  veriyordu.
+- Geçici bir bağlantı kesintisi okumayı baştan başlatmıyor: okunamayan sayfa yeniden deneniyor, kaldığı yerden sürüyor.
+- Çok satan ürün, fiyat düşüşü ve iade artışı uyarılarında izlenecek ürünler elle seçilebiliyor.
+
+Sipariş Takip & İade - Raporlar
+- İade raporundaki Ticimax sipariş adedi yeniden hesaplanıyor.

@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Text;
 using SmartAlerts.Domain.Entities;
 using SmartAlerts.Persistance.Concretes.Services.Common;
 using SmartAlerts.Persistance.Context.Configurations;
@@ -24,6 +25,9 @@ internal static class SmartAlertProductState
 
         product.Name = SmartAlertText.Clean(item.Name, SmartAlertColumnLengths.ProductName) ?? "Ürün";
         product.ProductUrl = ResolveUrl(siteUri, item.ProductUrl) ?? product.ProductUrl;
+        product.StockCode = SmartAlertText.Clean(
+            item.Variants.Select(v => v.StockCode).FirstOrDefault(code => !string.IsNullOrWhiteSpace(code)), SmartAlertColumnLengths.ProductCode);
+        product.SearchCodes = SearchCodesOf(item);
         product.IsActive = item.IsActive;
         product.IsRemoved = false;
         product.SellsWithoutStock = variants.Any(v => v.SellsWithoutStock);
@@ -31,6 +35,26 @@ internal static class SmartAlertProductState
 
         if (item.IsActive && active.MinBy(v => v.Price) is { } cheapest)
             ApplyPrice(product, cheapest.Price, cheapest.CurrencyCode, now);
+    }
+
+    /// <summary>Önce stok kodları, sonra barkodlar; sığmayan kodlar yazılmaz (kod ortadan bölünmez).</summary>
+    private static string? SearchCodesOf(StorefrontCatalogProductModel item)
+    {
+        var codes = item.Variants.Select(v => v.StockCode)
+            .Concat(item.Variants.SelectMany(v => v.Barcodes.Prepend(v.Barcode)))
+            .Where(code => !string.IsNullOrWhiteSpace(code))
+            .Select(code => code!.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+
+        var text = new StringBuilder();
+        foreach (var code in codes)
+        {
+            if (text.Length + code.Length + 1 > SmartAlertColumnLengths.SearchCodes)
+                break;
+            text.Append(text.Length == 0 ? string.Empty : " ").Append(code);
+        }
+
+        return text.Length == 0 ? null : text.ToString();
     }
 
     private static void ApplyPrice(SmartAlertProduct product, decimal price, string currencyCode, DateTime now)

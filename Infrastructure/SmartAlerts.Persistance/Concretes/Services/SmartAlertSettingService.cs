@@ -158,7 +158,7 @@ public sealed class SmartAlertSettingService(
             sources,
             openCount,
             openedToday,
-            sources.Where(s => s.IsSelected).Max(s => s.LastOrderDate),
+            sources.Where(s => s is { IsSelected: true, IsCatchingUp: false }).Max(s => s.LastOrderDate),
             setting?.IsEnabled == true ? BuildWarnings(sources) : []);
     }
 
@@ -171,6 +171,7 @@ public sealed class SmartAlertSettingService(
         productReader.IsSupported(channel.ProviderCode),
         SmartAlertChannels.Get(channel.ProviderCode).HasShipDeadline,
         state?.LastOrderSuccessDate,
+        state is not null && SmartAlertReadWindow.IsCatchingUp(channel, state, DateTime.UtcNow),
         state?.LastOrderError,
         state?.LastProductSuccessDate,
         state?.LastProductError);

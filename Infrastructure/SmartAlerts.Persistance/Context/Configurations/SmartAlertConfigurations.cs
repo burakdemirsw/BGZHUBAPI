@@ -4,7 +4,8 @@ using SmartAlerts.Domain.Entities;
 
 namespace SmartAlerts.Persistance.Context.Configurations;
 
-// Kolon boyları Migrations/SmartAlerts/2026-12-14/AddSmartAlerts.sql ile aynıdır; biri değişirse diğeri de değişir.
+// Kolon boyları Migrations/SmartAlerts script'leriyle (2026-12-14/AddSmartAlerts.sql, 2026-12-15/AddSmartAlertRuleProducts.sql)
+// aynıdır; biri değişirse diğeri de değişir.
 
 /// <summary>Metin kolonlarının boyları; kanaldan gelen metin yazılmadan önce bu boylara kısaltılır.</summary>
 internal static class SmartAlertColumnLengths
@@ -14,6 +15,7 @@ internal static class SmartAlertColumnLengths
     public const int OrderKey = 100;
     public const int ExternalId = 100;
     public const int ProductCode = 100;
+    public const int SearchCodes = 1000;
     public const int ProductName = 300;
     public const int Url = 500;
     public const int Detail = 500;
@@ -66,6 +68,18 @@ internal sealed class SmartAlertRuleValueConfiguration : IEntityTypeConfiguratio
     }
 }
 
+internal sealed class SmartAlertRuleProductConfiguration : IEntityTypeConfiguration<SmartAlertRuleProduct>
+{
+    public void Configure(EntityTypeBuilder<SmartAlertRuleProduct> entity)
+    {
+        entity.ToTable("SmartAlertRuleProducts", "dbo");
+        entity.HasKey(e => e.Id);
+        entity.Property(e => e.RuleCode).HasMaxLength(SmartAlertColumnLengths.Code).IsRequired();
+        entity.HasOne<SmartAlertProduct>().WithMany().HasForeignKey(e => e.ProductId).OnDelete(DeleteBehavior.Cascade);
+        entity.HasIndex(e => new { e.CompanyId, e.RuleCode, e.ProductId }).IsUnique();
+    }
+}
+
 internal sealed class SmartAlertOrderConfiguration : IEntityTypeConfiguration<SmartAlertOrder>
 {
     public void Configure(EntityTypeBuilder<SmartAlertOrder> entity)
@@ -106,6 +120,8 @@ internal sealed class SmartAlertProductConfiguration : IEntityTypeConfiguration<
         entity.Property(e => e.ExternalProductId).HasMaxLength(SmartAlertColumnLengths.ExternalId).IsRequired();
         entity.Property(e => e.Name).HasMaxLength(SmartAlertColumnLengths.ProductName).IsRequired();
         entity.Property(e => e.ProductUrl).HasMaxLength(SmartAlertColumnLengths.Url);
+        entity.Property(e => e.StockCode).HasMaxLength(SmartAlertColumnLengths.ProductCode);
+        entity.Property(e => e.SearchCodes).HasMaxLength(SmartAlertColumnLengths.SearchCodes);
         entity.Property(e => e.CurrencyCode).HasMaxLength(3);
         entity.Property(e => e.Price).HasPrecision(18, 2);
         entity.Property(e => e.ReferencePrice).HasPrecision(18, 2);

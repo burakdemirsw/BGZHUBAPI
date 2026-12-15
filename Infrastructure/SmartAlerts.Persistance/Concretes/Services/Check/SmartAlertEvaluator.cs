@@ -51,7 +51,7 @@ public sealed class SmartAlertEvaluator(
             .ToDictionaryAsync(a => a.SubjectKey, StringComparer.OrdinalIgnoreCase, cancellationToken);
 
         var result = state.IsEnabled
-            ? await FindAsync(new SmartAlertRuleContext(companyId, sources, state.Values, now), code, cancellationToken)
+            ? await FindAsync(new SmartAlertRuleContext(companyId, sources, state.Values, state.Products, now), code, cancellationToken)
             : new SmartAlertRuleResult([], (_, _) => true);
 
         var findings = result.Findings.DistinctBy(f => SubjectKey(f), StringComparer.OrdinalIgnoreCase).ToList();

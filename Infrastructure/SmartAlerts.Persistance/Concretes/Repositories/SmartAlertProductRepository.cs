@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using SmartAlerts.Application.DTOs;
 using SmartAlerts.Application.Repositories;
 using SmartAlerts.Domain.Entities;
 using SmartAlerts.Persistance.Context;
@@ -68,6 +69,34 @@ public class SmartAlertProductRepository(SmartAlertsDbContext context) : ISmartA
         => context.Set<SmartAlertProduct>().AsNoTracking()
             .Where(p => productIds.Contains(p.Id) && !p.IsRemoved)
             .ToDictionaryAsync(p => p.Id, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<(List<SmartAlertProductSummary> Items, int TotalCount)> GetPagedAsync(
+        IReadOnlyCollection<Guid> companyExtensionIds, IReadOnlyCollection<string> words, int pageNumber, int pageSize, CancellationToken cancellationToken = default)
+    {
+        var query = context.Set<SmartAlertProduct>().AsNoTracking()
+            .Where(p => companyExtensionIds.Contains(p.CompanyExtensionId) && !p.IsRemoved);
+        foreach (var word in words)
+            query = query.Where(p => p.Name.Contains(word) || p.SearchCodes!.Contains(word));
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var items = await Summaries(query.OrderByDescending(p => p.IsActive).ThenBy(p => p.Name).ThenBy(p => p.Id)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize))
+            .ToListAsync(cancellationToken);
+        return (items, totalCount);
+    }
+
+    /// <inheritdoc />
+    public Task<List<SmartAlertProductSummary>> GetSummariesAsync(
+        Guid companyId, IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken = default)
+        => Summaries(context.Set<SmartAlertProduct>().AsNoTracking()
+                .Where(p => p.CompanyId == companyId && productIds.Contains(p.Id))
+                .OrderBy(p => p.Name).ThenBy(p => p.Id))
+            .ToListAsync(cancellationToken);
+
+    private static IQueryable<SmartAlertProductSummary> Summaries(IQueryable<SmartAlertProduct> products)
+        => products.Select(p => new SmartAlertProductSummary(p.Id, p.CompanyExtensionId, p.Name, p.StockCode, p.StockQuantity, p.IsActive, p.IsRemoved));
 
     /// <inheritdoc />
     public Task<List<SmartAlertProduct>> GetCheapenedAsync(Guid companyId, DateTime since, CancellationToken cancellationToken = default)

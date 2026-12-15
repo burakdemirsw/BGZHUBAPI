@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using SmartAlerts.Application.DTOs;
 using SmartAlerts.Domain.Entities;
 
 namespace SmartAlerts.Application.Repositories;
@@ -23,6 +24,14 @@ public interface ISmartAlertProductRepository
 
     /// <summary>Verilen ürünler, kimliğe göre; siteden kalkan ürünler gelmez.</summary>
     Task<Dictionary<Guid, SmartAlertProduct>> GetByIdsAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken = default);
+
+    /// <summary>Verilen sitelerdeki ürünlerin sayfası, ada göre; sitede satışta olanlar önce, siteden kalkanlar gelmez.</summary>
+    /// <param name="words">Her biri ürünün adında, stok kodunda ya da barkodunda geçmelidir; boşsa hepsi.</param>
+    Task<(List<SmartAlertProductSummary> Items, int TotalCount)> GetPagedAsync(
+        IReadOnlyCollection<Guid> companyExtensionIds, IReadOnlyCollection<string> words, int pageNumber, int pageSize, CancellationToken cancellationToken = default);
+
+    /// <summary>Şirketin verilen ürünleri, ada göre; siteden kalkanlar da gelir, başka şirketin ürünü gelmez.</summary>
+    Task<List<SmartAlertProductSummary>> GetSummariesAsync(Guid companyId, IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken = default);
 
     /// <summary>Verilen andan sonra fiyatı düşmüş ve hâlâ düşük olan, satıştaki ürünler.</summary>
     Task<List<SmartAlertProduct>> GetCheapenedAsync(Guid companyId, DateTime since, CancellationToken cancellationToken = default);

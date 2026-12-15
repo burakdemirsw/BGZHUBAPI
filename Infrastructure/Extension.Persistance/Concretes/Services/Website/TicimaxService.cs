@@ -76,6 +76,18 @@ public partial class TicimaxService(
         return ExecuteSelectSiparisAsync(companyId, query, cancellationToken);
     }
 
+    /// <inheritdoc />
+    public async Task<List<WebSiparis>> GetOrdersOrThrowAsync(Guid companyId, TicimaxOrderQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        if (query.StartDate.HasValue && query.EndDate.HasValue && query.StartDate > query.EndDate)
+            throw AppErrors.TicimaxInvalidDateRange;
+
+        return await SelectOrdersOrThrowAsync(
+            companyId, BuildSelectOrderFilter(query, includeDetails: true), BuildSelectOrderPaging(query), cancellationToken);
+    }
+
     /// <summary>
     /// Durumu verilen aralıkta değişen siparişleri sayfalı listeler; servis hatası fırlatılır.
     /// </summary>
@@ -105,6 +117,9 @@ public partial class TicimaxService(
         var orderIds = new HashSet<int>();
         var maxPages = (int)Math.Ceiling(maxOrders / (double)MaxOrderPageSize);
 
+        // Bağlantı bilgisi bir kez okunur: sayfalar aynı anda istenir, veritabanı bağlamı ise aynı anda iki sorgu çalıştıramaz.
+        var connection = await GetOrderConnectionAsync(companyId, cancellationToken);
+
         for (var firstPage = 1; firstPage <= maxPages; firstPage += OrderCountParallelPages)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -114,7 +129,7 @@ public partial class TicimaxService(
             {
                 var query = new TicimaxOrderQuery(StartDate: startDate, EndDate: endDate, Page: page, PageSize: MaxOrderPageSize);
                 return SelectOrdersOrThrowAsync(
-                    companyId, BuildSelectOrderFilter(query, includeDetails: false), BuildSelectOrderPaging(query), cancellationToken);
+                    companyId, connection, BuildSelectOrderFilter(query, includeDetails: false), BuildSelectOrderPaging(query));
             }));
 
             orderIds.UnionWith(pages.SelectMany(p => p).Where(IsCountedOrder).Select(o => o.ID));
@@ -155,15 +170,24 @@ public partial class TicimaxService(
         WebSiparisFiltre filtre,
         WebSiparisSayfalama sayfalama,
         CancellationToken cancellationToken)
+        => await SelectOrdersOrThrowAsync(companyId, await GetOrderConnectionAsync(companyId, cancellationToken), filtre, sayfalama);
+
+    private async Task<(string SiteUrl, string WebServiceCode)> GetOrderConnectionAsync(Guid companyId, CancellationToken cancellationToken)
+    {
+        var credentials = await credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
+        return (credentials.Require("siteurl"), credentials.Require("web_service_code"));
+    }
+
+    private async Task<List<WebSiparis>> SelectOrdersOrThrowAsync(
+        Guid companyId,
+        (string SiteUrl, string WebServiceCode) connection,
+        WebSiparisFiltre filtre,
+        WebSiparisSayfalama sayfalama)
     {
         try
         {
-            var credentials = await credentialProvider.GetCredentialsAsync(companyId, ProviderCode, cancellationToken);
-            var siteUrl = credentials.Require("siteurl");
-            var webServiceCode = credentials.Require("web_service_code");
-
-            using var client = CreateClient(siteUrl);
-            return await client.SelectSiparisAsync(webServiceCode, filtre, sayfalama) ?? [];
+            using var client = CreateClient(connection.SiteUrl);
+            return await client.SelectSiparisAsync(connection.WebServiceCode, filtre, sayfalama) ?? [];
         }
         catch (Exception ex) when (ex is not (AppException or InvalidOperationException or OperationCanceledException))
         {
@@ -440,7 +464,9 @@ public partial class TicimaxService(
 
         return new WebSiparisSayfalama
         {
-            BaslangicIndex = (page - 1) * pageSize,
+            // SelectSiparis'te BaslangicIndex kaçıncı sayfa olduğudur (0'dan başlar), kaçıncı kayıt olduğu değil; kayıt sırası
+            // verilince sayfalar atlanır. Ürün servisinde (BuildProductPaging) ise aynı alan kayıt sırasıdır.
+            BaslangicIndex = page - 1,
             KayitSayisi = pageSize,
             SiralamaDegeri = "ID",
             SiralamaYonu = "DESC"

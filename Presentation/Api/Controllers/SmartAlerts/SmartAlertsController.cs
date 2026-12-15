@@ -25,6 +25,7 @@ namespace Api.Controllers.SmartAlerts;
 public class SmartAlertsController(
     ISmartAlertSettingService settingService,
     ISmartAlertRuleService ruleService,
+    ISmartAlertProductService productService,
     ISmartAlertService alertService) : ControllerBase
 {
     private Guid CurrentUserId =>
@@ -67,7 +68,7 @@ public class SmartAlertsController(
         return Ok(ApiResponse<List<SmartAlertRuleResponse>>.Success(data));
     }
 
-    /// <summary>Uyarı durumlarını topluca kaydeder; istekte olmayan uyarı ve sınır değişmez.</summary>
+    /// <summary>Uyarı durumlarını topluca kaydeder; istekte olmayan uyarı, sınır ve ürün seçimi değişmez.</summary>
     [HttpPost("rules/save")]
     [MenuAccessRequired(MenuUrls.SmartAlertSettings)]
     public async Task<ActionResult<ApiResponse<List<SmartAlertRuleResponse>>>> SaveRulesAsync(
@@ -76,6 +77,17 @@ public class SmartAlertsController(
     {
         var data = await ruleService.SaveAsync(CurrentUserId, request, cancellationToken);
         return Ok(ApiResponse<List<SmartAlertRuleResponse>>.Success(data));
+    }
+
+    /// <summary>İzlenen sitelerin ürünleri; ürün bazlı uyarılar için elle seçilir. Ürünler sitenin ilk okumasından sonra gelir.</summary>
+    [HttpPost("products/paged")]
+    [MenuAccessRequired(MenuUrls.SmartAlertSettings)]
+    public async Task<ActionResult<ApiResponse<PagedResult<SmartAlertProductResponse>>>> GetProductsAsync(
+        [FromBody] SmartAlertProductPagedRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await productService.GetPagedAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<PagedResult<SmartAlertProductResponse>>.Success(data));
     }
 
     /// <summary>Uyarıların sayfası: sürenler önce, sonra yeniden eskiye.</summary>

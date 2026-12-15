@@ -21,6 +21,8 @@ public sealed class SmartAlertRuleService(
     ISmartAlertRepository<SmartAlertSource> sourceRepository,
     ISmartAlertRepository<SmartAlertRuleSetting> settingRepository,
     ISmartAlertRepository<SmartAlertRuleValue> valueRepository,
+    ISmartAlertRepository<SmartAlertRuleProduct> ruleProductRepository,
+    ISmartAlertProductRepository productRepository,
     SmartAlertRuleSettingsReader ruleSettingsReader,
     SmartAlertProductReader productReader) : ISmartAlertRuleService
 {
@@ -34,7 +36,8 @@ public sealed class SmartAlertRuleService(
         ArgumentNullException.ThrowIfNull(request);
 
         var companyId = await referenceRepository.ResolveCompanyIdAsync(userId, cancellationToken);
-        var items = request.Rules ?? [];
+        // Aynı uyarı iki kez gelirse sonuncusu geçer.
+        var items = (request.Rules ?? []).GroupBy(i => i.Code).Select(g => g.Last()).ToList();
         foreach (var item in items)
             Validate(item);
 
@@ -42,9 +45,12 @@ public sealed class SmartAlertRuleService(
         var settings = await settingRepository.GetWhere(s => s.CompanyId == companyId).ToDictionaryAsync(s => s.RuleCode, cancellationToken);
         var values = await valueRepository.GetWhere(v => v.CompanyId == companyId)
             .ToDictionaryAsync(v => (v.RuleCode, v.ParameterKey), cancellationToken);
+        var ruleProducts = (await ruleProductRepository.GetWhere(p => p.CompanyId == companyId).ToListAsync(cancellationToken)).ToLookup(p => p.RuleCode);
+        foreach (var item in items)
+            ValidateProducts(item, settings.GetValueOrDefault(item.Code), ruleProducts[item.Code].Count());
+        await EnsureProductsExistAsync(companyId, items, cancellationToken);
 
-        // Aynı uyarı iki kez gelirse sonuncusu geçer.
-        foreach (var item in items.GroupBy(i => i.Code).Select(g => g.Last()))
+        foreach (var item in items)
         {
             if (!settings.TryGetValue(item.Code, out var setting))
             {
@@ -53,7 +59,10 @@ public sealed class SmartAlertRuleService(
             }
 
             setting.IsEnabled = item.IsEnabled;
+            setting.OnlySelectedProducts = item.OnlySelectedProducts ?? setting.OnlySelectedProducts;
             setting.UpdatedDate = now;
+            if (item.ProductIds is not null)
+                await SaveProductsAsync(companyId, item.Code, item.ProductIds, ruleProducts[item.Code].ToList(), now);
 
             foreach (var (key, value) in item.Values ?? [])
             {
@@ -83,17 +92,62 @@ public sealed class SmartAlertRuleService(
         }
     }
 
+    /// <param name="setting">Uyarının kayıtlı seçimi; hiç kaydedilmediyse null.</param>
+    /// <param name="savedCount">Uyarı için şu an seçili ürün sayısı.</param>
+    private static void ValidateProducts(SaveSmartAlertRuleItem item, SmartAlertRuleSetting? setting, int savedCount)
+    {
+        var rule = SmartAlertRuleCatalog.Find(item.Code)!;
+        if (rule.ProductSelection is null)
+        {
+            if (item.OnlySelectedProducts is not null || item.ProductIds is not null)
+                throw SmartAlertErrors.ProductSelectionNotSupported(rule.Name);
+            return;
+        }
+
+        var count = item.ProductIds?.Distinct().Count() ?? savedCount;
+        if (count > SmartAlertRuleCatalog.MaxSelectedProducts)
+            throw SmartAlertErrors.TooManyProducts(rule.Name, SmartAlertRuleCatalog.MaxSelectedProducts);
+
+        var isOnlySelected = item.OnlySelectedProducts ?? setting?.OnlySelectedProducts ?? false;
+        if (item.IsEnabled && isOnlySelected && count == 0)
+            throw SmartAlertErrors.ProductRequired(rule.Name);
+    }
+
+    private async Task EnsureProductsExistAsync(Guid companyId, List<SaveSmartAlertRuleItem> items, CancellationToken cancellationToken)
+    {
+        var productIds = items.SelectMany(i => i.ProductIds ?? []).Distinct().ToList();
+        if (productIds.Count > 0 && (await productRepository.GetSummariesAsync(companyId, productIds, cancellationToken)).Count != productIds.Count)
+            throw SmartAlertErrors.ProductNotFound;
+    }
+
+    private async Task SaveProductsAsync(Guid companyId, string ruleCode, List<Guid> productIds, List<SmartAlertRuleProduct> saved, DateTime now)
+    {
+        var selected = productIds.ToHashSet();
+        ruleProductRepository.RemoveRange(saved.Where(p => !selected.Contains(p.ProductId)));
+        selected.ExceptWith(saved.Select(p => p.ProductId));
+        await ruleProductRepository.AddRangeAsync(selected.Select(id => new SmartAlertRuleProduct
+        {
+            Id = Guid.NewGuid(),
+            CompanyId = companyId,
+            RuleCode = ruleCode,
+            ProductId = id,
+            CreatedDate = now,
+            UpdatedDate = now
+        }));
+    }
+
     private async Task<List<SmartAlertRuleResponse>> BuildAsync(Guid companyId, CancellationToken cancellationToken)
     {
         var selectedIds = await sourceRepository.GetWhere(s => s.CompanyId == companyId && s.IsEnabled, tracking: false)
             .Select(s => s.CompanyExtensionId)
             .ToListAsync(cancellationToken);
-        var selected = (await referenceRepository.GetChannelsAsync(companyId, SmartAlertChannels.Codes, cancellationToken))
-            .Where(c => selectedIds.Contains(c.CompanyExtensionId))
-            .ToList();
+        var channels = await referenceRepository.GetChannelsAsync(companyId, SmartAlertChannels.Codes, cancellationToken);
+        var selected = channels.Where(c => selectedIds.Contains(c.CompanyExtensionId)).ToList();
         var hasReturnClaims = await referenceRepository.HasReturnClaimsAsync(companyId, cancellationToken);
+        var states = await ruleSettingsReader.GetAsync(companyId, cancellationToken);
+        var products = await GetSelectedProductsAsync(companyId, states, channels, cancellationToken);
 
-        return (await ruleSettingsReader.GetAsync(companyId, cancellationToken))
+        return states
             .Select(state =>
             {
                 var rule = state.Definition;
@@ -109,8 +163,34 @@ public sealed class SmartAlertRuleService(
                     rule.Parameters
                         .Select(p => new SmartAlertRuleParameterResponse(
                             p.Key, p.Label, p.Unit, p.Description, p.DefaultValue, p.MinValue, p.MaxValue, state.Values[p.Key]))
-                        .ToList());
+                        .ToList(),
+                    MapProductSelection(state, products));
             })
             .ToList();
     }
+
+    /// <summary>Uyarılar için elle seçilmiş bütün ürünler, ada göre sıralı.</summary>
+    private async Task<List<SmartAlertProductResponse>> GetSelectedProductsAsync(
+        Guid companyId, List<SmartAlertRuleState> states, List<SmartAlertChannel> channels, CancellationToken cancellationToken)
+    {
+        var productIds = states.SelectMany(s => s.Products.SelectedIds).Distinct().ToList();
+        if (productIds.Count == 0)
+            return [];
+
+        var siteNames = channels.ToDictionary(c => c.CompanyExtensionId, c => c.Name);
+        return (await productRepository.GetSummariesAsync(companyId, productIds, cancellationToken))
+            .Select(p => SmartAlertProductService.Map(p, siteNames.GetValueOrDefault(p.CompanyExtensionId)))
+            .ToList();
+    }
+
+    private static SmartAlertRuleProductSelectionResponse? MapProductSelection(SmartAlertRuleState state, List<SmartAlertProductResponse> products)
+        => state.Definition.ProductSelection is not { } selection
+            ? null
+            : new SmartAlertRuleProductSelectionResponse(
+                selection.Default,
+                selection.OnlySelected,
+                selection.AddsToDefault,
+                state.Products.OnlySelected,
+                SmartAlertRuleCatalog.MaxSelectedProducts,
+                products.Where(p => state.Products.SelectedIds.Contains(p.Id)).ToList());
 }

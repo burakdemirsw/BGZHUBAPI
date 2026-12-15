@@ -11,7 +11,7 @@ using SmartAlerts.Persistance.Concretes.Services.Common;
 
 namespace SmartAlerts.Persistance.Concretes.Services.Rules;
 
-/// <summary>Çok satan ürün tükendi: son günlerde çok satılan ürünün sitedeki stoğu sıfır.</summary>
+/// <summary>Çok satan ürün tükendi: son günlerde çok satılan ya da şirketin elle eklediği ürünün sitedeki stoğu sıfır.</summary>
 public sealed class BestSellerOutRule(
     ISmartAlertOrderRepository orderRepository,
     ISmartAlertProductRepository productRepository) : ISmartAlertRule
@@ -21,11 +21,11 @@ public sealed class BestSellerOutRule(
     public async Task<SmartAlertRuleResult> EvaluateAsync(SmartAlertRuleContext context, CancellationToken cancellationToken = default)
     {
         var freshSites = SmartAlertSubjects.FreshSites(context);
-        if (freshSites.Count == 0)
+        if (freshSites.Count == 0 || SmartAlertSales.IsIncomplete(context))
             return SmartAlertRuleResult.Undecided;
 
         var days = context.Value(SmartAlertRuleCatalog.Keys.Days);
-        var sold = await SmartAlertSales.GetBestSellersAsync(orderRepository, context, days, cancellationToken);
+        var sold = await SmartAlertSales.GetWatchedProductsAsync(orderRepository, context, days, cancellationToken);
         var products = await productRepository.GetByIdsAsync(sold.Keys.ToList(), cancellationToken);
 
         var findings = products.Values
@@ -34,7 +34,7 @@ public sealed class BestSellerOutRule(
             .Select(p => new SmartAlertFinding(
                 SmartAlertSubjects.Product(p.Id),
                 p.Name,
-                $"Stok bitti. Son {days} günde {SmartAlertText.Count(sold[p.Id])} adet satıldı."
+                (sold[p.Id] > 0 ? $"Stok bitti. Son {days} günde {SmartAlertText.Count(sold[p.Id])} adet satıldı." : $"Stok bitti. Son {days} günde satışı yok.")
                     + (p.IsActive ? string.Empty : " Ürün sitede satışa kapalı."),
                 p.CompanyExtensionId,
                 p.ProductUrl))
@@ -47,7 +47,10 @@ public sealed class BestSellerOutRule(
         => SmartAlertNotificationTexts.Build(findings, "Çok satan ürün tükendi", "çok satan ürün tükendi");
 }
 
-/// <summary>Çok satan ürün bitmek üzere: stok, günlük ortalama satışla sınırdaki günden az yetiyor.</summary>
+/// <summary>
+/// Çok satan ürün bitmek üzere: stok, günlük ortalama satışla sınırdaki günden az yetiyor. Elle eklenen ürün satılmadıysa
+/// hızı hesaplanamaz, uyarı gelmez.
+/// </summary>
 public sealed class BestSellerLowRule(
     ISmartAlertOrderRepository orderRepository,
     ISmartAlertProductRepository productRepository) : ISmartAlertRule
@@ -67,10 +70,12 @@ public sealed class BestSellerLowRule(
         var freshSites = SmartAlertSubjects.FreshSites(context);
         var days = context.Value(SmartAlertRuleCatalog.Keys.Days);
         var coveredDays = Math.Min(days, SmartAlertSales.CoveredDays(context));
-        if (freshSites.Count == 0 || coveredDays < MinCoveredDays)
+        if (freshSites.Count == 0 || coveredDays < MinCoveredDays || SmartAlertSales.IsIncomplete(context))
             return SmartAlertRuleResult.Undecided;
 
-        var sold = await SmartAlertSales.GetBestSellersAsync(orderRepository, context, days, cancellationToken);
+        var sold = (await SmartAlertSales.GetWatchedProductsAsync(orderRepository, context, days, cancellationToken))
+            .Where(s => s.Value > 0)
+            .ToDictionary();
         var products = await productRepository.GetByIdsAsync(sold.Keys.ToList(), cancellationToken);
         var daysLeftLimit = context.Value(SmartAlertRuleCatalog.Keys.DaysLeft);
         var rows = products.Values

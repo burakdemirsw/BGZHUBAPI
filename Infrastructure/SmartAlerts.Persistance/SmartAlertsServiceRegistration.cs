@@ -45,6 +45,7 @@ public static class SmartAlertsServiceRegistration
 
         services.AddScoped<ISmartAlertSettingService, SmartAlertSettingService>();
         services.AddScoped<ISmartAlertRuleService, SmartAlertRuleService>();
+        services.AddScoped<ISmartAlertProductService, SmartAlertProductService>();
         services.AddScoped<ISmartAlertService, SmartAlertService>();
 
         // Uyarı durumları: her biri bir sınıf; tanımları SmartAlertRuleCatalog'dadır.

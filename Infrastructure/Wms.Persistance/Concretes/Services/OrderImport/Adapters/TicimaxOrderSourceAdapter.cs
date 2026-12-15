@@ -34,7 +34,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport.Adapters
         public async Task<WmsOrderSourcePage> FetchAsync(Guid companyId, DateTime windowStart, DateTime windowEnd, WmsOrderSourceCursor cursor, CancellationToken cancellationToken = default)
         {
             var page = Math.Max(1, cursor.Page);
-            var orders = await _ticimaxService.GetOrdersAsync(companyId, new TicimaxOrderQuery(StartDate: windowStart, EndDate: windowEnd, Page: page, PageSize: PageSize), cancellationToken);
+            var orders = await _ticimaxService.GetOrdersOrThrowAsync(companyId, new TicimaxOrderQuery(StartDate: windowStart, EndDate: windowEnd, Page: page, PageSize: PageSize), cancellationToken);
 
             return new WmsOrderSourcePage(orders.Select(Map).ToList(), orders.Count >= PageSize, new WmsOrderSourceCursor(page + 1));
         }

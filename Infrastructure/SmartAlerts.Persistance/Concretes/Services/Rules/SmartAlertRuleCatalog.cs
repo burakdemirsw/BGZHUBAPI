@@ -24,6 +24,20 @@ internal static class SmartAlertRuleCatalog
         public const string MinReturns = "minReturns";
     }
 
+    /// <summary>Bir uyarı için elle seçilebilen en fazla ürün.</summary>
+    internal const int MaxSelectedProducts = 500;
+
+    private static readonly SmartAlertProductSelectionDefinition BestSellerSelection = new(
+        new("Çok satanlar ve eklediklerim",
+            "Çok satan ürünler kendiliğinden bulunur. Eklediğiniz ürünler, az satılsa da izlenir."),
+        new("Yalnız eklediklerim", "Yalnız eklediğiniz ürünler izlenir; \"En az satış\" sınırına bakılmaz."),
+        AddsToDefault: true);
+
+    private static readonly SmartAlertProductSelectionDefinition AllProductsSelection = new(
+        new("Bütün ürünler", "Sitenizdeki her ürün izlenir."),
+        new("Yalnız seçtiğim ürünler", "Uyarı yalnız seçtiğiniz ürünler için gelir."),
+        AddsToDefault: false);
+
     /// <summary>Geriye bakılan en uzun süre (gün); siparişler bundan biraz uzun saklanır.</summary>
     internal const int MaxDays = 60;
 
@@ -31,25 +45,27 @@ internal static class SmartAlertRuleCatalog
     [
         new(SmartAlertCodes.Rules.BestSellerOut,
             "Çok satan ürün tükendi",
-            "Çok satan bir ürünün stoğu sitenizde sıfıra indiğinde haber verir. Satış, izlenen bütün kanallardan sayılır.",
+            "Çok satan bir ürünün stoğu sitenizde sıfıra indiğinde haber verir. Satış, izlenen bütün kanallardan sayılır; ürünü elle de ekleyebilirsiniz.",
             "fa-solid fa-box-open",
             SmartAlertRequirement.Products,
             TimeSpan.FromHours(24),
             [
                 new(Keys.Days, "Satışa bakılan süre", "gün", "Ürünün satışı son bu kadar günde sayılır.", 30, 7, MaxDays),
                 new(Keys.MinSales, "En az satış", "adet", "Bu sürede en az bu kadar satılan ürün \"çok satan\" sayılır.", 10, 1, 10000)
-            ]),
+            ],
+            BestSellerSelection),
         new(SmartAlertCodes.Rules.BestSellerLow,
             "Çok satan ürün bitmek üzere",
-            "Çok satan bir ürünün stoğu, bugünkü satış hızıyla birkaç gün içinde bitecekse haber verir.",
+            "Çok satan bir ürünün stoğu, bugünkü satış hızıyla birkaç gün içinde bitecekse haber verir. Ürünü elle de ekleyebilirsiniz.",
             "fa-solid fa-hourglass-half",
             SmartAlertRequirement.Products,
             TimeSpan.FromHours(72),
             [
                 new(Keys.DaysLeft, "Kaç günlük stok kalınca", "gün", "Stok bu kadar güne yetmiyorsa uyarı gelir.", 7, 1, 30),
                 new(Keys.Days, "Satış hızına bakılan süre", "gün", "Günlük ortalama satış son bu kadar günden hesaplanır.", 14, 7, MaxDays),
-                new(Keys.MinSales, "En az satış", "adet", "Bu sürede daha az satılan ürün için uyarı gelmez.", 10, 1, 10000)
-            ]),
+                new(Keys.MinSales, "En az satış", "adet", "Bu sürede daha az satılan ürün, siz eklemediyseniz izlenmez.", 10, 1, 10000)
+            ],
+            BestSellerSelection),
         new(SmartAlertCodes.Rules.ShipDeadline,
             "Kargoya verme süresi doluyor",
             "Pazaryerindeki siparişlerin kargoya verilmesi gereken son saat yaklaştığında haber verir. Her kanal için tek uyarı gelir.",
@@ -78,7 +94,8 @@ internal static class SmartAlertRuleCatalog
             TimeSpan.FromHours(24),
             [
                 new(Keys.Percent, "Düşüş oranı", "%", "Fiyat birkaç gün içinde en az bu oranda düşerse uyarı gelir.", 50, 10, 99)
-            ]),
+            ],
+            AllProductsSelection),
         new(SmartAlertCodes.Rules.ReturnRate,
             "Bir ürünün iadesi arttı",
             "Bir ürünün iadeleri satışına göre çok olduğunda haber verir ve en sık yazılan iade nedenini gösterir.",
@@ -89,7 +106,8 @@ internal static class SmartAlertRuleCatalog
                 new(Keys.Percent, "İade oranı", "%", "İade edilen adet, satılan adedin en az bu kadarıysa uyarı gelir.", 30, 5, 100),
                 new(Keys.MinReturns, "En az iade", "adet", "Daha az iadesi olan ürün için uyarı gelmez.", 5, 2, 1000),
                 new(Keys.Days, "Bakılan süre", "gün", "Satış ve iade son bu kadar günden sayılır.", 30, 7, MaxDays)
-            ])
+            ],
+            AllProductsSelection)
     ];
 
     private static readonly Dictionary<string, SmartAlertRuleDefinition> ByCode = All.ToDictionary(r => r.Code);

@@ -78,7 +78,7 @@ public sealed class ReturnRateRule(
                 var sold = product is null ? soldByBarcode.GetValueOrDefault(first.Barcode) : soldByProduct.GetValueOrDefault(product.Id);
                 return (Subject: g.Key, Product: product, Lines: g.ToList(), Returned: g.Sum(r => r.Quantity), Sold: sold);
             })
-            .Where(x => x.Returned >= minReturns && x.Sold > 0 && x.Returned * 100 >= minPercent * x.Sold)
+            .Where(x => context.Products.Covers(x.Product?.Id) && x.Returned >= minReturns && x.Sold > 0 && x.Returned * 100 >= minPercent * x.Sold)
             .OrderByDescending(x => x.Returned)
             .Select(x => new SmartAlertFinding(
                 x.Subject,

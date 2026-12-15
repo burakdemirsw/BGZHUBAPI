@@ -43,8 +43,9 @@ public sealed class SmartAlertProductReader(
         bool hasNext;
         do
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var (items, next) = await provider.GetPageAsync(channel.CompanyId, page, PageSize, cancellationToken);
+            var current = page;
+            var (items, next) = await SmartAlertReadRetry.RunAsync(
+                () => provider.GetPageAsync(channel.CompanyId, current, PageSize, cancellationToken), cancellationToken);
             hasNext = next;
 
             // Tarama sürerken eklenen ürün sayfaları kaydırabilir; aynı ürün iki kez yazılmaz.

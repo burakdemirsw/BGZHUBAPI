@@ -43,9 +43,6 @@ internal sealed record SmartAlertChannelTraits(
     /// <summary>Geçmiş sipariş istenebilecek en uzun süre; null ise sınır yoktur.</summary>
     public TimeSpan? MaxHistory { get; init; }
 
-    /// <summary>Okuyucu servis hatasında istisna yerine boş liste döner; boş sonuç ayrıca doğrulanır.</summary>
-    public bool HidesReadErrors { get; init; }
-
     /// <summary>Site adresinin bulunduğu bağlantı ayarı; ürün adresleri göreli geliyorsa bununla tamamlanır.</summary>
     public string? SiteUrlSettingKey { get; init; }
 
@@ -82,7 +79,6 @@ internal static class SmartAlertChannels
                 ["14"] = SmartAlertCodes.OrderStatuses.Cancelled
             })
         {
-            HidesReadErrors = true,
             SiteUrlSettingKey = "siteurl"
         },
 

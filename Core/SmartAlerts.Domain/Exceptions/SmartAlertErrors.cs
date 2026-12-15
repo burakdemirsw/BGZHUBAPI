@@ -18,4 +18,8 @@ public static class SmartAlertErrors
     public static AppException AlertNotFound => new("SMARTALERT_007", "Uyarı bulunamadı.", (int)HttpStatusCode.NotFound);
     public static AppException AlertNotOpen => new("SMARTALERT_008", "Bu uyarı zaten kapanmış.", (int)HttpStatusCode.Conflict);
     public static AppException AppDisabled => new("SMARTALERT_009", "Kontrol başlatmak için önce uygulamayı açın.", (int)HttpStatusCode.BadRequest);
+    public static AppException ProductSelectionNotSupported(string ruleName) => new("SMARTALERT_010", $"\"{ruleName}\" uyarısında ürün seçilmez.", (int)HttpStatusCode.BadRequest);
+    public static AppException ProductRequired(string ruleName) => new("SMARTALERT_011", $"\"{ruleName}\" uyarısı için en az bir ürün seçin.", (int)HttpStatusCode.BadRequest);
+    public static AppException TooManyProducts(string ruleName, int max) => new("SMARTALERT_012", $"\"{ruleName}\" uyarısı için en fazla {max} ürün seçilebilir.", (int)HttpStatusCode.BadRequest);
+    public static AppException ProductNotFound => new("SMARTALERT_013", "Seçilen ürünlerden biri artık yok; sayfayı yenileyip yeniden seçin.", (int)HttpStatusCode.BadRequest);
 }

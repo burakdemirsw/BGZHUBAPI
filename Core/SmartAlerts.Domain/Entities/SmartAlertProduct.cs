@@ -12,6 +12,12 @@ public class SmartAlertProduct : BaseEntity
     public string Name { get; set; } = string.Empty;
     public string? ProductUrl { get; set; }
 
+    /// <summary>Ürünün ilk bedeninin stok kodu; aynı adlı ürünleri (renkleri) ayırt etmek için gösterilir.</summary>
+    public string? StockCode { get; set; }
+
+    /// <summary>Bütün bedenlerin stok kodu ve barkodları, boşlukla ayrılmış; yalnız aramada kullanılır.</summary>
+    public string? SearchCodes { get; set; }
+
     /// <summary>Ürün sitede satışta mı.</summary>
     public bool IsActive { get; set; }
 

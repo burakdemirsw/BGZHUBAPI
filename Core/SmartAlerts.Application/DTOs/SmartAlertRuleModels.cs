@@ -26,6 +26,7 @@ public enum SmartAlertRequirement
 /// Aynı konu bu süre içinde düzelip yeniden bozulursa uyarı açılır ama telefona bildirim gitmez (ör. iptalle bir adet stok
 /// gelip hemen yeniden biten ürün).
 /// </param>
+/// <param name="ProductSelection">Ürün bazlı uyarıda ürünlerin elle seçilmesi; ürüne bakmayan uyarıda null.</param>
 public sealed record SmartAlertRuleDefinition(
     string Code,
     string Name,
@@ -33,7 +34,27 @@ public sealed record SmartAlertRuleDefinition(
     string Icon,
     SmartAlertRequirement Requirement,
     TimeSpan RepeatSilence,
-    IReadOnlyList<SmartAlertParameterDefinition> Parameters);
+    IReadOnlyList<SmartAlertParameterDefinition> Parameters,
+    SmartAlertProductSelectionDefinition? ProductSelection = null);
+
+/// <summary>Ürün bazlı uyarıda hangi ürünlere bakılacağının iki seçeneği; adları ve açıklamaları ekranda görünür.</summary>
+/// <param name="Default">Uyarının kendi ölçüsü (ör. "Çok satanlar ve eklediklerim", "Bütün ürünler").</param>
+/// <param name="OnlySelected">Yalnız elle seçilen ürünler.</param>
+/// <param name="AddsToDefault">
+/// Elle seçilen ürün varsayılan seçenekte de izlenir (ölçüye uymayan ürünü eklemek için). False ise liste yalnız ikinci
+/// seçenekte kullanılır: varsayılan zaten bütün ürünlere bakar.
+/// </param>
+public sealed record SmartAlertProductSelectionDefinition(SmartAlertProductOption Default, SmartAlertProductOption OnlySelected, bool AddsToDefault);
+
+/// <summary>Ürün seçiminin ekrandaki bir seçeneği.</summary>
+public sealed record SmartAlertProductOption(string Label, string Description);
+
+/// <summary>Uyarının bakacağı ürünler: şirketin elle seçtikleri ve yalnız onlara mı bakılacağı.</summary>
+public sealed record SmartAlertProductScope(bool OnlySelected, IReadOnlySet<Guid> SelectedIds)
+{
+    /// <summary>Ürün izleniyor mu; sitedeki ürünle eşleşmeyen konu (null) yalnız bütün ürünlere bakılırken izlenir.</summary>
+    public bool Covers(Guid? productId) => !OnlySelected || (productId is { } id && SelectedIds.Contains(id));
+}
 
 /// <summary>Uyarının şirkette değiştirilebilen sınırı.</summary>
 public sealed record SmartAlertParameterDefinition(
@@ -47,6 +68,7 @@ public sealed record SmartAlertParameterDefinition(
 
 /// <summary>İzlenen kanalın kurallara verilen durumu.</summary>
 /// <param name="AreOrdersFresh">Siparişleri yakın zamanda başarıyla okundu; değilse kanal için karar verilmez.</param>
+/// <param name="IsCatchingUp">Geçmiş siparişleri hâlâ okunuyor; satış adetleri eksiktir.</param>
 /// <param name="AreProductsFresh">Stok ve fiyatı yakın zamanda başarıyla okundu.</param>
 public sealed record SmartAlertSourceState(
     Guid CompanyExtensionId,
@@ -55,15 +77,17 @@ public sealed record SmartAlertSourceState(
     bool HasShipDeadline,
     DateTime? OrdersCoveredFrom,
     bool AreOrdersFresh,
+    bool IsCatchingUp,
     bool AreProductsFresh,
     int OrderFailureCount,
     DateTime? LastOrderSuccessDate);
 
-/// <summary>Kuralın değerlendirildiği şirket, kanallar ve şirketin sınırları.</summary>
+/// <summary>Kuralın değerlendirildiği şirket, kanallar, şirketin sınırları ve ürün seçimi.</summary>
 public sealed record SmartAlertRuleContext(
     Guid CompanyId,
     IReadOnlyList<SmartAlertSourceState> Sources,
     IReadOnlyDictionary<string, int> Values,
+    SmartAlertProductScope Products,
     DateTime Now)
 {
     public int Value(string key) => Values[key];
