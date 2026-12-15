@@ -8,6 +8,7 @@ using Ai.Persistance.Concretes.Services;
 using Ai.Persistance.Concretes.Services.AiChatServices;
 using Ai.Persistance.Concretes.Services.AiChatServices.Export;
 using Ai.Persistance.Concretes.Services.AiChatServices.Files;
+using Ai.Persistance.Concretes.Services.AiChatServices.Mail;
 using Ai.Persistance.Concretes.Services.AiChatServices.Push;
 using Ai.Persistance.Concretes.Services.AiChatServices.Validators;
 using Ai.Persistance.Concretes.Services.Communication;
@@ -106,6 +107,13 @@ namespace Ai.Persistance
             services.AddScoped<AiReportMailRecipientResolver>();
             services.AddScoped<IAiReportMailChatTool, AiReportMailChatTool>();
             services.AddScoped<IScheduledJob, AiReportMailJob>();
+
+            // AI Sohbet'ten mail: cevabın altındaki "Mail ile gönder" ve sohbette AI'ya yazdırılan mail (send_mail)
+            services.AddScoped<IAiChatMailRepository, AiChatMailRepository>();
+            services.AddScoped<AiCompanyMailLimit>();
+            services.AddScoped<AiChatMailer>();
+            services.AddScoped<IAiChatMailService, AiChatMailService>();
+            services.AddScoped<IAiChatMailChatTool, AiChatMailChatTool>();
 
             services.AddScoped<IAiAppModelSettingRepository, AiAppModelSettingRepository>();
             services.AddScoped<IAiAppModelService, AiAppModelService>();

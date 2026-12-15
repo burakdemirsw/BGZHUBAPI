@@ -8,11 +8,11 @@ using System.Threading.Tasks;
 using Ai.Application.DTOs.Report;
 using Ai.Application.Repositories;
 using Ai.Domain.Entities;
+using Ai.Persistance.Concretes.Services.AiChatServices.Mail;
 using Application.DTOs.MailSetting;
 using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
-using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -31,26 +31,18 @@ internal sealed class AiReportMailer(
     IAiReportDeliveryRepository deliveryRepository,
     IClientAppUrlResolver clientAppUrlResolver,
     AiReportPushNotifier pushNotifier,
+    AiCompanyMailLimit mailLimit,
     ILogger<AiReportMailer> logger)
 {
     private const string SenderName = "BGZHUB Raporlar";
     private const string ReportPath = "ai-chat/saved-reports/";
-    private const int DailyMailLimit = 200;
     private const int MaxErrorLength = 500;
     private const int MaxAttachmentBytes = 10 * 1024 * 1024;
     private static readonly TimeSpan SendTimeout = TimeSpan.FromSeconds(45);
 
-    /// <summary>Şirketin son 24 saatte gönderdiği mailler sınırı aşacaksa hata verir.</summary>
-    internal async Task EnsureWithinDailyLimitAsync(Guid companyId, int recipientCount, CancellationToken cancellationToken)
-    {
-        var since = DateTime.UtcNow.AddDays(-1);
-        var sent = await deliveryRepository
-            .GetWhere(delivery => delivery.CompanyId == companyId && delivery.CreatedDate >= since, tracking: false)
-            .SumAsync(delivery => delivery.SentCount, cancellationToken);
-
-        if (sent + recipientCount > DailyMailLimit)
-            throw AppErrors.AiReportMailLimitReached(DailyMailLimit);
-    }
+    /// <summary>Şirketin son 24 saatte AI Sohbet'ten gönderdiği mailler (raporlar ve sohbet mailleri) sınırı aşacaksa hata verir.</summary>
+    internal Task EnsureWithinDailyLimitAsync(Guid companyId, int recipientCount, CancellationToken cancellationToken)
+        => mailLimit.EnsureAsync(companyId, recipientCount, cancellationToken);
 
     internal async Task<AiReportDelivery> SendAsync(AiReportMailRequest request, CancellationToken cancellationToken)
     {

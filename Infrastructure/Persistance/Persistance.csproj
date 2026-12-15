@@ -81,6 +81,8 @@
     <EmbeddedResource Include="Migrations\Ai\2026-12-15\AddAiChatAttachments.sql" LogicalName="AiChatAttachments.Tables.sql" />
     <!-- AI Sohbet listesinin düzeni: sohbetin adı, sabitleme ve bölümler -->
     <EmbeddedResource Include="Migrations\Ai\2026-12-15\AddConversationSections.sql" LogicalName="ConversationSections.Tables.sql" />
+    <!-- AI Sohbet'ten giden maillerin kaydı (cevap maili ve sohbette AI'ya yazdırılan mail) -->
+    <EmbeddedResource Include="Migrations\Ai\2026-12-16\AddAiChatMails.sql" LogicalName="AiChatMails.Tables.sql" />
     <!-- Uygulamaların kolonları / tabloları: AppSchemaInstaller API açılırken çalıştırır -->
     <EmbeddedResource Include="Migrations\Wms\2026-12-14\AddReturnClaimReportFields.sql" LogicalName="ReturnClaimReport.Fields.sql" />
     <EmbeddedResource Include="Migrations\Wms\2026-12-14\AddReturnClaimPolicies.sql" LogicalName="ReturnClaimPolicies.Tables.sql" />

@@ -63,6 +63,7 @@ namespace Persistance.Context
         public DbSet<AiReport> AiReports { get; set; }
         public DbSet<AiReportSchedule> AiReportSchedules { get; set; }
         public DbSet<AiReportDelivery> AiReportDeliveries { get; set; }
+        public DbSet<AiChatMail> AiChatMails { get; set; }
         public DbSet<KnowledgeBaseType> KnowledgeBaseTypes { get; set; }
         public DbSet<KnowledgeBaseEntry> KnowledgeBaseEntries { get; set; }
         public DbSet<Conversation> Conversations { get; set; }
@@ -1683,6 +1684,22 @@ namespace Persistance.Context
 
                 entity.HasIndex(e => new { e.ReportId, e.CreatedDate }).HasDatabaseName("IX_AiReportDeliveries_Report");
                 entity.HasIndex(e => new { e.CompanyId, e.CreatedDate }).HasDatabaseName("IX_AiReportDeliveries_Company");
+            });
+
+            // AI Sohbet'ten giden mailler; metin saklanmaz. Sohbete FK yoktur: sohbet silinse de şirketin günlük mail sınırı sayılır.
+            modelBuilder.Entity<AiChatMail>(entity =>
+            {
+                entity.ToTable("AiChatMails");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Kind).IsRequired().HasMaxLength(20);
+                entity.Property(e => e.Subject).IsRequired().HasMaxLength(200);
+                entity.Property(e => e.Status).IsRequired().HasMaxLength(20);
+                entity.Property(e => e.Recipients).IsRequired().HasMaxLength(3000);
+                entity.Property(e => e.ErrorMessage).HasMaxLength(500);
+
+                entity.HasIndex(e => new { e.CompanyId, e.CreatedDate }).HasDatabaseName("IX_AiChatMails_Company");
+                entity.HasIndex(e => new { e.ConversationId, e.CreatedDate }).HasDatabaseName("IX_AiChatMails_Conversation");
             });
 
             // Ortak bilgi bankası: tipler bütün uygulamalar için tek liste; kayıtlar uygulama + şirket (boşsa genel) ile ayrılır.

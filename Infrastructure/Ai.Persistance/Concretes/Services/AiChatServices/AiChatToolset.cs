@@ -9,6 +9,7 @@ using Ai.Application.DTOs.AiAppAnswer;
 using Ai.Application.DTOs.KnowledgeBase;
 using Ai.Application.Services;
 using Ai.Persistance.Concretes.Services.AiChatServices.Files;
+using Ai.Persistance.Concretes.Services.AiChatServices.Mail;
 using Ai.Persistance.Concretes.Services.Reports;
 using Extension.Application.Services;
 using Extension.Application.Services.Nebim;
@@ -58,6 +59,7 @@ internal sealed class AiChatToolsetBuilder(
     IAiReportChatTool reportChatTool,
     IAiSavedReportChatTool savedReportChatTool,
     IAiReportMailChatTool reportMailChatTool,
+    IAiChatMailChatTool chatMailTool,
     IKnowledgeBaseChatTool knowledgeBaseChatTool,
     INebimCustomQueryChatTool customQueryChatTool,
     IAppActionChatTool appActionChatTool)
@@ -84,6 +86,8 @@ internal sealed class AiChatToolsetBuilder(
         {
             if (reportMailChatTool.GetTool(setup.UserId) is { } reportMailTool)
                 tools.Add(reportMailTool);
+            if (chatMailTool.GetTool(setup.UserId) is { } mailTool)
+                tools.Add(mailTool);
             tools.Add(knowledgeBaseChatTool.GetTool());
             if (erp is not null)
                 tools.AddRange(customQueryChatTool.GetTools(erp.ToolSelection));

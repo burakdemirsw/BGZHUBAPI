@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Ai.Application.Services;
 using Ai.Persistance.Concretes.Services.AiChatServices.Files;
+using Ai.Persistance.Concretes.Services.AiChatServices.Mail;
 using Ai.Persistance.Concretes.Services.Reports;
 using Extension.Application.DTOs.Nebim;
 using Extension.Application.Services.Marketplace;
@@ -28,6 +29,7 @@ internal sealed class AiChatToolExecutor(
     IAiReportChatTool reportChatTool,
     IAiSavedReportChatTool savedReportChatTool,
     IAiReportMailChatTool reportMailChatTool,
+    IAiChatMailChatTool chatMailTool,
     IKnowledgeBaseChatTool knowledgeBaseChatTool,
     INebimCustomQueryChatTool customQueryChatTool,
     INebimCustomQueryService customQueryService,
@@ -45,6 +47,7 @@ internal sealed class AiChatToolExecutor(
     public bool AsksForApproval(string toolName)
         => marketplaceChangeChatTool.RequiresApproval(toolName)
             || reportMailChatTool.IsReportMailTool(toolName)
+            || chatMailTool.IsMailTool(toolName)
             || appActionChatTool.RequiresApproval(toolName);
 
     /// <param name="argumentsJson">Aracın argümanları, adım açıklaması çıkarılmış.</param>
@@ -87,6 +90,10 @@ internal sealed class AiChatToolExecutor(
 
         if (reportMailChatTool.IsReportMailTool(toolName))
             return await reportMailChatTool.ExecuteAsync(
+                new AiReportMailChatContext(request.CompanyId, request.UserId, request.ConversationId, context.PreviousExecutions), arguments, cancellationToken);
+
+        if (chatMailTool.IsMailTool(toolName))
+            return await chatMailTool.ExecuteAsync(
                 new AiReportMailChatContext(request.CompanyId, request.UserId, request.ConversationId, context.PreviousExecutions), arguments, cancellationToken);
 
         // Birden çok kaynak açıkken kuralın hangisine ait olduğu bilinmez; hepsinde geçerli olur

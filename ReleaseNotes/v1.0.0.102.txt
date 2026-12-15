@@ -1,0 +1,9 @@
+Sürüm 1.0.0.102 - 16.12.2026 02:54
+
+AI Sohbet
+- Cevap mail ile gönderilebilir: mailde soru ve cevap yer alır, cevaptaki liste ya da rapor Excel olarak eklenir. Mail
+  şirketin varsayılan mail hesabından, gönderenin adıyla gider; alıcı yanıtlarsa yanıt gönderene ulaşır. "Bana Gönder"
+  seçilirse mail alıcı seçilmeden gönderenin kendi adresine gider.
+- AI sohbette istenince mail yazar ve gönderir. Başka birine gidecek mail önce gösterilir, kullanıcı onaylayınca gider;
+  yalnız kullanıcının kendisine gidecek mail onay beklemez. Sohbette yazılmamış dış adrese mail gitmez.
+- Raporların mail gönderimi ile sohbetten giden mailler aynı günlük sınırı paylaşır: şirket başına 24 saatte 200 mail.

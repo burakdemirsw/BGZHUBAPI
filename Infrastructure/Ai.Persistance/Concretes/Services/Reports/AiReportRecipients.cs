@@ -25,7 +25,7 @@ internal static class AiReportRecipients
         if (addresses.Count == 0)
             throw AppErrors.AiReportInvalidRequest("En az bir alıcı adresi yazın.");
         if (addresses.Count > MaxRecipients)
-            throw AppErrors.AiReportInvalidRequest($"Bir raporu en fazla {MaxRecipients} adrese gönderebilirsiniz.");
+            throw AppErrors.AiReportInvalidRequest($"Bir maili en fazla {MaxRecipients} adrese gönderebilirsiniz.");
         if (addresses.Find(address => !IsValid(address)) is { } invalid)
             throw AppErrors.AiReportInvalidRequest($"Mail adresi geçersiz: {invalid}");
 

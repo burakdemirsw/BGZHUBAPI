@@ -235,8 +235,14 @@ namespace Domain.Exceptions
         public static AppException AiReportInvalidRequest(string message) => new("AI_035", message, (int)HttpStatusCode.BadRequest);
         public static AppException AiReportEmpty => new("AI_036", "Bu dönemde raporda kayıt yok.", (int)HttpStatusCode.BadRequest);
         public static AppException AiReportExternalRecipients(string addresses) => new("AI_037", $"Şirketinizin kullanıcısı olmayan adresler var: {addresses}. Göndermek için onaylayın.", (int)HttpStatusCode.BadRequest);
-        public static AppException AiReportMailLimitReached(int limit) => new("AI_038", $"Şirketinizin günlük rapor maili sınırına ({limit}) ulaşıldı. Yarın yeniden deneyin.", (int)HttpStatusCode.TooManyRequests);
+        // Sınır AI Sohbet'ten giden bütün mailleri sayar: rapor, cevap maili, AI'ya yazdırılan mail.
+        public static AppException AiReportMailLimitReached(int limit) => new("AI_038", $"Şirketinizin AI Sohbet'ten günlük mail sınırına ({limit}) ulaşıldı. Yarın yeniden deneyin.", (int)HttpStatusCode.TooManyRequests);
         public static AppException AiReportMailFailed => new("AI_039", "Rapor maili gönderilemedi. Adresleri denetleyip birkaç dakika sonra yeniden deneyin.", (int)HttpStatusCode.BadGateway);
+
+        // ── AI Sohbet'ten mail (cevabın altındaki "Mail ile gönder" ve sohbette AI'ya yazdırılan mail) ──
+        public static AppException AiChatMailAnswerNotFound => new("AI_059", "Bu cevap bulunamadı ya da gönderilecek bir metni yok.", (int)HttpStatusCode.NotFound);
+        public static AppException AiChatMailInvalid(string message) => new("AI_060", message, (int)HttpStatusCode.BadRequest);
+        public static AppException AiChatMailFailed => new("AI_061", "Mail gönderilemedi. Adresleri denetleyip birkaç dakika sonra yeniden deneyin.", (int)HttpStatusCode.BadGateway);
 
         // ── Şirkete özel OpenAI anahtarı ──
         public static AppException OpenAiAdminKeyMissing => new("AI_040", "Sunucuda OpenAI yönetici anahtarı tanımlı değil; şirkete özel anahtar açılamaz.", (int)HttpStatusCode.BadRequest);

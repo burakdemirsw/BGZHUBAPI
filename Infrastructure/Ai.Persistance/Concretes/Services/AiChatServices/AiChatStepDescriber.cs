@@ -6,6 +6,7 @@ using System.Globalization;
 using Ai.Application.DTOs.Chat;
 using Ai.Application.Services;
 using Ai.Persistance.Concretes.Services.AiChatServices.Files;
+using Ai.Persistance.Concretes.Services.AiChatServices.Mail;
 using Ai.Persistance.Concretes.Services.Reports;
 using Extension.Application.DTOs.Nebim;
 using Extension.Application.Services.Nebim;
@@ -40,6 +41,7 @@ internal static class AiChatStepDescriber
         [AiReportChatTool.ToolName] = new(AiChatStepKinds.Tool, "Rapor", "Rapor hazırlanıyor"),
         [AiSavedReportChatTool.ToolName] = new(AiChatStepKinds.Tool, "Kayıtlı rapor", "Kayıtlı rapor açılıyor"),
         [AiReportMailChatTool.ToolName] = new(AiChatStepKinds.Tool, "Mail", "Mail hazırlanıyor"),
+        [AiChatMailChatTool.ToolName] = new(AiChatStepKinds.Tool, "Mail", "Mail hazırlanıyor"),
         [KnowledgeBaseChatTool.ToolName] = new(AiChatStepKinds.Tool, "Bilgi Bankası", "Kural kaydediliyor"),
         [NebimCustomQueryTools.Save] = new(AiChatStepKinds.Tool, "Kayıtlı sorgu", "Sorgu kaydediliyor"),
         [NebimCustomQueryTools.Read] = new(AiChatStepKinds.Tool, "Kayıtlı sorgu", "Sorgu inceleniyor"),
