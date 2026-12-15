@@ -11,7 +11,7 @@ namespace Persistance.Concretes.Services.Tenancy
     /// <inheritdoc cref="ICompanyDatabaseDirectory" />
     /// <remarks>
     /// Tekil (singleton) ve EF'siz: bağlantı açılırken, bağlamın dışında sorulur. Rehber okunamazsa eldeki son kopya
-    /// kullanılmaya devam eder; hiç okunamadıysa hata fırlatılır (firma verisi yanlışlıkla ana veritabanına yazılmasın).
+    /// kullanılmaya devam eder; hiç okunamadıysa hata fırlatılır.
     /// </remarks>
     public sealed class CompanyDatabaseDirectory : ICompanyDatabaseDirectory
     {
@@ -41,19 +41,19 @@ namespace Persistance.Concretes.Services.Tenancy
 
         public string GetConnectionString(Guid? companyId)
         {
-            if (companyId is not { } id || id == Guid.Empty)
-                return MainConnectionString;
-
-            if (!GetEntries().TryGetValue(id, out var entry))
-                return MainConnectionString;
+            if (companyId is not { } id || !GetEntries().TryGetValue(id, out var entry))
+                throw AppErrors.CompanyDatabaseMissing;
 
             return entry.Status switch
             {
                 StatusActive => entry.ConnectionString,
                 StatusSuspended => throw AppErrors.CompanyDatabaseSuspended,
-                _ => MainConnectionString
+                _ => throw AppErrors.CompanyDatabaseMissing
             };
         }
+
+        public bool HasDatabase(Guid companyId) =>
+            GetEntries().TryGetValue(companyId, out var entry) && entry.Status == StatusActive;
 
         public Guid? FindUserCompanyId(Guid userId)
         {
@@ -115,7 +115,7 @@ namespace Persistance.Concretes.Services.Tenancy
             using var connection = new SqlConnection(MainConnectionString);
             connection.Open();
             using var command = connection.CreateCommand();
-            // Tablo yoksa (script henüz çalışmadı) rehber boştur: herkes ana veritabanında.
+            // Tablo yoksa (script henüz çalışmadı) rehber boştur: hiçbir şirketin firma veritabanı yoktur.
             command.CommandText = @"
 IF OBJECT_ID(N'dbo.CompanyDatabases', N'U') IS NOT NULL
     SELECT CompanyId, ServerName, DatabaseName, Status FROM dbo.CompanyDatabases;";

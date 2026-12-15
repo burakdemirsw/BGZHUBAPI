@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.Common;
 using Application.Services;
+using Application.Services.Tenancy;
 using Extension.Application.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,6 +38,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
         private readonly IWmsOperationLogService _logService;
         private readonly ISubscriptionServiceGate _serviceGate;
         private readonly IServiceScopeFactory _scopeFactory;
+        private readonly ICompanyDatabaseDirectory _companyDatabases;
         private readonly ILogger<WmsOrderSyncService> _logger;
 
         public WmsOrderSyncService(
@@ -50,6 +52,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             IWmsOperationLogService logService,
             ISubscriptionServiceGate serviceGate,
             IServiceScopeFactory scopeFactory,
+            ICompanyDatabaseDirectory companyDatabases,
             ILogger<WmsOrderSyncService> logger)
         {
             _context = context;
@@ -62,6 +65,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             _logService = logService;
             _serviceGate = serviceGate;
             _scopeFactory = scopeFactory;
+            _companyDatabases = companyDatabases;
             _logger = logger;
         }
 
@@ -107,6 +111,10 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                 cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
+                    // WMS'i kurulmamış (firma veritabanı olmayan) şirket taranmaz
+                    if (!_companyDatabases.HasDatabase(companyTargets.Key))
+                        continue;
+
                     using var scope = _scopeFactory.CreateScope();
                     scope.ServiceProvider.GetRequiredService<IWmsTenantScope>().Use(companyTargets.Key);
                     var companySync = (WmsOrderSyncService)scope.ServiceProvider.GetRequiredService<IWmsOrderSyncService>();

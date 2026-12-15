@@ -544,14 +544,25 @@ e-ticaret sitesi sağlayıcıları, iade talepleri, iade kuralları, takip ekran
 - **Ana veritabanı (`BgzHub`) tektir:** kullanıcılar, roller, menüler, lisanslar, uygulamaların tabloları ve firma
   veritabanlarının rehberi (`dbo.CompanyDatabases`). **WMS verisi şirketin kendi veritabanındadır**
   (`BgzFirma_<Ad>_<şirket kimliğinin ilk 8 hanesi>`); bir firmanın yükü ve kilidi ötekini etkilemez.
-  - Rehberde aktif (`Status = 1`) kaydı olmayan şirketin WMS verisi ana veritabanında kalır. `0` hazırlanıyor (API hâlâ ana
-    veritabanını kullanır), `2` bakımda: API 503 (`AppErrors.CompanyDatabaseSuspended`) döner, ana veritabanına düşmez.
+  - **WMS verisi yalnız firma veritabanında durur, ana veritabanına düşülmez.** Rehberde aktif (`Status = 1`) kaydı olmayan
+    şirkette WMS kapalıdır: API 409 (`AppErrors.CompanyDatabaseMissing`) döner; arka plan işi o şirketi atlar, işlem günlüğü
+    yazılmaz. `0` hazırlanıyor, `2` bakımda: API 503 (`AppErrors.CompanyDatabaseSuspended`) döner.
+  - **Firma veritabanında tablo, anahtar ve indeks adları `Wms` öneksizdir** (`WmsItems` → `Items`); önek yalnız ana
+    veritabanında tabloları öteki uygulamalarınkinden ayırır. Entity ve sınıf adları değişmez: adı `WmsDbContext` modelde
+    çevirir (`WmsFirmTableNames`), araç da aynı kuralla kurar. Elle yazılan SQL'de tablo adı sabit yazılmaz, modelden
+    alınır (`DbSet.EntityType.GetTableName()`, örnek `WmsCodeSequenceService`).
   - Rehberi `ICompanyDatabaseDirectory` okur (60 sn bellekte). `ServerName` boşsa firma veritabanı ana sunucudadır.
-- **İki bağlam vardır: `WmsDbContext` isteğin şirketinin veritabanına, `WmsHubDbContext` her zaman ana veritabanına bağlanır.**
+- **İki bağlam vardır: `WmsDbContext` isteğin şirketinin veritabanına (öneksiz adlar), `WmsHubDbContext` her zaman ana
+  veritabanına (`Wms` önekli adlar) bağlanır.**
   - Ana veritabanında kalanlar (`WmsHubEntities`): sipariş takip tabloları (`WmsReturnClaim…`, `WmsOrderTracking…`,
     `WmsBeforeReturn…`, `WmsAfterReturn…`, `WmsOrderShipment…`) ve `CompanyId` taşımayan ortak tanımlar. Aynı kural üç
     yerde durur ve birlikte değişir: `WmsHubEntities`, `generate-api.py` → `is_hub`, `tools/company-db`.
-  - `OrderTracking.*` yalnız `WmsHubDbContext` kullanır; şirketin ürün kataloğuna `WmsCompanyCatalog` ile bakar. Sistem
+  - **Sipariş Takip & İade ayrı bir uygulamadır (Ticimax): hiçbir tablosu ve kaydı firma veritabanına girmez**, ortak tanım
+    kopyası olarak da (`WmsReturnClaimStatus` dahil). WMS bu tanımları okuyacaksa `WmsHubDbContext` ile okur; firma
+    veritabanında onlara yabancı anahtar kurulmaz. WMS'in sayaç tablosundaki sipariş takip sayacı (`RC`, iade talebi
+    numarası) ana veritabanında kalır, araç kopyalamaz (`$OrderTrackingSequenceCodes`).
+  - `OrderTracking.*` yalnız `WmsHubDbContext` kullanır; şirketin ürün kataloğuna `WmsCompanyCatalog` ile bakar (firma
+    veritabanı yoksa `Has` `false` döner, katalog boş sayılır). Sistem
     kullanıcısı (`WmsSystemUserProvider`) ana veritabanından okunur.
   - Ortak tanımların bir kopyası firma veritabanında da durur (yabancı anahtarlar ve join için); değişiklik ana
     veritabanına yazılır, kopyayı araç yeniler.

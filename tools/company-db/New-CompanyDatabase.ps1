@@ -4,11 +4,13 @@
     Ne yapar:
       1. Veritabanını açar (yoksa): SIMPLE kurtarma modeli, okuma yazmayı beklemez (READ_COMMITTED_SNAPSHOT).
       2. WMS şemasını ana veritabanındaki (BgzHub) canlı tablolardan üretir: Sipariş Takip & İade tabloları hariç
-         bütün dbo.Wms* tabloları, anahtarları, indeksleri ve görünümleri. Users / Companies / ExtensionDefinitions'a
-         giden yabancı anahtarlar kurulmaz; bu üç tablo firma veritabanında ana veritabanına bakan eş adlardır (synonym).
+         bütün dbo.Wms* tabloları, anahtarları, indeksleri ve görünümleri. Firma veritabanında adlar "Wms" öneksizdir
+         (WmsItems -> Items, PK_WmsItems -> PK_Items); API'de aynı kural WmsFirmTableNames'tedir.
+         Users / Companies / ExtensionDefinitions'a giden yabancı anahtarlar kurulmaz; bu üç tablo firma veritabanında
+         ana veritabanına bakan eş adlardır (synonym).
       3. Ortak tanımları (CompanyId'siz tablolar) ve şirketin kendi kayıtlarını kopyalar.
-      4. dbo.CompanyDatabases'e satırı yazar (durum: 0 Hazırlanıyor). API veritabanını ancak durum 1 olunca kullanır:
-         -Activate ile ya da elle.
+      4. dbo.CompanyDatabases'e satırı yazar (durum: 0 Hazırlanıyor). API veritabanını ancak durum 1 olunca kullanır
+         (-Activate ile ya da elle); o zamana kadar şirkette WMS kapalıdır.
 
     Tekrar çalıştırılabilir: var olan veritabanı / tablo yeniden kurulmaz. -RefreshData firma veritabanındaki
     WMS verisini silip ana veritabanından yeniden kopyalar (yalnız durum 0 iken; aktif veritabanında reddedilir).
@@ -30,14 +32,21 @@ param(
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
-# Sipariş Takip & İade'nin tabloları ana veritabanında kalır. WmsReturnClaimStatus ortak tanımdır ve depo iade
-# belgeleri ona bağlandığı için firma veritabanına da kopyalanır.
+# Sipariş Takip & İade ayrı bir uygulamadır (Ticimax): hiçbir tablosu ve kaydı firma veritabanına girmez. Tablolarına
+# giden yabancı anahtarlar kurulmaz (WMS iade belgelerinin durum kodu ana veritabanındaki tanımdan okunur).
 $OrderTrackingPattern = '^Wms(ReturnClaim|OrderTracking|BeforeReturn|AfterReturn|OrderShipment)'
-$KeepAnyway = @('WmsReturnClaimStatus')
+# WMS'in sayaç tablosunda (WmsCodeSequences) duran sipariş takip sayaçları: kopyalanmaz. RC = iade talebi numarası.
+$OrderTrackingSequenceCodes = @('RC')
 $MainTables = @('Users', 'Companies', 'ExtensionDefinitions')
 
 function Test-TenantTable([string]$name) {
-    $name -like 'Wms*' -and ($KeepAnyway -contains $name -or $name -notmatch $OrderTrackingPattern)
+    $name -like 'Wms*' -and $name -notmatch $OrderTrackingPattern
+}
+
+# Firma veritabanındaki ad: "Wms" öneki atılır. Metne (CREATE scripti) uygulanınca tablo, anahtar ve indeks adlarının
+# hepsini çevirir; harf / rakamdan sonra gelen "Wms" (bir sözcüğün ortası) değişmez.
+function ConvertTo-FirmName([string]$text) {
+    [regex]::Replace($text, '(?<![A-Za-z0-9])Wms(?=[A-Z])', '')
 }
 
 # ── Bağlantı ───────────────────────────────────────────────────────────────────
@@ -118,7 +127,7 @@ IF NOT EXISTS (SELECT 1 FROM dbo.CompanyDatabases WHERE CompanyId = @id)
     $tenant = Open-Sql $DatabaseName
     try {
         # ── 2. Şema ───────────────────────────────────────────────────────────
-        $existing = @((Invoke-Sql $tenant "SELECT name FROM sys.tables WHERE name LIKE 'Wms%'").Rows | ForEach-Object { $_.name })
+        $existing = @((Invoke-Sql $tenant 'SELECT name FROM sys.tables').Rows | ForEach-Object { $_.name })
         [void][Reflection.Assembly]::LoadWithPartialName('Microsoft.SqlServer.Smo')
         [void][Reflection.Assembly]::LoadWithPartialName('Microsoft.SqlServer.ConnectionInfo')
         $smoConnection = New-Object Microsoft.SqlServer.Management.Common.ServerConnection $main
@@ -128,7 +137,10 @@ IF NOT EXISTS (SELECT 1 FROM dbo.CompanyDatabases WHERE CompanyId = @id)
 
         $tables = @($smoDb.Tables | Where-Object { $_.Schema -eq 'dbo' -and -not $_.IsSystemObject -and (Test-TenantTable $_.Name) })
         $tableNames = $tables | ForEach-Object { $_.Name }
-        $missing = @($tables | Where-Object { $existing -notcontains $_.Name })
+        $missing = @($tables | Where-Object { $existing -notcontains (ConvertTo-FirmName $_.Name) })
+        # Firma veritabanındaki ad -> ana veritabanındaki ad (veri kopyasında kaynak tablo).
+        $mainNameOf = @{}
+        foreach ($name in $tableNames) { $mainNameOf[(ConvertTo-FirmName $name)] = $name }
 
         if ($missing.Count -gt 0) {
             $options = New-Object Microsoft.SqlServer.Management.Smo.ScriptingOptions
@@ -138,7 +150,7 @@ IF NOT EXISTS (SELECT 1 FROM dbo.CompanyDatabases WHERE CompanyId = @id)
             $options.Triggers = $true; $options.AnsiPadding = $false; $options.IncludeHeaders = $false; $options.ExtendedProperties = $false
 
             foreach ($table in $missing) {
-                foreach ($statement in $table.Script($options)) { [void](Invoke-Sql $tenant $statement) }
+                foreach ($statement in $table.Script($options)) { [void](Invoke-Sql $tenant (ConvertTo-FirmName $statement)) }
             }
             Write-Output "Tablo kuruldu: $($missing.Count)"
 
@@ -149,7 +161,7 @@ IF NOT EXISTS (SELECT 1 FROM dbo.CompanyDatabases WHERE CompanyId = @id)
             foreach ($table in $missing) {
                 foreach ($fk in $table.ForeignKeys) {
                     if ($tableNames -contains $fk.ReferencedTable) {
-                        foreach ($statement in $fk.Script($fkOptions)) { [void](Invoke-Sql $tenant $statement) }
+                        foreach ($statement in $fk.Script($fkOptions)) { [void](Invoke-Sql $tenant (ConvertTo-FirmName $statement)) }
                         $created++
                     } else { $skipped++ }
                 }
@@ -165,11 +177,12 @@ IF NOT EXISTS (SELECT 1 FROM dbo.CompanyDatabases WHERE CompanyId = @id)
         $viewOptions = New-Object Microsoft.SqlServer.Management.Smo.ScriptingOptions
         $viewOptions.SchemaQualify = $true; $viewOptions.IncludeHeaders = $false
         foreach ($view in @($smoDb.Views | Where-Object { $_.Schema -eq 'dbo' -and -not $_.IsSystemObject -and $_.Name -like 'Wms*' })) {
-            if ((Invoke-Sql $tenant 'SELECT OBJECT_ID(@n) AS Id' @{ '@n' = "dbo.$($view.Name)" }).Rows[0].Id -is [DBNull]) {
+            $viewName = ConvertTo-FirmName $view.Name
+            if ((Invoke-Sql $tenant 'SELECT OBJECT_ID(@n) AS Id' @{ '@n' = "dbo.$viewName" }).Rows[0].Id -is [DBNull]) {
                 foreach ($statement in $view.Script($viewOptions)) {
-                    if ($statement -notmatch '^\s*SET\s') { [void](Invoke-Sql $tenant $statement) }
+                    if ($statement -notmatch '^\s*SET\s') { [void](Invoke-Sql $tenant (ConvertTo-FirmName $statement)) }
                 }
-                Write-Output "Görünüm kuruldu: $($view.Name)"
+                Write-Output "Görünüm kuruldu: $viewName"
             }
         }
 
@@ -181,7 +194,7 @@ SELECT t.name AS TableName,
               WHERE c.object_id = t.object_id AND c.is_computed = 0 AND c.system_type_id <> 189
               ORDER BY c.column_id FOR XML PATH('')), 1, 1, '') AS Cols,
        (SELECT COUNT(*) FROM sys.identity_columns i WHERE i.object_id = t.object_id) AS HasIdentity
-FROM sys.tables t WHERE t.name LIKE 'Wms%' ORDER BY t.name
+FROM sys.tables t ORDER BY t.name
 "@
         # CompanyId'siz tablonun şirketli bir tabloya yabancı anahtarı varsa belge alt satırıdır: üst kaydın şirketine göre kopyalanır.
         $parents = Invoke-Sql $tenant @"
@@ -201,7 +214,7 @@ ORDER BY p.name, fk.object_id
         $parentOf = @{}
         foreach ($row in $parents.Rows) { if (-not $parentOf.ContainsKey($row.ChildTable)) { $parentOf[$row.ChildTable] = $row } }
 
-        $hasData = [int](Invoke-Sql $tenant 'SELECT COUNT(*) AS N FROM dbo.WmsCountry').Rows[0].N -gt 0
+        $hasData = [int](Invoke-Sql $tenant 'SELECT COUNT(*) AS N FROM dbo.Country').Rows[0].N -gt 0
         if ($RefreshData -or -not $hasData) {
             [void](Invoke-Sql $tenant "EXEC sp_MSforeachtable @command1 = 'ALTER TABLE ? NOCHECK CONSTRAINT ALL'")
             try {
@@ -212,14 +225,21 @@ ORDER BY p.name, fk.object_id
                 $shared = 0; $own = 0
                 foreach ($row in $info.Rows) {
                     $name = [string]$row.TableName; $cols = [string]$row.Cols
-                    if ([int]$row.HasCompany -eq 1) { $where = 'WHERE s.CompanyId = @id' }
+                    if (-not $mainNameOf.ContainsKey($name)) { throw "Firma veritabanındaki '$name' tablosunun ana veritabanında karşılığı yok." }
+                    $mainName = $mainNameOf[$name]
+                    if ([int]$row.HasCompany -eq 1) {
+                        $where = 'WHERE s.CompanyId = @id'
+                        if ($mainName -eq 'WmsCodeSequences') {
+                            $where += " AND s.SequenceCode NOT IN ('" + ($OrderTrackingSequenceCodes -join "','") + "')"
+                        }
+                    }
                     elseif ($parentOf.ContainsKey($name)) {
                         $p = $parentOf[$name]
-                        $where = "WHERE EXISTS (SELECT 1 FROM [$MainDb].dbo.[$($p.ParentTable)] p WHERE $($p.JoinOn) AND p.CompanyId = @id)"
+                        $where = "WHERE EXISTS (SELECT 1 FROM [$MainDb].dbo.[$($mainNameOf[[string]$p.ParentTable])] p WHERE $($p.JoinOn) AND p.CompanyId = @id)"
                     }
                     else { $where = '' }
                     $selectCols = ($cols -split ',' | ForEach-Object { "s.$_" }) -join ','
-                    $sql = "INSERT INTO dbo.[$name] ($cols) SELECT $selectCols FROM [$MainDb].dbo.[$name] s $where; SELECT @@ROWCOUNT AS N;"
+                    $sql = "INSERT INTO dbo.[$name] ($cols) SELECT $selectCols FROM [$MainDb].dbo.[$mainName] s $where; SELECT @@ROWCOUNT AS N;"
                     if ([int]$row.HasIdentity -gt 0) { $sql = "SET IDENTITY_INSERT dbo.[$name] ON; $sql SET IDENTITY_INSERT dbo.[$name] OFF;" }
                     $n = [long](Invoke-Sql $tenant $sql @{ '@id' = $CompanyId }).Rows[0].N
                     if ($where) { $own += $n } else { $shared += $n }
@@ -232,7 +252,7 @@ ORDER BY p.name, fk.object_id
             Write-Output 'Yabancı anahtarlar veriyle doğrulandı.'
         } else { Write-Output 'Veri zaten var (yenilemek için -RefreshData).' }
 
-        $counts = Invoke-Sql $tenant "SELECT (SELECT COUNT(*) FROM sys.tables WHERE name LIKE 'Wms%') AS Tables, (SELECT COUNT(*) FROM sys.foreign_keys) AS ForeignKeys, (SELECT COUNT(*) FROM sys.indexes i JOIN sys.tables t ON t.object_id = i.object_id WHERE i.index_id > 0) AS Indexes, (SELECT COUNT(*) FROM sys.views) AS Views, (SELECT COUNT(*) FROM sys.synonyms) AS Synonyms"
+        $counts = Invoke-Sql $tenant "SELECT (SELECT COUNT(*) FROM sys.tables) AS Tables, (SELECT COUNT(*) FROM sys.foreign_keys) AS ForeignKeys, (SELECT COUNT(*) FROM sys.indexes i JOIN sys.tables t ON t.object_id = i.object_id WHERE i.index_id > 0) AS Indexes, (SELECT COUNT(*) FROM sys.views) AS Views, (SELECT COUNT(*) FROM sys.synonyms) AS Synonyms"
         $counts | Format-Table -AutoSize | Out-String | Write-Output
     }
     finally { $tenant.Close() }
@@ -242,7 +262,7 @@ ORDER BY p.name, fk.object_id
         [void](Invoke-Sql $main 'UPDATE dbo.CompanyDatabases SET Status = 1, ActivatedDate = SYSUTCDATETIME(), UpdatedDate = SYSUTCDATETIME() WHERE CompanyId = @id' @{ '@id' = $CompanyId })
         Write-Output 'Durum: 1 Aktif. API en geç bir dakika içinde bu veritabanını kullanır.'
     } else {
-        Write-Output 'Durum değişmedi (0 Hazırlanıyor ise API henüz ana veritabanını kullanır).'
+        Write-Output 'Durum değişmedi (0 Hazırlanıyor ise API bu veritabanını henüz kullanmaz; şirkette WMS kapalıdır).'
     }
 }
 finally { $main.Close() }

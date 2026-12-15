@@ -17,8 +17,7 @@ namespace Wms.Persistance.Context
             if (companyId == Guid.Empty || companyId == CompanyId)
                 return;
 
-            // Bağlantı açıldıysa scope'un veritabanı bellidir: aynı veritabanındaki başka şirket sorun değildir (ana veritabanı
-            // bütün firma veritabanı olmayan şirketleri taşır), başka veritabanı ise aynı scope'ta okunamaz.
+            // Bağlantı açıldıysa scope'un veritabanı bellidir; başka firmanın veritabanı aynı scope'ta okunamaz.
             if (_connectionString is not null && directory.GetConnectionString(companyId) != _connectionString)
                 throw new InvalidOperationException(
                     "WMS bağlantısı başka bir firmanın veritabanına açıldıktan sonra şirket değiştirilemez; şirket başına ayrı scope açılmalı.");

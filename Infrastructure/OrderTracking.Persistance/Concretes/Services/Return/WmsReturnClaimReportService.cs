@@ -175,7 +175,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
                 .Distinct()
                 .ToList();
 
-            var items = unnamedCodes.Count == 0
+            var items = unnamedCodes.Count == 0 || !catalog.Has(companyId)
                 ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                 : await catalog.Set<WmsItemDescription>(companyId)
                     .Where(d => d.CompanyId == companyId && d.LangCode == WmsDefaults.LangCode && unnamedCodes.Contains(d.ItemCode))

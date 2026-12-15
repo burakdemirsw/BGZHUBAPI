@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Wms.Persistance.Context
 {
     /// <summary>
-    /// <see cref="WmsDbContext"/>'in her zaman <b>ana veritabanına</b> (BgzHub) bağlanan hâli. Firma veritabanına taşınmayan
+    /// <see cref="WmsDbContext"/>'in her zaman <b>ana veritabanına</b> (BgzHub) bağlanan, tabloları <c>Wms</c> önekiyle okuyan hâli. Firma veritabanına taşınmayan
     /// WMS tabloları bununla okunur ve yazılır: şirketten bağımsız ortak tanımlar (il, ilçe, durum kodları…) ve Sipariş
     /// Takip &amp; İade'nin tabloları (<c>WmsHubEntities</c>).
     /// </summary>
@@ -12,5 +12,8 @@ namespace Wms.Persistance.Context
         public WmsHubDbContext(DbContextOptions<WmsHubDbContext> options) : base(options)
         {
         }
+
+        /// <summary>Ana veritabanında tablolar <c>Wms</c> önekiyle durur.</summary>
+        protected override bool UsesFirmTableNames => false;
     }
 }

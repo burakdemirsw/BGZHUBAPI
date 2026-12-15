@@ -55,8 +55,11 @@ namespace Wms.Persistance.Concretes.Services.Queries
                 .Select(d => new { d.OrderTypeCode, d.OrderTypeDescription })
                 .ToListAsync(cancellationToken), r => r.OrderTypeCode, r => r.OrderTypeDescription);
 
-        /// <summary>İade durumunun adı ayrı açıklama tablosunda değil kod tablosunun kendisindedir.</summary>
-        public static async Task<Dictionary<byte, string>> GetClaimStatusDescriptionsAsync(this WmsDbContext context, CancellationToken cancellationToken) =>
+        /// <summary>
+        /// İade durumunun adı ayrı açıklama tablosunda değil kod tablosunun kendisindedir. Tablo Sipariş Takip &amp; İade'nindir:
+        /// yalnız ana veritabanında durur, firma veritabanında kopyası yoktur.
+        /// </summary>
+        public static async Task<Dictionary<byte, string>> GetClaimStatusDescriptionsAsync(this WmsHubDbContext context, CancellationToken cancellationToken) =>
             ToByteMap(await context.Set<WmsReturnClaimStatus>().AsNoTracking()
                 .Select(d => new { d.StatusCode, d.StatusDescription })
                 .ToListAsync(cancellationToken), r => r.StatusCode, r => r.StatusDescription);

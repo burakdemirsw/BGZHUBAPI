@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.Services.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -26,15 +27,18 @@ namespace Wms.Persistance.Concretes.Services
         private const int MaxPageSize = 500;
 
         private readonly IServiceScopeFactory _scopeFactory;
+        private readonly ICompanyDatabaseDirectory _companyDatabases;
         private readonly IWmsOperationLogRepository _logRepository;
         private readonly ILogger<WmsOperationLogService> _logger;
 
         public WmsOperationLogService(
             IServiceScopeFactory scopeFactory,
+            ICompanyDatabaseDirectory companyDatabases,
             IWmsOperationLogRepository logRepository,
             ILogger<WmsOperationLogService> logger)
         {
             _scopeFactory = scopeFactory;
+            _companyDatabases = companyDatabases;
             _logRepository = logRepository;
             _logger = logger;
         }
@@ -57,6 +61,10 @@ namespace Wms.Persistance.Concretes.Services
             {
                 try
                 {
+                    // Firma veritabanı olmayan şirketin günlüğü tutulmaz (yazacak yer yok)
+                    if (!_companyDatabases.HasDatabase(companyEntries.Key))
+                        continue;
+
                     using var scope = _scopeFactory.CreateScope();
                     scope.ServiceProvider.GetRequiredService<IWmsTenantScope>().Use(companyEntries.Key);
                     var context = scope.ServiceProvider.GetRequiredService<WmsDbContext>();

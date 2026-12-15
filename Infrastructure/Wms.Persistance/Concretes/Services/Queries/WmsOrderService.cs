@@ -29,10 +29,12 @@ namespace Wms.Persistance.Concretes.Services.Queries
         private const byte MobileCommunicationType = (byte)WmsCommunicationType.Mobile;
 
         private readonly WmsDbContext _context;
+        private readonly WmsHubDbContext _hubContext;
 
-        public WmsOrderService(WmsDbContext context)
+        public WmsOrderService(WmsDbContext context, WmsHubDbContext hubContext)
         {
             _context = context;
+            _hubContext = hubContext;
         }
 
         // ══════════════════════════════════════════════════════════════
@@ -546,7 +548,7 @@ namespace Wms.Persistance.Concretes.Services.Queries
             if (claims.Count == 0)
                 return new List<WmsOrderClaimSummary>();
 
-            var claimStatusDescriptions = await _context.GetClaimStatusDescriptionsAsync(cancellationToken);
+            var claimStatusDescriptions = await _hubContext.GetClaimStatusDescriptionsAsync(cancellationToken);
 
             return claims.Select(c => new WmsOrderClaimSummary(
                     c.Claim.Id,

@@ -28,9 +28,11 @@ namespace Wms.Persistance.Concretes.Services
             ArgumentException.ThrowIfNullOrWhiteSpace(sequenceCode);
 
             var sequences = _context.Set<WmsCodeSequence>();
+            // Tablo adı modelden: firma veritabanında öneksizdir (WmsFirmTableNames).
+            var tableName = sequences.EntityType.GetTableName();
             var sequence = await sequences
-                .FromSqlInterpolated($@"SELECT * FROM dbo.WmsCodeSequences WITH (UPDLOCK, HOLDLOCK)
-                                        WHERE CompanyId = {companyId} AND SequenceCode = {sequenceCode}")
+                .FromSqlRaw($@"SELECT * FROM dbo.[{tableName}] WITH (UPDLOCK, HOLDLOCK)
+                               WHERE CompanyId = {{0}} AND SequenceCode = {{1}}", companyId, sequenceCode)
                 .FirstOrDefaultAsync(cancellationToken);
 
             var now = DateTime.UtcNow;

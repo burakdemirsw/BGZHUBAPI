@@ -845,7 +845,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
                 .Distinct()
                 .ToList();
 
-            var itemNames = itemCodes.Count == 0
+            var itemNames = itemCodes.Count == 0 || !_catalog.Has(companyId)
                 ? []
                 : await _catalog.Set<WmsItemDescription>(companyId)
                     .Where(d => d.CompanyId == companyId && d.LangCode == Lang && itemCodes.Contains(d.ItemCode))
@@ -857,7 +857,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
                 .Distinct()
                 .ToList();
 
-            var colorNames = colorCodes.Count == 0
+            var colorNames = colorCodes.Count == 0 || !_catalog.Has(companyId)
                 ? []
                 : await _catalog.Set<WmsColorDesc>(companyId)
                     .Where(d => d.CompanyId == companyId && d.LangCode == Lang && colorCodes.Contains(d.ColorCode))
@@ -1182,7 +1182,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
         {
             var barcodes = items.Select(i => i.Barcode).Where(b => !string.IsNullOrWhiteSpace(b)).Distinct().ToList();
 
-            var barcodeMatches = barcodes.Count == 0
+            var barcodeMatches = barcodes.Count == 0 || !_catalog.Has(companyId)
                 ? []
                 : await _catalog.Set<WmsItemBarcode>(companyId)
                     .Where(b => b.CompanyId == companyId && barcodes.Contains(b.Barcode))

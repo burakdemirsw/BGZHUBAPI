@@ -4,7 +4,7 @@ namespace Application.Services.Tenancy
 {
     /// <summary>
     /// Firma veritabanı rehberi (<c>dbo.CompanyDatabases</c>): şirketin verisinin durduğu veritabanının bağlantısını verir.
-    /// Kaydı olmayan ya da veritabanı henüz hazırlanan şirketin verisi ana veritabanındadır.
+    /// Firmaya ait veri (WMS) yalnız firma veritabanında durur; ana veritabanına düşülmez.
     /// </summary>
     /// <remarks>
     /// Rehber bellekte tutulur ve kısa aralıklarla yenilenir: her istek ana veritabanına gitmez. Kullanıcı adı / şifre
@@ -16,11 +16,14 @@ namespace Application.Services.Tenancy
         string MainConnectionString { get; }
 
         /// <summary>
-        /// Şirketin verisinin bağlantısı: aktif firma veritabanı varsa o, yoksa ana veritabanı. <paramref name="companyId"/>
-        /// boşsa ana veritabanı. Firma veritabanı durdurulmuşsa <c>AppErrors.CompanyDatabaseSuspended</c> (503) fırlatır
-        /// (ana veritabanına düşülmez: eski veriye yazılmasın).
+        /// Şirketin firma veritabanının bağlantısı. Aktif firma veritabanı yoksa (kayıt yok, hazırlanıyor ya da
+        /// <paramref name="companyId"/> boş) <c>AppErrors.CompanyDatabaseMissing</c> (409), durdurulmuşsa
+        /// <c>AppErrors.CompanyDatabaseSuspended</c> (503) fırlatır.
         /// </summary>
         string GetConnectionString(Guid? companyId);
+
+        /// <summary>Şirketin aktif firma veritabanı var mı (durdurulmuş ya da hazırlanan sayılmaz).</summary>
+        bool HasDatabase(Guid companyId);
 
         /// <summary>Kullanıcının şirketi; kullanıcı yoksa ya da şirketi yoksa <c>null</c>.</summary>
         Guid? FindUserCompanyId(Guid userId);

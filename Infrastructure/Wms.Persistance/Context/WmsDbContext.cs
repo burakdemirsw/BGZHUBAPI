@@ -9,14 +9,14 @@ using Wms.Domain.Entities.ReadOnly;
 namespace Wms.Persistance.Context
 {
     /// <summary>
-    /// WMS veri erişim bağlamı: dbo.Wms* tablolarını ve ana sistemin salt okunur Users / Companies görünümlerini map'ler.
+    /// WMS veri erişim bağlamı: WMS tablolarını ve ana sistemin salt okunur Users / Companies görünümlerini map'ler.
     /// AIMessageDbContext'e dokunulmaz; iki bağlam yan yana yaşar.
     /// </summary>
     /// <remarks>
-    /// <b>Bağlantı şirkete göre seçilir</b> (<c>IWmsTenantScope</c>, <c>WmsTenantConnectionInterceptor</c>): şirketin aktif
-    /// firma veritabanı varsa (<c>dbo.CompanyDatabases</c>) ona, yoksa ana veritabanına (BgzHub) bağlanır. Şirketten bağımsız
-    /// ortak tanımlar ve Sipariş Takip &amp; İade tabloları her zaman ana veritabanındadır: onlar <see cref="WmsHubDbContext"/>
-    /// ile okunur (<c>WmsHubEntities</c>).
+    /// <b>Şirketin firma veritabanına bağlanır</b> (<c>IWmsTenantScope</c>, <c>WmsTenantConnectionInterceptor</c>,
+    /// <c>dbo.CompanyDatabases</c>); orada tablolar <c>Wms</c> öneksizdir (<see cref="WmsFirmTableNames"/>). Şirketten
+    /// bağımsız ortak tanımlar ve Sipariş Takip &amp; İade tabloları ana veritabanındadır (BgzHub, <c>Wms</c> önekli): onlar
+    /// <see cref="WmsHubDbContext"/> ile okunur (<c>WmsHubEntities</c>).
     /// </remarks>
     public class WmsDbContext : DbContext
     {
@@ -28,6 +28,9 @@ namespace Wms.Persistance.Context
         protected WmsDbContext(DbContextOptions options) : base(options)
         {
         }
+
+        /// <summary>Tablo adları firma veritabanındaki gibi mi (öneksiz); ana veritabanı bağlamı <c>false</c> döner.</summary>
+        protected virtual bool UsesFirmTableNames => true;
 
         /// <summary>Ana sistem kullanıcıları — yalnızca okuma (join / filtre / sıralama için).</summary>
         public DbSet<UserRef> Users => Set<UserRef>();
@@ -44,6 +47,9 @@ namespace Wms.Persistance.Context
 
             // WMS entity'lerinin konfigürasyonları üretilmiştir (Configurations klasörü).
             modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
+
+            if (UsesFirmTableNames)
+                WmsFirmTableNames.Apply(modelBuilder);
 
             // ── Ana sistemin salt okunur görünümleri ────────────────────────────────
             // Yazma yapılmaz; SaveChanges bir değişiklik görürse hata fırlatır (bkz. ThrowIfReadOnlyEntityChanged).
