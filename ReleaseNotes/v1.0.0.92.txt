@@ -1,0 +1,5 @@
+Sürüm 1.0.0.92 - 15.12.2026 19:48
+
+Soru & Cevap Merkezi
+- Hepsiburada soruları gelmiyordu; artık düzenli olarak çekilir. Hepsiburada'daki yazışmanın tamamı görünür: müşterinin
+  sonradan yazdığı sorular sorunun metninde, verdiğiniz bütün cevaplar ve ekli dosyalar cevaplarda yer alır.

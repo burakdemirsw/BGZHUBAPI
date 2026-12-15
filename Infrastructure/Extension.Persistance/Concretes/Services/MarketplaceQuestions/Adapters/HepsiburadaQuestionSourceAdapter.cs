@@ -14,14 +14,27 @@ namespace Extension.Persistance.Concretes.Services.MarketplaceQuestions.Adapters
 
 /// <summary>
 /// Hepsiburada Satıcıya Sor sorularını (GET /api/v1.0/issues) ortak modele çevirir. Pencere değişiklik tarihine
-/// (minModifiedAt / maxModifiedAt) uygulanır; sonradan cevaplanan veya kapanan sorular da taramaya girer.
+/// (minModifiedAt / maxModifiedAt, UTC) uygulanır; sonradan cevaplanan veya kapanan sorular da taramaya girer.
 ///
-/// Yanıt şeması Hepsiburada tarafından belgelenmediği için alanlar birden fazla olası adla okunur
-/// (ör. soru numarası "number" / "issueNumber" / "id"). Gerçek yanıtla doğrulandıkça aday listeleri daraltılmalıdır.
+/// Belgede "opsiyonel" yazsa da status verilmeyen istek boş liste döner (gerçek hesapla görüldü, 2026-12-15); bu yüzden
+/// dört durum da her istekte gönderilir.
+///
+/// Soru bir yazışmadır (conversations): müşteri (Customer), satıcı (Merchant) ve Hepsiburada (System) mesajları. Müşterinin
+/// mesajları sırayla soru metnine, satıcınınkiler cevaplara yazılır. System mesajı (süre doldu bildirimi) cevap değildir;
+/// satıcı soruyu şikâyet edince Hepsiburada satıcı adına rejectReason'lı bir kapanış mesajı ekler, o da cevap sayılmaz
+/// (soru zaten "Şikâyet Edildi" durumuna geçer).
 /// </summary>
 public sealed class HepsiburadaQuestionSourceAdapter(IHepsiburadaService hepsiburadaService) : IMarketplaceQuestionSourceAdapter
 {
-    private const int PageSize = 25;
+    // Hepsiburada sayfa başına en fazla 100 soru verir.
+    private const int PageSize = 100;
+    // Ürün görselinin adresinde boyut "{size}" yer tutucusuyla gelir.
+    private const string ImageSizePlaceholder = "{size}";
+    private const string ImageSize = "500";
+    private const string CustomerSender = "Customer";
+    private const string MerchantSender = "Merchant";
+
+    private static readonly string AllStatuses = string.Join(",", Enum.GetNames<HepsiburadaQuestionStatus>());
 
     public string ProviderCode => "hepsiburada";
 
@@ -34,6 +47,7 @@ public sealed class HepsiburadaQuestionSourceAdapter(IHepsiburadaService hepsibu
         var query = new HepsiburadaQuestionQuery(
             MinModifiedAt: windowStart,
             MaxModifiedAt: windowEnd,
+            Status: AllStatuses,
             SortBy: nameof(HepsiburadaQuestionSortBy.ModifiedAt),
             Desc: false,
             Page: Math.Max(1, page),
@@ -47,7 +61,7 @@ public sealed class HepsiburadaQuestionSourceAdapter(IHepsiburadaService hepsibu
             return new MarketplaceQuestionSourcePage([], false);
 
         using var document = JsonDocument.Parse(result.DataJson);
-        var items = FindItems(document.RootElement);
+        var items = Json.Items(document.RootElement, "data");
 
         var questions = new List<MarketplaceQuestionImport>(items.Count);
         foreach (var item in items)
@@ -61,89 +75,98 @@ public sealed class HepsiburadaQuestionSourceAdapter(IHepsiburadaService hepsibu
 
     private static MarketplaceQuestionImport? Map(JsonElement item)
     {
-        var number = Json.String(item, "number", "issueNumber", "id");
+        var number = Json.String(item, "issueNumber");
         if (number is null)
             return null;
 
         var product = Json.Object(item, "product");
-        var customer = Json.Object(item, "customer");
+        var messages = Json.Items(item, "conversations")
+            .OrderBy(message => Json.Date(message, "createdAt") ?? DateTime.MinValue)
+            .ToList();
 
         return new MarketplaceQuestionImport(
             number,
-            Json.String(item, "question", "questionText", "text", "content", "message", "description") ?? string.Empty,
-            Json.String(item, "status", "statusCode"),
-            Json.Date(item, "createdAt", "createDate", "createdDate", "creationDate") ?? DateTime.UtcNow,
+            BuildQuestionText(messages) ?? Json.String(item, "lastContent") ?? string.Empty,
+            Json.String(item, "status"),
+            Json.Date(item, "createdAt") ?? DateTime.UtcNow,
             item.GetRawText())
         {
-            Subject = Json.String(item, "subject", "subjectName", "topic"),
-            CustomerName = Json.String(item, "customerName", "userName") ?? (customer is { } c ? Json.String(c, "name", "fullName") : null),
-            ExternalCustomerId = Json.String(item, "customerId") ?? (customer is { } c2 ? Json.String(c2, "id") : null),
-            ProductName = Json.String(item, "productName") ?? (product is { } p ? Json.String(p, "name", "productName") : null),
-            ProductCode = Json.String(item, "merchantSku", "sku", "hbSku", "productSku") ?? (product is { } p2 ? Json.String(p2, "merchantSku", "sku", "hbSku") : null),
-            Barcode = Json.String(item, "barcode") ?? (product is { } p3 ? Json.String(p3, "barcode") : null),
-            ProductUrl = Json.String(item, "productUrl", "url") ?? (product is { } p4 ? Json.String(p4, "url", "productUrl") : null),
-            ImageUrl = Json.String(item, "imageUrl", "productImageUrl") ?? (product is { } p5 ? Json.String(p5, "imageUrl", "image") : null),
+            // subject bir nesnedir ({ id, description }); Json.String nesnede description'ı okur.
+            Subject = Json.String(item, "subject"),
+            ExternalCustomerId = Json.String(item, "customerId"),
+            ProductName = product is { } p ? Json.String(p, "name") : null,
+            // Satıcının kendi stok kodu; yoksa Hepsiburada SKU'su.
+            ProductCode = product is { } p2 ? Json.String(p2, "stockCode", "sku") : null,
+            ImageUrl = product is { } p3 ? Json.String(p3, "imageUrl")?.Replace(ImageSizePlaceholder, ImageSize, StringComparison.Ordinal) : null,
             OrderNumber = Json.String(item, "orderNumber"),
-            ExpireDate = Json.Date(item, "expireDate", "expiredAt", "expireAt"),
-            SourceLastModifiedDate = Json.Date(item, "modifiedAt", "lastModifiedAt", "updatedAt", "modifiedDate"),
-            Answers = MapAnswers(item)
+            ExpireDate = Json.Date(item, "expireDate"),
+            SourceLastModifiedDate = Json.Date(item, "lastModifiedAt"),
+            Answers = MapAnswers(messages)
         };
     }
 
-    private static List<MarketplaceQuestionAnswerImport> MapAnswers(JsonElement item)
+    /// <summary>Müşterinin bütün mesajları (ilk soru ve devam soruları) sırayla; mesaj yoksa null.</summary>
+    private static string? BuildQuestionText(List<JsonElement> messages)
+    {
+        var texts = messages
+            .Where(message => IsFrom(message, CustomerSender))
+            .Select(MessageText)
+            .Where(text => text is not null)
+            .ToList();
+
+        return texts.Count == 0 ? null : string.Join("\n\n", texts);
+    }
+
+    private static List<MarketplaceQuestionAnswerImport> MapAnswers(List<JsonElement> messages)
     {
         var answers = new List<MarketplaceQuestionAnswerImport>();
-
-        if (Json.Array(item, "answers") is { } array)
+        foreach (var message in messages)
         {
-            foreach (var answer in array.EnumerateArray())
-            {
-                var text = answer.ValueKind == JsonValueKind.String
-                    ? answer.GetString()
-                    : Json.String(answer, "answer", "text", "content", "message");
-                if (string.IsNullOrWhiteSpace(text))
-                    continue;
+            if (!IsFrom(message, MerchantSender) || Json.String(message, "rejectReason") is not null)
+                continue;
 
-                answers.Add(new MarketplaceQuestionAnswerImport(
-                    answer.ValueKind == JsonValueKind.Object ? Json.String(answer, "id", "answerId") : null,
-                    text.Trim(),
-                    answer.ValueKind == JsonValueKind.Object ? Json.Date(answer, "createdAt", "createDate", "answeredAt") : null));
-            }
-        }
-        else if (Json.String(item, "answer", "answerText") is { } singleAnswer)
-        {
-            answers.Add(new MarketplaceQuestionAnswerImport(null, singleAnswer.Trim(), Json.Date(item, "answeredAt", "answerDate")));
+            if (MessageText(message) is not { } text)
+                continue;
+
+            answers.Add(new MarketplaceQuestionAnswerImport(
+                Json.String(message, "id"),
+                text,
+                Json.Date(message, "createdAt")));
         }
 
         return answers;
     }
 
-    private static List<JsonElement> FindItems(JsonElement root)
+    /// <summary>Mesaj metni; ekli dosyaların adresleri alt satırlara yazılır. İkisi de yoksa null.</summary>
+    private static string? MessageText(JsonElement message)
     {
-        if (root.ValueKind == JsonValueKind.Array)
-            return root.EnumerateArray().ToList();
+        var lines = new List<string>();
+        if (Json.String(message, "content") is { } content)
+            lines.Add(content);
 
-        return Json.Array(root, "data", "items", "issues", "content") is { } array
-            ? array.EnumerateArray().ToList()
-            : [];
+        foreach (var file in Json.Items(message, "files"))
+        {
+            var url = file.ValueKind == JsonValueKind.String ? file.GetString()?.Trim() : Json.String(file, "url");
+            if (!string.IsNullOrWhiteSpace(url))
+                lines.Add($"Ek: {url}");
+        }
+
+        return lines.Count == 0 ? null : string.Join("\n", lines);
     }
+
+    private static bool IsFrom(JsonElement message, string sender) =>
+        string.Equals(Json.String(message, "from"), sender, StringComparison.OrdinalIgnoreCase);
 
     // Toplam sayfa bilgisi varsa ona, yoksa sayfanın dolu gelmesine bakılır.
     private static bool ResolveHasMore(JsonElement root, int page, int itemCount)
     {
-        if (root.ValueKind == JsonValueKind.Object)
-        {
-            if (Json.String(root, "totalPages", "pageCount") is { } totalPages && int.TryParse(totalPages, out var pages))
-                return page < pages;
-
-            if (Json.String(root, "totalCount", "totalElements", "total") is { } total && int.TryParse(total, out var count))
-                return page * PageSize < count;
-        }
+        if (Json.String(root, "totalPageCount") is { } totalPages && int.TryParse(totalPages, out var pages))
+            return page < pages;
 
         return itemCount >= PageSize;
     }
 
-    /// <summary>Şeması belirsiz JSON'dan aday adlarla (büyük/küçük harf duyarsız) değer okuma.</summary>
+    /// <summary>JSON'dan büyük/küçük harf duyarsız değer okuma; boş (null) alan yok sayılır.</summary>
     private static class Json
     {
         public static string? String(JsonElement element, params string[] names)
@@ -169,37 +192,28 @@ public sealed class HepsiburadaQuestionSourceAdapter(IHepsiburadaService hepsibu
             return null;
         }
 
-        public static DateTime? Date(JsonElement element, params string[] names)
+        public static DateTime? Date(JsonElement element, string name)
         {
-            foreach (var name in names)
-            {
-                if (!TryGet(element, name, out var value))
-                    continue;
+            if (!TryGet(element, name, out var value))
+                return null;
 
-                if (value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var unixMs) && unixMs > 0)
-                    return DateTimeOffset.FromUnixTimeMilliseconds(unixMs).UtcDateTime;
+            if (value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var unixMs) && unixMs > 0)
+                return DateTimeOffset.FromUnixTimeMilliseconds(unixMs).UtcDateTime;
 
-                if (value.ValueKind == JsonValueKind.String
-                    && DateTimeOffset.TryParse(value.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed))
-                    return parsed.UtcDateTime;
-            }
-
-            return null;
+            return value.ValueKind == JsonValueKind.String
+                   && DateTimeOffset.TryParse(value.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed)
+                ? parsed.UtcDateTime
+                : null;
         }
 
         public static JsonElement? Object(JsonElement element, string name) =>
             TryGet(element, name, out var value) && value.ValueKind == JsonValueKind.Object ? value : null;
 
-        public static JsonElement? Array(JsonElement element, params string[] names)
-        {
-            foreach (var name in names)
-            {
-                if (TryGet(element, name, out var value) && value.ValueKind == JsonValueKind.Array)
-                    return value;
-            }
-
-            return null;
-        }
+        /// <summary>Dizi alanının elemanları; alan yoksa ya da dizi değilse boş liste.</summary>
+        public static List<JsonElement> Items(JsonElement element, string name) =>
+            TryGet(element, name, out var value) && value.ValueKind == JsonValueKind.Array
+                ? value.EnumerateArray().ToList()
+                : [];
 
         private static bool TryGet(JsonElement element, string name, out JsonElement value)
         {
