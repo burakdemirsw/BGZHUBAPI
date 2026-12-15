@@ -1,3 +1,4 @@
+#nullable enable
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -32,16 +33,20 @@ public sealed class ImageGenerationOptions
 {
     public const string SectionName = "ImageGeneration";
 
-    public string Model { get; set; } = "gpt-image-1";
+    /// <summary>
+    /// gpt-image-1 23.10.2026'da kapandı. Sunburst ayrıntıyı (desen, düğme, dikiş) Flare'den iyi korur; model kapanınca
+    /// OpenAI 400 döner ve AI istek loguna "does not exist" yazılır, o zaman burası güncellenir.
+    /// </summary>
+    public string Model { get; set; } = "gpt-image-2.6-sunburst";
     /// <summary>Boy resmi dik durur: 1024x1536.</summary>
     public string Size { get; set; } = "1024x1536";
     /// <summary>low / medium / high: kalite arttıkça süre ve maliyet artar.</summary>
     public string Quality { get; set; } = "medium";
     /// <summary>
-    /// Kaynak görselin ayrıntısı (desen, düğme, dikiş) ne kadar korunsun: high / low. Boşsa gönderilmez (bu ayarı tanımayan
-    /// model için).
+    /// Kaynak görselin ayrıntısı ne kadar korunsun: high / low. Boşsa gönderilmez: gpt-image-2 ve sonrası bu alanı almaz,
+    /// kaynak görseli hep yüksek ayrıntıyla işler.
     /// </summary>
-    public string InputFidelity { get; set; } = "high";
+    public string? InputFidelity { get; set; }
     public string OutputFormat { get; set; } = "jpeg";
     /// <summary>JPEG / WebP sıkıştırması (0-100).</summary>
     public int OutputCompression { get; set; } = 85;
@@ -49,6 +54,6 @@ public sealed class ImageGenerationOptions
 
     // Fiyatlar milyon token başına USD; model sohbet modelleri listesinde olmadığı için maliyet buradan hesaplanır.
     public decimal TextInputUsdPerMillion { get; set; } = 5m;
-    public decimal ImageInputUsdPerMillion { get; set; } = 10m;
-    public decimal OutputUsdPerMillion { get; set; } = 40m;
+    public decimal ImageInputUsdPerMillion { get; set; } = 8m;
+    public decimal OutputUsdPerMillion { get; set; } = 30m;
 }

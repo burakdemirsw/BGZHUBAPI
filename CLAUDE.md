@@ -1626,7 +1626,9 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     (`IFileUploadService`, `Conversation`) ve sonucu aynı `jobId`'li kartla (`ready` / `failed`) yeni asistan mesajına yazar
     (`isDelivered: false`, widget yoklamayla alır). API kapanırsa sıradaki iş kaybolur; kart `expiresAt`'te oluşturulamadı sayılır.
   - Görsel ürünün kendi fotoğraflarından (ilk 2) üretilir: `IImageGenerationService` (Ai katmanı, `OpenAiImageGenerationService`,
-    `/images/edits`; ayar `ImageGeneration` bölümü, varsayılan `gpt-image-1`, 1024x1536). **Ziyaretçinin fotoğrafı kullanılmaz;**
+    `/images/edits`; ayar `ImageGeneration` bölümü, varsayılan `gpt-image-2.6-sunburst`, 1024x1536, `input_fidelity` gönderilmez).
+    Model OpenAI'de kapanınca istek 400 alır, nedeni `AiRequestLogs.ErrorMessage`'a yazılır; model adı `/v1/models`'tan seçilir.
+    **Ziyaretçinin fotoğrafı kullanılmaz;**
     tarife (`StorefrontTryOnRules.BuildPrompt`) yalnız sayılar ve sabit seçenekler girer, ziyaretçinin yazdığı metin girmez.
     Yalnız giysi (`GarmentType` ≠ `Unsupported`): ayakkabı, aksesuar, çocuk ürünü `STOREFRONT_205`.
   - Maliyet `AiRequestLogs`'a `storefront-try-on` kaynağıyla yazılır (kredi oradan düşer), sohbetin harcama sınırına sayılır; işten

@@ -1,0 +1,5 @@
+Sürüm 1.0.0.94 - 15.12.2026 20:31
+
+E-Ticaret AI Asistanı
+- Tahmini görsel hazırlanamıyordu ("Görseli şu anda oluşturamadım" yazıyordu); görsel artık yapay zekânın güncel görsel
+  modeliyle hazırlanıyor.

@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.Globalization;
 using System.Linq;
@@ -52,9 +53,10 @@ public sealed class OpenAiImageGenerationService(
                 apiKey => transport.SendContentAsync(HttpMethod.Post, url, () => CreateContent(request), apiKey, _options.TimeoutSeconds, cancellationToken),
                 cancellationToken);
             var result = response.IsSuccess ? Read(response.Body) : default;
-            await LogAsync(request, url, response, result, null);
+            var error = response.IsSuccess ? null : ReadError(response.Body);
+            await LogAsync(request, url, response, result, error);
             if (result.Image is null)
-                logger.LogWarning("Görsel üretilemedi. Status={Status}", (int)response.StatusCode);
+                logger.LogWarning("Görsel üretilemedi. Status={Status} Model={Model} Error={Error}", (int)response.StatusCode, _options.Model, error);
             return result.Image;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -106,6 +108,25 @@ public sealed class OpenAiImageGenerationService(
             content.Add(file, "image[]", image.FileName);
         }
         return content;
+    }
+
+    /// <summary>OpenAI'nin hata cevabındaki açıklama (örn. modelin kapandığı); okunamazsa null.</summary>
+    private static string? ReadError(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+            return null;
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            return document.RootElement.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object
+                && error.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.String
+                ? message.GetString()
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Görsel ve harcanan tokenlar; cevapta görsel yoksa Image null.</summary>
