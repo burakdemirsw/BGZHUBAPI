@@ -10,7 +10,7 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 {
     public class AfterReturnClaimActionRepository : WmsRepository<WmsAfterReturnClaimAction>, IAfterReturnClaimActionRepository
     {
-        public AfterReturnClaimActionRepository(WmsDbContext context) : base(context)
+        public AfterReturnClaimActionRepository(WmsHubDbContext context) : base(context)
         {
         }
     }

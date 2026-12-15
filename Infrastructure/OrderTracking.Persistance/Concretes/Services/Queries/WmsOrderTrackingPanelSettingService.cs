@@ -44,14 +44,14 @@ namespace OrderTracking.Persistance.Concretes.Services.Queries
         /// <summary>444'lü hatlar dahil: rakam, boşluk, artı, parantez ve tire.</summary>
         private static readonly Regex PhonePattern = new(@"^\+?[0-9 ()\-]{7,20}$", RegexOptions.Compiled);
 
-        private readonly WmsDbContext _context;
+        private readonly WmsHubDbContext _context;
         private readonly ICompanySettingService _companySettingService;
         private readonly ICompanyAccessService _companyAccessService;
         private readonly IWmsReturnClaimOrderStatusSettingService _orderStatusSettingService;
         private readonly IWmsOrderTrackingPromotionService _promotionService;
 
         public WmsOrderTrackingPanelSettingService(
-            WmsDbContext context,
+            WmsHubDbContext context,
             ICompanySettingService companySettingService,
             ICompanyAccessService companyAccessService,
             IWmsReturnClaimOrderStatusSettingService orderStatusSettingService,

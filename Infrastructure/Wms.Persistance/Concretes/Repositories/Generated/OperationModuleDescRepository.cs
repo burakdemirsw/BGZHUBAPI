@@ -10,7 +10,7 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 {
     public class OperationModuleDescRepository : WmsRepository<WmsOperationModuleDesc>, IOperationModuleDescRepository
     {
-        public OperationModuleDescRepository(WmsDbContext context) : base(context)
+        public OperationModuleDescRepository(WmsHubDbContext context) : base(context)
         {
         }
     }

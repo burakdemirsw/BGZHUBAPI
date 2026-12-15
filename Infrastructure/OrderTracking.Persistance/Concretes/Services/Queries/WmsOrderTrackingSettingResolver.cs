@@ -24,10 +24,10 @@ namespace OrderTracking.Persistance.Concretes.Services.Queries
         /// <summary>Şirket ayarı tanımlı değilse iki doğrulama kodu isteği arasındaki süre (VerificationCodeService ile aynı).</summary>
         private const int DefaultResendSeconds = 60;
 
-        private readonly WmsDbContext _context;
+        private readonly WmsHubDbContext _context;
         private readonly ICompanySettingService _companySettingService;
 
-        public WmsOrderTrackingSettingResolver(WmsDbContext context, ICompanySettingService companySettingService)
+        public WmsOrderTrackingSettingResolver(WmsHubDbContext context, ICompanySettingService companySettingService)
         {
             _context = context;
             _companySettingService = companySettingService;

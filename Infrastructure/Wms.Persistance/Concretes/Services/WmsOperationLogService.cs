@@ -52,21 +52,26 @@ namespace Wms.Persistance.Concretes.Services
             if (entries is null || entries.Count == 0)
                 return;
 
-            try
+            // Günlük, kaydın şirketinin veritabanına yazılır: şirket başına ayrı scope (bir scope tek veritabanına bağlanır).
+            foreach (var companyEntries in entries.GroupBy(entry => entry.CompanyId))
             {
-                using var scope = _scopeFactory.CreateScope();
-                var context = scope.ServiceProvider.GetRequiredService<WmsDbContext>();
-                var systemUserProvider = scope.ServiceProvider.GetRequiredService<IWmsSystemUserProvider>();
-                var ownerId = await systemUserProvider.ResolveAsync(userId, cancellationToken);
-                var now = DateTime.UtcNow;
+                try
+                {
+                    using var scope = _scopeFactory.CreateScope();
+                    scope.ServiceProvider.GetRequiredService<IWmsTenantScope>().Use(companyEntries.Key);
+                    var context = scope.ServiceProvider.GetRequiredService<WmsDbContext>();
+                    var systemUserProvider = scope.ServiceProvider.GetRequiredService<IWmsSystemUserProvider>();
+                    var ownerId = await systemUserProvider.ResolveAsync(userId, cancellationToken);
+                    var now = DateTime.UtcNow;
 
-                context.AddRange(entries.Select(entry => ToEntity(entry, ownerId, now)));
-                await context.SaveChangesAsync(cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                // Günlük, asıl işin sonucunu değiştirmez; yazılamazsa yalnızca uygulama loguna düşer.
-                _logger.LogWarning(ex, "WMS işlem günlüğü yazılamadı. Kayıt sayısı={Count}", entries.Count);
+                    context.AddRange(companyEntries.Select(entry => ToEntity(entry, ownerId, now)));
+                    await context.SaveChangesAsync(cancellationToken);
+                }
+                catch (Exception ex)
+                {
+                    // Günlük, asıl işin sonucunu değiştirmez; yazılamazsa yalnızca uygulama loguna düşer.
+                    _logger.LogWarning(ex, "WMS işlem günlüğü yazılamadı. Kayıt sayısı={Count}", companyEntries.Count());
+                }
             }
         }
 

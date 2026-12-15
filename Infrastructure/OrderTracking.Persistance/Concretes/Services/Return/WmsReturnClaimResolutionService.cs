@@ -20,7 +20,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
         /// <summary>Ekranda uyarı olarak gösterilir; daha fazlası okunmaz.</summary>
         private const int MaxPendingActions = 200;
 
-        private readonly WmsDbContext _context;
+        private readonly WmsHubDbContext _context;
         private readonly IWmsReturnClaimPolicyService _policyService;
         private readonly IWmsReturnClaimExchangeService _exchangeService;
         private readonly IWmsReturnClaimGiftVoucherService _giftVoucherService;
@@ -28,7 +28,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
         private readonly ICompanyAccessService _companyAccessService;
 
         public WmsReturnClaimResolutionService(
-            WmsDbContext context,
+            WmsHubDbContext context,
             IWmsReturnClaimPolicyService policyService,
             IWmsReturnClaimExchangeService exchangeService,
             IWmsReturnClaimGiftVoucherService giftVoucherService,

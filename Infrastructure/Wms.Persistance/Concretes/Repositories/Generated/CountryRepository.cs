@@ -10,7 +10,7 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 {
     public class CountryRepository : WmsRepository<WmsCountry>, ICountryRepository
     {
-        public CountryRepository(WmsDbContext context) : base(context)
+        public CountryRepository(WmsHubDbContext context) : base(context)
         {
         }
     }

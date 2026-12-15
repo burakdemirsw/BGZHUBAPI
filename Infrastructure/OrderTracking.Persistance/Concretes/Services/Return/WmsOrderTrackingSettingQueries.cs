@@ -16,7 +16,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
     {
         /// <summary>Takip ekranı ayarı: şirket değeri → tanımın varsayılanı (pasif tanım yok sayılır).</summary>
         public static Task<string?> ResolveOrderTrackingSettingAsync(
-            this WmsDbContext context,
+            this WmsHubDbContext context,
             Guid companyId,
             string settingKey,
             CancellationToken cancellationToken) =>
@@ -30,7 +30,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
 
         /// <summary>Şirket bu iade SMS'ini kapatmadı mı? Ayar hiç kaydedilmediyse SMS açıktır.</summary>
         public static async Task<bool> IsReturnClaimSmsEnabledAsync(
-            this WmsDbContext context,
+            this WmsHubDbContext context,
             Guid companyId,
             WmsReturnClaimSmsType smsType,
             CancellationToken cancellationToken)
@@ -45,7 +45,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
 
         /// <summary>Müşteriye giden mesajlardaki marka adı; ayarlanmamışsa şirketin adı.</summary>
         public static async Task<string> ResolveBrandNameAsync(
-            this WmsDbContext context,
+            this WmsHubDbContext context,
             Guid companyId,
             CancellationToken cancellationToken)
         {
@@ -62,7 +62,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
 
         /// <summary>Belgede kodla tutulan siparişin sağlayıcısını extension Id'sine çevirir.</summary>
         public static async Task<Guid> ResolveExtensionIdAsync(
-            this WmsDbContext context,
+            this WmsHubDbContext context,
             string extensionCode,
             CancellationToken cancellationToken)
         {
@@ -76,7 +76,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
 
         /// <summary>Talebi şirket ve belge numarasıyla bulur; kayıt güncelleneceği için izlemeli okunur.</summary>
         public static async Task<WmsReturnClaim> FindReturnClaimAsync(
-            this WmsDbContext context,
+            this WmsHubDbContext context,
             Guid companyId,
             string? claimNumber,
             CancellationToken cancellationToken)

@@ -45,13 +45,13 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
         /// <summary>CargoOrderInfo.PackagingType: 3 Paket.</summary>
         private const int ParcelPackagingType = 3;
 
-        private readonly WmsDbContext _context;
+        private readonly WmsHubDbContext _context;
         private readonly ICargoSenderService _cargoSenderService;
         private readonly ICargoReferenceNumberService _cargoReferenceNumberService;
         private readonly IOrderTrackingService _orderTrackingService;
 
         public WmsReturnClaimCargoService(
-            WmsDbContext context,
+            WmsHubDbContext context,
             ICargoSenderService cargoSenderService,
             ICargoReferenceNumberService cargoReferenceNumberService,
             IOrderTrackingService orderTrackingService)

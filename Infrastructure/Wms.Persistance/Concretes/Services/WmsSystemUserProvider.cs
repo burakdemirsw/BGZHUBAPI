@@ -12,13 +12,14 @@ namespace Wms.Persistance.Concretes.Services
     /// <summary>
     /// <see cref="IWmsSystemUserProvider"/> implementasyonu. Sistem kullanıcısı scope ömrünce
     /// bir kez okunur; senkronda yüzlerce kayıt art arda yazıldığı için her satırda sorgu atılmaz.
+    /// Kullanıcılar ana veritabanındadır; firma veritabanı seçilmeden de (giriş istemeyen uçlar) okunur.
     /// </summary>
     public sealed class WmsSystemUserProvider : IWmsSystemUserProvider
     {
-        private readonly WmsDbContext _context;
+        private readonly WmsHubDbContext _context;
         private Guid? _systemUserId;
 
-        public WmsSystemUserProvider(WmsDbContext context)
+        public WmsSystemUserProvider(WmsHubDbContext context)
         {
             _context = context;
         }

@@ -10,7 +10,7 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 {
     public class SettingCategoryRepository : WmsRepository<WmsSettingCategory>, ISettingCategoryRepository
     {
-        public SettingCategoryRepository(WmsDbContext context) : base(context)
+        public SettingCategoryRepository(WmsHubDbContext context) : base(context)
         {
         }
     }

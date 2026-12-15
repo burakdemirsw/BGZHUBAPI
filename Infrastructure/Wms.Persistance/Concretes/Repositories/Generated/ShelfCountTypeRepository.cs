@@ -10,7 +10,7 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 {
     public class ShelfCountTypeRepository : WmsRepository<WmsShelfCountType>, IShelfCountTypeRepository
     {
-        public ShelfCountTypeRepository(WmsDbContext context) : base(context)
+        public ShelfCountTypeRepository(WmsHubDbContext context) : base(context)
         {
         }
     }

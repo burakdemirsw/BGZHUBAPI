@@ -14,6 +14,10 @@ namespace Api.Common;
 /// başlığı) şirketi. Üretilmiş controller'lara <c>generate-api.py</c> yazar. Sınıfın <c>[Authorize]</c>'ı ile birlikte
 /// kullanılır.
 /// </summary>
+/// <remarks>
+/// İstekteki <c>CompanyId</c> denetimden geçince isteğin WMS veritabanını da belirler (<see cref="IWmsTenantScope"/>);
+/// şirket yazmayan istek kullanıcının kendi şirketinin veritabanında aranır.
+/// </remarks>
 /// <remarks>Yalnız istekteki şirkete bakan uçta <see cref="CompanyAccessRequiredAttribute"/> yeterlidir.</remarks>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
 public sealed class WmsRecordAccessRequiredAttribute : TypeFilterAttribute
@@ -25,7 +29,8 @@ public sealed class WmsRecordAccessRequiredAttribute : TypeFilterAttribute
     }
 
     private sealed class WmsRecordAccessFilter(
-        Type recordType, ICompanyAccessService companyAccess, IWmsRecordCompanyResolver recordCompanies) : IAsyncActionFilter
+        Type recordType, ICompanyAccessService companyAccess, IWmsRecordCompanyResolver recordCompanies,
+        IWmsTenantScope tenantScope) : IAsyncActionFilter
     {
         private const string CompanyIdName = "CompanyId";
         private const string RecordIdName = "id";
@@ -38,19 +43,13 @@ public sealed class WmsRecordAccessRequiredAttribute : TypeFilterAttribute
             var cancellationToken = context.HttpContext.RequestAborted;
             var companyIds = new HashSet<Guid>();
             var references = new Dictionary<string, Guid>();
+            Guid? recordId = null;
 
             foreach (var (name, value) in context.ActionArguments)
             {
                 if (value is Guid id && name == RecordIdName)
                 {
-                    // Kayıt yoksa servis kendi "bulunamadı" hatasını döner
-                    if (await recordCompanies.FindCompanyIdAsync(recordType, id, cancellationToken) is not { } owner)
-                    {
-                        await next();
-                        return;
-                    }
-
-                    companyIds.Add(owner);
+                    recordId = id;
                     continue;
                 }
 
@@ -63,13 +62,34 @@ public sealed class WmsRecordAccessRequiredAttribute : TypeFilterAttribute
                 }
             }
 
-            companyIds.UnionWith(await recordCompanies.FindReferencedCompanyIdsAsync(references, cancellationToken));
+            // Önce istekte yazan şirket denetlenir: kayıtlar o şirketin veritabanında aranacağı için veritabanı, erişim
+            // doğrulanmadan seçilmez.
+            foreach (var companyId in companyIds)
+                await companyAccess.EnsureCanAccessCompanyAsync(userId, companyId, cancellationToken);
+
+            if (companyIds.Count == 1)
+                tenantScope.Use(companyIds.First());
+
+            var recordCompanyIds = new HashSet<Guid>();
+            if (recordId is { } requestedId)
+            {
+                // Kayıt yoksa servis kendi "bulunamadı" hatasını döner
+                if (await recordCompanies.FindCompanyIdAsync(recordType, requestedId, cancellationToken) is not { } owner)
+                {
+                    await next();
+                    return;
+                }
+
+                recordCompanyIds.Add(owner);
+            }
+
+            recordCompanyIds.UnionWith(await recordCompanies.FindReferencedCompanyIdsAsync(references, cancellationToken));
 
             // Şirketi bulunamayan istek denetimsiz kalmasın
-            if (companyIds.Count == 0)
+            if (companyIds.Count == 0 && recordCompanyIds.Count == 0)
                 throw AppErrors.CompanyAccessDenied;
 
-            foreach (var companyId in companyIds)
+            foreach (var companyId in recordCompanyIds.Except(companyIds))
                 await companyAccess.EnsureCanAccessCompanyAsync(userId, companyId, cancellationToken);
 
             await next();

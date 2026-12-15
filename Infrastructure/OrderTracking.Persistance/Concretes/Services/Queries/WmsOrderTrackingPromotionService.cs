@@ -27,10 +27,10 @@ namespace OrderTracking.Persistance.Concretes.Services.Queries
         /// <summary>Şeridin son günü Türkiye saatine göre hesaplanır (yaz / kış farkı yok).</summary>
         private static readonly TimeSpan TurkeyOffset = TimeSpan.FromHours(3);
 
-        private readonly WmsDbContext _context;
+        private readonly WmsHubDbContext _context;
         private readonly IOrderRecommendationService _recommendationService;
 
-        public WmsOrderTrackingPromotionService(WmsDbContext context, IOrderRecommendationService recommendationService)
+        public WmsOrderTrackingPromotionService(WmsHubDbContext context, IOrderRecommendationService recommendationService)
         {
             _context = context;
             _recommendationService = recommendationService;

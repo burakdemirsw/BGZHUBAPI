@@ -10,7 +10,7 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 {
     public class InnerProcessRepository : WmsRepository<WmsInnerProcess>, IInnerProcessRepository
     {
-        public InnerProcessRepository(WmsDbContext context) : base(context)
+        public InnerProcessRepository(WmsHubDbContext context) : base(context)
         {
         }
     }

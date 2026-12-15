@@ -10,7 +10,7 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 {
     public class ProcessRepository : WmsRepository<WmsProcess>, IProcessRepository
     {
-        public ProcessRepository(WmsDbContext context) : base(context)
+        public ProcessRepository(WmsHubDbContext context) : base(context)
         {
         }
     }

@@ -16,12 +16,12 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
     /// <inheritdoc />
     public sealed class WmsReturnClaimOrderStatusSettingService : IWmsReturnClaimOrderStatusSettingService
     {
-        private readonly WmsDbContext _context;
+        private readonly WmsHubDbContext _context;
         private readonly IOrderTrackingLinkService _orderTrackingLinkService;
         private readonly IOrderReturnStatusService _orderReturnStatusService;
 
         public WmsReturnClaimOrderStatusSettingService(
-            WmsDbContext context,
+            WmsHubDbContext context,
             IOrderTrackingLinkService orderTrackingLinkService,
             IOrderReturnStatusService orderReturnStatusService)
         {

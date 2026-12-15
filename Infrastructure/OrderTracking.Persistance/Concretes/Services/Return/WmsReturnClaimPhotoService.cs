@@ -29,13 +29,13 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
 
         private const string DataUriMarker = "base64,";
 
-        private readonly WmsDbContext _context;
+        private readonly WmsHubDbContext _context;
         private readonly IImageNormalizer _imageNormalizer;
         private readonly IFileUploadService _fileUploadService;
         private readonly ILogger<WmsReturnClaimPhotoService> _logger;
 
         public WmsReturnClaimPhotoService(
-            WmsDbContext context,
+            WmsHubDbContext context,
             IImageNormalizer imageNormalizer,
             IFileUploadService fileUploadService,
             ILogger<WmsReturnClaimPhotoService> logger)

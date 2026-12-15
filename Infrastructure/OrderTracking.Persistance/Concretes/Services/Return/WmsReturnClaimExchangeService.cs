@@ -22,14 +22,14 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
         /// <summary>WmsReturnClaims.ExchangeOrderNumber kolonunun uzunluğu.</summary>
         private const int MaxOrderNumberLength = 100;
 
-        private readonly WmsDbContext _context;
+        private readonly WmsHubDbContext _context;
         private readonly IWmsReturnClaimPolicyService _policyService;
         private readonly IOrderTrackingService _orderTrackingService;
         private readonly ICompanyAccessService _companyAccessService;
         private readonly Dictionary<string, IOrderExchangeProvider> _providers;
 
         public WmsReturnClaimExchangeService(
-            WmsDbContext context,
+            WmsHubDbContext context,
             IWmsReturnClaimPolicyService policyService,
             IOrderTrackingService orderTrackingService,
             ICompanyAccessService companyAccessService,

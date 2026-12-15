@@ -528,16 +528,45 @@ e-ticaret sitesi sağlayıcıları, iade talepleri, iade kuralları, takip ekran
 **Kuralları:**
 - Ayrı DbContext yoktur. Bağlantı ve kullanım tabloları `AIMessageDbContext`'tedir (`Persistance` → `OrderTracking.Domain`
   bunun içindir). İade ve takip ekranı tabloları (`dbo.WmsReturnClaim*`, `dbo.WmsOrderTracking*`, `dbo.WmsOrderShipments`…)
-  `WmsDbContext`'tedir: entity'leri, EF konfigürasyonları ve tablo başına CRUD'ları (`api/wms/return-claims` …) WMS
+  `WmsHubDbContext`'tedir (ana veritabanı, bkz. 5.8): entity'leri, EF konfigürasyonları ve tablo başına CRUD'ları (`api/wms/return-claims` …) WMS
   üreteçleri (`generate-entities.py`, `generate-api.py`) üretir ve `Wms.*`'ta kalır; el yazımı iş mantığı buradadır.
 - `OrderTracking.*` Extension'ı kullanır (site / kargo / SMS servisleri, `ExtensionDefinition`); Extension sipariş takibi **bilmez**:
   `Extension.*` → `OrderTracking.*` referansı **yasak**. Yeni sipariş takip sözleşmesi Extension'a değil buraya yazılır.
-- `OrderTracking.*` WMS'i kullanır (`WmsDbContext`, üretilmiş repository'ler, sıra üreteci, işlem günlüğü); WMS sipariş takibi
+- `OrderTracking.*` WMS'i kullanır (`WmsHubDbContext`, üretilmiş repository'ler, sıra üreteci, işlem günlüğü); WMS sipariş takibi
   **bilmez**: `Wms.*` → `OrderTracking.*` referansı **yasak**. Yeni iade / takip ekranı servisi WMS'e değil buraya yazılır.
 - `AddOrderTrackingServices`, `AddPersistanceServices` / `AddWmsServices` / `AddExtensionServices`'ten sonra çağrılır.
 - Uçlar `Api/Controllers/OrderTracking/`'tedir (`/order-tracking/...`).
 
 ---
+
+### 5.8 Firma Veritabanları (WMS verisi şirket başına ayrı veritabanında)
+
+- **Ana veritabanı (`BgzHub`) tektir:** kullanıcılar, roller, menüler, lisanslar, uygulamaların tabloları ve firma
+  veritabanlarının rehberi (`dbo.CompanyDatabases`). **WMS verisi şirketin kendi veritabanındadır**
+  (`BgzFirma_<Ad>_<şirket kimliğinin ilk 8 hanesi>`); bir firmanın yükü ve kilidi ötekini etkilemez.
+  - Rehberde aktif (`Status = 1`) kaydı olmayan şirketin WMS verisi ana veritabanında kalır. `0` hazırlanıyor (API hâlâ ana
+    veritabanını kullanır), `2` bakımda: API 503 (`AppErrors.CompanyDatabaseSuspended`) döner, ana veritabanına düşmez.
+  - Rehberi `ICompanyDatabaseDirectory` okur (60 sn bellekte). `ServerName` boşsa firma veritabanı ana sunucudadır.
+- **İki bağlam vardır: `WmsDbContext` isteğin şirketinin veritabanına, `WmsHubDbContext` her zaman ana veritabanına bağlanır.**
+  - Ana veritabanında kalanlar (`WmsHubEntities`): sipariş takip tabloları (`WmsReturnClaim…`, `WmsOrderTracking…`,
+    `WmsBeforeReturn…`, `WmsAfterReturn…`, `WmsOrderShipment…`) ve `CompanyId` taşımayan ortak tanımlar. Aynı kural üç
+    yerde durur ve birlikte değişir: `WmsHubEntities`, `generate-api.py` → `is_hub`, `tools/company-db`.
+  - `OrderTracking.*` yalnız `WmsHubDbContext` kullanır; şirketin ürün kataloğuna `WmsCompanyCatalog` ile bakar. Sistem
+    kullanıcısı (`WmsSystemUserProvider`) ana veritabanından okunur.
+  - Ortak tanımların bir kopyası firma veritabanında da durur (yabancı anahtarlar ve join için); değişiklik ana
+    veritabanına yazılır, kopyayı araç yeniler.
+- **Şirketi `IWmsTenantScope` seçer; bir DI scope tek veritabanına bağlanır.** Varsayılan token'daki kullanıcının şirketidir
+  (`Program.cs`'teki ara katman). Başka şirket adına gelen isteği erişim filtreleri (`CompanyAccessRequired`,
+  `WmsRecordAccessRequired`) erişimi doğruladıktan sonra seçer.
+  - Arka plan işi ve giriş istemeyen uç şirketi kendisi seçer: şirket başına `IServiceScopeFactory.CreateScope()` +
+    `Use(companyId)` (örnek: `WmsOrderSyncService.SyncAllAsync`, `WmsOperationLogService`). Bütün şirketleri tek scope'ta
+    dolaşan WMS kodu yazılmaz; bağlantı açıldıktan sonra başka veritabanına geçmek hata verir.
+  - WMS tablolarından ana veritabanı tablolarına (ve tersine) yeni yabancı anahtar ya da join eklenmez. Firma veritabanında
+    `Users`, `Companies`, `ExtensionDefinitions` ana veritabanına bakan eş anlamlılardır (synonym); yalnız aynı sunucuda çalışır.
+- **Firma veritabanını `tools/company-db/New-CompanyDatabase.ps1` açar:** `-CompanyId` ile veritabanını, tabloları ve
+  rehber kaydını (`Status = 0`) oluşturur, ortak tanımları ve şirketin verisini kopyalar; `-RefreshData` veriyi yeniden
+  kopyalar, `-Activate` şirketi yeni veritabanına geçirir. Geçiş yalnız kullanıcı isteyince yapılır.
+  - Yeni WMS tablosu / kolonu açık bütün firma veritabanlarına da basılır (script idempotent yazılır).
 
 ## 6. Middleware & Hata Yakalama Yapısı
 

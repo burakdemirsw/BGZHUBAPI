@@ -10,7 +10,7 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 {
     public class OrderTrackingSettingDefinitionRepository : WmsRepository<WmsOrderTrackingSettingDefinition>, IOrderTrackingSettingDefinitionRepository
     {
-        public OrderTrackingSettingDefinitionRepository(WmsDbContext context) : base(context)
+        public OrderTrackingSettingDefinitionRepository(WmsHubDbContext context) : base(context)
         {
         }
     }

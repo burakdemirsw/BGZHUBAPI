@@ -27,14 +27,14 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
 
         private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 
-        private readonly WmsDbContext _context;
+        private readonly WmsHubDbContext _context;
         private readonly IWmsReturnClaimPolicyService _policyService;
         private readonly IOrderTrackingService _orderTrackingService;
         private readonly ICompanyAccessService _companyAccessService;
         private readonly Dictionary<string, IOrderGiftVoucherProvider> _providers;
 
         public WmsReturnClaimGiftVoucherService(
-            WmsDbContext context,
+            WmsHubDbContext context,
             IWmsReturnClaimPolicyService policyService,
             IOrderTrackingService orderTrackingService,
             ICompanyAccessService companyAccessService,

@@ -14,15 +14,15 @@ namespace OrderTracking.Persistance.Concretes.Services.Queries
 {
     /// <summary>
     /// İade talebi ekranının kod tablosu okumaları. Kod ve açıklama ayrı tablolarda durduğu için
-    /// <see cref="WmsDbContext"/> üzerinden salt okunur join yapılır; kayıt yazılmaz.
+    /// <see cref="WmsHubDbContext"/> üzerinden salt okunur join yapılır; kayıt yazılmaz.
     /// </summary>
     public sealed class WmsReturnCatalogService : IWmsReturnCatalogService
     {
         private const string Lang = WmsDefaults.LangCode;
 
-        private readonly WmsDbContext _context;
+        private readonly WmsHubDbContext _context;
 
-        public WmsReturnCatalogService(WmsDbContext context)
+        public WmsReturnCatalogService(WmsHubDbContext context)
         {
             _context = context;
         }

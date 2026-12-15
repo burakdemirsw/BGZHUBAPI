@@ -9,13 +9,23 @@ using Wms.Domain.Entities.ReadOnly;
 namespace Wms.Persistance.Context
 {
     /// <summary>
-    /// WMS veri erişim bağlamı. Ana sistemle <b>aynı veritabanını</b> (BgzHub) kullanır ancak
-    /// yalnızca dbo.Wms* tablolarını ve ana sistemin salt okunur Users / Companies görünümlerini map'ler.
+    /// WMS veri erişim bağlamı: dbo.Wms* tablolarını ve ana sistemin salt okunur Users / Companies görünümlerini map'ler.
     /// AIMessageDbContext'e dokunulmaz; iki bağlam yan yana yaşar.
     /// </summary>
+    /// <remarks>
+    /// <b>Bağlantı şirkete göre seçilir</b> (<c>IWmsTenantScope</c>, <c>WmsTenantConnectionInterceptor</c>): şirketin aktif
+    /// firma veritabanı varsa (<c>dbo.CompanyDatabases</c>) ona, yoksa ana veritabanına (BgzHub) bağlanır. Şirketten bağımsız
+    /// ortak tanımlar ve Sipariş Takip &amp; İade tabloları her zaman ana veritabanındadır: onlar <see cref="WmsHubDbContext"/>
+    /// ile okunur (<c>WmsHubEntities</c>).
+    /// </remarks>
     public class WmsDbContext : DbContext
     {
         public WmsDbContext(DbContextOptions<WmsDbContext> options) : base(options)
+        {
+        }
+
+        /// <summary>Türeyen bağlam (<see cref="WmsHubDbContext"/>) kendi seçenekleriyle kurulur.</summary>
+        protected WmsDbContext(DbContextOptions options) : base(options)
         {
         }
 

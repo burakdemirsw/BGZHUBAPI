@@ -13,7 +13,11 @@ using Wms.Persistance.Context;
 namespace Wms.Persistance.Concretes.Services
 {
     /// <inheritdoc cref="IWmsRecordCompanyResolver" />
-    public class WmsRecordCompanyResolver(WmsDbContext context) : IWmsRecordCompanyResolver
+    /// <remarks>
+    /// Ana veritabanında duran kayıtlar (<see cref="WmsHubEntities"/>) oradan, ötekiler isteğin firma veritabanından okunur.
+    /// Firma veritabanındaki başka şirketin kaydı bu yüzden bulunamaz (uç "bulunamadı" döner).
+    /// </remarks>
+    public class WmsRecordCompanyResolver(WmsDbContext context, WmsHubDbContext hubContext) : IWmsRecordCompanyResolver
     {
         private const string CompanyIdProperty = "CompanyId";
 
@@ -90,7 +94,7 @@ namespace Wms.Persistance.Concretes.Services
 
         private Task<Guid?> ReadGuidAsync<TRecord>(Guid id, string property, CancellationToken cancellationToken)
             where TRecord : WmsBaseEntity =>
-            context.Set<TRecord>().AsNoTracking()
+            (WmsHubEntities.Contains(typeof(TRecord)) ? hubContext : context).Set<TRecord>().AsNoTracking()
                 .Where(e => e.Id == id)
                 .Select(e => (Guid?)EF.Property<Guid>(e, property))
                 .FirstOrDefaultAsync(cancellationToken);

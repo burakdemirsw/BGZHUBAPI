@@ -22,9 +22,9 @@ namespace OrderTracking.Persistance.Concretes.Services.Queries
     {
         private const string SettingKey = WmsOrderTrackingSettingKeys.EcommerceExtensionCodes;
 
-        private readonly WmsDbContext _context;
+        private readonly WmsHubDbContext _context;
 
-        public WmsOrderTrackingSiteSelectionService(WmsDbContext context)
+        public WmsOrderTrackingSiteSelectionService(WmsHubDbContext context)
         {
             _context = context;
         }

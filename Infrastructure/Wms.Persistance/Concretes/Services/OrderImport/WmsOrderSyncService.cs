@@ -7,6 +7,7 @@ using Application.DTOs.Common;
 using Application.Services;
 using Extension.Application.Repositories;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.OperationLog;
@@ -35,6 +36,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
         private readonly IWmsOrderImportSettingService _settingService;
         private readonly IWmsOperationLogService _logService;
         private readonly ISubscriptionServiceGate _serviceGate;
+        private readonly IServiceScopeFactory _scopeFactory;
         private readonly ILogger<WmsOrderSyncService> _logger;
 
         public WmsOrderSyncService(
@@ -47,6 +49,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             IWmsOrderImportSettingService settingService,
             IWmsOperationLogService logService,
             ISubscriptionServiceGate serviceGate,
+            IServiceScopeFactory scopeFactory,
             ILogger<WmsOrderSyncService> logger)
         {
             _context = context;
@@ -58,6 +61,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             _settingService = settingService;
             _logService = logService;
             _serviceGate = serviceGate;
+            _scopeFactory = scopeFactory;
             _logger = logger;
         }
 
@@ -96,7 +100,37 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             var stoppedCompanyIds = await _serviceGate.GetStoppedCompanyIdsAsync(null, cancellationToken);
             var results = new List<WmsOrderSyncResult>();
 
-            foreach (var target in targets.Where(t => !stoppedCompanyIds.Contains(t.CompanyId)))
+            // Her şirket kendi scope'unda taranır: bir scope tek veritabanına bağlanır, şirketin kayıtları kendi firma
+            // veritabanına yazılır. Mağaza listesi (yukarıda) ana veritabanından okunur.
+            foreach (var companyTargets in targets.Where(t => !stoppedCompanyIds.Contains(t.CompanyId)).GroupBy(t => t.CompanyId))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    using var scope = _scopeFactory.CreateScope();
+                    scope.ServiceProvider.GetRequiredService<IWmsTenantScope>().Use(companyTargets.Key);
+                    var companySync = (WmsOrderSyncService)scope.ServiceProvider.GetRequiredService<IWmsOrderSyncService>();
+                    results.AddRange(await companySync.SyncTargetsAsync(companyTargets.ToList(), ownerId, cancellationToken));
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    // Veritabanı bakımda olan ya da açılamayan şirket ötekileri durdurmaz.
+                    _logger.LogError(ex, "WMS sipariş senkronu şirket için başlatılamadı. Company={CompanyId}", companyTargets.Key);
+                }
+            }
+
+            return results;
+        }
+
+        /// <summary>Bir şirketin mağazalarını bu scope'un veritabanında tarar.</summary>
+        private async Task<List<WmsOrderSyncResult>> SyncTargetsAsync(IReadOnlyList<SyncTarget> targets, Guid ownerId, CancellationToken cancellationToken)
+        {
+            var results = new List<WmsOrderSyncResult>();
+            foreach (var target in targets)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 try

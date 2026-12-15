@@ -19,6 +19,8 @@ using Scalar.AspNetCore;
 using Ai.Persistance;
 using Extension.Persistance;
 using OrderTracking.Persistance;
+using System.Security.Claims;
+using Wms.Application.Services;
 using Wms.Persistance;
 using Storefront.Persistance;
 using Inbox.Persistance;
@@ -137,7 +139,7 @@ builder.Services.AddAiServices(builder.Configuration);
 builder.Services.AddExtensionServices();
 
 // Sipariş Takip & İade: ayri Domain/Application/Persistance projeleri; baglanti tablolari AIMessageDbContext'te, iade ve
-// ayar tablolari WmsDbContext'te (AddWmsServices'ten sonra).
+// ayar tablolari WmsHubDbContext'te (AddWmsServices'ten sonra).
 builder.Services.AddOrderTrackingServices();
 
 // Site chatbotu (Storefront): ayni veritabani, ayri DbContext ve ayri kayit merkezi.
@@ -337,6 +339,16 @@ app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+// WMS verisi firmanın kendi veritabanındaysa istek oraya bağlanır: varsayılan, token'daki kullanıcının şirketidir
+// (başka şirket adına gelen isteği erişim filtreleri seçer). Bkz. IWmsTenantScope.
+app.Use(async (context, next) =>
+{
+    if (Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+        context.RequestServices.GetRequiredService<IWmsTenantScope>().UseUser(userId);
+
+    await next();
+});
 
 app.MapControllers();
 

@@ -10,7 +10,7 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 {
     public class OrderTypeDescRepository : WmsRepository<WmsOrderTypeDesc>, IOrderTypeDescRepository
     {
-        public OrderTypeDescRepository(WmsDbContext context) : base(context)
+        public OrderTypeDescRepository(WmsHubDbContext context) : base(context)
         {
         }
     }

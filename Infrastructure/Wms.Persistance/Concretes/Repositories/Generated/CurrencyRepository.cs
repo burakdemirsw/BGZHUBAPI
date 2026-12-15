@@ -10,7 +10,7 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 {
     public class CurrencyRepository : WmsRepository<WmsCurrency>, ICurrencyRepository
     {
-        public CurrencyRepository(WmsDbContext context) : base(context)
+        public CurrencyRepository(WmsHubDbContext context) : base(context)
         {
         }
     }

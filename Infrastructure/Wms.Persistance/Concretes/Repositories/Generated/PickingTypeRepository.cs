@@ -10,7 +10,7 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 {
     public class PickingTypeRepository : WmsRepository<WmsPickingType>, IPickingTypeRepository
     {
-        public PickingTypeRepository(WmsDbContext context) : base(context)
+        public PickingTypeRepository(WmsHubDbContext context) : base(context)
         {
         }
     }

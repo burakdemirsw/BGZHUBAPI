@@ -39,6 +39,17 @@ CHILD_PARENT = {
     'WmsInvoiceLineCurrency': ('InvoiceLineId', 'WmsInvoiceLine'),
 }
 
+# Firma veritabanina tasinmayan, her zaman ana veritabaninda (BgzHub) duran tablolar: Siparis Takip & Iade tablolari ve
+# sirketten bagimsiz ortak tanimlar. Repository'leri WmsHubDbContext alir. API'de ayni kural WmsHubEntities'tedir,
+# firma veritabanini kuran aracta (tools/company-db) da vardir; ucu birlikte degisir.
+ORDER_TRACKING = re.compile(r'^Wms(ReturnClaim|OrderTracking|BeforeReturn|AfterReturn|OrderShipment)')
+
+
+def is_hub(entity):
+    return bool(ORDER_TRACKING.match(entity['cls'])) or (
+        entity['cls'] not in CHILD_PARENT and not any(p['name'] == 'CompanyId' for p in entity['all_props']))
+
+
 # Uretilen DTO / servise girmeyen kolonlar: degerini el yazimi servisler yazar. Guncelleme istegine girerlerse
 # gondermeyen ekran kayittaki degeri (orn. hediye ceki kodu) bosaltir.
 SERVICE_OWNED = {
@@ -165,6 +176,8 @@ for fname in sorted(os.listdir(ENTITY_DIR)):
              for t, n in re.findall(r'public ([\w?\[\]]+) (\w+) \{ get; set; \}', src)
              if n not in SERVICE_OWNED.get(cls, ())]
     entities.append({'cls': cls, 'table': table, 'props': props,
+                     'all_props': [{'type': t, 'name': n}
+                                   for t, n in re.findall(r'public ([\w?\[\]]+) (\w+) \{ get; set; \}', src)],
                      'tr': TR.get(cls, cls),
                      'short': cls[3:] if cls.startswith('Wms') else cls,
                      # Rota tablo adindan turetilir: WmsOrderLines -> order-lines (tekil sinif adi degil,
@@ -252,12 +265,12 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 {
     public class %sRepository : WmsRepository<%s>, I%sRepository
     {
-        public %sRepository(WmsDbContext context) : base(context)
+        public %sRepository(%s context) : base(context)
         {
         }
     }
 }
-""" % (short, cls, short, short))
+""" % (short, cls, short, short, 'WmsHubDbContext' if is_hub(e) else 'WmsDbContext'))
 
     # ── service arayuzu ────────────────────────────────────────────────────
     # Listeleme yalnizca sayfali sunulur: sirketli tabloda ve belge alt satirlarinda CompanyId istekten gelir,

@@ -13,7 +13,7 @@ namespace OrderTracking.Persistance;
 /// <summary>
 /// Sipariş Takip &amp; İade uygulamasının DI kayıt merkezi: müşteriye açık sipariş takip ekranı, sipariş bağlantıları,
 /// kullanım verileri, e-ticaret sitesi sağlayıcıları, iade talepleri ve ayarlar. Bağlantı ve kullanım tabloları
-/// AIMessageDbContext'te, iade ve ayar tabloları WmsDbContext'tedir; <c>AddPersistanceServices</c>, <c>AddWmsServices</c> ve
+/// AIMessageDbContext'te, iade ve ayar tabloları WmsHubDbContext'tedir; <c>AddPersistanceServices</c>, <c>AddWmsServices</c> ve
 /// <c>AddExtensionServices</c> çağrılarından sonra çağrılır.
 /// </summary>
 public static class OrderTrackingServiceRegistration
@@ -47,7 +47,7 @@ public static class OrderTrackingServiceRegistration
         services.AddScoped<IOrderTrackingUsageEventRepository, OrderTrackingUsageEventRepository>();
         services.AddScoped<IOrderTrackingUsageService, OrderTrackingUsageService>();
 
-        // İade talepleri, iade kuralları, takip ekranı ayarları ve sipariş gönderisi. Tablolar WMS'tedir (WmsDbContext,
+        // İade talepleri, iade kuralları, takip ekranı ayarları ve sipariş gönderisi. Tablolar WMS'tedir (WmsHubDbContext,
         // tablo başına üretilmiş repository'ler); bu yüzden AddWmsServices'ten sonra çağrılır.
         services.AddScoped<IWmsReturnCatalogService, WmsReturnCatalogService>();
         services.AddScoped<IWmsOrderTrackingSettingResolver, WmsOrderTrackingSettingResolver>();

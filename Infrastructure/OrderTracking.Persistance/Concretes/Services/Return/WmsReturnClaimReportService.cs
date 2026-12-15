@@ -18,7 +18,8 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
 {
     /// <inheritdoc />
     public sealed class WmsReturnClaimReportService(
-        WmsDbContext context,
+        WmsHubDbContext context,
+        WmsCompanyCatalog catalog,
         ICompanyAccessService companyAccessService,
         IOrderTrackingLinkService orderTrackingLinkService,
         IOrderTrackingOrderReader orderReader,
@@ -176,7 +177,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
 
             var items = unnamedCodes.Count == 0
                 ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-                : await context.Set<WmsItemDescription>().AsNoTracking()
+                : await catalog.Set<WmsItemDescription>(companyId)
                     .Where(d => d.CompanyId == companyId && d.LangCode == WmsDefaults.LangCode && unnamedCodes.Contains(d.ItemCode))
                     .ToDictionaryAsync(d => d.ItemCode, d => d.ItemDescription, StringComparer.OrdinalIgnoreCase, cancellationToken);
 

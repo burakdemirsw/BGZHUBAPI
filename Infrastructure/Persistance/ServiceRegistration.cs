@@ -39,6 +39,12 @@ namespace Persistance
                     sqlOptions.EnableRetryOnFailure(3);
                 }));
 
+            // Firma veritabanı rehberi (dbo.CompanyDatabases): şirketin verisinin durduğu veritabanı. WMS bağlantısı buna göre seçilir.
+            services.AddSingleton<Application.Services.Tenancy.ICompanyDatabaseDirectory>(provider =>
+                new Concretes.Services.Tenancy.CompanyDatabaseDirectory(
+                    connectionString,
+                    provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<Concretes.Services.Tenancy.CompanyDatabaseDirectory>>()));
+
             services.AddScoped<IUserRepository, UserRepository>();
             services.AddScoped<IUserService, UserService>();
             services.AddScoped<IAuthService, AuthService>();

@@ -80,7 +80,8 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
         /// <summary>2 harf ülke kodu + 2 kontrol hanesi + hesap; TR IBAN'ları ayrıca 26 karakter olmalıdır.</summary>
         private static readonly Regex IbanPattern = new("^[A-Z]{2}[0-9]{2}[A-Z0-9]{10,30}$", RegexOptions.Compiled);
 
-        private readonly WmsDbContext _context;
+        private readonly WmsHubDbContext _context;
+        private readonly WmsCompanyCatalog _catalog;
         private readonly IOrderTrackingService _orderTrackingService;
         private readonly IOrderReturnClaimQuantityService _returnClaimQuantityService;
         private readonly IWmsSystemUserProvider _systemUserProvider;
@@ -93,7 +94,8 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
         private readonly IWmsReturnClaimPhotoService _photoService;
 
         public WmsReturnClaimService(
-            WmsDbContext context,
+            WmsHubDbContext context,
+            WmsCompanyCatalog catalog,
             IOrderTrackingService orderTrackingService,
             IOrderReturnClaimQuantityService returnClaimQuantityService,
             IWmsSystemUserProvider systemUserProvider,
@@ -106,6 +108,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
             IWmsReturnClaimPhotoService photoService)
         {
             _context = context;
+            _catalog = catalog;
             _orderTrackingService = orderTrackingService;
             _returnClaimQuantityService = returnClaimQuantityService;
             _systemUserProvider = systemUserProvider;
@@ -844,7 +847,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
 
             var itemNames = itemCodes.Count == 0
                 ? []
-                : await _context.Set<WmsItemDescription>().AsNoTracking()
+                : await _catalog.Set<WmsItemDescription>(companyId)
                     .Where(d => d.CompanyId == companyId && d.LangCode == Lang && itemCodes.Contains(d.ItemCode))
                     .Select(d => new { d.ItemCode, d.ItemDescription })
                     .ToDictionaryAsync(d => d.ItemCode, d => d.ItemDescription, cancellationToken);
@@ -856,7 +859,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
 
             var colorNames = colorCodes.Count == 0
                 ? []
-                : await _context.Set<WmsColorDesc>().AsNoTracking()
+                : await _catalog.Set<WmsColorDesc>(companyId)
                     .Where(d => d.CompanyId == companyId && d.LangCode == Lang && colorCodes.Contains(d.ColorCode))
                     .Select(d => new { d.ColorCode, d.ColorDescription })
                     .ToDictionaryAsync(d => d.ColorCode, d => d.ColorDescription, cancellationToken);
@@ -1181,7 +1184,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
 
             var barcodeMatches = barcodes.Count == 0
                 ? []
-                : await _context.Set<WmsItemBarcode>().AsNoTracking()
+                : await _catalog.Set<WmsItemBarcode>(companyId)
                     .Where(b => b.CompanyId == companyId && barcodes.Contains(b.Barcode))
                     .Select(b => new { b.Barcode, b.ItemCode, b.ColorCode, b.ItemDim1Code })
                     .ToListAsync(cancellationToken);

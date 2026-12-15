@@ -10,7 +10,7 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 {
     public class ShipmentMethodRepository : WmsRepository<WmsShipmentMethod>, IShipmentMethodRepository
     {
-        public ShipmentMethodRepository(WmsDbContext context) : base(context)
+        public ShipmentMethodRepository(WmsHubDbContext context) : base(context)
         {
         }
     }

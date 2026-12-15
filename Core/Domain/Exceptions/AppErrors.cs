@@ -79,6 +79,8 @@ namespace Domain.Exceptions
         // ── Company ──
         public static AppException CompanyNotFound => new("COMPANY_001", "Şirket bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException CompanyAccessDenied => new("COMPANY_002", "Bu şirketin kayıtlarına erişim yetkiniz yok.", (int)HttpStatusCode.Forbidden);
+        /// <summary>Şirketin firma veritabanı durdurulmuş (bakım / taşıma); ana veritabanına düşülmez.</summary>
+        public static AppException CompanyDatabaseSuspended => new("COMPANY_003", "Firmanızın verileri şu an bakımda. Lütfen biraz sonra tekrar deneyin.", (int)HttpStatusCode.ServiceUnavailable);
 
         // ── Item ──
         public static AppException ItemNotFound => new("ITEM_001", "Ürün bulunamadı.", (int)HttpStatusCode.NotFound);

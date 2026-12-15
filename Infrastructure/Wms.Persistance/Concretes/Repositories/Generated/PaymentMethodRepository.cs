@@ -10,7 +10,7 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 {
     public class PaymentMethodRepository : WmsRepository<WmsPaymentMethod>, IPaymentMethodRepository
     {
-        public PaymentMethodRepository(WmsDbContext context) : base(context)
+        public PaymentMethodRepository(WmsHubDbContext context) : base(context)
         {
         }
     }

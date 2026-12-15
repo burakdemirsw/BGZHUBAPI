@@ -10,7 +10,7 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 {
     public class CustomerTypeRepository : WmsRepository<WmsCustomerType>, ICustomerTypeRepository
     {
-        public CustomerTypeRepository(WmsDbContext context) : base(context)
+        public CustomerTypeRepository(WmsHubDbContext context) : base(context)
         {
         }
     }

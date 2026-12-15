@@ -22,7 +22,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
         /// olabilir: <paramref name="action"/> talebi yeniden okumalıdır.
         /// </summary>
         public static async Task<TResult> RunUnderSiteActionLockAsync<TResult>(
-            this WmsDbContext context,
+            this WmsHubDbContext context,
             Guid claimId,
             Func<Task<TResult>> action,
             CancellationToken cancellationToken)

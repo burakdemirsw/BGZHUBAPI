@@ -19,7 +19,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return;
 /// telefonda öncekinin yerine geçer. Hata yalnız loglanır, iade akışını kesmez.
 /// </summary>
 public sealed class WmsReturnClaimPushNotifier(
-    WmsDbContext context,
+    WmsHubDbContext context,
     IPushNotificationPublisher publisher,
     ILogger<WmsReturnClaimPushNotifier> logger) : IWmsReturnClaimPushNotifier
 {

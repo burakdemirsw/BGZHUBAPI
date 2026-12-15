@@ -14,9 +14,9 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
     /// <inheritdoc />
     public sealed class WmsOrderReturnStatusRuleReader : IOrderReturnStatusRuleReader
     {
-        private readonly WmsDbContext _context;
+        private readonly WmsHubDbContext _context;
 
-        public WmsOrderReturnStatusRuleReader(WmsDbContext context)
+        public WmsOrderReturnStatusRuleReader(WmsHubDbContext context)
         {
             _context = context;
         }

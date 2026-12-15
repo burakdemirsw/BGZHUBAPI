@@ -15,7 +15,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
     /// <summary>
     /// Sipariş satırlarının iade talebine girmiş adedini <c>dbo.WmsReturnClaimLines</c>'tan hesaplar.
     /// Talep oluşturma (<see cref="WmsReturnClaimService"/>) bu servisi kendi transaction'ı içinde de
-    /// çağırır: ikisi de istek kapsamındaki aynı <see cref="WmsDbContext"/>'i kullandığı için sorgu
+    /// çağırır: ikisi de istek kapsamındaki aynı <see cref="WmsHubDbContext"/>'i kullandığı için sorgu
     /// açık transaction'a katılır ve sipariş kilidi altında güncel adedi okur.
     /// </summary>
     public sealed class WmsOrderReturnClaimQuantityService : IOrderReturnClaimQuantityService
@@ -23,9 +23,9 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
         /// <summary>dbo.WmsReturnClaimStatus: 9 İptal. Adedi yalnızca iptal edilen talep serbest bırakır.</summary>
         private const byte CancelledStatusCode = 9;
 
-        private readonly WmsDbContext _context;
+        private readonly WmsHubDbContext _context;
 
-        public WmsOrderReturnClaimQuantityService(WmsDbContext context)
+        public WmsOrderReturnClaimQuantityService(WmsHubDbContext context)
         {
             _context = context;
         }

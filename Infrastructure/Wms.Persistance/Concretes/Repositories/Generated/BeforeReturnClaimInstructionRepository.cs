@@ -10,7 +10,7 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 {
     public class BeforeReturnClaimInstructionRepository : WmsRepository<WmsBeforeReturnClaimInstruction>, IBeforeReturnClaimInstructionRepository
     {
-        public BeforeReturnClaimInstructionRepository(WmsDbContext context) : base(context)
+        public BeforeReturnClaimInstructionRepository(WmsHubDbContext context) : base(context)
         {
         }
     }

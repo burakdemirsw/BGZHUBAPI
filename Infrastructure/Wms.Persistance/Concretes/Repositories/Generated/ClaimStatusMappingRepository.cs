@@ -10,7 +10,7 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 {
     public class ClaimStatusMappingRepository : WmsRepository<WmsClaimStatusMapping>, IClaimStatusMappingRepository
     {
-        public ClaimStatusMappingRepository(WmsDbContext context) : base(context)
+        public ClaimStatusMappingRepository(WmsHubDbContext context) : base(context)
         {
         }
     }

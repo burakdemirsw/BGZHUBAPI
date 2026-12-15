@@ -51,12 +51,12 @@ namespace OrderTracking.Persistance.Concretes.Services.OrderShipment
         /// </summary>
         private const string ReferenceSequenceSql = "SELECT NEXT VALUE FOR dbo.WmsOrderShipmentReferenceNumbers;";
 
-        private readonly WmsDbContext _context;
+        private readonly WmsHubDbContext _context;
         private readonly ICargoSenderService _cargoSenderService;
         private readonly IOrderShipmentSourceService _orderShipmentSourceService;
 
         public WmsOrderShipmentService(
-            WmsDbContext context,
+            WmsHubDbContext context,
             ICargoSenderService cargoSenderService,
             IOrderShipmentSourceService orderShipmentSourceService)
         {

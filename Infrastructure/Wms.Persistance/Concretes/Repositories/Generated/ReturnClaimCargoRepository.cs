@@ -10,7 +10,7 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 {
     public class ReturnClaimCargoRepository : WmsRepository<WmsReturnClaimCargo>, IReturnClaimCargoRepository
     {
-        public ReturnClaimCargoRepository(WmsDbContext context) : base(context)
+        public ReturnClaimCargoRepository(WmsHubDbContext context) : base(context)
         {
         }
     }

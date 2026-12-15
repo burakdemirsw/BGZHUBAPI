@@ -23,10 +23,10 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
         private const int MaxVoucherDays = 730;
         private const int MaxOrderAgeDays = 365;
 
-        private readonly WmsDbContext _context;
+        private readonly WmsHubDbContext _context;
         private readonly ICompanyAccessService _companyAccessService;
 
-        public WmsReturnClaimPolicyService(WmsDbContext context, ICompanyAccessService companyAccessService)
+        public WmsReturnClaimPolicyService(WmsHubDbContext context, ICompanyAccessService companyAccessService)
         {
             _context = context;
             _companyAccessService = companyAccessService;

@@ -26,9 +26,23 @@ namespace Wms.Persistance
             if (string.IsNullOrWhiteSpace(connectionString))
                 throw new ArgumentException("Connection string cannot be null or empty.", nameof(connectionString));
 
-            // Ana sistemle aynı veritabanı, ayrı bağlam. Pool ana bağlamla paylaşılmaz;
-            // yük testinde Max Pool Size iki bağlamın toplamına göre ayarlanmalıdır.
-            services.AddDbContextPool<WmsDbContext>(options =>
+            // Şirketin verisi: firma veritabanı varsa ona, yoksa ana veritabanına bağlanır. Hangisi olduğu ilk sorguda sorulur
+            // (WmsTenantConnectionInterceptor); kesici scope'a ait olduğu için bağlam havuzlanmaz.
+            services.AddScoped<WmsTenantScope>();
+            services.AddScoped<IWmsTenantScope>(provider => provider.GetRequiredService<WmsTenantScope>());
+            services.AddScoped<WmsTenantConnectionInterceptor>();
+            services.AddScoped<WmsCompanyCatalog>();
+            services.AddDbContext<WmsDbContext>((provider, options) =>
+                options.UseSqlServer(connectionString, sqlOptions =>
+                    {
+                        sqlOptions.CommandTimeout(300);
+                        sqlOptions.EnableRetryOnFailure(3);
+                    })
+                    .AddInterceptors(provider.GetRequiredService<WmsTenantConnectionInterceptor>()));
+
+            // Ana veritabanında kalan WMS tabloları (ortak tanımlar, Sipariş Takip & İade). Pool ana bağlamla paylaşılmaz;
+            // yük testinde Max Pool Size bağlamların toplamına göre ayarlanmalıdır.
+            services.AddDbContextPool<WmsHubDbContext>(options =>
                 options.UseSqlServer(connectionString, sqlOptions =>
                 {
                     sqlOptions.CommandTimeout(300);
