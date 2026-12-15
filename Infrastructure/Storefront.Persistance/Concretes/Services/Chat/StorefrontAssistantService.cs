@@ -25,6 +25,7 @@ using Storefront.Persistance.Concretes.Services.Coupon;
 using Storefront.Persistance.Concretes.Services.OperatorRequest;
 using Storefront.Persistance.Concretes.Services.OrderStatus;
 using Storefront.Persistance.Concretes.Services.SizeAdvice;
+using Storefront.Persistance.Concretes.Services.TryOn;
 
 namespace Storefront.Persistance.Concretes.Services.Chat;
 
@@ -55,6 +56,7 @@ public class StorefrontAssistantService(
     IStorefrontOrderCancelService orderCancelService,
     IStorefrontReturnService returnService,
     IStorefrontSizeAdviceService sizeAdviceService,
+    IStorefrontTryOnService tryOnService,
     IStorefrontOperatorRequestService operatorRequestService,
     IStorefrontCouponService couponService,
     StorefrontOrderGatewayResolver gatewayResolver,
@@ -148,6 +150,7 @@ public class StorefrontAssistantService(
             turn.CancelPolicy = turn.CanShowOrderStatus ? await orderCancelService.GetPolicyAsync(widget, cancellationToken) : null;
             turn.CanReturn = returnService.IsEnabled(widget);
             turn.CanNotifyOperator = operatorRequestService.IsEnabled(widget);
+            turn.CanTryOn = await tryOnService.IsEnabledAsync(widget, cancellationToken);
             turn.Coupon = await couponService.GetStateAsync(widget, session, cancellationToken);
             turn.Links = await GetLinksAsync(widget, cancellationToken);
             var instructions = await BuildInstructionsAsync(turn, cancellationToken);
@@ -262,6 +265,8 @@ public class StorefrontAssistantService(
         builder.AppendLine($"- Ürün önerirken ürünleri {ShowProductsTool} ile kart olarak göster (en fazla {_options.MaxProductCards}). Kartta görsel, fiyat, beden/renk seçimi ve \"{(turn.CanOrder ? "Sepete ekle" : "Sitede aç")}\" düğmesi vardır; kartta görünen bilgiyi metinde tekrar sıralama, kısa bir cümleyle kartları tanıt.");
         builder.AppendLine($"- Beden, renk ya da stok sorulursa {GetProductDetailsTool} ile canlı bilgiyi al.");
         builder.AppendLine(StorefrontSizeAdviceTool.Rule);
+        if (turn.CanTryOn)
+            builder.AppendLine(StorefrontTryOnTool.Rule);
         builder.AppendLine($"- Kumaş, içerik, kalıp, ölçü, bakım gibi ürün özellikleri sorulursa {GetProductDetailsTool} çıktısındaki description alanından (mağazanın ürün açıklaması) yalnız sorulanı kısaca cevapla, açıklamayı olduğu gibi kopyalama. Orada yazmıyorsa ürün açıklamasında belirtilmediğini söyle, tahmin etme. Açıklamada geçen fiyat, stok ve kampanyayı kullanma; güncel fiyat ve stok variants alanındadır.");
         builder.AppendLine($"- Ziyaretçi mesajının sonundaki notta detayına baktığı ürün yazıyorsa \"bu\", \"bunun\" ya da ürün adı geçmeyen ürün sorusu o ürün içindir: hangi ürün olduğunu sorma, {GetProductDetailsTool} ile o product_id'yi okuyup cevapla; ürünün kartını yeniden gösterme. Mesaj başka bir konudaysa ya da başka ürün arıyorsa notu dikkate alma.");
         builder.AppendLine($"- Mesajın sonundaki notta ziyaretçinin sitede bir ürünün sayfasında olduğu yazıyorsa ürün adı geçmeyen ürün sorusu (\"bu\", \"bunun bedeni\", \"kaç lira\", \"stokta var mı\") o ürün içindir: hangi ürün olduğunu sorma, link ya da ürün adı isteme, {GetProductDetailsTool} ile o product_id'yi okuyup cevapla. Ürünü almak, sepete eklemek ya da beden / renk seçmek isterse kartını {ShowProductsTool} ile göster. Ziyaretçi sohbette konuşulan ya da kartı gösterilen başka bir ürünü kastediyorsa o ürünü esas al. Birden çok mesajda farklı sayfa yazıyorsa son mesajdaki geçerlidir; son mesajda ürün sayfası yoksa (ana sayfa, kategori) ve soru yine bir ürünü kastediyorsa sohbette en son konuşulan ya da en son sayfasında bulunduğu ürünü esas al. Mesaj ürünle ilgili değilse notu dikkate alma.");
@@ -582,6 +587,12 @@ public class StorefrontAssistantService(
                     case StorefrontCodes.CardTypes.SizeResult:
                         notes.Add($"beden önerisi gösterildi: {GetString(card, "productName")} (product_id: {GetString(card, "productId")}), beden: {GetString(card, "size") ?? "uygun beden yok"}");
                         break;
+                    case StorefrontCodes.CardTypes.TryOnForm:
+                        notes.Add($"tahmini görsel formu gösterildi: {GetString(card, "productName")} (product_id: {GetString(card, "productId")}); görsel formdaki düğmeyle hazırlanır");
+                        break;
+                    case StorefrontCodes.CardTypes.TryOnImage:
+                        notes.Add(DescribeTryOnImage(card));
+                        break;
                     case StorefrontCodes.CardTypes.OperatorRequest:
                         notes.Add(IsTrue(card, "isSent")
                             ? $"yetkiliye bildirildi: {GetString(card, "reason")}"
@@ -655,6 +666,19 @@ public class StorefrontAssistantService(
             + $"istenen: {GetString(card, "actionName") ?? "-"}{cargo}, paketin kargoya verileceği son gün: {GetString(card, "validUntil")})";
     }
 
+    /// <summary>Görselin kendisi modele verilmez; yalnız durumu ve hangi bilgilerle hazırlandığı yazılır.</summary>
+    private static string DescribeTryOnImage(JsonElement card)
+    {
+        var product = $"{GetString(card, "productName")} (product_id: {GetString(card, "productId")})";
+        var size = GetString(card, "size") is { } label ? $", {label} beden" : null;
+        return GetString(card, "status") switch
+        {
+            StorefrontCodes.TryOnCardStatuses.Ready => $"tahmini görsel gösterildi: {product}, {GetNumber(card, "heightCm")} cm, {GetNumber(card, "weightKg")} kg{size}",
+            StorefrontCodes.TryOnCardStatuses.Failed => $"tahmini görsel oluşturulamadı: {product}",
+            _ => $"tahmini görsel hazırlanıyor: {product}; hazır olunca sohbete ayrı mesajla gelir",
+        };
+    }
+
     private static bool IsTrue(JsonElement element, string name)
         => element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
 
@@ -677,6 +701,8 @@ public class StorefrontAssistantService(
         if (turn.CanShowOrderStatus)
             tools.Add(OrderStatusToolDefinition(turn));
         tools.Add(StorefrontSizeAdviceTool.Definition);
+        if (turn.CanTryOn)
+            tools.Add(StorefrontTryOnTool.Definition);
         if (turn.CanNotifyOperator)
             tools.Add(StorefrontOperatorRequestTool.Definition);
         if (turn.Coupon.CanOffer)
@@ -844,6 +870,7 @@ public class StorefrontAssistantService(
                 ViewCartTool when turn.CanOrder => await ViewCartAsync(turn, cancellationToken),
                 ShowLinkTool => ShowLink(GetString(args, "page"), turn),
                 StorefrontSizeAdviceTool.Name => await RecommendSizeAsync(args, turn, cancellationToken),
+                StorefrontTryOnTool.Name when turn.CanTryOn => await ShowTryOnFormAsync(args, turn, cancellationToken),
                 StorefrontOperatorRequestTool.Name when turn.CanNotifyOperator => await NotifyOperatorAsync(
                     GetString(args, "reason"), IsTrue(args, "is_confirmed"), turn, cancellationToken),
                 StorefrontCouponTool.Name when turn.Coupon.CanOffer => await OfferCouponAsync(turn, cancellationToken),
@@ -1238,6 +1265,36 @@ public class StorefrontAssistantService(
         });
     }
 
+    /// <summary>Tahmini görselin formunu gösterir; görseli ziyaretçi formu gönderince sistem hazırlar.</summary>
+    private async Task<string> ShowTryOnFormAsync(JsonElement args, AssistantTurn turn, CancellationToken cancellationToken)
+    {
+        var productId = GetString(args, "product_id");
+        var product = string.IsNullOrWhiteSpace(productId) ? null : await GetLiveProductAsync(productId, turn, cancellationToken);
+        if (product is not { IsActive: true })
+            return Serialize(new { error = "Ürün bulunamadı ya da satışta değil." });
+        if (await tryOnService.CountTodayAsync(turn.Widget.CompanyId, cancellationToken) >= turn.Widget.TryOnDailyLimit)
+            return Serialize(new { error = "Bugün için tahmini görsel sınırına ulaşıldı. Ziyaretçiye bugün görsel hazırlanamayacağını, yarın yeniden deneyebileceğini söyle; istersen beden önerisi sun." });
+
+        StorefrontTryOnFormCard form;
+        try
+        {
+            form = await tryOnService.CreateFormAsync(turn.Widget, product, StorefrontTryOnTool.ReadInput(args), cancellationToken);
+        }
+        catch (AppException ex)
+        {
+            return Serialize(new { error = ex.Message });
+        }
+
+        turn.Cards.RemoveAll(c => c is StorefrontTryOnFormCard shown && shown.ProductId == product.ExternalProductId);
+        turn.Cards.Add(form);
+        return Serialize(new
+        {
+            status = "form_shown",
+            product = product.Name,
+            note = "Form gösterildi. Ziyaretçiye eksik bilgileri doldurup \"Görseli oluştur\" düğmesine basmasını söyle; görsel bir dakika kadar içinde sohbete gelir. Görseli oluşturduğunu söyleme.",
+        });
+    }
+
     /// <summary>Aynı turda aynı ürün iki kez okunmaz.</summary>
     private async Task<StorefrontCatalogProductModel?> GetLiveProductAsync(string productId, AssistantTurn turn, CancellationToken cancellationToken)
     {
@@ -1291,6 +1348,8 @@ public class StorefrontAssistantService(
         public bool CanReturn { get; set; }
         /// <summary>Çözülemeyen konu yetkiliye bildirilebilir (şirket bildirimi kapatmamış).</summary>
         public bool CanNotifyOperator { get; set; }
+        /// <summary>Mağaza tahmini görseli açmış ve sunucuda görsel üretme çalışıyor.</summary>
+        public bool CanTryOn { get; set; }
         /// <summary>Sohbette verilen kupon ve kararsız ziyaretçiye verilip verilemeyeceği.</summary>
         public StorefrontCouponState Coupon { get; set; } = StorefrontCouponState.None;
         public List<StorefrontChatCard> Cards { get; } = [];

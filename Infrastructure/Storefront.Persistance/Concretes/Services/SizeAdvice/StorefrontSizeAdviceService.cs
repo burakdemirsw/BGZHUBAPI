@@ -137,6 +137,10 @@ public class StorefrontSizeAdviceService(
             variants.Count == 0 ? null : StorefrontProductCards.Create(product with { Variants = variants }, widget.AllowedDomains));
     }
 
+    /// <inheritdoc />
+    public Task<bool?> FindIsMaleAsync(StorefrontWidget widget, string? productName, string? category, CancellationToken cancellationToken = default)
+        => IsMaleAsync(widget, productName, category, cancellationToken);
+
     private async Task<bool?> IsMaleAsync(StorefrontWidget widget, string? name, string? category, CancellationToken cancellationToken)
         => GarmentType.IsMale(name, category) ?? await IsMaleStoreAsync(widget, cancellationToken);
 

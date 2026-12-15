@@ -34,6 +34,7 @@ using Storefront.Persistance.Concretes.Services.ProductAlert;
 using Storefront.Persistance.Concretes.Services.TransferFollowUp;
 using Storefront.Persistance.Concretes.Services.CartReminder;
 using Storefront.Persistance.Concretes.Services.ProductPair;
+using Storefront.Persistance.Concretes.Services.TryOn;
 using Storefront.Persistance.Context;
 
 namespace Storefront.Persistance;
@@ -138,6 +139,17 @@ public static class StorefrontServiceRegistration
         services.AddScoped<IStorefrontCartService, StorefrontCartService>();
         services.AddScoped<IStorefrontAssistantService, StorefrontAssistantService>();
         services.AddScoped<IStorefrontSizeAdviceService, StorefrontSizeAdviceService>();
+        // Tahmini görsel: düğme işi sıraya yazar, işçi görseli üretip sohbete yazar (ziyaretçi beklemez). Ürün görseli sitenin
+        // adresinden indirildiği için yalnız internetteki adreslere bağlanan istemci kullanılır.
+        services.AddScoped<IStorefrontTryOnService, StorefrontTryOnService>();
+        services.AddSingleton<StorefrontTryOnQueue>();
+        services.AddSingleton<IStorefrontTryOnQueue>(provider => provider.GetRequiredService<StorefrontTryOnQueue>());
+        services.AddHostedService<StorefrontTryOnWorker>();
+        services.AddHttpClient(StorefrontTryOnService.HttpClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(20);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; StorefrontAssistant/1.0)");
+        }).ConfigurePrimaryHttpMessageHandler(StorefrontPublicHttpHandler.Create);
         // Bilgi Bankası ekranındaki doluluk göstergesi
         services.AddSingleton<global::Ai.Application.Services.IKnowledgeBaseCapacityCalculator, StorefrontKnowledgeCapacityCalculator>();
 

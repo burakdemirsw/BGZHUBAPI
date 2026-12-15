@@ -53,6 +53,7 @@ namespace Persistance.Concretes.Services.Settings
             "StorefrontShippingFee.Fields.sql",
             "StorefrontTeaserShortcuts.Fields.sql",
             "StorefrontPoweredBy.Fields.sql",
+            "StorefrontTryOn.Tables.sql",
             "UserSessions.Tables.sql",
             "MarketplaceQuestionAlwaysSend.Fields.sql",
         ];

@@ -1,0 +1,52 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Storefront.Application.DTOs.Catalog;
+using Storefront.Application.DTOs.Chat;
+using Storefront.Domain.Entities;
+
+namespace Storefront.Application.Services;
+
+/// <summary>
+/// Tahmini görsel: ziyaretçi bir giysinin kendisinde nasıl duracağını görür. Görsel ürünün kendi fotoğraflarından, ziyaretçinin
+/// boy, kilo, beden ve vücut tipine göre üretilir (IImageGenerationService). Mağaza Ayarlar → Görünüm → Sohbet araçları'ndan açar
+/// ve günlük sınırını belirler; AI kredisi harcar. Görsel arka planda hazırlanır, hazır olunca sohbete yeni mesajla yazılır.
+/// </summary>
+public interface IStorefrontTryOnService
+{
+    /// <summary>Sunucuda görsel üretme çalışıyor mu.</summary>
+    Task<bool> IsAvailableAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Mağaza açmış ve sunucuda çalışıyor (asistanın aracı yalnız o zaman verilir).</summary>
+    Task<bool> IsEnabledAsync(StorefrontWidget widget, CancellationToken cancellationToken = default);
+
+    /// <summary>Bugün (Türkiye günü) günlük sınıra sayılan görsel sayısı.</summary>
+    Task<int> CountTodayAsync(Guid companyId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Asistanın aracı: formu sohbette yazılanlarla doldurur. Ürün giyilebilir bir giysi değilse (ayakkabı, aksesuar, çocuk ürünü)
+    /// STOREFRONT_205, geçersiz ölçüde STOREFRONT_206 fırlatır.
+    /// </summary>
+    Task<StorefrontTryOnFormCard> CreateFormAsync(
+        StorefrontWidget widget, StorefrontCatalogProductModel product, StorefrontTryOnInput input, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Form gönderildi: sınıra ve krediye bakar, işi sıraya alır ve "hazırlanıyor" kartını döner. Kapalıysa STOREFRONT_202,
+    /// günlük sınır dolduysa 203, aynı sohbette görsel hazırlanıyorsa 204 fırlatır.
+    /// </summary>
+    Task<StorefrontActionResult> HandleAsync(
+        StorefrontWidget widget, StorefrontChatSession session, StorefrontChatActionRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Sıradaki işi yapar: görseli üretir, saklar ve sohbete yazar. Oluşturulamazsa sohbete nedenini yazar (hata fırlatmaz).</summary>
+    Task ProcessAsync(StorefrontTryOnJob job, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Tahmini görsel işlerinin bellekteki sırası. Sıra kalıcı değildir: API kapanınca kaybolan iş "hazırlanıyor" kartının süresi
+/// dolunca oluşturulamadı sayılır, günlük sınıra sayılmaz.
+/// </summary>
+public interface IStorefrontTryOnQueue
+{
+    /// <summary>Sıra doluysa false.</summary>
+    bool TryEnqueue(StorefrontTryOnJob job);
+}

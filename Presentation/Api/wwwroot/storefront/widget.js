@@ -119,6 +119,10 @@
  *   eklediğine dokunulmaz. Site kabul etmezse sohbetteki sepet yine geçerlidir.
  * - Beden önerisi: asistan boy ve kiloyu bilmiyorsa "size_form" kartını gösterir; form (recommend_size) AI çağırmadan "size_result"
  *   kartını getirir. Bedeni sunucu hesaplar; kartta neden, güven düzeyi ve o bedenin "Sepete ekle" seçenekleri vardır.
+ * - Tahmini görsel: mağaza açtıysa asistan "try_on_form" kartını gösterir (boy, kilo, beden, vücut yapısı). Form (create_try_on)
+ *   işi sıraya alır ve "try_on_image" kartını status: pending ile getirir; görsel arka planda hazırlanınca aynı jobId'li kart
+ *   (ready / failed) yeni mesajla yoklamada gelir ve bekleyen kartın yazısı değişir. expiresAt'e kadar gelmezse oluşturulamadı
+ *   sayılır. Ziyaretçinin fotoğrafı kullanılmaz.
  * - Bedenimi Bul: config.isSizeFinderEnabled açıksa sitenin ürün sayfasında, beden seçeneklerinin altına düğme konur
  *   (startSizeFinder). Sayfanın ürünü ve düğmenin yeri platforma göre PRODUCT_PAGES'ta tanımlıdır; tanınmayan sayfada düğme
  *   çıkmaz. Beden önerilebilen ürün olup olmadığını sunucu söyler (size-advice). Aynı form küçük bir pencerede açılır;
@@ -269,6 +273,7 @@
     start_return: 'Siparişinize bakılıyor…',
     create_return: 'Talebiniz oluşturuluyor…',
     request_operator: 'Yetkiliye bildiriliyor…',
+    create_try_on: 'Görseliniz sıraya alınıyor…',
   };
   /** "Mesajlar" listesinde tutulan en fazla sohbet. */
   const MAX_CHATS = 20;
@@ -987,6 +992,10 @@ textarea.sf-input { resize: vertical; }
 .sf-size-info .sf-line-name { overflow-wrap: anywhere; }
 .sf-size-reasons { margin: 0; padding-left: 18px; color: var(--sf-muted); font-size: 12.5px; line-height: 1.5; }
 .sf-size-alt { font-size: 13px; line-height: 1.45; }
+.sf-tryon-img { display: block; width: 100%; max-width: 320px; border: 1px solid var(--sf-border); border-radius: 14px; overflow: hidden; background: var(--sf-soft); line-height: 0; }
+.sf-tryon-img img { display: block; width: 100%; height: auto; max-height: 460px; object-fit: contain; }
+.sf-tryon-wait { display: flex; align-items: center; gap: 8px; color: var(--sf-accent); font-size: 13px; line-height: 1.4; }
+.sf-tryon-done { color: var(--sf-muted); }
 .sf-order { display: flex; flex-direction: column; gap: 10px; }
 .sf-order + .sf-order { padding-top: 12px; border-top: 1px solid var(--sf-border); }
 .sf-order-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
@@ -1080,7 +1089,7 @@ label.sf-star:hover { transform: scale(1.12); }
   .sf-icon-btn, .sf-chip, .sf-option, .sf-return-item, .sf-stepper, .sf-stepper button, .sf-thumb, .sf-thumb-btn, .sf-gallery-track, .sf-gallery-nav, .sf-tag, .sf-facts, .sf-pre,
   .sf-notice, .sf-changes, .sf-stock, .sf-viewed, .sf-viewed-img, .sf-photo, .sf-photo-thumb img, .sf-photo-missing, .sf-video, .sf-file, .sf-voice, .sf-voice-btn, .sf-recorder, .sf-reactions, .sf-reacted, .sf-preview, .sf-quote, .sf-system, .sf-sheet, .sf-page,
   .sf-chat-open, .sf-chat-count, .sf-card-title .sf-icon, .sf-composer-box) { border-radius: 0; }
-.sf-theme-boutique :is(.sf-panel, .sf-page-fit, .sf-size-badge) { border-radius: 0; }
+.sf-theme-boutique :is(.sf-panel, .sf-page-fit, .sf-size-badge, .sf-tryon-img) { border-radius: 0; }
 .sf-theme-boutique :is(.sf-btn-primary, .sf-btn-primary:hover, .sf-send, .sf-avatar, .sf-teaser-icon, .sf-tag, .sf-result-icon) { box-shadow: none; }
 .sf-theme-boutique .sf-header::before, .sf-theme-boutique .sf-header::after { content: none; }
 .sf-theme-boutique .sf-chat-header { padding-left: 10px; }
@@ -2920,7 +2929,7 @@ label.sf-star:hover { transform: scale(1.12); }
   };
 
   /** Ziyaretçiden zaten bir şey isteyen ya da alışverişi süren kartlar; altlarında ayrıca telefon istenmez, sonraki cevap beklenir. */
-  const NO_PHONE_OFFER_CARDS = STATEFUL_CARDS.concat(ALERT_CARDS, ORDER_CARDS, ['cart_added', 'size_form', 'operator_request']);
+  const NO_PHONE_OFFER_CARDS = STATEFUL_CARDS.concat(ALERT_CARDS, ORDER_CARDS, ['cart_added', 'size_form', 'try_on_form', 'operator_request']);
 
   /** Yazma alanını telefon girilene kadar kapatır / açar. */
   function setPhoneRequired(required) {
@@ -4661,24 +4670,157 @@ label.sf-star:hover { transform: scale(1.12); }
       card.alternativeSize ? el('div', { class: 'sf-size-alt' }, el('strong', null, `Diğer seçenek ${card.alternativeSize}: `), card.alternativeNote) : null,
     ];
 
-    if (card.product) {
-      const choice = productChoice(card.product);
-      const hint = hintBox();
-      const chips = variantChips(choice);
-      const recommended = choice.variants.filter((v) => v.isInStock && String(v.label).split(' / ').some((part) => part.trim().toUpperCase() === String(card.size).toUpperCase()));
-      if (recommended.length === 1) choice.select(recommended[0].variantId);
-      choice.watch(() => {
-        hint.hidden = true;
-        if (chips) chips.sync();
-      });
-      nodes.push(
-        chips && choice.variants.length > 1 ? el('div', null, chips.nodes) : null,
-        hint,
-        el('div', { class: 'sf-actions' },
-          canOrder() ? addToCartButton(choice, hint, 'product_card') : visitButton(card.product, 'product_card'),
-          el('button', { type: 'button', class: 'sf-btn', onclick: (e) => openDetails(choice, e.currentTarget) }, 'Ürünü İncele')));
-    }
+    if (card.product) nodes.push(sizedProductActions(card.product, card.size));
     nodes.push(el('div', { class: 'sf-privacy' }, 'Öneri tahminidir; vücut tipine göre değişebilir.'));
+    return el('div', { class: 'sf-card sf-form' }, nodes);
+  }
+
+  /** Ürünün seçenekleri ve "Sepete ekle" / "Ürünü İncele"; verilen bedenin stokta tek seçeneği varsa seçili gelir. */
+  function sizedProductActions(product, size) {
+    const choice = productChoice(product);
+    const hint = hintBox();
+    const chips = variantChips(choice);
+    const matching = size ? choice.variants.filter((v) => v.isInStock && String(v.label).split(' / ').some((part) => part.trim().toUpperCase() === String(size).toUpperCase())) : [];
+    if (matching.length === 1) choice.select(matching[0].variantId);
+    choice.watch(() => {
+      hint.hidden = true;
+      if (chips) chips.sync();
+    });
+    return [
+      chips && choice.variants.length > 1 ? el('div', null, chips.nodes) : null,
+      hint,
+      el('div', { class: 'sf-actions' },
+        canOrder() ? addToCartButton(choice, hint, 'product_card') : visitButton(product, 'product_card'),
+        el('button', { type: 'button', class: 'sf-btn', onclick: (e) => openDetails(choice, e.currentTarget) }, 'Ürünü İncele')),
+    ];
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Tahmini görsel
+  // ---------------------------------------------------------------------------------------------------------------
+
+  /** Vücut yapısı seçenekleri (değerler sunucudaki BodyShapes ile aynı). */
+  const BODY_SHAPES = [
+    ['', 'Belirtmek istemiyorum'],
+    ['balanced', 'Orantılı'],
+    ['hourglass', 'Bel ince, göğüs ve kalça dengeli'],
+    ['pear', 'Kalça geniş, üst taraf ince'],
+    ['apple', 'Karın ve bel bölgesi dolgun'],
+    ['inverted', 'Omuz geniş, kalça dar'],
+    ['rectangle', 'Bel belirgin değil, düz'],
+  ];
+
+  /**
+   * Tahmini görselin formu: boy ve kilo zorunlu; beden ve vücut yapısı isteğe bağlı. Asistan sohbette yazılanlarla doldurur.
+   * Gönderilince (create_try_on) görsel arka planda hazırlanır; sonuç ayrı mesajla gelir.
+   */
+  function tryOnFormCard(card) {
+    const sizes = Array.isArray(card.sizes) ? card.sizes.filter((size) => typeof size === 'string' && size) : [];
+    const choice = (label, name, options, selected) => field(label, el('select', { class: 'sf-select', name },
+      options.map((option) => el('option', { value: option[0], selected: !!selected && option[0] === selected }, option[1]))));
+    return formCard({
+      title: 'Üzerimde nasıl durur?',
+      icon: 'spark',
+      intro: 'Bilgilerinize göre ürünü giymiş bir model görseli hazırlayalım.',
+      body: () => [
+        stockAlertLine(card, null),
+        el('div', { class: 'sf-grid-2' },
+          field('Boy (cm)', input('height', card.heightCm, { inputmode: 'decimal', autocomplete: 'off', placeholder: '165', maxlength: 6 })),
+          field('Kilo (kg)', input('weight', card.weightKg, { inputmode: 'decimal', autocomplete: 'off', placeholder: '60', maxlength: 6 }))),
+        sizes.length ? choice('Beden', 'size', [['', 'Seçin (isteğe bağlı)']].concat(sizes.map((size) => [size, size])), card.size) : null,
+        card.asksGender ? choice('Kim giyecek?', 'gender', [['', 'Seçin'], ['female', 'Kadın'], ['male', 'Erkek']], null) : null,
+        choice('Vücut yapınız (isteğe bağlı)', 'bodyShape', BODY_SHAPES, card.bodyShape),
+        el('div', { class: 'sf-privacy' }, 'Görsel bu bilgilerle yapay zekâyla oluşturulur; fotoğrafınız kullanılmaz. Bilgileriniz yalnız bu sohbette kalır.'),
+        privacyNotice(),
+      ],
+      required: [
+        { name: 'height', message: 'Lütfen boyunuzu yazın.' },
+        { name: 'weight', message: 'Lütfen kilonuzu yazın.' },
+        card.asksGender ? { name: 'gender', message: 'Lütfen ürünü kimin giyeceğini seçin.' } : null,
+      ].filter(Boolean),
+      submitLabel: 'Görseli oluştur',
+      action: 'create_try_on',
+      payload: (v) => ({
+        productId: card.productId,
+        tryOn: {
+          heightCm: heightOf(v.height),
+          weightKg: numberOf(v.weight),
+          size: v.size || null,
+          gender: v.gender || null,
+          bodyShape: v.bodyShape || null,
+        },
+      }),
+    });
+  }
+
+  /** Görsel hazırlanırken gösterilen kartların bitirme fonksiyonları (jobId → fonksiyon); sonuç gelince "hazırlanıyor" yazısı kalkar. */
+  const tryOnWaits = {};
+  /** Sonucu gelen işler (jobId → yazı): geçmiş yeniden çizilince bekleme kartı yeniden beklemez. */
+  const tryOnResults = {};
+
+  function settleTryOn(jobId, text) {
+    if (!jobId) return;
+    tryOnResults[jobId] = text;
+    if (tryOnWaits[jobId]) tryOnWaits[jobId](text);
+  }
+
+  const decimalText = (value) => String(value).replace('.', ',');
+
+  /** "162 cm · 63 kg · M beden" */
+  function tryOnMeasures(card) {
+    return [card.heightCm ? `${decimalText(card.heightCm)} cm` : null, card.weightKg ? `${decimalText(card.weightKg)} kg` : null,
+      card.size ? `${card.size} beden` : null].filter(Boolean).join(' · ');
+  }
+
+  const TRY_ON_READY = 'Görseliniz hazırlandı.';
+  const TRY_ON_FAILED = 'Görsel oluşturulamadı. Biraz sonra yeniden deneyebilirsiniz.';
+
+  /**
+   * Tahmini görsel. pending: hazırlanıyor (sonuç ayrı mesajla gelir; expiresAt'e kadar gelmezse oluşturulamadı sayılır), ready: görsel ve
+   * ürünün "Sepete ekle" seçenekleri, failed: oluşturulamadı.
+   */
+  function tryOnImageCard(card) {
+    if (card.status === 'ready') return tryOnReadyCard(card);
+    const line = stockAlertLine({ imageUrl: card.productImageUrl, productName: card.productName }, tryOnMeasures(card));
+    if (card.status === 'failed') {
+      settleTryOn(card.jobId, TRY_ON_FAILED);
+      return el('div', { class: 'sf-card' }, el('div', { class: 'sf-card-title' }, icon('alert'), 'Görsel oluşturulamadı'), line,
+        el('div', { class: 'sf-muted' }, 'Biraz sonra yeniden deneyebilirsiniz.'));
+    }
+
+    const status = el('div', { class: 'sf-tryon-wait', role: 'status' },
+      el('span', { class: 'sf-spinner', 'aria-hidden': 'true' }), 'Görseliniz hazırlanıyor, genellikle bir dakika sürer…');
+    let timer = null;
+    const finish = (text) => {
+      clearTimeout(timer);
+      delete tryOnWaits[card.jobId];
+      status.classList.add('sf-tryon-done');
+      status.replaceChildren(text);
+    };
+    if (tryOnResults[card.jobId]) finish(tryOnResults[card.jobId]);
+    else {
+      tryOnWaits[card.jobId] = finish;
+      // Süresi geçmiş kart da bir an bekler: sonucu aynı geçmişte hemen sonra çizilebilir.
+      const left = Date.parse(card.expiresAt) - Date.now();
+      timer = setTimeout(() => finish(TRY_ON_FAILED), left > 0 ? left : 0);
+    }
+    return el('div', { class: 'sf-card' }, el('div', { class: 'sf-card-title' }, icon('spark'), 'Tahmini görsel'), line, status);
+  }
+
+  function tryOnReadyCard(card) {
+    settleTryOn(card.jobId, TRY_ON_READY);
+    const src = safeUrl(card.imageUrl);
+    const nodes = [
+      src
+        ? el('a', { class: 'sf-tryon-img', href: src, target: '_blank', rel: 'noopener noreferrer', title: 'Görseli büyüt' },
+          el('img', { src, alt: `${card.productName || 'Ürün'} için tahmini görsel`, loading: 'lazy' }))
+        : el('div', { class: 'sf-photo-missing' }, icon('image'), 'Görsel'),
+      el('div', null,
+        el('div', { class: 'sf-line-name' }, card.productName),
+        el('div', { class: 'sf-muted' }, tryOnMeasures(card))),
+    ];
+    if (card.product) nodes.push(sizedProductActions(card.product, card.size));
+    nodes.push(el('div', { class: 'sf-privacy' }, 'Yapay zekâyla oluşturulmuş tahmini görseldir; ürünün üzerinizdeki gerçek duruşu farklı olabilir.'));
     return el('div', { class: 'sf-card sf-form' }, nodes);
   }
 
@@ -5875,6 +6017,8 @@ svg { width: 18px; height: 18px; }
     coupon: couponCard,
     size_form: sizeFormCard,
     size_result: sizeResultCard,
+    try_on_form: tryOnFormCard,
+    try_on_image: tryOnImageCard,
     link: linkCard,
   };
 

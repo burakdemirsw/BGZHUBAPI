@@ -27,6 +27,8 @@ namespace Storefront.Application.DTOs.Chat;
 [JsonDerivedType(typeof(StorefrontLinkCard), StorefrontCodes.CardTypes.Link)]
 [JsonDerivedType(typeof(StorefrontSizeFormCard), StorefrontCodes.CardTypes.SizeForm)]
 [JsonDerivedType(typeof(StorefrontSizeResultCard), StorefrontCodes.CardTypes.SizeResult)]
+[JsonDerivedType(typeof(StorefrontTryOnFormCard), StorefrontCodes.CardTypes.TryOnForm)]
+[JsonDerivedType(typeof(StorefrontTryOnImageCard), StorefrontCodes.CardTypes.TryOnImage)]
 [JsonDerivedType(typeof(StorefrontStockAlertCard), StorefrontCodes.CardTypes.StockAlert)]
 [JsonDerivedType(typeof(StorefrontPriceAlertCard), StorefrontCodes.CardTypes.PriceAlert)]
 [JsonDerivedType(typeof(StorefrontOrderLookupCard), StorefrontCodes.CardTypes.OrderLookup)]

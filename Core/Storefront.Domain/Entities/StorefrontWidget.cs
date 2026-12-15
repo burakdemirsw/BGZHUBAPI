@@ -160,6 +160,13 @@ public class StorefrontWidget : BaseEntity
     /// <summary>Asistanın cevabının altında Yeterli / Yetersiz düğmeleri durur (varsayılan açık).</summary>
     public bool IsFeedbackEnabled { get; set; } = true;
     /// <summary>
+    /// Ziyaretçi ürünün kendisinde nasıl duracağını tahmini görselle görebilir (varsayılan kapalı; AI kredisi harcar). Sunucuda görsel
+    /// üretme yoksa etkisi yoktur.
+    /// </summary>
+    public bool IsTryOnEnabled { get; set; }
+    /// <summary>Mağazanın bir günde (Türkiye günü) oluşturulabilecek tahmini görsel sayısı; dolunca o gün yenisi oluşturulmaz.</summary>
+    public int TryOnDailyLimit { get; set; } = 20;
+    /// <summary>
     /// Yönlendirmeler (JSON): balondaki ve sohbetin başındaki düğmeler ile asistanın gösterdiği sayfalar. Boşsa hiç
     /// kaydedilmemiştir (yalnız sipariş takip); "[]" firmanın bütün yönlendirmeleri kaldırdığını söyler.
     /// </summary>

@@ -140,6 +140,9 @@ namespace Ai.Persistance
             // Ses kaydını yazıya dökme (sohbetteki sesli mesajlar)
             services.Configure<SpeechToTextOptions>(configuration.GetSection(SpeechToTextOptions.SectionName));
             services.AddScoped<ISpeechToTextService, OpenAiSpeechToTextService>();
+            // Görsel üretme (E-Ticaret AI Asistanı'nda ürünün müşteride nasıl duracağı)
+            services.Configure<ImageGenerationOptions>(configuration.GetSection(ImageGenerationOptions.SectionName));
+            services.AddScoped<IImageGenerationService, OpenAiImageGenerationService>();
             services.Configure<AiChatLlmOptions>(configuration.GetSection("AiChatLlm"));
 
             // AI chat yük yönetimi: eşzamanlılık limiti, konfigürasyon önbelleği ve LLM bağlantı havuzu

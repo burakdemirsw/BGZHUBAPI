@@ -44,6 +44,7 @@ public class StorefrontChatService(
     IStorefrontOrderCancelService orderCancelService,
     IStorefrontReturnService returnService,
     IStorefrontSizeAdviceService sizeAdviceService,
+    IStorefrontTryOnService tryOnService,
     IStorefrontOperatorRequestService operatorRequestService,
     IStorefrontMemberLookupQueue memberLookupQueue,
     IStorefrontBlockedPhoneService blockedPhoneService,
@@ -112,7 +113,8 @@ public class StorefrontChatService(
             HasOrderTrackingPage: shortcuts.Any(s => s.Type == StorefrontCodes.ShortcutTypes.OrderTracking),
             CanAlertStock: stockAlertService.IsEnabled(widget),
             CanAlertPrice: priceAlertService.IsEnabled(widget),
-            IsExchangeOnly: widget is { IsOrderReturnEnabled: false, IsOrderExchangeEnabled: true }));
+            IsExchangeOnly: widget is { IsOrderReturnEnabled: false, IsOrderExchangeEnabled: true },
+            CanTryOn: await tryOnService.IsEnabledAsync(widget, cancellationToken)));
 
     /// <summary>Sepet ve sipariş düğmeleri, mağaza sohbetten sipariş almıyorsa kabul edilmez.</summary>
     private async Task<bool> CanOrderAsync(StorefrontWidget widget, CancellationToken cancellationToken)
@@ -434,12 +436,13 @@ public class StorefrontChatService(
 
         await EnsurePhoneAllowedAsync(widget.CompanyId, request, cancellationToken);
 
-        // "Gelince haber ver", beden önerisi, yetkiliye bildirme ve sipariş durumu sepet gerektirmez; sipariş alınmayan platformda (ikas) da çalışır.
+        // "Gelince haber ver", beden önerisi, tahmini görsel, yetkiliye bildirme ve sipariş durumu sepet gerektirmez; sipariş alınmayan platformda (ikas) da çalışır.
         var result = action switch
         {
             StorefrontCodes.ChatActions.CreateStockAlert => await stockAlertService.RegisterAsync(widget, session, request, cancellationToken),
             StorefrontCodes.ChatActions.CreatePriceAlert => await priceAlertService.RegisterAsync(widget, session, request, cancellationToken),
             StorefrontCodes.ChatActions.RecommendSize => await sizeAdviceService.HandleFormAsync(widget, request, cancellationToken),
+            StorefrontCodes.ChatActions.CreateTryOn => await tryOnService.HandleAsync(widget, session, request, cancellationToken),
             StorefrontCodes.ChatActions.RequestOperator => await operatorRequestService.HandleAsync(widget, session, cancellationToken),
             StorefrontCodes.ChatActions.StopCartReminders => await cartResumeService.StopAsync(session, cancellationToken),
             _ when orderStatusService.CanHandle(action) => await orderStatusService.HandleAsync(action, widget, session, request, client, cancellationToken),

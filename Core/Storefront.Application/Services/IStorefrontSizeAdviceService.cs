@@ -26,4 +26,10 @@ public interface IStorefrontSizeAdviceService
 
     /// <summary>Beden formunun gönderilmesi (AI çağrılmaz). Geçersiz ölçüde STOREFRONT_157 fırlatır.</summary>
     Task<StorefrontActionResult> HandleFormAsync(StorefrontWidget widget, StorefrontChatActionRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ürünü erkek mi giyer: adından / kategorisinden, yazmıyorsa mağazanın ne sattığından anlaşılır. İkisini de satan mağazada
+    /// null (ziyaretçiye sorulur).
+    /// </summary>
+    Task<bool?> FindIsMaleAsync(StorefrontWidget widget, string? productName, string? category, CancellationToken cancellationToken = default);
 }

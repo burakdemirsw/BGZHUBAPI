@@ -1,0 +1,8 @@
+Sürüm 1.0.0.93 - 15.12.2026 20:11
+
+E-Ticaret AI Asistanı
+- Tahmini görsel: müşteri "bu etek bende nasıl durur?" diye sorunca asistan boy, kilo, beden ve isteğe bağlı vücut yapısını
+  soran bir form gösterir; yapay zekâ ürünü bu ölçülerdeki bir modelin üzerinde gösteren görsel hazırlar ve bir dakika kadar
+  sonra sohbete yazar. Müşterinin fotoğrafı kullanılmaz; ayakkabı, aksesuar ve çocuk ürünlerinde çalışmaz. Ayarlar →
+  Görünüm → Sohbet araçları'ndan açılır, günlük sınırı firma belirler (bütün müşteriler için ortak). Her görsel AI kredisi
+  harcar; sınır dolunca müşteriye ertesi gün yeniden denemesi söylenir.

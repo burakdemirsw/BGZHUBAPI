@@ -1615,6 +1615,24 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     dizinine bakılır (`FindPageFormAsync`; her sayfa açılışında çağrılır, site okunmaz): aksesuar, ayakkabı ve tek beden üründe düğme
     çıkmaz. Ürün sayfası tanıma ve düğmenin yeri platforma göre `widget.js` → `PRODUCT_PAGES`'tadır (bugün yalnız Ticimax);
     yeni platform oraya eklenir. Tıklaması `product_size` / `product_page` olarak sayılır.
+- **Tahmini görsel** (`Services/TryOn`; `Migrations/Storefront/2026-12-15/AddStorefrontTryOn.sql`, gömülü, `AppSchemaInstaller` kurar):
+  ziyaretçi bir giysinin kendisinde nasıl duracağını görür. Mağaza Ayarlar → Görünüm → Sohbet araçları'ndan açar
+  (`StorefrontWidget.IsTryOnEnabled`, **varsayılan kapalı**) ve günlük sınırı belirler (`TryOnDailyLimit`, 1-500, varsayılan 20).
+  - **Sınır firma başınadır, kişi başına değil:** bugün (Türkiye günü) `Ready` olanlar + süresi (`PendingLifetime`, 5 dk) geçmemiş
+    `Pending` olanlar sayılır (`dbo.StorefrontTryOnImages`); oluşturulamayan sayılmaz. Sohbette aynı anda tek görsel hazırlanır.
+  - Asistan `show_try_on_form` aracıyla `try_on_form` kartını gösterir (sohbette yazılan boy / kilo / beden / vücut yapısıyla dolu);
+    görsel yalnız ziyaretçi formu gönderince (`action: create_try_on`) üretilir. İşlem işi bellekteki sıraya yazar
+    (`StorefrontTryOnQueue` → `StorefrontTryOnWorker`) ve `try_on_image` kartını `pending` döner; işçi görseli üretip saklar
+    (`IFileUploadService`, `Conversation`) ve sonucu aynı `jobId`'li kartla (`ready` / `failed`) yeni asistan mesajına yazar
+    (`isDelivered: false`, widget yoklamayla alır). API kapanırsa sıradaki iş kaybolur; kart `expiresAt`'te oluşturulamadı sayılır.
+  - Görsel ürünün kendi fotoğraflarından (ilk 2) üretilir: `IImageGenerationService` (Ai katmanı, `OpenAiImageGenerationService`,
+    `/images/edits`; ayar `ImageGeneration` bölümü, varsayılan `gpt-image-1`, 1024x1536). **Ziyaretçinin fotoğrafı kullanılmaz;**
+    tarife (`StorefrontTryOnRules.BuildPrompt`) yalnız sayılar ve sabit seçenekler girer, ziyaretçinin yazdığı metin girmez.
+    Yalnız giysi (`GarmentType` ≠ `Unsupported`): ayakkabı, aksesuar, çocuk ürünü `STOREFRONT_205`.
+  - Maliyet `AiRequestLogs`'a `storefront-try-on` kaynağıyla yazılır (kredi oradan düşer), sohbetin harcama sınırına sayılır; işten
+    önce kredi ve sohbet sınırı denetlenir. Ölçüler tabloya yazılmaz, yalnız kartta (sohbet geçmişi) kalır; görsel loglanmaz.
+  - Hatalar: `STOREFRONT_201` sınır aralığı, `202` kapalı / çalışmıyor, `203` günlük sınır doldu, `204` görsel hazırlanıyor,
+    `205` desteklenmeyen ürün, `206` geçersiz ölçü. Panel sunucuda çalışmadığını `IsTryOnAvailable`, bugünkü sayıyı `TryOnTodayCount` ile bilir.
 - **Resimle arama** (`Migrations/Storefront/2026-12-12/AddStorefrontCatalogImages.sql`): ziyaretçi sohbete fotoğraf gönderir,
   fotoğrafa benzeyen ürünler bulunur. Görsel sunucuda ONNX modeliyle sayı dizisine çevrilir (`IEmbeddingService` →
   `OnnxEmbeddingService`), diziler Qdrant'ta durur (`IImageVectorStore` → `QdrantImageVectorStore`, koleksiyon eklenti + model

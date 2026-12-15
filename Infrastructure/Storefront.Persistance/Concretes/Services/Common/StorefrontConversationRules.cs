@@ -46,6 +46,7 @@ internal static partial class StorefrontConversationRules
         [StorefrontCodes.CardTypes.Location] = "Konum",
         [StorefrontCodes.CardTypes.Contact] = "Kişi kartı",
         [StorefrontCodes.CardTypes.Sticker] = "Çıkartma",
+        [StorefrontCodes.CardTypes.TryOnImage] = "Tahmini görsel",
     };
 
     private const string VoicePreview = "Sesli mesaj";

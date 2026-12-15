@@ -26,6 +26,7 @@ public partial class StorefrontWidgetService(
     IStorefrontCouponPanelService couponService,
     IStorefrontChatPhotoService photoService,
     IStorefrontVoiceService voiceService,
+    IStorefrontTryOnService tryOnService,
     IStorefrontReturnService returnService,
     IStorefrontPaymentMethodService paymentMethodService,
     StorefrontSourceFeatures sourceFeatures,
@@ -72,7 +73,9 @@ public partial class StorefrontWidgetService(
         return new StorefrontWidgetPageResponse(
             widget is null ? null : ToResponse(widget), sources, catalog, orderTrackingUrl, smsTerminals,
             photoService.IsEnabled, await voiceService.IsTranscriptionEnabledAsync(cancellationToken), sourceFeatures.DescribePlatforms(),
-            StorefrontCodes.PoweredBy.DefaultUrl);
+            StorefrontCodes.PoweredBy.DefaultUrl,
+            await tryOnService.IsAvailableAsync(cancellationToken),
+            widget is null ? 0 : await tryOnService.CountTodayAsync(companyId, cancellationToken));
     }
 
     /// <summary>Sitede çalışan ayarlar ve başka bir tanıma bağlı ayarların eksiği; panel eksiği olan ayarı açtırmaz.</summary>
@@ -350,10 +353,15 @@ public partial class StorefrontWidgetService(
 
     private static void ApplyChatTools(StorefrontWidget widget, StorefrontChatToolSettings tools)
     {
+        if (tools.TryOnDailyLimit is < StorefrontTryOnRules.MinDailyLimit or > StorefrontTryOnRules.MaxDailyLimit)
+            throw StorefrontErrors.TryOnDailyLimitInvalid(StorefrontTryOnRules.MinDailyLimit, StorefrontTryOnRules.MaxDailyLimit);
+
         widget.IsPhotoEnabled = tools.IsPhotoEnabled;
         widget.IsVoiceEnabled = tools.IsVoiceEnabled;
         widget.IsRatingEnabled = tools.IsRatingEnabled;
         widget.IsFeedbackEnabled = tools.IsFeedbackEnabled;
+        widget.IsTryOnEnabled = tools.IsTryOnEnabled;
+        widget.TryOnDailyLimit = tools.TryOnDailyLimit;
     }
 
     /// <summary>Adres mağazanın sitesinde kullanılır (bağlantı, görsel); yalnız https kabul edilir. Boşsa null döner.</summary>
@@ -430,7 +438,7 @@ public partial class StorefrontWidgetService(
         w.ProductPairsOrderCount,
         StorefrontPageTeasers.GetSettings(w),
         new StorefrontCouponSetting(w.IsCouponEnabled, w.CouponCode, w.CouponDiscountType, w.CouponMinCartTotal, w.IsCouponForUndecided),
-        new StorefrontChatToolSettings(w.IsPhotoEnabled, w.IsVoiceEnabled, w.IsRatingEnabled, w.IsFeedbackEnabled),
+        new StorefrontChatToolSettings(w.IsPhotoEnabled, w.IsVoiceEnabled, w.IsRatingEnabled, w.IsFeedbackEnabled, w.IsTryOnEnabled, w.TryOnDailyLimit),
         w.LogoUrl,
         w.Subtitle,
         w.LauncherDelaySeconds,

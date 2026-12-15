@@ -129,7 +129,7 @@ public sealed class StorefrontMessageService(
         return new ForwardStorefrontMessageResponse(sentCount, errors.Distinct().ToList());
     }
 
-    /// <summary>İletilebilecek kartlar. Ziyaretçinin fotoğrafı temsilcinin gönderdiği fotoğraf gibi iletilir.</summary>
+    /// <summary>İletilebilecek kartlar. Ziyaretçinin fotoğrafı ve hazır tahmini görsel, temsilcinin gönderdiği fotoğraf gibi iletilir.</summary>
     private static List<StorefrontChatCard> GetForwardableCards(string? cardsJson)
     {
         if (string.IsNullOrWhiteSpace(cardsJson))
@@ -139,6 +139,8 @@ public sealed class StorefrontMessageService(
             .Select(card => card switch
             {
                 StorefrontPhotoCard { ImageUrl: { } url } => new StorefrontAttachmentCard(StorefrontCodes.AttachmentKinds.Image, url, "fotograf.jpg", 0),
+                StorefrontTryOnImageCard { Status: StorefrontCodes.TryOnCardStatuses.Ready, ImageUrl: { } url }
+                    => new StorefrontAttachmentCard(StorefrontCodes.AttachmentKinds.Image, url, "tahmini-gorsel.jpg", 0),
                 StorefrontVoiceCard { Url: null } => null,
                 StorefrontProductCard or StorefrontLinkCard or StorefrontAttachmentCard or StorefrontVoiceCard
                     or StorefrontLocationCard or StorefrontContactCard or StorefrontStickerCard => card,

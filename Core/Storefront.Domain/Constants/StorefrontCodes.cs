@@ -41,6 +41,38 @@ public static class StorefrontCodes
         public const byte Removed = 4;
     }
 
+    /// <summary>dbo.StorefrontTryOnImages.StatusCode: tahmini görselin durumu.</summary>
+    public static class TryOnStatuses
+    {
+        /// <summary>Sırada ya da hazırlanıyor; günlük sınıra sayılır.</summary>
+        public const byte Pending = 1;
+        /// <summary>Hazırlandı ve sohbete yazıldı; günlük sınıra sayılır.</summary>
+        public const byte Ready = 2;
+        /// <summary>Oluşturulamadı; günlük sınıra sayılmaz, AI kredisi düşülmez.</summary>
+        public const byte Failed = 3;
+    }
+
+    /// <summary>"try_on_image" kartındaki durum (TryOnStatuses'un widget'taki adı).</summary>
+    public static class TryOnCardStatuses
+    {
+        public const string Pending = "pending";
+        public const string Ready = "ready";
+        public const string Failed = "failed";
+    }
+
+    /// <summary>Tahmini görsel formundaki vücut tipi (isteğe bağlı). Görselin tarifine yalnız bu sabitler girer, ziyaretçinin yazdığı metin girmez.</summary>
+    public static class BodyShapes
+    {
+        public const string Balanced = "balanced";
+        public const string Pear = "pear";
+        public const string Hourglass = "hourglass";
+        public const string Apple = "apple";
+        public const string Inverted = "inverted";
+        public const string Rectangle = "rectangle";
+
+        public static readonly string[] All = [Balanced, Pear, Hourglass, Apple, Inverted, Rectangle];
+    }
+
     /// <summary>Panelin canlı bildirimindeki olay türü (StorefrontChatHub → "StorefrontChatActivity").</summary>
     public static class ActivityKinds
     {
@@ -351,6 +383,10 @@ public static class StorefrontCodes
         public const string SizeForm = "size_form";
         /// <summary>Önerilen beden: gerekçe, güven düzeyi ve o bedenin "Sepete ekle" seçenekleri.</summary>
         public const string SizeResult = "size_result";
+        /// <summary>Tahmini görsel ("üzerimde nasıl durur") için boy, kilo, beden ve vücut tipini soran form.</summary>
+        public const string TryOnForm = "try_on_form";
+        /// <summary>Tahmini görsel: hazırlanıyor, hazır (görselle) ya da oluşturulamadı.</summary>
+        public const string TryOnImage = "try_on_image";
         /// <summary>"Yetkiliye bildireyim mi?": onay düğmesi; bildirilince aynı kart onay olarak gelir.</summary>
         public const string OperatorRequest = "operator_request";
         /// <summary>Kurala bağlı indirim kuponu: kod ve indirimi.</summary>
@@ -414,6 +450,9 @@ public static class StorefrontCodes
 
         /// <summary>Beden formu gönderildi (productId, size). Sipariş gerektirmez.</summary>
         public const string RecommendSize = "recommend_size";
+
+        /// <summary>Tahmini görsel formu gönderildi (productId, tryOn). Görsel arka planda hazırlanır. Sipariş gerektirmez.</summary>
+        public const string CreateTryOn = "create_try_on";
 
         // Sipariş tamamlama adımları
         public const string StartCheckout = "start_checkout";

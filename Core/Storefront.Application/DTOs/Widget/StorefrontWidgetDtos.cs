@@ -120,6 +120,8 @@ public record StorefrontPlatformResponse(
 /// IsPhotoAvailable / IsVoiceAvailable: sunucuda resimle arama / sesi yazıya dökme çalışıyor; çalışmıyorsa mağazanın ayarı açık
 /// olsa da sohbette görünmez. Platforms: hangi ayarın hangi e-ticaret altyapısında çalıştığı.
 /// DefaultPoweredByUrl: mağaza adres yazmadıysa sohbetin altındaki "Powered by" bağlantısının gittiği adres.
+/// IsTryOnAvailable: sunucuda görsel üretme çalışıyor (tahmini görsel). TryOnTodayCount: bugün (Türkiye günü) oluşturulan tahmini
+/// görsel sayısı (günlük sınıra sayılanlar).
 /// </summary>
 public record StorefrontWidgetPageResponse(
     StorefrontWidgetResponse? Widget,
@@ -130,7 +132,9 @@ public record StorefrontWidgetPageResponse(
     bool IsPhotoAvailable,
     bool IsVoiceAvailable,
     IReadOnlyList<StorefrontPlatformResponse> Platforms,
-    string DefaultPoweredByUrl);
+    string DefaultPoweredByUrl,
+    bool IsTryOnAvailable,
+    int TryOnTodayCount);
 
 /// <summary>Şirketin SMS gönderebilen eklentisi.</summary>
 public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name, bool IsEnabled);

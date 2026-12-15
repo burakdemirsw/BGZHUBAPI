@@ -248,7 +248,8 @@ public record StorefrontChatActionRequest(
     string? OrderNumber = null,
     bool IsCancel = false,
     bool IsReturn = false,
-    StorefrontReturnInput? Return = null)
+    StorefrontReturnInput? Return = null,
+    StorefrontTryOnInput? TryOn = null)
 {
     /// <summary>Sipariş kartlarının isteğinde ziyaretçinin siparişine neden baktığı.</summary>
     [JsonIgnore]

@@ -218,6 +218,14 @@ public static class StorefrontErrors
     public static AppException SizeInputInvalid(string message) => new("STOREFRONT_157", message, (int)HttpStatusCode.BadRequest);
     public static AppException SizeAdviceUnavailable(string message) => new("STOREFRONT_158", message, (int)HttpStatusCode.BadRequest);
 
+    // Tahmini görsel ("üzerimde nasıl durur")
+    public static AppException TryOnDailyLimitInvalid(int min, int max) => new("STOREFRONT_201", $"Günlük görsel sınırı {min} ile {max} arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
+    public static AppException TryOnUnavailable => new("STOREFRONT_202", "Tahmini görsel şu anda oluşturulamıyor.", (int)HttpStatusCode.BadRequest);
+    public static AppException TryOnDailyLimitReached => new("STOREFRONT_203", "Bugün için tahmini görsel sınırına ulaştık; yarın yeniden deneyebilirsiniz.", (int)HttpStatusCode.TooManyRequests);
+    public static AppException TryOnInProgress => new("STOREFRONT_204", "Önceki görseliniz hazırlanıyor; bitince yenisini isteyebilirsiniz.", (int)HttpStatusCode.Conflict);
+    public static AppException TryOnProductUnsupported => new("STOREFRONT_205", "Bu ürün için tahmini görsel oluşturulamıyor.", (int)HttpStatusCode.BadRequest);
+    public static AppException TryOnInputInvalid(string message) => new("STOREFRONT_206", message, (int)HttpStatusCode.BadRequest);
+
     // ── Sepet (sohbet içi) ──
     /// <summary>Widget'ın bağlı olduğu platforma sipariş yazılamıyor (ürün danışmanı); sepet ve sipariş düğmeleri gösterilmez.</summary>
     public static AppException OrderingNotAvailable => new("STOREFRONT_144", "Sohbetten sipariş alınmıyor; ürünü sitedeki sayfasından satın alabilirsiniz.", (int)HttpStatusCode.BadRequest);
