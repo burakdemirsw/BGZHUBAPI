@@ -8,6 +8,8 @@
     <Project Path="Core/Ai.Application/Ai.Application.csproj" />
     <Project Path="Core/Extension.Domain/Extension.Domain.csproj" />
     <Project Path="Core/Extension.Application/Extension.Application.csproj" />
+    <Project Path="Core/OrderTracking.Domain/OrderTracking.Domain.csproj" />
+    <Project Path="Core/OrderTracking.Application/OrderTracking.Application.csproj" />
     <Project Path="Core/Storefront.Domain/Storefront.Domain.csproj" />
     <Project Path="Core/Storefront.Application/Storefront.Application.csproj" />
     <Project Path="Core/OrderSms.Domain/OrderSms.Domain.csproj" />
@@ -22,6 +24,7 @@
     <Project Path="Infrastructure/Wms.Persistance/Wms.Persistance.csproj" />
     <Project Path="Infrastructure/Ai.Persistance/Ai.Persistance.csproj" />
     <Project Path="Infrastructure/Extension.Persistance/Extension.Persistance.csproj" />
+    <Project Path="Infrastructure/OrderTracking.Persistance/OrderTracking.Persistance.csproj" />
     <Project Path="Infrastructure/Storefront.Persistance/Storefront.Persistance.csproj" />
     <Project Path="Infrastructure/OrderSms.Persistance/OrderSms.Persistance.csproj" />
     <Project Path="Infrastructure/SmartAlerts.Persistance/SmartAlerts.Persistance.csproj" />

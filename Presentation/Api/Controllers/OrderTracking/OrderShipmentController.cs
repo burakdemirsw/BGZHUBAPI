@@ -5,8 +5,8 @@ using Api.Common.Models;
 using Api.Controllers.Wms;
 using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
-using Wms.Application.DTOs.OrderShipment;
-using Wms.Application.Services;
+using OrderTracking.Application.DTOs.OrderShipment;
+using OrderTracking.Application.Services;
 
 namespace Api.Controllers.OrderTracking;
 

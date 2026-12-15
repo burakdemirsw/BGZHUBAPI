@@ -14,6 +14,8 @@
     <!-- Ürün okuma (ITicimaxService) ve AI çağrısı (IOpenAiClientService, IAiChatContextService) -->
     <ProjectReference Include="..\..\Core\Extension.Application\Extension.Application.csproj" />
     <ProjectReference Include="..\..\Core\Ai.Application\Ai.Application.csproj" />
+    <!-- Sohbette sipariş sorgulama ve iade / değişim talebi sipariş takibin sözleşmeleriyle yapılır. -->
+    <ProjectReference Include="..\..\Core\OrderTracking.Application\OrderTracking.Application.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.5" />

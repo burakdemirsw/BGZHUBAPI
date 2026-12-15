@@ -3,6 +3,7 @@ using Domain.Entities;
 using Application.Helpers;
 using Ai.Domain.Entities;
 using Extension.Domain.Entities;
+using OrderTracking.Domain.Entities;
 
 namespace Persistance.Context
 {

@@ -5,14 +5,13 @@ using System.Threading.Tasks;
 using Api.Common;
 using Api.Common.Models;
 using Application.DTOs.Common;
-using Extension.Application.DTOs.OrderTracking;
-using Extension.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Collections.Generic;
-using Wms.Application.DTOs.Return;
-using Wms.Application.Services;
+using OrderTracking.Application.DTOs;
+using OrderTracking.Application.DTOs.Return;
+using OrderTracking.Application.Services;
 
 namespace Api.Controllers.OrderTracking;
 
@@ -523,8 +522,10 @@ public class OrderTrackingController : ControllerBase
     /// Şirketin iade taleplerini tüm detayıyla listeler: eski WMS'e aktarım (dış senkron) için kullanılır.
     /// Belge numarası verilirse yalnızca o belge döner ve tarih aranmaz; verilmezse tarih aralığı
     /// zorunludur (talep tarihine uygulanır, bitiş tarihi saat verilmezse gün sonuna kadar kapsanır).
-    /// Personel/servis ucu olduğu için yetki ister.
+    /// Personel/servis ucu olduğu için yetki ister; yalnız kendi şirketinin (Sistem Yöneticisi her şirketin)
+    /// taleplerini okur.
     /// </summary>
+    [CompanyAccessRequired]
     [HttpPost("return-claims/by-company")]
     public async Task<ActionResult<ApiResponse<List<WmsReturnClaimDetailResponse>>>> GetCompanyReturnClaimsAsync(
         [FromBody] WmsCompanyReturnClaimRequest request,

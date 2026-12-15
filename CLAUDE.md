@@ -113,11 +113,14 @@ Controller'a **asla** repository inject edilmez. Daima service üzerinden geçil
 | **Extension.Application** | Extension.Domain, Ai.Application, Ai.Domain, Application, Domain | Persistance, Extension.Persistance, Ai.Persistance, Api |
 | **Persistance** | Application, Domain, Ai.Application, Ai.Domain, Extension.Application, Extension.Domain | Api, Ai.Persistance, Extension.Persistance |
 | **Ai.Persistance** | Ai.Application, Ai.Domain, Extension.Application, Persistance, Application, Domain | Api, Extension.Persistance |
-| **Extension.Persistance** | Extension.Application, Extension.Domain, Ai.Application, Persistance, Application, Domain | Api, Ai.Persistance |
-| **Api** | Application, Domain, Persistance*, Ai.Persistance*, Extension.Persistance* | — |
+| **Extension.Persistance** | Extension.Application, Extension.Domain, Ai.Application, Persistance, Application, Domain | Api, Ai.Persistance, OrderTracking.* |
+| **OrderTracking.Domain** | Extension.Domain, Domain | Application, Persistance, Api |
+| **OrderTracking.Application** | OrderTracking.Domain, Extension.Application, Wms.Application, Application, Domain | Persistance, OrderTracking.Persistance, Wms.Persistance, Api |
+| **OrderTracking.Persistance** | OrderTracking.Application, OrderTracking.Domain, Extension.Persistance, Extension.Application, Wms.Persistance, Persistance | Api |
+| **Api** | Application, Domain, Persistance*, Ai.Persistance*, Extension.Persistance*, OrderTracking.Persistance* | — |
 
-> *Api → Persistance / Ai.Persistance / Extension.Persistance referansları sadece
-> `AddPersistanceServices()`, `AddAiServices()` ve `AddExtensionServices()` DI çağrıları içindir.
+> *Api → Persistance / Ai.Persistance / Extension.Persistance / OrderTracking.Persistance referansları sadece
+> `AddPersistanceServices()`, `AddAiServices()`, `AddExtensionServices()` ve `AddOrderTrackingServices()` DI çağrıları içindir.
 >
 > Tüm tablolar tek `AIMessageDbContext` içinde map'lendiği için `Persistance`, Ai/Extension
 > **Domain ve Application** projelerine referans verir; implementasyon projelerine (`*.Persistance`) **vermez**.
@@ -509,6 +512,33 @@ ayrı üç projede yaşar. Yeni bir sağlayıcı eklemek çekirdek Domain/Applic
 
 ---
 
+### 5.7 Sipariş Takip Katmanları (OrderTracking.Domain / OrderTracking.Application / OrderTracking.Persistance)
+
+**Amacı**: Sipariş Takip & İade uygulaması (müşteriye açık sipariş takip ekranı, sipariş bağlantıları, kullanım verileri,
+e-ticaret sitesi sağlayıcıları, iade talepleri, iade kuralları, takip ekranı ayarları, sipariş gönderisi) kendi üç projesindedir.
+2026-12-15'te Extension'dan ve WMS'ten taşındı; uçlar, DTO'lar ve tablolar değişmedi, sınıf adlarındaki `Wms` öneki (ör.
+`WmsReturnClaimService`) yanıt şemalarının adı değişmesin diye kaldı.
+
+| Proje | Konum | İçeriği |
+|-------|-------|---------|
+| `OrderTracking.Domain` | `Core/OrderTracking.Domain/` | `OrderTrackingLink`, `OrderTrackingUsageEvent` |
+| `OrderTracking.Application` | `Core/OrderTracking.Application/` | `DTOs/` (sipariş, iade formu, değişim, hediye çeki, öneri, bağlantı, kullanım), `DTOs/Return/` (iade talebi, kargo, kural, rapor, takip ekranı ayarları), `DTOs/OrderShipment/`, `Repositories/`, `Services/` (`IOrderTracking*`, `IOrderReturn*`, `IOrderExchangeProvider`, `IOrderGiftVoucherProvider`, `IOrderRecommendation*`, `IOrderShipmentSourceService`, `IWmsReturnClaim*`, `IWmsOrderTracking*`, `IWmsReturnCatalogService`, `IWmsOrderShipmentService`) |
+| `OrderTracking.Persistance` | `Infrastructure/OrderTracking.Persistance/` | `Concretes/Repositories/`, `Concretes/Services/` (+ site başına `Providers/`), `Concretes/Services/{Return,Queries,OrderShipment}/` (iade talepleri, takip ekranı ayarları, sipariş gönderisi), `OrderTrackingServiceRegistration.cs` (`AddOrderTrackingServices`) |
+
+**Kuralları:**
+- Ayrı DbContext yoktur. Bağlantı ve kullanım tabloları `AIMessageDbContext`'tedir (`Persistance` → `OrderTracking.Domain`
+  bunun içindir). İade ve takip ekranı tabloları (`dbo.WmsReturnClaim*`, `dbo.WmsOrderTracking*`, `dbo.WmsOrderShipments`…)
+  `WmsDbContext`'tedir: entity'leri, EF konfigürasyonları ve tablo başına CRUD'ları (`api/wms/return-claims` …) WMS
+  üreteçleri (`generate-entities.py`, `generate-api.py`) üretir ve `Wms.*`'ta kalır; el yazımı iş mantığı buradadır.
+- `OrderTracking.*` Extension'ı kullanır (site / kargo / SMS servisleri, `ExtensionDefinition`); Extension sipariş takibi **bilmez**:
+  `Extension.*` → `OrderTracking.*` referansı **yasak**. Yeni sipariş takip sözleşmesi Extension'a değil buraya yazılır.
+- `OrderTracking.*` WMS'i kullanır (`WmsDbContext`, üretilmiş repository'ler, sıra üreteci, işlem günlüğü); WMS sipariş takibi
+  **bilmez**: `Wms.*` → `OrderTracking.*` referansı **yasak**. Yeni iade / takip ekranı servisi WMS'e değil buraya yazılır.
+- `AddOrderTrackingServices`, `AddPersistanceServices` / `AddWmsServices` / `AddExtensionServices`'ten sonra çağrılır.
+- Uçlar `Api/Controllers/OrderTracking/`'tedir (`/order-tracking/...`).
+
+---
+
 ## 6. Middleware & Hata Yakalama Yapısı
 
 ### Pipeline Sırası
@@ -830,14 +860,14 @@ gönderisi firmada da iptal edilir, firma iptali başaramazsa talep yine iptal e
 `WMS_RETURNCLAIM_013`; müşteriye SMS gitmez), `POST return-claims/delete` (`WmsReturnClaimDeleteRequest(CompanyId, ClaimNumber)` —
 kalıcı silme; satırlar ve `WmsReturnClaimCargos` FK'deki `ON DELETE CASCADE` ile silinir; açık gönderisi olan talep
 silinmez, önce iptal edilir: `WMS_RETURNCLAIM_014`).
-İade talebi `IWmsReturnClaimService`'tedir (Wms katmanı; `IOrderTrackingService` ile siparişi doğrular).
+İade talebi `IWmsReturnClaimService`'tedir (OrderTracking katmanı; `IOrderTrackingService` ile siparişi doğrular).
 **İade ürün satırı + adet bazındadır** (2026-11-18): bir siparişe birden çok talep açılabilir, her talep kendi belge
 numarasını ve kargo gönderisini alır; ancak bir adet yalnızca bir kez talep edilir. İptal edilmemiş her talep — açık (0),
 kabul (4) **ya da red (5)** — satırın adedini tüketir; yalnızca iptal (9) adedi serbest bırakır. 2 adetlik satırın 1'i
 talep edildiyse kalan 1 adet için yeni talep açılabilir. Talep satırı sipariş satırına `ExternalClaimLineId` (Ticimax
 `WebSiparisUrun.ID`, ikas `orderLineItems.id`; satır kimliği bu yüzden metindir — `OrderTrackingItemResponse.LineId`) ile bağlanır; kimliği olmayan eski satırlar barkodla eşlenir. Kalan adet hesabı tek yerdedir:
-`IOrderReturnClaimQuantityService` (sözleşme `Extension.Application` — sipariş takip servisi WMS'e referans veremez —,
-implementasyon `Wms.Persistance/.../Return/WmsOrderReturnClaimQuantityService`). `CreateAsync` satırı siparişte bulamazsa
+`IOrderReturnClaimQuantityService` (sözleşme `OrderTracking.Application`, implementasyon
+`OrderTracking.Persistance/Concretes/Services/Return/WmsOrderReturnClaimQuantityService`). `CreateAsync` satırı siparişte bulamazsa
 `WMS_RETURNCLAIM_015`, kalan adet aşılırsa `WMS_RETURNCLAIM_016`, siparişte hiç kalan adet yoksa `WMS_RETURNCLAIM_002`
 döner; ürün kodu / barkod / görsel istekten değil sipariş satırından yazılır. Eşzamanlı iki talebin aynı adedi alması
 transaction içinde sipariş bazında `sp_getapplock` ile engellenir (kalan adet kilit altında yeniden okunur; kilit
@@ -853,7 +883,7 @@ dört adım taşır: siparişin tamamı / bir kısmı için talep açılınca, o
 Ekran: Ayarlar → Sipariş Durumu (`panel-settings` → `orderStatusSettings`, `IWmsReturnClaimOrderStatusSettingService`). Talep iptal
 edilir ya da silinirse ve siparişin iptal / ret dışında başka talebi yoksa sipariş önceki durumuna döner (ayar sonradan kapatılmış
 olsa da); başka geçerli talebi olan siparişte ret de durumu değiştirmez.
-- Sözleşme `IOrderReturnStatusService` (Extension), site başına `IOrderReturnStatusProvider`: seçilebilen durumları (`Statuses`) ve
+- Sözleşme `IOrderReturnStatusService` (OrderTracking), site başına `IOrderReturnStatusProvider`: seçilebilen durumları (`Statuses`) ve
   öneriyi (`SuggestedRule`) o verir, kural WMS'ten `IOrderReturnStatusRuleReader` ile okunur. Sağlayıcısı olmayan sitede (ikas)
   liste boştur, ayar açılamaz. Yeni site yalnız sağlayıcı yazılarak eklenir.
 - Ticimax (`TicimaxOrderReturnStatusProvider`): talep açılınca yalnız iade durumları (11, 16, 12, 13, 17, 9), sonuçlanınca bunlara ek
@@ -870,7 +900,7 @@ olsa da); başka geçerli talebi olan siparişte ret de durumu değiştirmez.
 `POST return-claim/options`'tan öğrenir; kurallar talep açılırken sunucuda yeniden denetlenir.
 - **Değişim**: müşteri satırın yerine istediği beden / rengi seçer (`return-claim/exchange-options`, `link/exchange-options`). Seçenekler
   siteden anlık okunur: aynı ürün kartının satıştaki, stoktaki ve **aynı fiyattaki** seçenekleri. Sözleşme `IOrderExchangeProvider`
-  (Extension); Ticimax ve ikas seçenek verir, siparişi yalnız `CanCreateOrder` olan site (Ticimax) açar, diğerinde mağaza kendi
+  (OrderTracking); Ticimax ve ikas seçenek verir, siparişi yalnız `CanCreateOrder` olan site (Ticimax) açar, diğerinde mağaza kendi
   açtığı siparişin numarasını yazar. Siparişi hiçbir zaman API kendiliğinden açmaz: personel `return-claims/exchange-order`'ı çağırır.
   Stok o anda yeniden okunur; sipariş notundaki `İade talebi: {talep no}.` işareti siteden aranır, varsa ikincisi açılmaz. Sipariş eski
   fiyatla, ödenmiş ve kargo ücretsiz yazılır.
@@ -890,7 +920,7 @@ nedeni satırında döner). Client `/otp/reports`. Günler Türkiye saatiyledir,
 `AddReturnClaimReportFields.sql` (gömülü): satırda ürün / beden / tutar, belgede `DecidedDate` (onay ya da ret anı); önceki taleplerde
 boştur. Yeni menü kayıtları `AddOrderTrackingFeatureMenus.sql` iledir ve elle çalıştırılır.
 Sipariş okuması **Ticimax** ve **ikas** (`OrderTrackingProviderCodes.Supported`) için vardır: `IOrderTrackingOrderReader`
-extension'ı doğrular ve siparişi koduna göre bir `IOrderTrackingOrderProvider`'dan (`Extension.Persistance/.../OrderTracking/Providers/`:
+extension'ı doğrular ve siparişi koduna göre bir `IOrderTrackingOrderProvider`'dan (`OrderTracking.Persistance/Concretes/Services/Providers/`:
 `TicimaxOrderTrackingProvider` → `ITicimaxService`, `IkasOrderTrackingProvider` → `IIkasService.GetOrderByOrderNumberAsync`) sağlayıcıdan
 bağımsız `OrderTrackingProviderOrder` olarak okur; `OrderTrackingService` (takip ekranı, iade kuralları, maskeleme, SMS) ve
 `OrderShipmentSourceService` (sipariş gönderisi) yalnızca bu modeli kullanır. Yeni sağlayıcı: provider sınıfı + DI kaydı + `Supported`'a kod.
@@ -905,7 +935,7 @@ sipariş kapanmaz, iptal / iade (talebi) olan satırın iade edilebilir adedi 0'
 `CanRequestReturn` iki koşulla hesaplanır (`OrderTrackingService.EvaluateReturnEligibility`): sipariş Received, Cancelled ya da Refunded olmamalı (sipariş henüz hazırlanmaya başlamamışsa, iptal ya da iade edilmişse iade edilecek bir şey yoktur; kapıda ödemede ve şirket `return_claim_requires_delivery` ayarını açtıysa — Ayarlar → Müşteri paneli, "Yalnız teslim edilen siparişe" — her ödeme tipinde sipariş Delivered ya da ReturnRequested olmalı; E-Ticaret AI Asistanı'nın İade düğmesi de bu ayara bakar) **ve** sipariş tarihinden bu yana şirket ayarındaki gün sayısı geçmemiş olmalıdır (`CompanySettings` → `return_claim_request_day_limit`, varsayılan 30, 0 = sınırsız; talep açıldıktan sonraki geçerlilik süresi ayrı ayardır: `return_claim_valid_day_limit`). Kargo takip numarası koşulu yoktur. Siparişin iade edilebilir tüm adetleri talep edilmişse de sipariş iadeye kapanır
 ("Siparişteki tüm ürünler için iade talebi oluşturulmuş."). Engel varsa gerekçeler müşteriye gösterilmek üzere `ReturnBlockReasons` (metin listesi) ile hem özet hem detay yanıtında döner; `CanRequestReturn` true ise liste boştur.
 
-**İade kargosu** — `IWmsReturnClaimCargoService` (Wms katmanı, `Wms.Persistance/Concretes/Services/Return/`): talebe istinaden
+**İade kargosu** — `IWmsReturnClaimCargoService` (OrderTracking katmanı, `OrderTracking.Persistance/Concretes/Services/Return/`): talebe istinaden
 kargo firmasında gönderi açar, sonucu `dbo.WmsReturnClaimCargos`'a yazar ve talebin `CargoExtensionId` +
 `CargoReferenceId` + `CargoTrackingNumber` alanlarını günceller (iptalde referans ve takip numarası düşer).
 Müşteriye dönen `WmsReturnClaimCargoResponse` talep kimliği (`Id`, `ClaimNumber`, `OrderNumber`), firma adı ve
@@ -954,7 +984,7 @@ temsil edilir (32 bayt rastgele, base64url, `UQ_OrderTrackingLinks_Token`); şir
 değil kayıttan okunur. Kolonlar: `CompanyId`, `ExtensionId`, `OrderNumber` (sağlayıcının döndüğü biçim), `ExpireDate`
 (şirket ayarı `order_tracking_link_lifetime_days`, varsayılan 30, en fazla 365), `IsActive` (personel kapatır; kapalı ve
 olmayan bağlantı müşteriye aynı hatayı verir), `CreatedUserId`, `AccessCount` + `LastAccessDate` (tek UPDATE ile artar),
-`SmsSentDate`. Servis `IOrderTrackingLinkService` (`Extension.Persistance/Concretes/Services/OrderTracking/`); adres kayıtta
+`SmsSentDate`. Servis `IOrderTrackingLinkService` (`OrderTracking.Persistance/Concretes/Services/`); adres kayıtta
 tutulmaz, `IClientAppUrlResolver.BuildUrl("order-tracking/link/{token}")` ile üretilir: aynı API'yi birden çok frontend
 kullandığı için (hub.raftakip.com, sellenticai.com) adres isteği yapan panelin `Origin` başlığından alınır — yalnızca
 `Cors:AllowedOrigins` içindeyse ve API'nin kendi adresi değilse; aksi halde `ClientApp` ayarı (`Api/Services/ClientAppUrlResolver`). Personel uçları (yetki ister):
@@ -970,7 +1000,7 @@ geçersiz/kapalı (404), `ORDERTRACK_009` süresi dolmuş (410), `ORDERTRACK_010
 **Uygulamada kullanılan siteler (2026-12-12)** — şirket hangi e-ticaret sitelerini kullandığını `WmsOrderTrackingSettings` →
 `ecommerce_extension_codes` ayarında tutar (virgülle kodlar, `ticimax,ikas`; client: `/otp/settings?section=sites`, `/otp/setup`).
 Satır **yoksa** şirkette etkin bütün siteler, değer **boşsa** hiçbiri kullanılır. `IOrderTrackingSiteSelectionService` (sözleşme
-`Extension.Application`, implementasyon `Wms.Persistance/.../Queries/WmsOrderTrackingSiteSelectionService`) okur; kapalı sitede
+`OrderTracking.Application`, implementasyon `OrderTracking.Persistance/Concretes/Services/Queries/WmsOrderTrackingSiteSelectionService`) okur; kapalı sitede
 `ORDERTRACK_011` (404) döner. Denetlenen yerler: siparişle çalışan müşteri uçları (`order*`, `return-claim`, `return-claims`,
 `return-claims/detail`, `return-claims/cargos` — controller'da), `links` ve `links/providers`. `IOrderTrackingOrderReader`'a
 **konmaz**: personelin kapatılan siteden gelmiş talepleri sonuçlandırması ve gönderilmiş `link/*` bağlantıları çalışmaya devam eder.
@@ -999,8 +1029,8 @@ listesi 30 dk, siparişin önerisi 10 dk önbellektedir. Yeni site yalnız sağl
 **Müşteri paneli ayarları (2026-12-13; menüdeki adı "Ayarlar")** — `POST order-tracking/panel-settings` `{companyId}` okur, `…/panel-settings/save`
 kaydeder (`IWmsOrderTrackingPanelSettingService`; personel, yetki ister; client: `/otp/settings`). Ekran tek formdur,
 değerler iki yerde durur: görünüm, destek, talep geçerlilik süresi ve SMS metinleri `WmsOrderTrackingSettings`'te; kod / bekleme /
-bağlantı süreleri, iade süresi ve `return_claim_request_enabled` `CompanySettings`'te (Extension katmanı WMS'e referans veremez,
-`OrderTrackingService`'in okuduğu ayar burada olmalıdır). Sipariş durumu ayarı site bazında olduğundan kendi tablosundadır
+bağlantı süreleri, iade süresi ve `return_claim_request_enabled` `CompanySettings`'te (`OrderTrackingService` yazıldığında Extension'daydı ve WMS'e
+referans veremiyordu; okuduğu ayarlar bu yüzden buradadır). Sipariş durumu ayarı site bazında olduğundan kendi tablosundadır
 (bkz. "Sitedeki sipariş durumu"); istekte `orderStatusSettings` yoksa dokunulmaz. Boş ya da varsayılanla aynı değer saklanmaz. Müşteri sayfası görünümü ve
 kuralları `order-tracking/brand` yanıtından alır; yeni bir görünüm ayarı `WmsOrderTrackingSettingKeys`, ayar servisi,
 `WmsOrderTrackingSettingResolver` ve tanım migration'ına birlikte eklenir. `return_claim_request_enabled` = false iken

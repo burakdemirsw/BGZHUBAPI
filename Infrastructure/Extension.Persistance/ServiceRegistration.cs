@@ -15,8 +15,6 @@ using Extension.Persistance.Concretes.Services;
 using Extension.Persistance.Concretes.Services.Cargo;
 using Extension.Persistance.Concretes.Services.ConnectionTest;
 using Extension.Application.Services.ConnectionTest;
-using Extension.Persistance.Concretes.Services.OrderTracking;
-using Extension.Persistance.Concretes.Services.OrderTracking.Providers;
 using Extension.Persistance.Concretes.Services.Sms;
 using Extension.Persistance.Concretes.Services.Verification;
 using Extension.Persistance.Concretes.Services.Erp.Nebim;
@@ -154,32 +152,7 @@ namespace Extension.Persistance
             services.AddScoped<ITelsamService, TelsamService>();
             services.AddScoped<ISmsSenderService, SmsSenderService>();
 
-            // Müşteriye açık sipariş takip ekranı. Sipariş extension'ın sağlayıcısından okunur; yeni sağlayıcı
-            // için IOrderTrackingOrderProvider eklenir ve kodu OrderTrackingProviderCodes.Supported'a yazılır.
-            services.AddScoped<IOrderTrackingOrderProvider, TicimaxOrderTrackingProvider>();
-            services.AddScoped<IOrderTrackingOrderProvider, IkasOrderTrackingProvider>();
-            services.AddScoped<IOrderTrackingOrderReader, OrderTrackingOrderReader>();
-            services.AddScoped<IOrderTrackingService, OrderTrackingService>();
-            // İade talebinin sitedeki sipariş durumuna yazılması; durumu değiştirilebilen her site için bir sağlayıcı.
-            services.AddScoped<IOrderReturnStatusProvider, TicimaxOrderReturnStatusProvider>();
-            // İade yerine değişim siparişi ve hediye çeki; arayüzü uygulamayan sitede mağaza kaydı kendi panelinden açar.
-            services.AddScoped<IOrderExchangeProvider, TicimaxOrderExchangeProvider>();
-            services.AddScoped<IOrderExchangeProvider, IkasOrderExchangeProvider>();
-            services.AddScoped<IOrderGiftVoucherProvider, TicimaxOrderGiftVoucherProvider>();
-            services.AddScoped<IOrderReturnStatusService, OrderReturnStatusService>();
-            // Müşterinin sipariş sayfasında önerilen ürünler; arayüzü uygulamayan sitede ürün önerilmez.
-            services.AddScoped<IOrderRecommendationProvider, TicimaxOrderRecommendationProvider>();
-            services.AddScoped<IOrderRecommendationService, OrderRecommendationService>();
-            // Siparişi kargoya bildirmek için sağlayıcıdan okunan durum / kapıda ödeme / alıcı bilgisi.
-            services.AddScoped<IOrderShipmentSourceService, OrderShipmentSourceService>();
-
-            // Müşteriye gönderilen sipariş bağlantıları (SMS doğrulamasız detay + iade talebi).
-            services.AddScoped<IOrderTrackingLinkRepository, OrderTrackingLinkRepository>();
-            services.AddScoped<IOrderTrackingLinkService, OrderTrackingLinkService>();
-
-            // Sipariş takip sayfasının kullanım verileri.
-            services.AddScoped<IOrderTrackingUsageEventRepository, OrderTrackingUsageEventRepository>();
-            services.AddScoped<IOrderTrackingUsageService, OrderTrackingUsageService>();
+            // Sipariş takip ekranının servisleri OrderTracking.Persistance'tadır (AddOrderTrackingServices).
 
             // Extension istek logları ve tool yönlendirici
             services.AddScoped<IExtensionRequestLogRepository, ExtensionRequestLogRepository>();

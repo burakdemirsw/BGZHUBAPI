@@ -10,7 +10,6 @@ using Wms.Persistance.Concretes.Repositories;
 using Wms.Persistance.Concretes.Services;
 using Wms.Persistance.Concretes.Services.OrderImport;
 using Wms.Persistance.Concretes.Services.Queries;
-using Wms.Persistance.Concretes.Services.Return;
 using Wms.Persistance.Concretes.Services.OrderImport.Adapters;
 using Wms.Persistance.Context;
 
@@ -64,35 +63,8 @@ namespace Wms.Persistance
             services.AddScoped<IWmsOrderService, WmsOrderService>();
             services.AddScoped<IWmsCustomerService, WmsCustomerService>();
             services.AddScoped<IWmsItemService, WmsItemService>();
-            services.AddScoped<IWmsReturnCatalogService, WmsReturnCatalogService>();
-            services.AddScoped<IWmsOrderTrackingSettingResolver, WmsOrderTrackingSettingResolver>();
-            services.AddScoped<IWmsOrderTrackingPanelSettingService, WmsOrderTrackingPanelSettingService>();
-            // Müşterinin sipariş sayfasındaki kampanya şeridi ve önerilen ürünler (varsayılan kapalı).
-            services.AddScoped<IWmsOrderTrackingPromotionService, WmsOrderTrackingPromotionService>();
-            // İade talebinde sitedeki siparişin geçeceği durum (şirket + site): ayar ekranı ve Extension'ın okuduğu kural.
-            services.AddScoped<IWmsReturnClaimOrderStatusSettingService, WmsReturnClaimOrderStatusSettingService>();
-            services.AddScoped<Extension.Application.Services.IOrderReturnStatusRuleReader, WmsOrderReturnStatusRuleReader>();
-            // Uygulamada kullanılan e-ticaret siteleri: sözleşme Extension'da, sipariş bağlantısı servisi de kullanır.
-            services.AddScoped<Extension.Application.Services.IOrderTrackingSiteSelectionService, WmsOrderTrackingSiteSelectionService>();
-            services.AddScoped<IWmsReturnClaimService, WmsReturnClaimService>();
-            services.AddScoped<IWmsReturnClaimReportService, WmsReturnClaimReportService>();
-            // İade kuralları (şirket bazında, varsayılan kapalı): değişim, fotoğraf, hediye çeki, otomatik onay.
-            services.AddScoped<IWmsReturnClaimPolicyService, WmsReturnClaimPolicyService>();
-            services.AddScoped<IWmsReturnClaimPhotoService, WmsReturnClaimPhotoService>();
-            services.AddScoped<IWmsReturnClaimExchangeService, WmsReturnClaimExchangeService>();
-            services.AddScoped<IWmsReturnClaimGiftVoucherService, WmsReturnClaimGiftVoucherService>();
-            services.AddScoped<IWmsReturnClaimResolutionService, WmsReturnClaimResolutionService>();
-            // Talep açma akışının başka uygulamalara (E-Ticaret AI Asistanı) açılan yüzü; sözleşme Extension'da.
-            services.AddScoped<Extension.Application.Services.IOrderReturnRequestService, WmsOrderReturnRequestService>();
-            // Telefon bildirimleri (Sipariş Takip & İade): tipler API açılırken yazılır, yeni talep bildirimi.
-            services.AddSingleton<global::Application.Services.IPushNotificationTypeProvider, OrderTrackingPushNotificationTypeProvider>();
-            services.AddScoped<IWmsReturnClaimPushNotifier, WmsReturnClaimPushNotifier>();
-            // Sipariş satırlarının talep edilmiş adedi: sözleşme Extension'da, sipariş takip servisi kullanır.
-            services.AddScoped<Extension.Application.Services.IOrderReturnClaimQuantityService, WmsOrderReturnClaimQuantityService>();
-            // İade paketinin kargo gönderisi: firma ICargoSenderService (Extension) ile seçilir.
-            services.AddScoped<IWmsReturnClaimCargoService, WmsReturnClaimCargoService>();
-            // Siparişin iade talebinden bağımsız kargo gönderisi (dbo.WmsOrderShipments).
-            services.AddScoped<IWmsOrderShipmentService, Concretes.Services.OrderShipment.WmsOrderShipmentService>();
+            // Sipariş Takip & İade'nin iade talepleri ve ayarları WMS tablolarını kullanır ama servisleri OrderTracking.Persistance'tadır
+            // (AddOrderTrackingServices).
 
             // Sipariş aktarımı: pazaryeri/website → WMS. Adaptörler yalnızca Extension.Application sözleşmelerini kullanır.
             services.Configure<WmsOrderSyncOptions>(configuration.GetSection(WmsOrderSyncOptions.SectionName));

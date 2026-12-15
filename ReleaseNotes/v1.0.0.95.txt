@@ -1,0 +1,7 @@
+Sürüm 1.0.0.95 - 15.12.2026 20:43
+
+Sipariş Takip & İade
+- İade taleplerini dış sisteme (eski WMS) aktaran bağlantı da yalnız firmanın kendi taleplerini veriyor; başka firmanın
+  talepleri okunamıyor.
+- Müşterinin sipariş takip sayfasına giden iade bilgilerinde banka hesabı (IBAN ve hesap sahibi) artık yer almıyor; bu
+  bilgiyi yalnız firmanın kendi kullanıcıları iade talebinin detayında görüyor.

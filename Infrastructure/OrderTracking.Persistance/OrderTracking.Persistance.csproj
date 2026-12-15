@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Library</OutputType>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <RootNamespace>OrderTracking.Persistance</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Core\OrderTracking.Domain\OrderTracking.Domain.csproj" />
+    <ProjectReference Include="..\..\Core\OrderTracking.Application\OrderTracking.Application.csproj" />
+    <ProjectReference Include="..\..\Core\Extension.Application\Extension.Application.csproj" />
+    <!-- Ticimax'in sipariş durumu adları (TicimaxOrderStatusNames) Extension'daki site servisiyle ortaktır. -->
+    <ProjectReference Include="..\Extension.Persistance\Extension.Persistance.csproj" />
+    <!-- AIMessageDbContext ve Repository<T> temel implementasyonu icin. -->
+    <ProjectReference Include="..\Persistance\Persistance.csproj" />
+    <!-- İade talepleri ve takip ekranı ayarları WmsDbContext'teki tablolardadır (üretilmiş repository'ler, sıra üreteci, işlem günlüğü). -->
+    <ProjectReference Include="..\Wms.Persistance\Wms.Persistance.csproj" />
+  </ItemGroup>
+</Project>

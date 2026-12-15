@@ -2,13 +2,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using Api.Common;
 using Api.Common.Models;
-using Extension.Application.DTOs.OrderTracking;
-using Extension.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Wms.Application.DTOs.Return;
-using Wms.Application.Services;
+using OrderTracking.Application.DTOs;
+using OrderTracking.Application.DTOs.Return;
+using OrderTracking.Application.Services;
 
 namespace Api.Controllers.OrderTracking;
 

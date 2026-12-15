@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Library</OutputType>
+    <Nullable>enable</Nullable>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <RootNamespace>OrderTracking.Domain</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Domain\Domain.csproj" />
+    <!-- Sipariş bağlantısı, siparişin okunduğu eklentiye (ExtensionDefinition) bağlıdır. -->
+    <ProjectReference Include="..\Extension.Domain\Extension.Domain.csproj" />
+  </ItemGroup>
+</Project>

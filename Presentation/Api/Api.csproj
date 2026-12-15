@@ -31,6 +31,7 @@
     <ProjectReference Include="..\..\Infrastructure\Persistance\Persistance.csproj" />
     <ProjectReference Include="..\..\Infrastructure\Wms.Persistance\Wms.Persistance.csproj" />
     <ProjectReference Include="..\..\Infrastructure\Extension.Persistance\Extension.Persistance.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\OrderTracking.Persistance\OrderTracking.Persistance.csproj" />
     <ProjectReference Include="..\..\Infrastructure\Ai.Persistance\Ai.Persistance.csproj" />
     <ProjectReference Include="..\..\Infrastructure\Storefront.Persistance\Storefront.Persistance.csproj" />
     <ProjectReference Include="..\..\Infrastructure\OrderSms.Persistance\OrderSms.Persistance.csproj" />

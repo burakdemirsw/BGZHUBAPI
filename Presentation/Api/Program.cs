@@ -18,6 +18,7 @@ using Scalar.AspNetCore;
 
 using Ai.Persistance;
 using Extension.Persistance;
+using OrderTracking.Persistance;
 using Wms.Persistance;
 using Storefront.Persistance;
 using Inbox.Persistance;
@@ -134,6 +135,10 @@ builder.Services.AddAiServices(builder.Configuration);
 
 // Extension: ayni DbContext, ayri Domain/Application/Persistance projeleri.
 builder.Services.AddExtensionServices();
+
+// Sipariş Takip & İade: ayri Domain/Application/Persistance projeleri; baglanti tablolari AIMessageDbContext'te, iade ve
+// ayar tablolari WmsDbContext'te (AddWmsServices'ten sonra).
+builder.Services.AddOrderTrackingServices();
 
 // Site chatbotu (Storefront): ayni veritabani, ayri DbContext ve ayri kayit merkezi.
 builder.Services.AddStorefrontServices(connectionString, builder.Configuration);

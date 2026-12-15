@@ -13,6 +13,8 @@
     <!-- Extension tablolari AIMessageDbContext icinde map'lenir; AI chat extension sozlesmelerini kullanir. -->
     <ProjectReference Include="..\..\Core\Extension.Domain\Extension.Domain.csproj" />
     <ProjectReference Include="..\..\Core\Extension.Application\Extension.Application.csproj" />
+    <!-- Sipariş takip tablolari (bağlantılar, kullanım olayları) da AIMessageDbContext icinde map'lenir. -->
+    <ProjectReference Include="..\..\Core\OrderTracking.Domain\OrderTracking.Domain.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="AWSSDK.Extensions.NETCore.Setup" Version="4.0.3.32" />

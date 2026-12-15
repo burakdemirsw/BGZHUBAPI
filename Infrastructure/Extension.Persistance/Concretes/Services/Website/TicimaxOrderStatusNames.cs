@@ -4,7 +4,7 @@ using TicimaxOrderService;
 namespace Extension.Persistance.Concretes.Services.Website;
 
 /// <summary>Ticimax sipariş durumlarının kullanıcıya gösterilen Türkçe adları (AI Sohbet ve Sipariş Takip &amp; İade).</summary>
-internal static class TicimaxOrderStatusNames
+public static class TicimaxOrderStatusNames
 {
     public static readonly IReadOnlyDictionary<WebSiparisDurumlari, string> All = new Dictionary<WebSiparisDurumlari, string>
     {
