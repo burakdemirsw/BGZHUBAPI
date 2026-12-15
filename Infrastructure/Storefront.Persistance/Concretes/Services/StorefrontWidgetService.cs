@@ -195,6 +195,8 @@ public partial class StorefrontWidgetService(
             widget.PrivacyNoticeUrl = privacyNoticeUrl;
         widget.BankTransferInfo = Truncate(request.BankTransferInfo?.Trim(), MaxBankTransferInfoLength);
         widget.ShippingCompanyExternalId = request.ShippingCompanyExternalId is > 0 ? request.ShippingCompanyExternalId : null;
+        if (request.Shipping is { } shipping)
+            StorefrontShippingFeeRules.Apply(widget, shipping);
         if (request.OrderSourceName is not null)
             widget.OrderSourceName = orderSourceName;
         if (request.WorkingHours is { } workingHours)
@@ -404,7 +406,8 @@ public partial class StorefrontWidgetService(
         w.IsOrderReturnEnabled,
         StorefrontOperatorWaitRules.ToSettings(w),
         w.IsOrderEnabled,
-        w.IsPhoneAskedAfterAnswer);
+        w.IsPhoneAskedAfterAnswer,
+        StorefrontShippingFeeRules.ToSettings(w));
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexColorRegex();

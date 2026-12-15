@@ -193,7 +193,7 @@ public class IkasStorefrontOrderGateway(
             order.Customer.LastName,
             await ToAddressAsync(companyId, order, cancellationToken),
             order.Lines.Select(l => new IkasCreateOrderLine(l.ExternalVariantId, l.Quantity, l.UnitPrice)).ToList(),
-            ToShippingLines(order.Payment.Fee),
+            ToShippingLines(order.ShippingTotal, order.Payment.Fee),
             order.DiscountTotal > 0 ? new IkasCreateOrderCharge(order.CouponCode ?? "İndirim", order.DiscountTotal) : null,
             paymentGateway.Id,
             CollectedAmount,
@@ -229,6 +229,7 @@ public class IkasStorefrontOrderGateway(
                     customerId = order.ExternalCustomerId,
                     payment = paymentGateway.Type.ToString(),
                     paymentFee = order.Payment.Fee,
+                    shipping = order.ShippingTotal,
                     discount = order.DiscountTotal,
                     total = order.GrandTotal,
                     lines = order.Lines.Select(l => new { variantId = l.ExternalVariantId, l.Quantity, l.UnitPrice }),
@@ -266,10 +267,13 @@ public class IkasStorefrontOrderGateway(
 
     private static string Amount(decimal amount) => amount.ToString("N2", CultureInfo.GetCultureInfo("tr-TR"));
 
-    /// <summary>Kargo 0 yazılır (mağaza gerekirse ikas'ta düzeltir); ikas'ta kapıda ödeme ücretinin ayrı alanı yoktur, kargo satırıdır.</summary>
-    private static List<IkasCreateOrderCharge> ToShippingLines(decimal paymentFee)
+    /// <summary>
+    /// Kargo satırı mağazanın Ayarlar'da girdiği ücrettir (girmediyse ya da kargo ücretsizse 0); ikas'ta kapıda ödeme ücretinin ayrı
+    /// alanı yoktur, ikinci kargo satırıdır.
+    /// </summary>
+    private static List<IkasCreateOrderCharge> ToShippingLines(decimal shippingTotal, decimal paymentFee)
     {
-        var lines = new List<IkasCreateOrderCharge> { new(ShippingTitle, 0m) };
+        var lines = new List<IkasCreateOrderCharge> { new(ShippingTitle, shippingTotal) };
         if (paymentFee > 0)
             lines.Add(new IkasCreateOrderCharge(PaymentFeeTitle, paymentFee));
         return lines;

@@ -1643,7 +1643,15 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     ya da `confirmationKey` güncel özetle eşleşmiyorsa güncel özet döner; hepsi tükendiyse nedeniyle boş sepet kartı döner.
     Özet kartı kontrolün anını (`StockCheckedDate`) ve değişenleri (`Changes`) taşır, widget ikisini de yazar. Sepet başına tek sipariş kaydı
     (`CartId` / `IdempotencyKey` tekil): önce `Sending` yazılır, sonra gönderilir; kesin red `Failed` (tekrar denenebilir),
-    sonucu belirsiz hata `Sending` kalır ve tekrar gönderilmez (pending). Kargo ücreti hesaplanmaz (0 gönderilir).
+    sonucu belirsiz hata `Sending` kalır ve tekrar gönderilmez (pending).
+  - **Kargo ücreti** (`Migrations/Storefront/2026-12-15/AddStorefrontShippingFee.sql`, gömülü `StorefrontShippingFee.Fields.sql`;
+    `StorefrontShippingFeeRules`): `StorefrontWidgets.ShippingFee` (KDV dahil) ve `FreeShippingMinTotal`; Ayarlar → Sipariş ve Stok →
+    Kargo ücreti'nden girilir (`SaveStorefrontWidgetRequest.Shipping`), siteden okunmaz. Ücretsiz kargo sınırı kupon indirimi düşülmüş
+    ürün toplamına göredir, sınır dahil ücretsizdir. Ücret özette ayrı satırdır (`ShippingFee`: ücret girilmemişse null, sınır
+    aşıldıysa 0 → "Ücretsiz"), `StorefrontOrders.ShippingTotal`'a yazılır, `GrandTotal`'e dahildir ve özet anahtarına girer.
+    Ticimax'e `KargoTutari` (KDV dahil; Ticimax toplamı `ToplamTutar + ToplamKdv + KargoTutari` verir), ikas'a "Kargo" satırı olarak
+    gider. Kartla ödemede sipariş sitede verildiği için kargoyu site ekler. Asistan kargo ücretini Bilgi Bankası'ndan değil bu
+    ayardan söyler. Kolonlar boş eklenir: var olan mağazada ücret kendiliğinden başlamaz.
   - Ticimax `SaveSiparis` tutarları KDV hariç ister: satır `Tutar` ve `UrunTutari` KDV hariç, `KdvTutari` / `UrunTutariKdv`
     ayrıca; sipariş toplamı ikisinin toplamıdır (KDV dahil fiyat gönderilirse KDV iki kez eklenir). Yalnız `Odeme.Tutar` KDV
     dahildir. Değişim siparişi (`TicimaxOrderExchangeProvider`) de aynı kuralla yazılır.

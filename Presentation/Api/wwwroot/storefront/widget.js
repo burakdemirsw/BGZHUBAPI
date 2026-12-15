@@ -5640,6 +5640,8 @@ svg { width: 18px; height: 18px; }
           el('span', { class: 'sf-nowrap' }, money(line.lineTotal, card.currencyCode)))),
         el('div', { class: 'sf-row sf-muted' }, el('span', null, `Ürünler (${card.itemCount} adet)`), el('span', { class: 'sf-nowrap' }, money(card.productTotal, card.currencyCode))),
         card.discountTotal > 0 ? el('div', { class: 'sf-row sf-muted' }, el('span', null, `Kupon (${card.couponCode})`), el('span', { class: 'sf-nowrap' }, `-${money(card.discountTotal, card.currencyCode)}`)) : null,
+        // Kargo ücreti girilmemiş mağazada satır yok; ücretsiz kargo sınırı aşıldıysa 0 gelir
+        card.shippingFee != null ? el('div', { class: 'sf-row sf-muted' }, el('span', null, 'Kargo'), el('span', { class: 'sf-nowrap' }, card.shippingFee > 0 ? money(card.shippingFee, card.currencyCode) : 'Ücretsiz')) : null,
         card.paymentFee > 0 ? el('div', { class: 'sf-row sf-muted' }, el('span', null, 'Kapıda ödeme ücreti'), el('span', { class: 'sf-nowrap' }, money(card.paymentFee, card.currencyCode))) : null,
         el('div', { class: 'sf-total' }, el('span', null, 'Toplam'), el('span', null, money(card.grandTotal, card.currencyCode))),
         section('İletişim', 'edit_customer', error,

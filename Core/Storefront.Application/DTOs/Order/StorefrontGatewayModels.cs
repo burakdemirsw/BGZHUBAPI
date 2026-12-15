@@ -60,8 +60,8 @@ public sealed record StorefrontGatewayOrderLine(
 
 /// <summary>
 /// Dış sisteme gönderilecek sipariş. SourceName: siparişin sitedeki kaynağı; boşsa platformun varsayılanı yazılır. DiscountTotal:
-/// CouponCode kuponunun indirimi (KDV dahil); ProductTotal indirimsizdir, GrandTotal'den düşülmüştür. Üyenin ve adreslerin
-/// kimliği, onları siparişle birlikte açan platformda boştur.
+/// CouponCode kuponunun indirimi (KDV dahil); ProductTotal indirimsizdir, GrandTotal'den düşülmüştür. ShippingTotal: kargo ücreti
+/// (KDV dahil), GrandTotal'e dahildir. Üyenin ve adreslerin kimliği, onları siparişle birlikte açan platformda boştur.
 /// </summary>
 public sealed record StorefrontGatewayOrder(
     string? ExternalCustomerId,
@@ -78,7 +78,8 @@ public sealed record StorefrontGatewayOrder(
     string? Note,
     string? SourceName = null,
     decimal DiscountTotal = 0m,
-    string? CouponCode = null);
+    string? CouponCode = null,
+    decimal ShippingTotal = 0m);
 
 /// <summary>
 /// Sipariş gönderiminin sonucu. Succeeded false ise dış sistem siparişi açıkça reddetmiştir (tekrar denenebilir).

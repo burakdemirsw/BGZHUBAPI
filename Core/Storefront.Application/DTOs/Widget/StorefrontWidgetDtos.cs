@@ -61,7 +61,8 @@ public record StorefrontWidgetResponse(
     bool IsOrderReturnEnabled,
     StorefrontOperatorWaitSettings OperatorWait,
     bool IsOrderEnabled,
-    bool IsPhoneAskedAfterAnswer);
+    bool IsPhoneAskedAfterAnswer,
+    StorefrontShippingFeeSettings Shipping);
 
 /// <summary>
 /// Widget'ın bağlanabileceği e-ticaret eklentisi. CanOrder: sohbetten sipariş alınabiliyor; değilse asistan ürün danışmanıdır
@@ -174,6 +175,7 @@ public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name
 /// OperatorWait: idare etme modu; yetkiliye bildirilen talebe cevap yazılmazsa müşteriye giden mesaj. Verilmezse korunur.
 /// IsOrderEnabled: sohbetten sipariş alınır; kapalıyken asistan ürün danışmanıdır. Açılırken (ya da site değişince) siteye sipariş
 /// yazılabildiği denetlenir. Verilmezse korunur; yeni widget'ta ve site değişince sitenin varsayılanı geçerlidir.
+/// Shipping: sohbetten verilen siparişin kargo ücreti ve ücretsiz kargo sınırı (StorefrontShippingFeeSettings). Verilmezse korunur.
 /// </summary>
 public record SaveStorefrontWidgetRequest(
     Guid CompanyExtensionId,
@@ -223,4 +225,5 @@ public record SaveStorefrontWidgetRequest(
     bool? IsOrderReturnEnabled = null,
     StorefrontOperatorWaitSettings? OperatorWait = null,
     bool? IsOrderEnabled = null,
-    bool? IsPhoneAskedAfterAnswer = null);
+    bool? IsPhoneAskedAfterAnswer = null,
+    StorefrontShippingFeeSettings? Shipping = null);

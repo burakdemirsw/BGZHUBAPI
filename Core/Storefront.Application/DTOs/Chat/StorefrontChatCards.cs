@@ -409,7 +409,8 @@ public sealed record StorefrontSiteCheckoutLine(
 /// alanlar eklenmeden önce kaydedilen kartlarda ikisi de yoktur. PaymentFee kapıda ödeme ücretidir (GrandTotal'e dahil, ücret
 /// yoksa null). DiscountTotal sohbette verilen kuponun (CouponCode) indirimidir, GrandTotal'den düşülmüştür; indirim
 /// uygulanamadıysa null'dır ve CouponNote nedenini söyler. Bilgiler sitedeki üyeden geldiyse ve telefon
-/// doğrulanmadıysa CustomerName, Email ve ShippingAddress maskelidir.
+/// doğrulanmadıysa CustomerName, Email ve ShippingAddress maskelidir. ShippingFee kargo ücretidir (GrandTotal'e dahil; mağaza ücret
+/// girmediyse null, ücretsiz kargo sınırı aşıldıysa 0).
 /// </summary>
 public sealed record StorefrontOrderSummaryCard(
     IReadOnlyList<StorefrontCartCardLine> Lines,
@@ -430,7 +431,8 @@ public sealed record StorefrontOrderSummaryCard(
     string ConfirmationKey,
     decimal? DiscountTotal = null,
     string? CouponCode = null,
-    string? CouponNote = null) : StorefrontChatCard;
+    string? CouponNote = null,
+    decimal? ShippingFee = null) : StorefrontChatCard;
 
 /// <summary>
 /// Kurala bağlı kupon: kod kopyalanır. Sohbetten verilen siparişte indirim sipariş özetinde kendiliğinden düşülür, siteden

@@ -47,6 +47,10 @@ public class StorefrontWidget : BaseEntity
     public string? BankTransferInfo { get; set; }
     /// <summary>Siparişin gönderileceği Ticimax kargo firması (KargoFirmaId).</summary>
     public int? ShippingCompanyExternalId { get; set; }
+    /// <summary>Sohbetten verilen siparişe eklenen kargo ücreti (TL, KDV dahil); boş ya da 0 ise ücret alınmaz.</summary>
+    public decimal? ShippingFee { get; set; }
+    /// <summary>Ürün toplamı (kupon indirimi düşülmüş) bu tutar ve üzerindeyse kargo ücretsizdir; boşsa her siparişte ücret alınır.</summary>
+    public decimal? FreeShippingMinTotal { get; set; }
     /// <summary>
     /// Sohbetten verilen siparişin sitedeki kaynağı (Ticimax SiparisKaynagi). Boşsa platformun varsayılanı yazılır
     /// (IStorefrontOrderGateway.DefaultOrderSource). E-Ticaret SMS bu adı asistanın kaynağı olarak tanır.

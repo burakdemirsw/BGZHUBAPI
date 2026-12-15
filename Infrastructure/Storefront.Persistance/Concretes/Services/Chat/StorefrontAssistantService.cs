@@ -287,6 +287,8 @@ public class StorefrontAssistantService(
         var cashOnDeliveryRules = paymentMethods.Select(StorefrontCashOnDeliveryRules.Describe).OfType<string>().ToList();
         if (cashOnDeliveryRules.Count > 0)
             builder.AppendLine($"- Kapıda ödeme ücreti ve üst limiti: {string.Join(" ", cashOnDeliveryRules)} Ücret sorulursa yalnız bunu esas al (mağaza bilgilerinde farklı yazsa da); ücret sipariş özetinde toplama kendiliğinden eklenir. Limiti aşan sepette kapıda ödeme sözü verme, diğer ödeme yöntemlerini söyle.");
+        if (turn.CanOrder && StorefrontShippingFeeRules.Describe(widget) is { } shippingFee)
+            builder.AppendLine($"- Sohbetten verilen siparişin kargo ücreti: {shippingFee} Kargo ücreti sorulursa yalnız bunu esas al (mağaza bilgilerinde farklı yazsa da); ücret sipariş özetinde toplama kendiliğinden eklenir.");
         if (paymentMethods.Any(p => p.Code == StorefrontCodes.PaymentMethods.CardOnline))
             builder.AppendLine("- Kartla ödeme sitenin kendi ödeme sayfasında yapılır: ziyaretçi \"Siparişi tamamla\"dan sonra kartı seçince sepetindeki ürünler sitedeki sepetine eklenir ve ödeme sayfası açılır; siparişini orada verir. Üye girişi yaptıysa ürünler üyeliğindeki sepete eklenir. Taksit ve kart kampanyalarını ödeme sayfasında göreceğini söyle, kendin bilgi verme. Orada verilen siparişi ve ödemeyi sohbette görmezsin: alındı ya da alınmadı deme.");
         StorefrontCouponTool.AppendRules(builder, turn.Coupon, turn.CanOrder);

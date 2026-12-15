@@ -151,6 +151,7 @@ public static class StorefrontErrors
 
     // ── Kritik stok (panel) ──
     public static AppException CriticalStockInvalid(int max) => new("STOREFRONT_039", $"Kritik stok 0 ile {max} arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
+    public static AppException ShippingFeeInvalid(string reason) => new("STOREFRONT_199", $"Kargo ücreti: {reason}", (int)HttpStatusCode.BadRequest);
 
     // ── Gelince haber ver ──
     public static AppException StockAlertSmsTerminalRequired => new("STOREFRONT_074", "Haber SMS'lerinin gideceği terminali seçin; açık bir NetGSM ya da Telsam eklentisi gerekir.", (int)HttpStatusCode.BadRequest);

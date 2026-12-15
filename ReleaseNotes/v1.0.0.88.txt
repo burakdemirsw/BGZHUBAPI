@@ -1,0 +1,6 @@
+Sürüm 1.0.0.88 - 15.12.2026 13:21
+
+E-Ticaret AI Asistanı
+- Sohbetten verilen siparişe mağazanın Ayarlar'da girdiği kargo ücreti ekleniyor; ürün toplamı ücretsiz kargo sınırını
+  geçerse eklenmiyor. Ücret sipariş özetinde ayrı satırda görünüyor ve sipariş Ticimax'e ya da ikas'a bu kargo ücretiyle
+  açılıyor (önceden kargo ücreti hep 0 gidiyordu). Asistan kargo ücreti sorulunca bu ayarı söylüyor.

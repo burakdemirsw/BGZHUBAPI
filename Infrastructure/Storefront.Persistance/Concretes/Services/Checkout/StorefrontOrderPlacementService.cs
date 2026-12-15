@@ -38,8 +38,6 @@ public class StorefrontOrderPlacementService(
     IStorefrontPushNotifier pushNotifier,
     ILogger<StorefrontOrderPlacementService> logger) : IStorefrontOrderPlacementService
 {
-    /// <summary>Kargo ücreti hesaplanmaz; sipariş 0 kargo ücretiyle gönderilir (mağaza gerekirse sitede düzeltir).</summary>
-    private const decimal ShippingTotal = 0m;
     private const int MaxNoteLength = 500;
     private const int MaxErrorLength = 1000;
 
@@ -70,7 +68,7 @@ public class StorefrontOrderPlacementService(
             stock.Changed
                 ? "Stok kontrolünde sepetiniz güncellendi. Siparişinizi kontrol edip onaylayın."
                 : "Siparişinizi kontrol edip onaylayın.",
-            BuildCard(session, cart, customer, address, payment, stock, coupon));
+            BuildCard(widget, session, cart, customer, address, payment, stock, coupon));
     }
 
     /// <inheritdoc />
@@ -125,10 +123,10 @@ public class StorefrontOrderPlacementService(
             EnsureWithinLimit(cart, payment);
             return new StorefrontActionResult(
                 "Stok kontrolünde sepetinizde değişiklik çıktı; siparişiniz henüz verilmedi. Güncel özeti kontrol edip tekrar onaylayın.",
-                BuildCard(session, cart, customer, address, payment, stock, coupon));
+                BuildCard(widget, session, cart, customer, address, payment, stock, coupon));
         }
 
-        var summary = BuildCard(session, cart, customer, address, payment, stock, coupon);
+        var summary = BuildCard(widget, session, cart, customer, address, payment, stock, coupon);
         if (!string.Equals(summary.ConfirmationKey, key, StringComparison.Ordinal))
             return new StorefrontActionResult("Sipariş özetiniz güncellendi. Kontrol edip tekrar onaylayın.", summary);
 
@@ -211,7 +209,8 @@ public class StorefrontOrderPlacementService(
             order.CustomerNote,
             widget.OrderSourceName,
             order.DiscountTotal,
-            order.CouponCode);
+            order.CouponCode,
+            order.ShippingTotal);
 
         StorefrontGatewayOrderResult result;
         try
@@ -322,7 +321,7 @@ public class StorefrontOrderPlacementService(
         order.BillingAddressId = address.Id;
         order.CurrencyCode = cart.CurrencyCode;
         order.ProductTotal = summary.ProductTotal;
-        order.ShippingTotal = ShippingTotal;
+        order.ShippingTotal = summary.ShippingFee ?? 0m;
         order.PaymentFee = summary.PaymentFee ?? 0m;
         order.DiscountTotal = summary.DiscountTotal ?? 0m;
         order.CouponCode = summary.DiscountTotal is null ? null : summary.CouponCode;
@@ -416,6 +415,8 @@ public class StorefrontOrderPlacementService(
         message.Append(isBankTransfer
             ? " Ödemeyi aşağıdaki hesaba havale / EFT ile yapabilirsiniz; açıklamaya sipariş numaranızı yazın."
             : " Ödemeyi siparişinizi teslim alırken yapacaksınız.");
+        if (order.ShippingTotal > 0)
+            message.Append($" Toplama {StorefrontProductAlertRules.PriceText(order.ShippingTotal, order.CurrencyCode)} kargo ücreti dahildir.");
         if (order.PaymentFee > 0)
             message.Append($" Toplama {StorefrontProductAlertRules.PriceText(order.PaymentFee, order.CurrencyCode)} kapıda ödeme ücreti dahildir.");
         if (order.DiscountTotal > 0)
@@ -569,6 +570,7 @@ public class StorefrontOrderPlacementService(
         => couponService.GetDiscountAsync(widget, session, cart, customer.Id, StorefrontCartService.ToCard(cart).Total, cancellationToken);
 
     private StorefrontOrderSummaryCard BuildCard(
+        StorefrontWidget widget,
         StorefrontChatSession session,
         StorefrontCart cart,
         StorefrontCustomer customer,
@@ -583,7 +585,9 @@ public class StorefrontOrderPlacementService(
         var name = $"{customer.FirstName} {customer.LastName}";
         var paymentFee = StorefrontCashOnDeliveryRules.GetFee(payment, cartCard.Total);
         var discount = coupon?.Amount ?? 0m;
-        var grandTotal = cartCard.Total - discount + ShippingTotal + paymentFee;
+        // Mağaza kargo ücreti girmediyse özette kargo satırı olmaz; ücretsiz kargo sınırı aşıldıysa "ücretsiz" yazar.
+        decimal? shippingFee = widget.ShippingFee is > 0 ? StorefrontShippingFeeRules.GetFee(widget, cartCard.Total - discount) : null;
+        var grandTotal = cartCard.Total - discount + (shippingFee ?? 0m) + paymentFee;
 
         // Telefonu doğrulanmamış ziyaretçiye siteden gelen bilgi açık yazılmaz; sohbette kendi yazdığı bilgi açıktır.
         var isVerified = phoneVerification.IsVerified(session, mobile);
@@ -614,19 +618,20 @@ public class StorefrontOrderPlacementService(
             notice,
             stock.CheckedDate,
             stock.Notes,
-            ComputeKey(cart, customer, mobile, email, address, payment, paymentFee, coupon),
+            ComputeKey(cart, customer, mobile, email, address, payment, paymentFee, coupon, shippingFee ?? 0m),
             discount > 0 ? discount : null,
             coupon?.Code,
-            coupon?.Note);
+            coupon?.Note,
+            shippingFee);
     }
 
     /// <summary>
-    /// Özetin anahtarı: sepet, satırlar (varyant, adet, fiyat), müşteri, adres, ödeme yöntemi, kapıda ödeme ücreti ve kupon indiriminden üretilir. Özetteki
+    /// Özetin anahtarı: sepet, satırlar (varyant, adet, fiyat), müşteri, adres, ödeme yöntemi, kapıda ödeme ücreti, kupon indirimi ve kargo ücretinden üretilir. Özetteki
     /// herhangi bir bilgi değişirse anahtar da değişir; eski özetle onay verilemez. Sipariş kaydında tekrar
     /// gönderimi önleyen anahtar olarak da kullanılır.
     /// </summary>
     private static string ComputeKey(StorefrontCart cart, StorefrontCustomer customer, string mobile, string? email, StorefrontCustomerAddress address, StorefrontPaymentMethodOption payment, decimal paymentFee,
-        StorefrontCouponDiscount? coupon)
+        StorefrontCouponDiscount? coupon, decimal shippingFee)
     {
         var builder = new StringBuilder();
         builder.Append(cart.Id.ToString("N")).Append('|');
@@ -646,6 +651,9 @@ public class StorefrontOrderPlacementService(
             builder.Append('|').Append(paymentFee.ToString("0.00", CultureInfo.InvariantCulture));
         if (coupon is { Amount: > 0 })
             builder.Append("|coupon:").Append(coupon.Code).Append(':').Append(coupon.Amount.ToString("0.00", CultureInfo.InvariantCulture));
+        // Ücretsiz kargoda eklenmez: ayar açılmadan önce gösterilmiş özetin anahtarı değişmesin.
+        if (shippingFee > 0)
+            builder.Append("|shipping:").Append(shippingFee.ToString("0.00", CultureInfo.InvariantCulture));
 
         return StorefrontContactRules.Hash(builder.ToString());
     }

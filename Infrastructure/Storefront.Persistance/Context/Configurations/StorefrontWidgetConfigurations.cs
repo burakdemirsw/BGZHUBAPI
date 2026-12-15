@@ -34,6 +34,8 @@ internal sealed class StorefrontWidgetConfiguration : IEntityTypeConfiguration<S
         entity.Property(e => e.CouponCode).HasMaxLength(50);
         entity.Property(e => e.CouponDiscountType).HasMaxLength(10);
         entity.Property(e => e.CouponMinCartTotal).HasPrecision(18, 2);
+        entity.Property(e => e.ShippingFee).HasPrecision(18, 2);
+        entity.Property(e => e.FreeShippingMinTotal).HasPrecision(18, 2);
         entity.HasIndex(e => e.PublicKey).IsUnique();
         entity.HasIndex(e => e.CompanyId).IsUnique();
     }

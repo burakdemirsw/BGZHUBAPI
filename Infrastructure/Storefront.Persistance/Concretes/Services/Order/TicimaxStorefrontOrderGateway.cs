@@ -431,7 +431,8 @@ public class TicimaxStorefrontOrderGateway(
                 isKurumsal = false,
             },
             KargoFirmaId = order.ShippingCompanyExternalId ?? 0,
-            KargoTutari = 0,
+            // Kargo ücreti KDV dahil yazılır: Ticimax siparişin toplamını ToplamTutar + ToplamKdv + KargoTutari olarak verir.
+            KargoTutari = (double)order.ShippingTotal,
             // Ürün satırları indirimsiz yazılır; kuponun indirimi siparişin kendi alanındadır.
             IndirimTutari = (double)order.DiscountTotal,
             HediyeCeki = order.CouponCode,
@@ -456,7 +457,7 @@ public class TicimaxStorefrontOrderGateway(
                 OdemeTipi = order.Payment.ExternalPaymentType,
                 OdemeSecenekID = order.Payment.ExternalPaymentOptionId ?? 0,
                 HavaleHesapID = order.Payment.ExternalBankAccountId ?? 0,
-                // Tahsil edilecek tutar kapıda ödeme ücretini de içerir; ücret ayrıca kendi alanında bildirilir.
+                // Tahsil edilecek tutar kargo ve kapıda ödeme ücretini de içerir; ücretler ayrıca kendi alanlarında bildirilir.
                 Tutar = (double)order.GrandTotal,
                 KapidaOdemeTutari = (double)order.Payment.Fee,
                 OdemeDurumu = (int)PaymentStatusOf(order.Payment),
@@ -472,6 +473,7 @@ public class TicimaxStorefrontOrderGateway(
             billingAddressId,
             paymentType = order.Payment.ExternalPaymentType,
             paymentFee = order.Payment.Fee,
+            shipping = order.ShippingTotal,
             coupon = order.CouponCode,
             discount = order.DiscountTotal,
             total = order.GrandTotal,

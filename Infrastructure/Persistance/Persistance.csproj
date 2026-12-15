@@ -96,6 +96,7 @@
     <EmbeddedResource Include="Migrations\Storefront\2026-12-14\AddStorefrontOrderEnabled.sql" LogicalName="StorefrontOrderEnabled.Fields.sql" />
     <EmbeddedResource Include="Migrations\OrderSms\2026-12-14\AddOrderSmsQuietHours.sql" LogicalName="OrderSmsQuietHours.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-14\AddStorefrontPhoneAfterAnswer.sql" LogicalName="StorefrontPhoneAfterAnswer.Fields.sql" />
+    <EmbeddedResource Include="Migrations\Storefront\2026-12-15\AddStorefrontShippingFee.sql" LogicalName="StorefrontShippingFee.Fields.sql" />
     <EmbeddedResource Include="Migrations\Extension\2026-12-15\AddMarketplaceQuestionAlwaysSendCategories.sql" LogicalName="MarketplaceQuestionAlwaysSend.Fields.sql" />
   </ItemGroup>
   <ItemGroup>

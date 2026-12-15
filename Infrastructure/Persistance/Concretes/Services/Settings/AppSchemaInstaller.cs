@@ -46,6 +46,7 @@ namespace Persistance.Concretes.Services.Settings
             "StorefrontOrderEnabled.Fields.sql",
             "OrderSmsQuietHours.Fields.sql",
             "StorefrontPhoneAfterAnswer.Fields.sql",
+            "StorefrontShippingFee.Fields.sql",
             "MarketplaceQuestionAlwaysSend.Fields.sql",
         ];
 
