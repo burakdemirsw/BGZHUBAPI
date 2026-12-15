@@ -1,0 +1,5 @@
+Sürüm 1.0.0.91 - 15.12.2026 16:36
+
+Eklenti Ayarları
+- Hepsiburada bağlantı testi, mağazadaki bazı ürünlerin KDV ya da fiyat bilgisi farklı biçimde geldiğinde "bağlantı kurulamadı"
+  hatası veriyordu; düzeltildi. Bu ürünler artık ürün listesini de bozmuyor.

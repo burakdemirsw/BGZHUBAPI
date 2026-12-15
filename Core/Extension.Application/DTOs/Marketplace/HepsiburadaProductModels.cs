@@ -52,10 +52,13 @@ public sealed class HepsiburadaCatalogProduct
     [JsonPropertyName("categoryName")]
     public string? CategoryName { get; set; }
 
+    /// <summary>Hepsiburada fiyatı ve KDV'yi bazı ürünlerde metin olarak döndürür ("20", "%20"); ikisi de esnek okunur.</summary>
     [JsonPropertyName("price")]
+    [JsonConverter(typeof(FlexibleDecimalJsonConverter))]
     public decimal? Price { get; set; }
 
     [JsonPropertyName("tax")]
+    [JsonConverter(typeof(FlexibleDecimalJsonConverter))]
     public decimal? Tax { get; set; }
 
     [JsonPropertyName("status")]
