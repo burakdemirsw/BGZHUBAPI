@@ -1,0 +1,44 @@
+Sürüm 1.0.0.90 - 15.12.2026 14:47
+
+AI Sohbet
+- İnternette arama: AI güncel ve dış bilgiyi internette arayıp sayfaları okuyarak cevap verebiliyor, dayandığı kaynaklar
+  cevapla birlikte geliyor. Kapalı başlar, AI Sohbet Ayarları'ndan açılır.
+- Düşünme düzeyi: beş kademeden seçiliyor. En üst iki kademede AI soruyu parçalara bölüp derin araştırma yapıyor ve rapor
+  yazıyor.
+- Eklenti seçmeden sorulan soruda AI hangi kaynağa bakacağını kendisi buluyor, bir soruda birden çok kaynağı birlikte
+  kullanabiliyor.
+- Cevap hazırlanırken yapılan adımlar anında geliyor ve cevapla birlikte saklanıyor; soran kişi cevabı durdurabiliyor.
+- Soruya resim, PDF, Excel, CSV, Word ve metin dosyası eklenebiliyor; AI dosyayı okuyup diğer kaynaklarla birlikte
+  kullanıyor.
+- Çok adımlı sorularda "işlem sınırına ulaşıldı" hatası yerine o ana kadar bulunan bilgilerle cevap geliyor.
+- Sohbetler sabitlenebiliyor, adlandırılabiliyor ve kullanıcının kendi açtığı bölümlere ayrılabiliyor. Ad firmada ortaktır;
+  sabitleme ve bölümler kişiye özeldir.
+
+AI Sohbet - Ayarlar
+- İnternette arama, soru başına arama / sayfa / kredi sınırı, varsayılan ve seçilebilecek en yüksek düşünme düzeyi genel ve
+  firma bazında ayarlanıyor.
+
+E-Ticaret AI Asistanı
+- Siparişten önce telefon doğrulama, bağlı ve açık bir SMS terminali yoksa açılamıyor.
+- Havale takibi, sohbette havale / EFT ile ödeme kapalıyken açılamıyor.
+- Sohbetten iade talebi ve değişim talebi ayrı açılıp kapatılıyor. Yalnız biri açıksa formda yalnız onun seçenekleri
+  çıkıyor, sipariş kartındaki düğme ve asistanın mesajları da ona göre yazılıyor ("İade talebi" ya da "Değişim talebi");
+  kapalı olanı isteyen müşteriye asistan bunun sohbetten yapılamadığını söylüyor. Daha önce açılmış ayarda ikisi de açık
+  kalıyor.
+- Yönlendirmelerin telefondaki karşılama balonunda görünmesi kapatılabiliyor; kapalıyken balonda yalnız yazı çıkıyor.
+- Sohbet penceresinin altındaki "Powered by" yazısı kapatılabiliyor, bağlantısının adresi değiştirilebiliyor; yazıda
+  adresin alan adı görünüyor. Ayarı değiştirilmeyen sitelerde bugünkü gibi görünmeye devam ediyor.
+
+Sipariş Takip & İade
+- İade taleplerinin güvenliği artırıldı: talepleri yalnız firmanın kendi kullanıcıları görebiliyor, onaylayabiliyor,
+  değiştirebiliyor ve silebiliyor.
+- İade durumu ve iade sonrası işlem gibi bütün firmalarda ortak olan tanımları yalnız Sistem Yöneticisi değiştirebiliyor.
+
+WMS
+- Sipariş, müşteri, ürün, depo, raf ve fatura kayıtlarına yalnız firmanın kendi kullanıcıları ulaşabiliyor.
+- İl, ilçe, ülke, para birimi, vergi dairesi ve depo tipi gibi bütün firmalarda ortak olan tanımları yalnız Sistem
+  Yöneticisi değiştirebiliyor; diğer kullanıcılar görebiliyor.
+
+Akıllı Uyarılar
+- Kargoya verme süresi doluyor uyarısında da ürün seçilebiliyor: isterseniz uyarı yalnız seçtiğiniz ürünleri içeren
+  siparişler için gelir.

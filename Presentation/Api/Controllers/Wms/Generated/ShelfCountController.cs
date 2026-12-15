@@ -2,15 +2,18 @@
 // Bu dosya Migrations/Wms/generate-api.py tarafindan uretilmistir.
 // Elle duzenlemeyin; ozellestirmek icin entity adini MANUAL kumesine ekleyip dosyayi tasiyin.
 // </auto-generated>
+using Api.Common;
 using Api.Common.Models;
 using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Services.Generated;
+using Wms.Domain.Entities;
 
 namespace Api.Controllers.Wms.Generated;
 
 /// <summary>Raf sayımı (dbo.WmsShelfCounts).</summary>
+[WmsRecordAccessRequired(typeof(WmsShelfCount))]
 [Route("api/wms/shelf-counts")]
 public class ShelfCountController : WmsControllerBase
 {

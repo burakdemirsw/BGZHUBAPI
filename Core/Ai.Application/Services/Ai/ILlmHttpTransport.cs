@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Threading;
@@ -36,7 +37,24 @@ public interface ILlmHttpTransport
         string? apiKey,
         int timeoutSeconds,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// JSON isteği gönderir, yanıtı gelirken okur. Aynı kurallar geçerlidir; zaman aşımı yanıtın tamamını kapsar.
+    /// </summary>
+    /// <param name="readEvents">
+    /// Başarılı yanıtın akışını okur ve gövdeyi döner; başarısız sonuç sunucu hatası (500) sayılır. Tekrar denemede yeniden çağrılır.
+    /// </param>
+    Task<LlmHttpResult> SendStreamAsync(
+        string url,
+        string json,
+        string? apiKey,
+        int timeoutSeconds,
+        Func<Stream, CancellationToken, Task<LlmStreamResult>> readEvents,
+        CancellationToken cancellationToken = default);
 }
+
+/// <summary>Akışla okunan yanıtın sonucu.</summary>
+public readonly record struct LlmStreamResult(bool IsSuccess, string Body);
 
 /// <summary>
 /// LLM HTTP çağrısının ham sonucu.

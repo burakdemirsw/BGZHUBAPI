@@ -156,7 +156,7 @@ public class StorefrontAssistantService(
             var tools = BuildTools(turn);
             var logContext = new AiRequestLogContext(widget.CompanyId, Source: AiRequestSources.StorefrontChat, SourceRecordId: session.Id);
 
-            var result = await openAiClient.SendChatCompletionAsync(instructions, input, tools, logContext, model.ModelCodes, model.AiProviderId, cancellationToken);
+            var result = await openAiClient.SendChatCompletionAsync(instructions, input, tools, logContext, model.ModelCodes, model.AiProviderId, cancellationToken: cancellationToken);
             var round = 0;
             while (result.Success && result.ToolCalls is { Count: > 0 })
             {
@@ -175,7 +175,7 @@ public class StorefrontAssistantService(
                     input.Add(new OpenAiInputItem { Type = "function_call_output", CallId = toolCall.Id, Output = output });
                 }
 
-                result = await openAiClient.SendChatCompletionAsync(instructions, input, tools, logContext, model.ModelCodes, model.AiProviderId, cancellationToken);
+                result = await openAiClient.SendChatCompletionAsync(instructions, input, tools, logContext, model.ModelCodes, model.AiProviderId, cancellationToken: cancellationToken);
             }
 
             if (!result.Success)
@@ -343,13 +343,13 @@ public class StorefrontAssistantService(
         builder.AppendLine("- \"found\" ise sorduğunu kısaca cevapla (durum, kargo firması, takip numarası); kartta görünenleri tek tek sıralama. Yalnız dönen bilgiyi söyle: teslim tarihi, kargonun konumu ya da gecikme nedeni yoksa tahmin etme. Kargoya veriliş ya da teslim süresi sorulursa mağaza bilgilerindeki genel süreyi söyle. Geçmişteki nottaki durum eskimiş olabilir; yeniden sorulursa aracı yeniden kullan.");
         builder.AppendLine($"- Siparişi gösterilen ziyaretçi durumu dışında bir şey sorarsa (ön sipariş mi, not eklenir mi, adres değişir mi) aracı yeniden kullanma; notta ve mağaza bilgilerinde yazana göre sorusunu doğrudan cevapla. card_already_shown true ise kart sohbette zaten duruyor ve yeniden gösterilmedi: \"aşağıdaki kart\" deme, sorduğunu metinle cevapla.");
         if (turn.Links.ContainsKey(StorefrontCodes.ShortcutTypes.OrderTracking))
-            builder.AppendLine($"- {(turn.CanReturn ? "Siparişi" : "İade / değişim işlemini sorana ya da siparişi")} bu araçla bulunamayana {ShowLinkTool} ile {StorefrontCodes.ShortcutTypes.OrderTracking} düğmesini göster. Sipariş / kargo durumu {(turn.CanReturn ? "sorusunda ve iade / değişim isteğinde" : "sorusunda")} bu düğme yerine {ShowOrderStatusTool} kullanılır, ikisini birlikte gösterme.");
+            builder.AppendLine($"- {(turn.CanReturn ? "Siparişi" : "İade / değişim işlemini sorana ya da siparişi")} bu araçla bulunamayana {ShowLinkTool} ile {StorefrontCodes.ShortcutTypes.OrderTracking} düğmesini göster. Sipariş / kargo durumu {(turn.CanReturn ? $"sorusunda ve {StorefrontReturnKinds.Name(turn.Widget)} isteğinde" : "sorusunda")} bu düğme yerine {ShowOrderStatusTool} kullanılır, ikisini birlikte gösterme.");
         else if (DescribeUnavailable(turn) is { } unavailable)
             builder.AppendLine($"- Siparişi sen değiştiremez, {unavailable} edemezsin; bunlar için mağazaya yönlendir.");
         if (turn.CancelPolicy is { } policy)
             AppendOrderCancelRules(builder, policy);
         if (turn.CanReturn)
-            AppendOrderReturnRules(builder);
+            AppendOrderReturnRules(builder, turn.Widget);
     }
 
     /// <summary>Sohbetten yapılamayan sipariş işlemleri; hepsi açıksa null.</summary>
@@ -361,11 +361,25 @@ public class StorefrontAssistantService(
         _ => null,
     };
 
-    /// <summary>Talebi model açmaz: ürün, neden ve istenen işlem karttan seçilir, gönderme düğmesine ziyaretçi basar.</summary>
-    private static void AppendOrderReturnRules(StringBuilder builder)
+    /// <summary>
+    /// Talebi model açmaz: ürün, neden ve istenen işlem karttan seçilir, gönderme düğmesine ziyaretçi basar. Mağaza iade ve değişimi
+    /// ayrı açar; kapalı olanı isteyen ziyaretçiye forma yönlendirilmez.
+    /// </summary>
+    private static void AppendOrderReturnRules(StringBuilder builder, StorefrontWidget widget)
     {
-        builder.AppendLine($"- Ziyaretçi aldığı ürünü iade etmek ya da başka beden / renkle değiştirmek isterse {ShowOrderStatusTool}'u is_return=true ile çağır; mağaza bilgilerinde iade için başka bir yol yazsa da önce bunu dene. Vazgeçirmeye çalışma. Yalnız iade koşullarını soruyorsa mağaza bilgilerinden cevapla ve talebi buradan açabileceğini söyle.");
-        builder.AppendLine("- Sonuçtaki status \"return_form\" ise iade / değişim formu gösterildi: ürünü, nedenini ve ne istediğini karttan seçip göndermesini kısaca söyle; bunları mesajla tek tek sorma, IBAN'ı mesajla isteme, mesaja yazarsa karta yazmasını söyle. \"found\" ise istediği siparişin altındaki \"İade / değişim talebi\" düğmesine basmasını söyle; can_return false olan siparişte talep açılamaz, return_block_reasons varsa nedenini söyle.");
+        var name = StorefrontReturnKinds.Name(widget);
+        var wish = (widget.IsOrderReturnEnabled, widget.IsOrderExchangeEnabled) switch
+        {
+            (true, true) => "aldığı ürünü iade etmek ya da başka beden / renkle değiştirmek",
+            (false, true) => "aldığı ürünü başka beden / renkle değiştirmek",
+            _ => "aldığı ürünü iade etmek",
+        };
+        builder.AppendLine($"- Ziyaretçi {wish} isterse {ShowOrderStatusTool}'u is_return=true ile çağır; mağaza bilgilerinde bunun için başka bir yol yazsa da önce bunu dene. Vazgeçirmeye çalışma. Yalnız {name} koşullarını soruyorsa mağaza bilgilerinden cevapla ve talebi buradan açabileceğini söyle.");
+        if (!widget.IsOrderExchangeEnabled)
+            builder.AppendLine("- Sohbetten değişim talebi açılamaz: ürünü başka beden / renkle değiştirmek isteyene bunu söyle, mağaza bilgilerinde değişim için bir yol yazıyorsa onu anlat; isterse ürünü iade edebileceğini de söyle. Değişim için is_return kullanma.");
+        if (!widget.IsOrderReturnEnabled)
+            builder.AppendLine("- Sohbetten iade (para iadesi) talebi açılamaz: ürünü iade etmek isteyene bunu söyle, mağaza bilgilerinde iade için bir yol yazıyorsa onu anlat, yoksa mağazaya yönlendir. Yalnız değişim isteyende is_return kullan.");
+        builder.AppendLine($"- Sonuçtaki status \"return_form\" ise {name} formu gösterildi: ürünü, nedenini ve ne istediğini karttan seçip göndermesini kısaca söyle; bunları mesajla tek tek sorma, IBAN'ı mesajla isteme, mesaja yazarsa karta yazmasını söyle. \"found\" ise istediği siparişin altındaki \"{StorefrontReturnKinds.RequestLabel(widget)}\" düğmesine basmasını söyle; can_return false olan siparişte talep açılamaz, return_block_reasons varsa nedenini söyle.");
         builder.AppendLine("- Talebi sen açamazsın; talep ancak ziyaretçi formu gönderince açılır. Geçmişteki notta talep numarası yoksa \"talebinizi oluşturdum\" deme. Talebin onaylanacağına ya da paranın ne zaman yatacağına söz verme; talebi mağaza sonuçlandırır.");
     }
 
@@ -724,8 +738,9 @@ public class StorefrontAssistantService(
 
         if (turn.CanReturn)
         {
-            description += " İade ya da değişim isteyene iade / değişim formunu gösterir.";
-            properties["is_return"] = new() { Type = "boolean", Description = "Ziyaretçi aldığı ürünü iade etmek ya da değiştirmek istiyorsa true; formu gösterir, talebi araç açmaz." };
+            var name = StorefrontReturnKinds.Name(turn.Widget);
+            description += $" {StorefrontReturnKinds.Title(turn.Widget)} isteyene {name} formunu gösterir.";
+            properties["is_return"] = new() { Type = "boolean", Description = $"Ziyaretçi aldığı ürün için {name} istiyorsa true; formu gösterir, talebi araç açmaz." };
         }
 
         return new OpenAiTool

@@ -1,8 +1,10 @@
 ﻿using Api.Common.Models;
+using Api.Common;
 using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Order;
 using Wms.Application.Services;
+using Wms.Domain.Entities;
 
 namespace Api.Controllers.Wms.Views;
 
@@ -10,6 +12,7 @@ namespace Api.Controllers.Wms.Views;
 /// Sipariş ekranları: liste ve tek siparişin tüm detayı. Tablo bazlı CRUD aynı rota altındaki
 /// üretilmiş <c>OrderController</c>'dadır (<c>paged</c>, <c>{id}</c>, <c>update</c>, <c>delete</c>).
 /// </summary>
+[WmsRecordAccessRequired(typeof(WmsOrder))]
 [Route("api/wms/orders")]
 public class WmsOrderViewsController : WmsControllerBase
 {

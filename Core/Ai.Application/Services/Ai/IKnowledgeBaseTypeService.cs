@@ -14,8 +14,11 @@ namespace Ai.Application.Services
     /// </summary>
     public interface IKnowledgeBaseTypeService
     {
-        /// <summary>Uygulamada geçen tipler (pasifler dahil) sırasıyla; kayıt sayısı yalnız Sistem Yöneticisi'ne dolu.</summary>
-        Task<List<KnowledgeBaseTypeDetailResponse>> GetTypesAsync(Guid userId, KnowledgeBaseAppRequest request, CancellationToken cancellationToken = default);
+        /// <summary>
+        /// Uygulamada geçen tipler (pasifler dahil) sırasıyla; uygulama verilmezse bütün uygulamaların tipleri. Kayıt sayısı
+        /// yalnız Sistem Yöneticisi'ne dolu.
+        /// </summary>
+        Task<List<KnowledgeBaseTypeDetailResponse>> GetTypesAsync(Guid userId, KnowledgeBaseTypeListRequest request, CancellationToken cancellationToken = default);
 
         /// <summary>Tip ekler; ad, tipin geçtiği uygulamalarda benzersiz olmalıdır.</summary>
         Task<KnowledgeBaseTypeDetailResponse> CreateAsync(Guid userId, CreateKnowledgeBaseTypeRequest request, CancellationToken cancellationToken = default);

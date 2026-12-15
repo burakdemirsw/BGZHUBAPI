@@ -27,7 +27,26 @@ OUT = {
 # El yazimi servis/controller'i olanlar; bunlar uretilmez.
 MANUAL = {'WmsWarehouse', 'WmsOrderImportSetting', 'WmsOperationLog', 'WmsCompanySetting',
           'WmsReturnClaimOrderStatusSetting', 'WmsReturnClaimPolicy', 'WmsReturnClaimAutoApprovalRule',
-          'WmsReturnClaimPhoto', 'WmsOrderTrackingPromotion'}
+          'WmsReturnClaimPhoto', 'WmsOrderTrackingPromotion', 'WmsOrderShipment'}
+
+# CompanyId'si olmayan belge alt satirlari -> (ust belgeye baglandigi kolon, ust belge). Sirketi ust belgeden bulunur;
+# API'de ayni eslesme WmsRecordCompanyResolver.ParentReferences'tadir, ikisi birlikte degisir.
+# CompanyId'si ve baska kayda baglantisi olmayan tablolar ortak kod tablosudur: herkes okur, yalniz Sistem Yoneticisi degistirir.
+CHILD_PARENT = {
+    'WmsOrderPostalAddress': ('OrderHeaderId', 'WmsOrder'),
+    'WmsOrderLineCurrency': ('OrderLineId', 'WmsOrderLine'),
+    'WmsInvoicePostalAddress': ('InvoiceHeaderId', 'WmsInvoice'),
+    'WmsInvoiceLineCurrency': ('InvoiceLineId', 'WmsInvoiceLine'),
+}
+
+# Uretilen DTO / servise girmeyen kolonlar: degerini el yazimi servisler yazar. Guncelleme istegine girerlerse
+# gondermeyen ekran kayittaki degeri (orn. hediye ceki kodu) bosaltir.
+SERVICE_OWNED = {
+    'WmsReturnClaim': {'DecidedDate', 'ApprovalRuleName', 'ExchangeOrderNumber', 'ExchangeOrderDate',
+                       'GiftVoucherCode', 'GiftVoucherAmount', 'GiftVoucherDate', 'SiteActionDate'},
+    'WmsReturnClaimLine': {'ItemDescription', 'VariantDescription', 'UnitPrice',
+                           'ExchangeVariantId', 'ExchangeVariantDescription'},
+}
 
 # Kayit ekleme / guncelleme / silmesi ekranin menusune bagli entity'ler -> Api.Common.MenuUrls sabiti.
 # Okuma uclari menu istemez: baska ekranlar da okur (orn. Iade Talepleri iade nedenlerini).
@@ -135,15 +154,30 @@ for fname in sorted(os.listdir(ENTITY_DIR)):
     if not cls:
         continue
     cls = cls.group(1)
-    table = re.search(r'<summary>dbo\.(\w+)</summary>', src).group(1)
+    table = re.search(r'<summary>dbo\.(\w+)</summary>', src)
+    if not table:
+        # El yazimi entity'nin ozetinde tablo adi bulunmayabilir
+        if cls in MANUAL:
+            continue
+        raise SystemExit('%s: ozetinde tablo adi yok (<summary>dbo.Tablo</summary>)' % cls)
+    table = table.group(1)
     props = [{'type': t, 'name': n}
-             for t, n in re.findall(r'public ([\w?\[\]]+) (\w+) \{ get; set; \}', src)]
+             for t, n in re.findall(r'public ([\w?\[\]]+) (\w+) \{ get; set; \}', src)
+             if n not in SERVICE_OWNED.get(cls, ())]
     entities.append({'cls': cls, 'table': table, 'props': props,
                      'tr': TR.get(cls, cls),
                      'short': cls[3:] if cls.startswith('Wms') else cls,
                      # Rota tablo adindan turetilir: WmsOrderLines -> order-lines (tekil sinif adi degil,
                      # boylece belge tablolari cogul kalir ve el yazimi controller'larla tutarli olur).
                      'route': kebab(table[3:] if table.startswith('Wms') else table)})
+
+# Sirketi belirsiz tablo denetimsiz uc uretmesin: dosyalar silinmeden once durulur.
+for e in entities:
+    if (e['cls'] not in MANUAL and e['cls'] not in CHILD_PARENT
+            and not any(p['name'] == 'CompanyId' for p in e['props'])
+            and any(p['type'].startswith('Guid') for p in e['props'])):
+        raise SystemExit("%s: CompanyId yok ama baska kayda bagli; CHILD_PARENT'a (ve WmsRecordCompanyResolver'a) ekleyin"
+                         % e['cls'])
 
 for d in OUT.values():
     os.makedirs(d, exist_ok=True)
@@ -156,15 +190,21 @@ generated = 0
 
 for e in entities:
     cls, short, tr = e['cls'], e['short'], e['tr']
-    errors.append('        /// <summary>%s bulunamadı.</summary>\r\n'
-                  '        public static AppException %sNotFound => new("WMS_%s_001", "%s bulunamadı.", (int)HttpStatusCode.NotFound);'
-                  % (tr, cls, short.upper(), tr))
+    # Turkce adi olmayan el yazimi tablolarin hatalari WmsErrors.cs'tedir.
+    if cls not in MANUAL or cls in TR:
+        errors.append('        /// <summary>%s bulunamadı.</summary>\r\n'
+                      '        public static AppException %sNotFound => new("WMS_%s_001", "%s bulunamadı.", (int)HttpStatusCode.NotFound);'
+                      % (tr, cls, short.upper(), tr))
 
     if cls in MANUAL:
         continue
     generated += 1
 
     has_company = any(p['name'] == 'CompanyId' for p in e['props'])
+    # Belge alt satiri: sirketi ust belgesinden gelir (kolon, ust belgenin kisa adi).
+    parent_column, parent_short = CHILD_PARENT.get(cls, (None, None))
+    parent_short = parent_short[3:] if parent_short else None
+    is_company_record = has_company or parent_column is not None
     # Hesaplanan ve satir surumu kolonlari yazilamaz.
     writable = [p for p in e['props'] if p['name'] not in ('FirstLastName', 'RowVersion')]
     updatable = [p for p in writable if p['name'] != 'CompanyId']
@@ -220,9 +260,9 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 """ % (short, cls, short, short))
 
     # ── service arayuzu ────────────────────────────────────────────────────
-    # Listeleme yalnizca sayfali sunulur: sirketli tabloda CompanyId istekten gelir,
-    # kod tablolarinda (CompanyId'siz) admin sayfalamasi kullanilir.
-    request_type = 'PaginationRequest' if has_company else 'AdminPaginationRequest'
+    # Listeleme yalnizca sayfali sunulur: sirketli tabloda ve belge alt satirlarinda CompanyId istekten gelir,
+    # ortak kod tablolarinda (CompanyId'siz) admin sayfalamasi kullanilir.
+    request_type = 'PaginationRequest' if is_company_record else 'AdminPaginationRequest'
     list_sig = ('/// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>\r\n'
                 '        Task<PagedResult<%sResponse>> GetPagedAsync(%s request, CancellationToken cancellationToken = default);'
                 % (short, request_type))
@@ -277,8 +317,15 @@ namespace Wms.Application.Services.Generated
         '                "%s" => request.SortDescending ? query.OrderByDescending(x => x.%s) : query.OrderBy(x => x.%s),'
         % (p['name'].lower(), p['name'], p['name']) for p in sort_props)
 
-    source_query = ('_repository.GetWhere(x => x.CompanyId == request.CompanyId, tracking: false)' if has_company
-                    else '_repository.GetAll(tracking: false)')
+    if has_company:
+        source_query = 'var query = _repository.GetWhere(x => x.CompanyId == request.CompanyId, tracking: false);'
+    elif parent_column:
+        source_query = ('// Satırın şirketi üst belgesindedir\r\n'
+                        '            var parents = _parentRepository.GetWhere(p => p.CompanyId == request.CompanyId, tracking: false);\r\n'
+                        '            var query = _repository.GetWhere(x => parents.Any(p => p.Id == x.%s), tracking: false);'
+                        % parent_column)
+    else:
+        source_query = 'var query = _repository.GetAll(tracking: false);'
     list_impl = """        /// <summary>
         /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
         /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
@@ -288,7 +335,7 @@ namespace Wms.Application.Services.Generated
             var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
             var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
 
-            var query = %s;
+            %s
 %s
             var totalCount = await query.CountAsync(cancellationToken);
 
@@ -314,6 +361,10 @@ namespace Wms.Application.Services.Generated
                             ['                entity.CreatedUserId', '                entity.CreatedDate',
                              '                entity.LastUpdatedUserId', '                entity.UpdatedDate'])
 
+    parent_field = '        private readonly I%sRepository _parentRepository;\r\n' % parent_short if parent_short else ''
+    parent_param = ', I%sRepository parentRepository' % parent_short if parent_short else ''
+    parent_assign = '\r\n            _parentRepository = parentRepository;' if parent_short else ''
+
     write(os.path.join(OUT['svc'], '%sService.cs' % short), HEADER + """using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -334,10 +385,10 @@ namespace Wms.Persistance.Concretes.Services.Generated
     public class %sService : I%sService
     {
         private readonly I%sRepository _repository;
-
-        public %sService(I%sRepository repository)
+%s
+        public %sService(I%sRepository repository%s)
         {
-            _repository = repository;
+            _repository = repository;%s
         }
 
 %s
@@ -399,12 +450,12 @@ namespace Wms.Persistance.Concretes.Services.Generated
 %s);
     }
 }
-""" % (tr, e['table'], short, short, short, short, short, list_impl, short, cls, short, short, cls,
+""" % (tr, e['table'], short, short, short, parent_field, short, short, parent_param, parent_assign, list_impl, short, cls, short, short, cls,
        assigns_create, short, cls, assigns_update, cls, short, cls, map_args))
 
     # ── controller ─────────────────────────────────────────────────────────
     # Listeleme yalnizca sayfali uctan yapilir; filtre govdede geldigi icin POST kullanilir.
-    scope = ('Şirketin %s kayıtlarını' % tr.lower()) if has_company else ('%s kayıtlarını' % tr)
+    scope = ('Şirketin %s kayıtlarını' % tr.lower()) if is_company_record else ('%s kayıtlarını' % tr)
     list_action = """    /// <summary>
     /// %s sayfalayarak getirir (SearchTerm ile arama, SortBy/SortDescending ile sıralama).
     /// </summary>
@@ -416,19 +467,24 @@ namespace Wms.Persistance.Concretes.Services.Generated
     }""" % (scope, short, request_type, short)
 
     write_menu = WRITE_MENU.get(cls)
-    using_common = 'using Api.Common;\n' if write_menu else ''
-    write_guard = '    [MenuAccessRequired(MenuUrls.%s)]\n' % write_menu if write_menu else ''
+    # Sirket kaydi sinif duzeyinde denetlenir; ortak kod tablosunu herkes okur, yalniz Sistem Yoneticisi degistirir.
+    class_guard = '[WmsRecordAccessRequired(typeof(%s))]\n' % cls if is_company_record else ''
+    using_entities = '\nusing Wms.Domain.Entities;' if is_company_record else ''
+    write_guard = '' if is_company_record else '    [SystemAdminRequired]\n'
+    if write_menu:
+        write_guard += '    [MenuAccessRequired(MenuUrls.%s)]\n' % write_menu
 
-    write(os.path.join(OUT['ctrl'], '%sController.cs' % short), HEADER + using_common + """using Api.Common.Models;
+    write(os.path.join(OUT['ctrl'], '%sController.cs' % short), HEADER + """using Api.Common;
+using Api.Common.Models;
 using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Generated;
-using Wms.Application.Services.Generated;
+using Wms.Application.Services.Generated;%s
 
 namespace Api.Controllers.Wms.Generated;
 
 /// <summary>%s (dbo.%s).</summary>
-[Route("api/wms/%s")]
+%s[Route("api/wms/%s")]
 public class %sController : WmsControllerBase
 {
     private readonly I%sService _service;
@@ -481,7 +537,7 @@ public class %sController : WmsControllerBase
         return Ok(ApiResponse<object>.NoContent("%s başarıyla silindi."));
     }
 }
-""" % (tr, e['table'], e['route'], short, short, short, short, list_action,
+""" % (using_entities, tr, e['table'], class_guard, e['route'], short, short, short, short, list_action,
        short, short, write_guard, short, short, short, write_guard, short, tr, write_guard, tr))
 
     registrations.append('            services.AddScoped<I%sRepository, %sRepository>();\r\n'

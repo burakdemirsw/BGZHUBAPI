@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Ai.Application.Repositories;
@@ -19,6 +20,9 @@ public class ChatHistoryService : IChatHistoryService
     private const int MaxToolRecords = 40;
     private const int MaxToolRecordCharacters = 60_000;
     private const int MaxNotes = 20;
+
+    // Yalnız internetten araştırılan cevabın kaydında bulunur
+    private const string SourcesMarker = "\"Sources\":[";
 
     private readonly IMessageRepository _messageRepository;
     private readonly IAiMessageRepository _aiMessageRepository;
@@ -49,14 +53,27 @@ public class ChatHistoryService : IChatHistoryService
         return [.. notes, .. AiToolCallPairer.Pair(ChatHistoryComposer.Merge(messages, toolRecords))];
     }
 
-    /// <summary>Son mesajlar (eskiden yeniye). Kart içeriği (RenderPayloadJson) modele gitmediği için okunmaz.</summary>
+    /// <summary>
+    /// Son mesajlar (eskiden yeniye). Kart içeriği (RenderPayloadJson) modele gitmediği için okunmaz; internetten araştırılan
+    /// cevabın kaynakları eklenir, yoksa model önceki cevabındaki [1] işaretinin hangi sayfa olduğunu bilmez.
+    /// </summary>
     private async Task<List<ChatHistoryItem>> GetMessagesAsync(Guid conversationId, int maxMessages)
     {
         var messages = await _messageRepository
             .GetWhere(m => m.ConversationId == conversationId, tracking: false)
             .OrderByDescending(m => m.CreatedDate)
             .Take(maxMessages)
-            .Select(m => new { m.Id, m.CreatedDate, m.MessageContent, m.File, m.FileType, m.Source, m.CreatedUserId })
+            .Select(m => new
+            {
+                m.Id,
+                m.CreatedDate,
+                m.MessageContent,
+                m.File,
+                m.FileType,
+                m.Source,
+                m.CreatedUserId,
+                SourcesJson = m.RenderPayloadJson != null && m.RenderPayloadJson.Contains(SourcesMarker) ? m.RenderPayloadJson : null
+            })
             .ToListAsync();
 
         return messages
@@ -66,13 +83,32 @@ public class ChatHistoryService : IChatHistoryService
                 m.CreatedDate,
                 ChatHistoryItemType.Message,
                 ResolveMessageSource(m.Source, m.CreatedUserId),
-                m.MessageContent,
+                AppendSources(m.MessageContent, m.SourcesJson),
                 m.File,
                 m.FileType,
                 null,
                 null,
                 null))
             .ToList();
+    }
+
+    private static string? AppendSources(string? answer, string? renderPayloadJson)
+    {
+        if (string.IsNullOrEmpty(answer) || renderPayloadJson is null)
+            return answer;
+
+        try
+        {
+            var sources = JsonSerializer.Deserialize<AiChatRenderPayload>(renderPayloadJson)?.Sources;
+            return sources is { Count: > 0 }
+                ? $"{answer}\n\n(Ekranda listelenen internet kaynakları: {string.Join("; ", sources.Select(source => $"[{source.Number}] {source.Title} - {source.Url}"))})"
+                : answer;
+        }
+        catch (JsonException)
+        {
+            // Kayıt okunamazsa cevap kaynaksız verilir
+            return answer;
+        }
     }
 
     /// <summary>Verilen andan sonra yazılan araç çağrıları ve sonuçları (eskiden yeniye).</summary>

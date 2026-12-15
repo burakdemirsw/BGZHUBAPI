@@ -42,6 +42,9 @@ namespace Wms.Persistance
             // Kayıt sahibi çözümü (audit kolonları zorunlu): tüm WMS servisleri bunu kullanır.
             services.AddScoped<IWmsSystemUserProvider, WmsSystemUserProvider>();
 
+            // Kaydın şirketi: uçlardaki şirket denetimi (WmsRecordAccessRequired) bunu kullanır.
+            services.AddScoped<IWmsRecordCompanyResolver, WmsRecordCompanyResolver>();
+
             // 1-{tür}-{sıra} biçimindeki kodların (müşteri, sipariş, depo) ortak sıra üreteci.
             services.AddScoped<IWmsCodeSequenceService, WmsCodeSequenceService>();
 

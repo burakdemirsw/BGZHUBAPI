@@ -4,12 +4,15 @@ namespace Ai.Application.Services;
 
 /// <summary>
 /// OpenAI Responses API input item.
-/// Regular mesaj (role + content), function_call, function_call_output ve reasoning için kullanılır.
+/// Regular mesaj (role + content), function_call, function_call_output, reasoning ve web_search_call için kullanılır.
 /// </summary>
 public class OpenAiInputItem
 {
     /// <summary>Modelin düşünme kaydı; tool döngüsünde sonraki çağrıya aynen geri verilir.</summary>
     public const string ReasoningType = "reasoning";
+
+    /// <summary>OpenAI'ın yaptığı internet araması; düşünme kaydıyla birlikte sonraki çağrıya aynen geri verilir.</summary>
+    public const string WebSearchCallType = "web_search_call";
 
     /// <summary>Sağlayıcının verdiği kayıt kimliği; yalnız düşünme kaydıyla birlikte geri verilen kayıtlarda dolu.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -23,7 +26,7 @@ public class OpenAiInputItem
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public object? Content { get; set; }
 
-    /// <summary>Item tipi: "function_call", "function_call_output" veya "reasoning"</summary>
+    /// <summary>Item tipi: "function_call", "function_call_output", "reasoning" veya "web_search_call"</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Type { get; set; }
 
@@ -51,10 +54,25 @@ public class OpenAiInputItem
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? EncryptedContent { get; set; }
 
+    /// <summary>Aramanın durumu (web_search_call için)</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Status { get; set; }
+
+    /// <summary>Aranan metin ya da açılan sayfa (web_search_call için; sağlayıcıdan geldiği gibi)</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public object? Action { get; set; }
+
     /// <summary>
     /// Claude'un araç çağrılı yanıtının ham içerik blokları (reasoning için). Yalnız Claude'a, değiştirilmeden geri verilir;
     /// diğer sağlayıcıların isteğine yazılmaz.
     /// </summary>
     [JsonIgnore]
     public string? ProviderContentJson { get; set; }
+
+    /// <summary>
+    /// Yanıttan sonra talimat ya da araç listesi değişti (yeni veri kaynağı açıldı): Claude o yanıtın düşünme bloklarını artık
+    /// kabul etmez, yanıt onlarsız geri verilir.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsThinkingExpired { get; set; }
 }

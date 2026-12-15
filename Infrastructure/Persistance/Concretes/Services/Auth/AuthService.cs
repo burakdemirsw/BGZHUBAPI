@@ -32,6 +32,7 @@ namespace Persistance.Concretes.Services
         private readonly IRegisterInvitationRepository _registerInvitationRepository;
         private readonly ISubscriptionRepository _subscriptionRepository;
         private readonly ITokenService _tokenService;
+        private readonly IUserSessionService _userSessions;
         private readonly IAppService _appService;
         private readonly IPushNotificationService _pushNotificationService;
         private readonly ISubscriptionLifecycleService _subscriptionLifecycle;
@@ -49,6 +50,7 @@ namespace Persistance.Concretes.Services
             IRegisterInvitationRepository registerInvitationRepository,
             ISubscriptionRepository subscriptionRepository,
             ITokenService tokenService,
+            IUserSessionService userSessions,
             IAppService appService,
             IPushNotificationService pushNotificationService,
             ISubscriptionLifecycleService subscriptionLifecycle,
@@ -64,6 +66,7 @@ namespace Persistance.Concretes.Services
             _registerInvitationRepository = registerInvitationRepository;
             _subscriptionRepository = subscriptionRepository;
             _tokenService = tokenService;
+            _userSessions = userSessions;
             _appService = appService;
             _pushNotificationService = pushNotificationService;
             _subscriptionLifecycle = subscriptionLifecycle;
@@ -156,10 +159,14 @@ namespace Persistance.Concretes.Services
             return user;
         }
 
-        /// <summary>Kimliği doğrulanmış kullanıcıya token verir ve son giriş tarihini yazar.</summary>
+        /// <summary>
+        /// Kimliği doğrulanmış kullanıcıya token verir ve son giriş tarihini yazar. Hesap başka bir cihazda açıksa oradaki
+        /// oturum kapanır.
+        /// </summary>
         private async Task<LoginSession> OpenSessionAsync(User user)
         {
-            var token = await _tokenService.CreateAccessTokenAsync(user);
+            var sessionId = Guid.NewGuid();
+            var token = await _tokenService.CreateAccessTokenAsync(user, sessionId);
             await UpdateRefreshTokenAsync(user, token);
 
             user.LastLoginDate = DateTime.Now;
@@ -169,6 +176,9 @@ namespace Persistance.Concretes.Services
             await _userRepository.SaveChangesAsync();
 
             var subscription = await GetActiveSubscriptionOrDefaultAsync(user.CompanyId);
+
+            // En sonda: giriş yarıda kalırsa diğer cihazın oturumu kapanmasın
+            await _userSessions.StartAsync(user.Id, sessionId);
             return new LoginSession(token, user, subscription);
         }
 
@@ -300,6 +310,7 @@ namespace Persistance.Concretes.Services
             await SetNewPasswordAsync(user, newPassword);
         }
 
+        /// <summary>Yeni şifreyi kaydeder ve kullanıcıyı bütün cihazlarda çıkarır; şifre değiştiren her yol buradan geçer.</summary>
         private async Task SetNewPasswordAsync(User user, string newPassword)
         {
             user.PasswordHashed = HashPassword(newPassword);
@@ -311,6 +322,8 @@ namespace Persistance.Concretes.Services
 
             _userRepository.Update(user);
             await _userRepository.SaveChangesAsync();
+
+            await _userSessions.CloseAllAsync(user.Id);
 
             // Telefon bildirimleri de kapanır: eski cihazlara şirketin bildirimleri gitmez, kullanıcı girince yeniden açar
             await _pushNotificationService.RemoveAllAsync(user.Id);
@@ -386,7 +399,8 @@ namespace Persistance.Concretes.Services
             if (user.IsBlocked)
                 throw AppErrors.UserBlocked;
 
-            var token = await _tokenService.CreateAccessTokenAsync(user);
+            // Yenileme yeni giriş değildir, aynı oturum sürer (refresh token'ı zaten yalnız son giren cihaz bilir)
+            var token = await _tokenService.CreateAccessTokenAsync(user, await _userSessions.GetActiveIdAsync(user.Id));
             await UpdateRefreshTokenAsync(user, token);
 
             user.UpdatedDate = DateTime.Now;

@@ -1,8 +1,10 @@
 ﻿using Api.Common.Models;
+using Api.Common;
 using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.OrderImport;
 using Wms.Application.Services;
+using Wms.Domain.Entities;
 
 namespace Api.Controllers.Wms.Import;
 
@@ -11,6 +13,7 @@ namespace Api.Controllers.Wms.Import;
 /// kuralları, KDV oranları, otomatik açma davranışı ve senkron penceresi buradan yönetilir.
 /// ExtensionCode boş bırakılan satır şirketin tüm mağazaları için varsayılandır.
 /// </summary>
+[WmsRecordAccessRequired(typeof(WmsOrderImportSetting))]
 [Route("api/wms/order-import-settings")]
 public class WmsOrderImportSettingsController : WmsControllerBase
 {

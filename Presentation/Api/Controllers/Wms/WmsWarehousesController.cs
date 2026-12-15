@@ -1,11 +1,14 @@
 ﻿using Api.Common.Models;
+using Api.Common;
 using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Warehouse;
 using Wms.Application.Services;
+using Wms.Domain.Entities;
 
 namespace Api.Controllers.Wms;
 
+[WmsRecordAccessRequired(typeof(WmsWarehouse))]
 [Route("api/wms/warehouses")]
 public class WmsWarehousesController : WmsControllerBase
 {

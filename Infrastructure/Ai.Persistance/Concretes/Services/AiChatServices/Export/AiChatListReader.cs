@@ -81,7 +81,7 @@ public sealed class AiChatListReader(
     private async Task<OpenAiTool> GetErpToolAsync(Guid companyId, string toolName, CancellationToken cancellationToken)
     {
         var extensions = await contextService.GetActiveExtensionsAsync(companyId, cancellationToken);
-        var hasErp = extensions.Any(extension => extension.Code.Equals(AiChatService.NebimExtensionCode, StringComparison.OrdinalIgnoreCase));
+        var hasErp = extensions.Any(extension => extension.Code.Equals(AiChatExtensionLoader.ErpExtensionCode, StringComparison.OrdinalIgnoreCase));
 
         var tool = hasErp
             ? (await nebimToolRouter.GetToolsByNamesAsync(companyId, [toolName], cancellationToken)).FirstOrDefault()

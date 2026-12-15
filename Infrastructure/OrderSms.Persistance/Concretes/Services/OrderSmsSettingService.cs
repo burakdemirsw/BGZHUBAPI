@@ -136,7 +136,7 @@ public sealed class OrderSmsSettingService(
                 .GetWhere(t => t.CompanyId == companyId && t.SourceCompanyExtensionId == selectedSourceId && t.IsActive, tracking: false)
                 .CountAsync(cancellationToken);
         if (activeTemplateCount == 0)
-            warnings.Add("Hiçbir sipariş durumu için SMS açık değil; SMS Metinleri ekranından en az bir durumu açın.");
+            warnings.Add("Hiçbir sipariş durumu için SMS açık değil; Ayarlar ekranının SMS Metinleri bölümünden en az bir durumu açın.");
 
         var unmappedCargoCount = 0;
         OrderSmsSyncState? state = null;

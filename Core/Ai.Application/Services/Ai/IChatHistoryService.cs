@@ -34,7 +34,11 @@ public record ChatHistoryItem(
     string? FileType,
     string? Role,
     string? ToolName,
-    string? ToolArgs);
+    string? ToolArgs)
+{
+    /// <summary>Soruya eklenen dosyaların modele verilecek parçaları; yoksa null.</summary>
+    public List<OpenAiContentPart>? FileParts { get; init; }
+}
 
 /// <summary>
 /// Chat geçmişi öğe tipi.

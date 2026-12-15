@@ -15,6 +15,8 @@ internal static class SmartAlertSubjects
 
     public static string Channel(string topic, Guid companyExtensionId) => $"{topic}:{companyExtensionId:N}";
 
+    public static string Order(Guid orderId) => $"order:{orderId:N}";
+
     /// <summary>Stok ve fiyatı yakın zamanda okunan siteler.</summary>
     public static HashSet<Guid> FreshSites(SmartAlertRuleContext context)
         => context.Sources.Where(s => s is { HasProducts: true, AreProductsFresh: true }).Select(s => s.CompanyExtensionId).ToHashSet();

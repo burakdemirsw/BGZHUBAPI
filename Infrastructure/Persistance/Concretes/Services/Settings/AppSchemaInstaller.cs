@@ -43,11 +43,17 @@ namespace Persistance.Concretes.Services.Settings
             "StorefrontChatTools.Fields.sql",
             "SmartAlerts.Tables.sql",
             "SmartAlertRuleProducts.Tables.sql",
+            "SmartAlertBlacklist.Tables.sql",
             "StorefrontOrderReturn.Fields.sql",
             "StorefrontOrderEnabled.Fields.sql",
             "OrderSmsQuietHours.Fields.sql",
             "StorefrontPhoneAfterAnswer.Fields.sql",
+            // StorefrontOrderReturn'den sonra: kolon iade ayarının değerini alır.
+            "StorefrontOrderExchange.Fields.sql",
             "StorefrontShippingFee.Fields.sql",
+            "StorefrontTeaserShortcuts.Fields.sql",
+            "StorefrontPoweredBy.Fields.sql",
+            "UserSessions.Tables.sql",
             "MarketplaceQuestionAlwaysSend.Fields.sql",
         ];
 

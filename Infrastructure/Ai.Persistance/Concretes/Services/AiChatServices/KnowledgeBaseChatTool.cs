@@ -24,7 +24,7 @@ internal sealed class KnowledgeBaseChatTool(
 
     // "yazma işlemidir" ifadesi aracın tipini belirler (ExtensionToolTypes): özel rapor bu aracı kaynak saymaz.
     private const string Description =
-        "Firmanın kalıcı kuralını Bilgi Bankası'na yazar; kural bundan sonra firmadaki herkesin bu eklentiyle sorduğu her soruda geçerli olur. "
+        "Firmanın kalıcı kuralını Bilgi Bankası'na yazar; kural bundan sonra firmadaki herkesin sorularında geçerli olur. "
         + "Kullanıcı \"bunu hatırla\", \"bundan sonra böyle yap\", \"şunu raporlara katma\" gibi kalıcı bir kural ya da firma bilgisi verdiğinde kullan. "
         + "Kullanıcı bir sonucu kalıcı bir nedenle düzeltirse (ör. \"bu kod ürün değil\") cevabı düzelt ve kuralı kaydetmeyi öner. "
         + "Bu bir yazma işlemidir: önce kaydedeceğin başlığı ve metni kullanıcıya göster, yalnızca kullanıcı açıkça onayladıktan sonra çağır. "
@@ -67,7 +67,7 @@ internal sealed class KnowledgeBaseChatTool(
     };
 
     /// <inheritdoc />
-    public async Task<NebimToolExecutionResponse> ExecuteAsync(Guid? userId, Guid extensionId, string argumentsJson, CancellationToken cancellationToken = default)
+    public async Task<NebimToolExecutionResponse> ExecuteAsync(Guid? userId, Guid? extensionId, string argumentsJson, CancellationToken cancellationToken = default)
     {
         if (userId is not { } ownerId)
             return BuildFailure("Kuralı kaydeden kullanıcı bilinmiyor; kural kaydedilmedi.");
@@ -111,7 +111,7 @@ internal sealed class KnowledgeBaseChatTool(
     }
 
     /// <summary>Aynı kural iki kez yazılmasın, ekrandan yazılmış kaydın üzerine de yazılmasın diye başlık eklentide tekil tutulur.</summary>
-    private async Task<bool> ExistsAsync(Guid userId, Guid extensionId, string? title, CancellationToken cancellationToken)
+    private async Task<bool> ExistsAsync(Guid userId, Guid? extensionId, string? title, CancellationToken cancellationToken)
     {
         var entries = await knowledgeBaseService.GetEntriesAsync(userId, new KnowledgeBaseAppRequest(KnowledgeBaseApps.AiChat), cancellationToken);
         return entries.Exists(entry => (entry.ExtensionId is null || entry.ExtensionId == extensionId) && TitleComparer.Equals(entry.Title, title?.Trim()));

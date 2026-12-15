@@ -31,11 +31,11 @@ namespace Ai.Persistance.Concretes.Services
         private const int SortOrderStep = 10;
 
         /// <inheritdoc />
-        public async Task<List<KnowledgeBaseTypeDetailResponse>> GetTypesAsync(Guid userId, KnowledgeBaseAppRequest request, CancellationToken cancellationToken = default)
+        public async Task<List<KnowledgeBaseTypeDetailResponse>> GetTypesAsync(Guid userId, KnowledgeBaseTypeListRequest request, CancellationToken cancellationToken = default)
         {
-            var app = ValidateApp(request?.AppCode);
+            var app = string.IsNullOrWhiteSpace(request?.AppCode) ? null : ValidateApp(request.AppCode);
             var types = await typeRepository
-                .GetWhere(t => t.AppCode == null || t.AppCode == app, tracking: false)
+                .GetWhere(t => app == null || t.AppCode == null || t.AppCode == app, tracking: false)
                 .OrderBy(t => t.SortOrder)
                 .ThenBy(t => t.Name)
                 .ToListAsync(cancellationToken);
@@ -60,13 +60,12 @@ namespace Ai.Persistance.Concretes.Services
         {
             ArgumentNullException.ThrowIfNull(request);
             await EnsureSystemAdminAsync(userId, cancellationToken);
-            var app = ValidateApp(request.AppCode);
-            var typeApp = request.IsShared ? null : app;
+            var typeApp = request.IsShared ? null : ValidateApp(request.AppCode);
             var (name, usage, description) = Validate(request.Name, request.Usage, request.Description, request.SortOrder);
             await EnsureUniqueNameAsync(name, typeApp, null, cancellationToken);
 
             var maxOrder = await typeRepository
-                .GetWhere(t => t.AppCode == null || t.AppCode == app, tracking: false)
+                .GetWhere(t => typeApp == null || t.AppCode == null || t.AppCode == typeApp, tracking: false)
                 .MaxAsync(t => (int?)t.SortOrder, cancellationToken);
             var now = DateTime.UtcNow;
             var entity = new KnowledgeBaseType
@@ -200,7 +199,7 @@ namespace Ai.Persistance.Concretes.Services
         }
 
         private static KnowledgeBaseTypeDetailResponse ToResponse(KnowledgeBaseType t, int? recordCount) =>
-            new(t.Id, t.Name, t.Usage, t.Description, t.SortOrder, t.IsActive, t.IsSystem, t.AppCode is null,
+            new(t.Id, t.Name, t.Usage, t.Description, t.SortOrder, t.IsActive, t.IsSystem, t.AppCode, t.AppCode is null,
                 recordCount, t.CreatedDate, t.UpdatedDate);
     }
 }

@@ -2,6 +2,7 @@
 // Bu dosya Migrations/Wms/generate-api.py tarafindan uretilmistir.
 // Elle duzenlemeyin; ozellestirmek icin entity adini MANUAL kumesine ekleyip dosyayi tasiyin.
 // </auto-generated>
+using Api.Common;
 using Api.Common.Models;
 using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
@@ -45,6 +46,7 @@ public class ItemBasePriceDescController : WmsControllerBase
     /// Yeni kayıt oluşturur.
     /// </summary>
     [HttpPost]
+    [SystemAdminRequired]
     public async Task<ActionResult<ApiResponse<ItemBasePriceDescResponse>>> CreateAsync([FromBody] CreateItemBasePriceDescRequest request)
     {
         var data = await _service.CreateAsync(request, RequiredUserId);
@@ -56,6 +58,7 @@ public class ItemBasePriceDescController : WmsControllerBase
     /// Mevcut kaydı günceller.
     /// </summary>
     [HttpPost("update/{id:guid}")]
+    [SystemAdminRequired]
     public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateItemBasePriceDescRequest request)
     {
         await _service.UpdateAsync(id, request, RequiredUserId);
@@ -66,6 +69,7 @@ public class ItemBasePriceDescController : WmsControllerBase
     /// Kaydı siler.
     /// </summary>
     [HttpPost("delete/{id:guid}")]
+    [SystemAdminRequired]
     public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _service.DeleteAsync(id);

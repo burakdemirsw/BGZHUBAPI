@@ -8,10 +8,12 @@ using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Services.Generated;
+using Wms.Domain.Entities;
 
 namespace Api.Controllers.Wms.Generated;
 
 /// <summary>İade sebebi (dbo.WmsReturnClaimReasons).</summary>
+[WmsRecordAccessRequired(typeof(WmsReturnClaimReason))]
 [Route("api/wms/return-claim-reasons")]
 public class ReturnClaimReasonController : WmsControllerBase
 {

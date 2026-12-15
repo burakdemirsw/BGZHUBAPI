@@ -36,6 +36,12 @@ public sealed class AiChatProcessingOptions
     public int LlmTimeoutSeconds { get; set; } = 60;
 
     /// <summary>
+    /// Modelin internette arayabildiği çağrının zaman aşımı (saniye): tek çağrıda birkaç arama yapıp sayfa okur. Daha uzun
+    /// olan zaman aşımı geçerlidir.
+    /// </summary>
+    public int WebSearchTimeoutSeconds { get; set; } = 120;
+
+    /// <summary>
     /// LLM 429/5xx yanıtlarında aynı model için yapılacak maksimum tekrar deneme sayısı.
     /// </summary>
     public int LlmMaxRetries { get; set; } = 2;

@@ -1,8 +1,10 @@
 ﻿using Api.Common.Models;
+using Api.Common;
 using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Customer;
 using Wms.Application.Services;
+using Wms.Domain.Entities;
 
 namespace Api.Controllers.Wms.Views;
 
@@ -10,6 +12,7 @@ namespace Api.Controllers.Wms.Views;
 /// Müşteri ekranları: liste ve tek müşterinin tüm detayı. Tablo bazlı CRUD aynı rota altındaki
 /// üretilmiş <c>CustomerController</c>'dadır.
 /// </summary>
+[WmsRecordAccessRequired(typeof(WmsCustomer))]
 [Route("api/wms/customers")]
 public class WmsCustomerViewsController : WmsControllerBase
 {

@@ -42,6 +42,9 @@ public class OpenAiClientService : IOpenAiClientService
     private const string DefaultApiUrl = "https://api.openai.com/v1/responses";
     private const string DefaultModel = "gpt-4.1-mini";
     private const string EncryptedReasoningInclude = "reasoning.encrypted_content";
+    private const string MessageItemType = "message";
+    private const string OutputTextType = "output_text";
+    private const string WebSearchName = "web_search";
 
     private static readonly JsonSerializerOptions SnakeCaseWriteOptions = new()
     {
@@ -138,10 +141,12 @@ public class OpenAiClientService : IOpenAiClientService
         AiRequestLogContext? logContext = null,
         IReadOnlyList<string>? modelCandidates = null,
         Guid? aiProviderId = null,
+        AiCallOptions? callOptions = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(input);
 
+        var options = callOptions ?? new AiCallOptions();
         var (kind, providerId) = await ResolveProviderAsync(aiProviderId, cancellationToken);
 
         // Model adayları istenen sağlayıcıya aittir; başka bir sağlayıcıya düşüldüyse onun kendi AiModels listesi kullanılır.
@@ -150,10 +155,13 @@ public class OpenAiClientService : IOpenAiClientService
 
         return kind switch
         {
-            AiProviderKind.Nvidia => await SendNvidiaChatCompletionAsync(instructions, input, tools, logContext, modelCandidates, providerId, cancellationToken),
-            AiProviderKind.Anthropic => await SendAnthropicOrFallbackAsync(instructions, input, tools, logContext, modelCandidates, providerId, cancellationToken),
-            AiProviderKind.Ollama => await SendOllamaChatCompletionAsync(instructions, input, tools, logContext, modelCandidates, providerId, cancellationToken),
-            _ => await SendOpenAiChatCompletionAsync(instructions, input, tools, logContext, modelCandidates, providerId, cancellationToken)
+            // İnternette arama ve düşünme seviyesi bu ikisinde yoktur; araçlar kapatıldıysa hiç gönderilmez
+            AiProviderKind.Nvidia => await SendNvidiaChatCompletionAsync(
+                instructions, input, options.IsToolUseClosed ? null : tools, logContext, modelCandidates, providerId, cancellationToken),
+            AiProviderKind.Ollama => await SendOllamaChatCompletionAsync(
+                instructions, input, options.IsToolUseClosed ? null : tools, logContext, modelCandidates, providerId, cancellationToken),
+            AiProviderKind.Anthropic => await SendAnthropicOrFallbackAsync(instructions, input, tools, logContext, modelCandidates, providerId, options, cancellationToken),
+            _ => await SendOpenAiChatCompletionAsync(instructions, input, tools, logContext, modelCandidates, providerId, options, cancellationToken)
         };
     }
 
@@ -164,6 +172,7 @@ public class OpenAiClientService : IOpenAiClientService
         AiRequestLogContext? logContext,
         IReadOnlyList<string>? modelCandidates,
         Guid? providerId,
+        AiCallOptions options,
         CancellationToken cancellationToken)
     {
         var settings = await GetProviderSettingsAsync(providerId, cancellationToken);
@@ -174,6 +183,7 @@ public class OpenAiClientService : IOpenAiClientService
             return Failure("OpenAI API Key bulunamadı.");
 
         var apiUrl = !string.IsNullOrWhiteSpace(settings.ApiUrl) ? settings.ApiUrl : DefaultApiUrl;
+        var timeoutSeconds = ResolveTimeoutSeconds(_processingOptions.LlmTimeoutSeconds, options);
 
         // Model adayları sırayla denenir; her aday için 429/5xx durumunda sınırlı tekrar deneme yapılır.
         for (var modelIndex = 0; modelIndex < orderedModels.Count; modelIndex++)
@@ -184,36 +194,43 @@ public class OpenAiClientService : IOpenAiClientService
                 ? logContext
                 : logContext with { IsFallbackAttempt = true, FallbackFromProvider = orderedModels[modelIndex - 1] };
 
+            var effort = ResolveEffort(modelInfo, options);
             var requestBody = new OpenAiRequest
             {
                 Model = selectedModel,
                 Instructions = string.IsNullOrEmpty(instructions) ? null : instructions,
                 Input = input,
-                Tools = tools,
+                Tools = BuildOpenAiTools(tools, options.WebSearch),
+                MaxToolCalls = options.WebSearch is { } limits ? limits.MaxSearches + limits.MaxPages : null,
                 Temperature = modelInfo?.Temperature,
                 TopP = modelInfo?.TopP,
-                Reasoning = modelInfo?.ReasoningEffort is { } effort ? new OpenAiReasoning { Effort = effort } : null,
-                Include = modelInfo?.ReasoningEffort is null ? null : [EncryptedReasoningInclude]
+                Reasoning = effort is null ? null : new OpenAiReasoning { Effort = effort },
+                Include = effort is null ? null : [EncryptedReasoningInclude],
+                // İnternette arayan istek dakikalar sürebilir; aramalar oldukça bildirilsin diye yanıt akışla okunur
+                Stream = options is { OnProgress: not null, WebSearch: not null } ? true : null
             };
+            requestBody.ToolChoice = options.IsToolUseClosed && requestBody.Tools is not null ? "none" : null;
 
             var json = JsonSerializer.Serialize(requestBody, SnakeCaseWriteOptions);
 
             _logger.LogInformation("OpenAI Responses API isteği gönderiliyor: Model={Model}, {InputCount} item, Tools={HasTools}",
                 selectedModel, input.Count, tools is { Count: > 0 });
 
-            var http = await SendOpenAiAsync(attemptLogContext, apiUrl, json, settings.ApiKey, selectedModel, cancellationToken);
+            var http = await SendOpenAiAsync(attemptLogContext, apiUrl, json, settings.ApiKey, timeoutSeconds, selectedModel, StreamProgress(), cancellationToken);
 
-            // Düşünme kayıtları onları üreten modele özeldir (yedek modele geçildiyse reddedilir); sohbet düşmesin, onlarsız denenir.
-            if (http.StatusCode == HttpStatusCode.BadRequest && input.Exists(IsReasoningItem))
+            // Sohbet düşmesin: modelin kabul etmediği isteğe bağlı kısım çıkarılıp yeniden denenir
+            while (http.StatusCode == HttpStatusCode.BadRequest
+                && DropRejectedPart(requestBody, http.Body, modelInfo?.ReasoningEffort) is { } droppedPart)
             {
                 await LogRequestAsync(attemptLogContext, json, http.Body, (int)http.StatusCode,
-                    isSuccess: false, errorMessage: "OpenAI düşünme kayıtlarını kabul etmedi; onlarsız yeniden denendi.",
+                    isSuccess: false, errorMessage: $"OpenAI isteği kabul etmedi; {droppedPart} olmadan yeniden denendi.",
                     model: selectedModel, durationMs: http.DurationMs, apiUrl: apiUrl);
 
-                requestBody.Input = WithoutReasoning(input);
                 json = JsonSerializer.Serialize(requestBody, SnakeCaseWriteOptions);
-                http = await SendOpenAiAsync(attemptLogContext, apiUrl, json, settings.ApiKey, selectedModel, cancellationToken);
+                http = await SendOpenAiAsync(attemptLogContext, apiUrl, json, settings.ApiKey, timeoutSeconds, selectedModel, StreamProgress(), cancellationToken);
             }
+
+            Action<AiModelProgress>? StreamProgress() => requestBody.Stream is true ? options.OnProgress : null;
 
             if (!http.IsSuccess)
             {
@@ -247,22 +264,25 @@ public class OpenAiClientService : IOpenAiClientService
                 return Failure(UnparsableResponseError, selectedModel);
             }
 
+            if (requestBody.Stream is null && options.OnProgress is { } onProgress)
+                new OpenAiProgressReader(onProgress).Read(http.Body);
+
             // Tool call'ları output[type=function_call] itemlarından al
             var toolCalls = ReadToolCalls(openAiResponse?.Output);
 
             // Yanıt metnini al — function_call varsa message'ı yoksay
-            string? assistantMessage = null;
-            if (toolCalls is null or { Count: 0 })
-            {
-                var messageItem = openAiResponse?.Output?.FirstOrDefault(o => o.Type == "message");
-                assistantMessage = messageItem?.Content?.FirstOrDefault(c => c.Type == "output_text")?.Text;
-            }
+            var (assistantMessage, sources) = toolCalls is null or { Count: 0 } ? ReadAnswer(openAiResponse?.Output) : (null, null);
+            var webCalls = openAiResponse?.Output?.Where(item => item.Type == OpenAiInputItem.WebSearchCallType).ToList() ?? [];
+            // Sayfa açma ve sayfada bulma ücretsizdir
+            var webSearchCount = webCalls.Count(IsPaidSearch);
 
             var usage = openAiResponse?.Usage;
             var inputDetails = usage?.InputTokensDetails;
-            var costUsd = usage is null
-                ? null
-                : modelInfo?.CalculateCostUsd(usage.InputTokens, usage.OutputTokens, inputDetails?.CachedTokens, inputDetails?.CacheWriteTokens);
+            var costUsd = settings.AddWebSearchCost(
+                usage is null
+                    ? null
+                    : modelInfo?.CalculateCostUsd(usage.InputTokens, usage.OutputTokens, inputDetails?.CachedTokens, inputDetails?.CacheWriteTokens),
+                webSearchCount);
 
             _logger.LogInformation("OpenAI Responses API yanıtı alındı: {InputTokens} input ({CachedTokens} önbellekten), {OutputTokens} output, ToolCalls={ToolCallCount}, Duration={DurationMs}ms",
                 usage?.InputTokens, inputDetails?.CachedTokens ?? 0, usage?.OutputTokens, toolCalls?.Count ?? 0, http.DurationMs);
@@ -283,10 +303,97 @@ public class OpenAiClientService : IOpenAiClientService
                 usage?.OutputTokens,
                 usage?.TotalTokens,
                 costUsd,
-                toolCalls);
+                toolCalls)
+            {
+                WebSearchCount = webSearchCount,
+                HasWebContent = webCalls.Count > 0,
+                Sources = sources
+            };
         }
 
         return Failure("OpenAI model adayı bulunamadı.");
+    }
+
+    /// <summary>Fonksiyon araçları ve istendiyse OpenAI'ın kendi internet araması; hiçbiri yoksa null.</summary>
+    private static List<object>? BuildOpenAiTools(List<OpenAiTool>? tools, AiWebSearchLimits? webSearch)
+    {
+        List<object> all = [.. tools ?? []];
+        if (webSearch is not null)
+            all.Add(new OpenAiWebSearchTool());
+        return all.Count > 0 ? all : null;
+    }
+
+    /// <summary>
+    /// Modelin reddettiği isteğe bağlı kısmı istekten çıkarır ve adını döner; çıkarılacak bir şey yoksa null. Düşünme kayıtları
+    /// onları üreten modele özeldir (yedek modele geçildiyse reddedilir).
+    /// </summary>
+    /// <param name="request">Gönderilen istek; yerinde değişir.</param>
+    /// <param name="errorBody">OpenAI'ın hata yanıtı.</param>
+    /// <param name="ownEffort">Modelin ayarındaki düşünme seviyesi.</param>
+    private static string? DropRejectedPart(OpenAiRequest request, string? errorBody, string? ownEffort)
+    {
+        var error = errorBody ?? string.Empty;
+        // Bazı modellerin yanıtı, kuruluş OpenAI'da doğrulanmadıysa akışla alınamaz
+        if (request.Stream is not null && error.Contains("stream", StringComparison.OrdinalIgnoreCase))
+        {
+            request.Stream = null;
+            return "akışlı yanıt";
+        }
+
+        if (request.MaxToolCalls is not null && error.Contains(WebSearchName, StringComparison.OrdinalIgnoreCase))
+        {
+            var tools = request.Tools?.Where(tool => tool is not OpenAiWebSearchTool).ToList();
+            request.Tools = tools is { Count: > 0 } ? tools : null;
+            request.MaxToolCalls = null;
+            request.ToolChoice = request.Tools is null ? null : request.ToolChoice;
+            return "internette arama";
+        }
+
+        if (request.Reasoning is { } reasoning && reasoning.Effort != ownEffort && error.Contains("effort", StringComparison.OrdinalIgnoreCase))
+        {
+            request.Reasoning = new OpenAiReasoning { Effort = ownEffort };
+            return $"seçilen düşünme seviyesi ({reasoning.Effort})";
+        }
+
+        if (!request.Input.Exists(IsReasoningItem))
+            return null;
+
+        request.Input = WithoutReasoning(request.Input);
+        return "düşünme kayıtları";
+    }
+
+    private int ResolveTimeoutSeconds(int providerTimeoutSeconds, AiCallOptions options)
+    {
+        var timeoutSeconds = Math.Max(providerTimeoutSeconds, options.MinTimeoutSeconds);
+        return options.WebSearch is null ? timeoutSeconds : Math.Max(timeoutSeconds, _processingOptions.WebSearchTimeoutSeconds);
+    }
+
+    /// <summary>Modelin ayarında düşünme seviyesi yoksa model seviye almıyordur, istenen seviye de gönderilmez.</summary>
+    private static string? ResolveEffort(AiChatModelInfo? model, AiCallOptions options)
+        => model?.ReasoningEffort is { } ownEffort ? options.Effort ?? ownEffort : null;
+
+    private static bool IsPaidSearch(OpenAiOutputItem item)
+        => item.Action is not { ValueKind: JsonValueKind.Object } action
+            || !action.TryGetProperty("type", out var type)
+            || type.GetString() == "search";
+
+    /// <summary>Son mesajın metni ve dayandığı sayfalar; model önceki mesajlarda ara cümle yazmış olabilir.</summary>
+    private static (string? Text, List<AiAnswerSource>? Sources) ReadAnswer(List<OpenAiOutputItem>? output)
+    {
+        var message = output?.LastOrDefault(item => item.Type == MessageItemType);
+        if (message?.Content?.FirstOrDefault(part => part.Type == OutputTextType) is not { Text: { } text } content)
+            return (null, null);
+
+        var citations = (content.Annotations ?? [])
+            .Where(annotation => annotation.Type == "url_citation" && !string.IsNullOrWhiteSpace(annotation.Url))
+            .Select(annotation => (Url: annotation.Url!, annotation.Title))
+            .ToList();
+        if (citations.Count == 0)
+            return (text, null);
+
+        var builder = new WebAnswerTextBuilder();
+        builder.AppendLinkedText(text, citations);
+        return builder.Build();
     }
 
     /// <summary>
@@ -315,6 +422,17 @@ public class OpenAiClientService : IOpenAiClientService
                     });
                     break;
 
+                // Düşünme kaydının ardından gelen arama onsuz geri verilirse istek reddedilir
+                case OpenAiInputItem.WebSearchCallType when hasReasoning:
+                    pendingReasoning.Add(new OpenAiInputItem
+                    {
+                        Type = OpenAiInputItem.WebSearchCallType,
+                        Id = item.Id,
+                        Status = item.Status,
+                        Action = item.Action
+                    });
+                    break;
+
                 case nameof(AiMessageSource.function_call):
                     toolCalls.Add(new OpenAiToolCall
                     {
@@ -332,10 +450,12 @@ public class OpenAiClientService : IOpenAiClientService
         return toolCalls.Count > 0 ? toolCalls : null;
     }
 
-    private static bool IsReasoningItem(OpenAiInputItem item) => item.Type == OpenAiInputItem.ReasoningType;
+    private static bool IsReasoningItem(OpenAiInputItem item)
+        => item.Type is OpenAiInputItem.ReasoningType or OpenAiInputItem.WebSearchCallType;
 
     /// <summary>
-    /// Input'un düşünme kayıtları ve onlara bağlı kayıt kimlikleri çıkarılmış kopyası; verilen liste değişmez.
+    /// Input'un düşünme kayıtları (aralarındaki internet aramalarıyla) ve onlara bağlı kayıt kimlikleri çıkarılmış kopyası;
+    /// verilen liste değişmez.
     /// </summary>
     private static List<OpenAiInputItem> WithoutReasoning(List<OpenAiInputItem> input)
         => input
@@ -478,9 +598,10 @@ public class OpenAiClientService : IOpenAiClientService
         AiRequestLogContext? logContext,
         IReadOnlyList<string>? modelCandidates,
         Guid? providerId,
+        AiCallOptions options,
         CancellationToken cancellationToken)
     {
-        var result = await SendAnthropicChatCompletionAsync(instructions, input, tools, logContext, modelCandidates, providerId, cancellationToken);
+        var result = await SendAnthropicChatCompletionAsync(instructions, input, tools, logContext, modelCandidates, providerId, options, cancellationToken);
         if (result.Success)
             return result;
 
@@ -495,7 +616,7 @@ public class OpenAiClientService : IOpenAiClientService
             : logContext with { Provider = AiProviderKind.OpenAi, IsFallbackAttempt = true, FallbackFromProvider = AiProviderKind.Anthropic };
         var openAiModels = await _contextService.GetOrderedModelCodesAsync(openAi.Id, cancellationToken: cancellationToken);
         return await SendOpenAiChatCompletionAsync(
-            instructions, WithoutReasoning(input), tools, fallbackLogContext, openAiModels, openAi.Id, cancellationToken);
+            instructions, WithoutReasoning(input), tools, fallbackLogContext, openAiModels, openAi.Id, options, cancellationToken);
     }
 
     private async Task<OpenAiCallResult> SendAnthropicChatCompletionAsync(
@@ -505,6 +626,7 @@ public class OpenAiClientService : IOpenAiClientService
         AiRequestLogContext? logContext,
         IReadOnlyList<string>? modelCandidates,
         Guid? providerId,
+        AiCallOptions options,
         CancellationToken cancellationToken)
     {
         var config = _chatLlmOptions.Value.Anthropic;
@@ -519,27 +641,34 @@ public class OpenAiClientService : IOpenAiClientService
             return Failure("Claude sağlayıcısında aktif model (AiModels) tanımlı değil.");
 
         var modelInfo = await FindModelAsync(providerId, model, cancellationToken);
+        var pricing = new AnthropicPricing(modelInfo, settings);
         var claudeLogContext = logContext is null ? null : logContext with { Provider = AiProviderKind.Anthropic };
         var request = new AnthropicChatRequest(
             sharedApiKey?.Trim() ?? string.Empty,
             settings.ApiUrl,
-            settings.TimeoutSeconds ?? _processingOptions.LlmTimeoutSeconds,
+            ResolveTimeoutSeconds(settings.TimeoutSeconds ?? _processingOptions.LlmTimeoutSeconds, options),
             model,
             modelInfo?.OutputTokenLimit,
-            modelInfo?.ReasoningEffort,
+            ResolveEffort(modelInfo, options),
             instructions,
             input,
-            tools);
+            tools)
+        {
+            WebSearch = options.WebSearch,
+            IsToolUseClosed = options.IsToolUseClosed,
+            IsLongAnswer = options.IsLongAnswer,
+            OnProgress = options.OnProgress
+        };
 
         var result = await SendAnthropicAsync(
             route is null ? request : request with { ApiKey = route.ApiKey, BaseUrl = route.BaseUrl, WorkspaceId = route.WorkspaceId },
-            claudeLogContext, modelInfo, cancellationToken);
+            claudeLogContext, pricing, cancellationToken);
 
         // Claude şirketin çalışma alanını kabul etmezse istek ortak anahtarla yinelenir; limit dolması gibi diğer hatalarda geçilmez.
         if (route is not null && logContext is not null && !string.IsNullOrWhiteSpace(sharedApiKey)
             && AnthropicAdminClient.IsWorkspaceRejected(result.StatusCode))
         {
-            result = await SendAnthropicAsync(request, claudeLogContext, modelInfo, cancellationToken);
+            result = await SendAnthropicAsync(request, claudeLogContext, pricing, cancellationToken);
             if (result.IsSuccess)
                 await _companyClaudeRouter.MarkRejectedAsync(logContext.CompanyId, cancellationToken);
         }
@@ -556,8 +685,13 @@ public class OpenAiClientService : IOpenAiClientService
             result.InputTokens,
             result.OutputTokens,
             result.InputTokens + result.OutputTokens,
-            CalculateAnthropicCost(result, modelInfo),
-            result.ToolCalls);
+            pricing.CalculateCostUsd(result),
+            result.ToolCalls)
+        {
+            WebSearchCount = result.WebSearchCount,
+            HasWebContent = result.HasWebContent,
+            Sources = result.Sources
+        };
     }
 
     /// <summary>
@@ -567,25 +701,32 @@ public class OpenAiClientService : IOpenAiClientService
     private async Task<AnthropicChatResult> SendAnthropicAsync(
         AnthropicChatRequest request,
         AiRequestLogContext? logContext,
-        AiChatModelInfo? modelInfo,
+        AnthropicPricing pricing,
         CancellationToken cancellationToken)
     {
         var result = await _anthropicChatClient.SendAsync(request, cancellationToken);
-        await LogAnthropicAsync(logContext, result, modelInfo);
+        await LogAnthropicAsync(logContext, result, pricing);
+        if (result.IsCanceled)
+            throw new OperationCanceledException(cancellationToken);
 
         if (result.StatusCode != (int)HttpStatusCode.BadRequest || request.Input.All(item => item.ProviderContentJson is null))
             return result;
 
         result = await _anthropicChatClient.SendAsync(request with { IsThinkingIncluded = false }, cancellationToken);
-        await LogAnthropicAsync(logContext, result, modelInfo);
-        return result;
+        await LogAnthropicAsync(logContext, result, pricing);
+        return result.IsCanceled ? throw new OperationCanceledException(cancellationToken) : result;
     }
 
-    private static decimal? CalculateAnthropicCost(AnthropicChatResult result, AiChatModelInfo? modelInfo)
-        => modelInfo?.CalculateCostUsd(result.InputTokens, result.OutputTokens, result.CachedTokens, result.CacheWriteTokens);
+    /// <summary>Claude isteğinin maliyeti: token'lar modelin, internet araması sağlayıcının fiyatıyla.</summary>
+    private sealed record AnthropicPricing(AiChatModelInfo? Model, AiChatProviderSettings Provider)
+    {
+        public decimal? CalculateCostUsd(AnthropicChatResult result) => Provider.AddWebSearchCost(
+            Model?.CalculateCostUsd(result.InputTokens, result.OutputTokens, result.CachedTokens, result.CacheWriteTokens, result.LongestPromptTokens),
+            result.WebSearchCount);
+    }
 
     /// <summary>İsteği loglar. Gönderilmeyen istek (Claude kısa süre atlanıyor) loglanmaz; reddedilen cevabın token'ı da maliyete girer.</summary>
-    private async Task LogAnthropicAsync(AiRequestLogContext? logContext, AnthropicChatResult result, AiChatModelInfo? modelInfo)
+    private async Task LogAnthropicAsync(AiRequestLogContext? logContext, AnthropicChatResult result, AnthropicPricing pricing)
     {
         if (result.IsSkipped)
             return;
@@ -596,7 +737,7 @@ public class OpenAiClientService : IOpenAiClientService
             model: result.Model, durationMs: result.DurationMs,
             inputTokens: result.InputTokens, outputTokens: result.OutputTokens,
             totalTokens: hasUsage ? result.InputTokens + result.OutputTokens : null,
-            costUsd: hasUsage ? CalculateAnthropicCost(result, modelInfo) : null,
+            costUsd: hasUsage ? pricing.CalculateCostUsd(result) : null,
             apiUrl: result.ApiUrl);
     }
 
@@ -708,15 +849,18 @@ public class OpenAiClientService : IOpenAiClientService
     private const string UnparsableResponseError = "AI yanıtı çözümlenemedi.";
 
     /// <summary>OpenAI isteğini şirketin kendi anahtarıyla, yoksa ortak anahtarla gönderir.</summary>
+    /// <param name="onStreamProgress">İstek akış istiyorsa dolu; yanıt gelirken olanlar bununla bildirilir.</param>
     private Task<LlmHttpResult> SendOpenAiAsync(
         AiRequestLogContext? logContext,
         string apiUrl,
         string json,
         string sharedApiKey,
+        int timeoutSeconds,
         string model,
+        Action<AiModelProgress>? onStreamProgress,
         CancellationToken cancellationToken)
         => _companyAiKeyRouter.SendAsync(logContext?.CompanyId, apiUrl, sharedApiKey,
-            apiKey => SendWithFailureLogAsync(logContext, apiUrl, json, apiKey, _processingOptions.LlmTimeoutSeconds, model, cancellationToken),
+            apiKey => SendWithFailureLogAsync(logContext, apiUrl, json, apiKey, timeoutSeconds, model, cancellationToken, onStreamProgress),
             cancellationToken);
 
     /// <summary>
@@ -730,12 +874,16 @@ public class OpenAiClientService : IOpenAiClientService
         string? apiKey,
         int timeoutSeconds,
         string model,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Action<AiModelProgress>? onStreamProgress = null)
     {
         var stopwatch = Stopwatch.StartNew();
         try
         {
-            return await _llmHttpTransport.SendAsync(HttpMethod.Post, apiUrl, json, apiKey, timeoutSeconds, cancellationToken);
+            return onStreamProgress is null
+                ? await _llmHttpTransport.SendAsync(HttpMethod.Post, apiUrl, json, apiKey, timeoutSeconds, cancellationToken)
+                : await _llmHttpTransport.SendStreamAsync(
+                    apiUrl, json, apiKey, timeoutSeconds, (stream, token) => new OpenAiProgressReader(onStreamProgress).ReadAsync(stream, token), cancellationToken);
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
         {
@@ -933,12 +1081,18 @@ public class OpenAiClientService : IOpenAiClientService
         }
     }
 
-    /// <summary>İsteğin içine gömülü görsel ("data:image/jpeg;base64,...").</summary>
-    private static readonly Regex InlineImage = new(@"data:image/[^;""]+;base64,[^""]+", RegexOptions.Compiled);
+    /// <summary>İsteğin içine gömülü görsel ya da belge ("data:image/jpeg;base64,..."; Claude'da "data":"...").</summary>
+    private static readonly Regex InlineFile = new(@"data:[a-z]+/[^;""]+;base64,[^""]+|(?<=""data""\s*:\s*"")[A-Za-z0-9+/=\\]{200,}(?="")", RegexOptions.Compiled);
 
-    /// <summary>Gömülü görselleri loga yazmaz: log tablosu yüzlerce KB'lık satırlarla şişmesin, müşteri fotoğrafı logda kalmasın.</summary>
-    private static string? WithoutInlineImages(string? requestBody)
-        => requestBody is null ? null : InlineImage.Replace(requestBody, "[görsel]");
+    /// <summary>Sağlayıcının şifreli düşünme kaydı ve arama sonucu; okunamaz, yalnız sağlayıcıya geri verilir.</summary>
+    private static readonly Regex EncryptedText = new(@"(""encrypted_(?:content|index)""\s*:\s*)""[^""]+""", RegexOptions.Compiled);
+
+    /// <summary>
+    /// Gömülü dosyaları ve şifreli kayıtları loga yazmaz: log tablosu yüzlerce KB'lık satırlarla şişmesin, müşteri fotoğrafı ve
+    /// belgesi logda kalmasın.
+    /// </summary>
+    private static string? ToLogText(string? body)
+        => body is null ? null : EncryptedText.Replace(InlineFile.Replace(body, "[dosya]"), "$1\"[şifreli]\"");
 
     private async Task LogRequestAsync(
         AiRequestLogContext? logContext,
@@ -976,8 +1130,8 @@ public class OpenAiClientService : IOpenAiClientService
                 AssistantId: logContext.AssistantId,
                 Endpoint: endpointInfo,
                 Model: modelInfo,
-                RequestBody: WithoutInlineImages(requestBody),
-                ResponseBody: responseBody,
+                RequestBody: ToLogText(requestBody),
+                ResponseBody: ToLogText(responseBody),
                 StatusCode: statusCode,
                 IsSuccess: isSuccess,
                 ErrorMessage: errorMessage,
@@ -1001,7 +1155,8 @@ public class OpenAiClientService : IOpenAiClientService
         List<ChatHistoryItem> chatHistory,
         string newMessage,
         string? newMessageFile = null,
-        string? newMessageFileType = null)
+        string? newMessageFileType = null,
+        IReadOnlyList<OpenAiContentPart>? newMessageFileParts = null)
     {
         var input = new List<OpenAiInputItem>();
 
@@ -1078,6 +1233,10 @@ public class OpenAiClientService : IOpenAiClientService
                     input.Add(new OpenAiInputItem { Role = role, Content = contentParts });
                 }
             }
+            else if (item.FileParts is { Count: > 0 } fileParts)
+            {
+                input.Add(new OpenAiInputItem { Role = role, Content = BuildContentWithFiles(item.MessageText, fileParts) });
+            }
             else if (!string.IsNullOrEmpty(item.File) && IsImageFile(item.FileType))
             {
                 var contentParts = new List<OpenAiContentPart>();
@@ -1101,6 +1260,12 @@ public class OpenAiClientService : IOpenAiClientService
         input.RemoveAll(i => i.Type == "function_call" && !outputCallIds.Contains(i.CallId));
 
         // Yeni kullanıcı mesajını ekle
+        if (newMessageFileParts is { Count: > 0 })
+        {
+            input.Add(new OpenAiInputItem { Role = "user", Content = BuildContentWithFiles(newMessage, newMessageFileParts) });
+            return (instructions, input);
+        }
+
         var effectiveFile = newMessageFile;
         var effectiveFileType = newMessageFileType;
 
@@ -1136,6 +1301,9 @@ public class OpenAiClientService : IOpenAiClientService
 
         return (instructions, input);
     }
+
+    private static List<OpenAiContentPart> BuildContentWithFiles(string? text, IReadOnlyList<OpenAiContentPart> fileParts)
+        => string.IsNullOrEmpty(text) ? [.. fileParts] : [new OpenAiContentPart { Type = "input_text", Text = text }, .. fileParts];
 
     private static bool IsImageFile(string? fileType)
     {
@@ -1262,11 +1430,30 @@ public class OpenAiClientService : IOpenAiClientService
         public string Model { get; set; } = DefaultModel;
         public string? Instructions { get; set; }
         public List<OpenAiInputItem> Input { get; set; } = [];
-        public List<OpenAiTool>? Tools { get; set; }
+        /// <summary>Fonksiyon araçları (OpenAiTool) ve OpenAI'ın kendi araçları (OpenAiWebSearchTool).</summary>
+        public List<object>? Tools { get; set; }
+        public string? ToolChoice { get; set; }
+        public bool? Stream { get; set; }
+        /// <summary>OpenAI'ın kendi araçlarının toplam çağrısı; fonksiyon araçları sayılmaz.</summary>
+        public int? MaxToolCalls { get; set; }
         public decimal? Temperature { get; set; }
         public decimal? TopP { get; set; }
         public OpenAiReasoning? Reasoning { get; set; }
         public List<string>? Include { get; set; }
+    }
+
+    private sealed class OpenAiWebSearchTool
+    {
+        public string Type => WebSearchName;
+        public OpenAiUserLocation UserLocation { get; } = new();
+    }
+
+    /// <summary>Aramanın sonuçları Türkiye'ye göre sıralansın.</summary>
+    private sealed class OpenAiUserLocation
+    {
+        public string Type => "approximate";
+        public string Country => "TR";
+        public string Timezone => "Europe/Istanbul";
     }
 
     /// <summary>Responses API "reasoning" alanı; yalnız düşünme modellerinde (model ayarı reasoning_effort doluysa) gönderilir.</summary>
@@ -1285,7 +1472,7 @@ public class OpenAiClientService : IOpenAiClientService
 
     private class OpenAiOutputItem
     {
-        public string? Type { get; set; }   // "message" | "function_call" | "reasoning"
+        public string? Type { get; set; }   // "message" | "function_call" | "reasoning" | "web_search_call"
         public string? Id { get; set; }
         public string? CallId { get; set; }
         public string? Name { get; set; }
@@ -1294,12 +1481,22 @@ public class OpenAiClientService : IOpenAiClientService
         public List<OpenAiOutputContent>? Content { get; set; }
         public JsonElement? Summary { get; set; }
         public string? EncryptedContent { get; set; }
+        public string? Status { get; set; }
+        public JsonElement? Action { get; set; }
     }
 
     private class OpenAiOutputContent
     {
         public string? Type { get; set; }   // "output_text"
         public string? Text { get; set; }
+        public List<OpenAiAnnotation>? Annotations { get; set; }
+    }
+
+    private sealed class OpenAiAnnotation
+    {
+        public string? Type { get; set; }   // "url_citation"
+        public string? Url { get; set; }
+        public string? Title { get; set; }
     }
 
     private class OpenAiUsage

@@ -42,6 +42,7 @@ namespace Persistance
             services.AddScoped<IUserRepository, UserRepository>();
             services.AddScoped<IUserService, UserService>();
             services.AddScoped<IAuthService, AuthService>();
+            services.AddScoped<IUserSessionService, UserSessionService>();
             services.AddScoped<IUserLoginCodeRepository, UserLoginCodeRepository>();
             services.AddScoped<ITwoFactorLoginService, TwoFactorLoginService>();
             services.AddScoped<IUserPasswordResetCodeRepository, UserPasswordResetCodeRepository>();

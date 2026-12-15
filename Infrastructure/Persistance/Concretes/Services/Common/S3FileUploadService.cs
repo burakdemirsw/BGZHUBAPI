@@ -166,6 +166,27 @@ public sealed class S3FileUploadService : IFileUploadService
     }
 
     /// <inheritdoc />
+    public async Task<byte[]?> ReadFileAsync(string fileId, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileId);
+
+        try
+        {
+            var (s3Client, bucketName, _) = await CreateS3ClientAsync();
+            await using var __ = s3Client as IAsyncDisposable;
+
+            using var response = await s3Client.GetObjectAsync(new GetObjectRequest { BucketName = bucketName, Key = fileId }, ct);
+            using var buffer = new MemoryStream();
+            await response.ResponseStream.CopyToAsync(buffer, ct);
+            return buffer.ToArray();
+        }
+        catch (AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task DeleteFileAsync(string fileId, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fileId);

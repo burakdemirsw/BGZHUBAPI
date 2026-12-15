@@ -62,7 +62,11 @@ public record StorefrontWidgetResponse(
     StorefrontOperatorWaitSettings OperatorWait,
     bool IsOrderEnabled,
     bool IsPhoneAskedAfterAnswer,
-    StorefrontShippingFeeSettings Shipping);
+    bool IsOrderExchangeEnabled,
+    StorefrontShippingFeeSettings Shipping,
+    bool IsTeaserShortcutsEnabled,
+    bool IsPoweredByEnabled,
+    string? PoweredByUrl);
 
 /// <summary>
 /// Widget'ın bağlanabileceği e-ticaret eklentisi. CanOrder: sohbetten sipariş alınabiliyor; değilse asistan ürün danışmanıdır
@@ -70,6 +74,8 @@ public record StorefrontWidgetResponse(
 /// seçmediyse siparişin siteye yazılan kaynağı; sipariş alınamayan sitede null. IsOrderEnabledByDefault: site seçilince
 /// "Sohbetten sipariş al" açık başlar. UsesPlatformCodes: kargo ve ödeme yöntemine sitenin sayısal kodu girilir.
 /// CanCancelOrder / CanGiveCoupon / CanPairProducts: sitede sohbetten iptal, kupon ve "birlikte alınanlar" çalışır.
+/// OrderReturnBlock: iade talebi ayarının açılamama nedeni (StorefrontCodes.OrderReturnBlocks); açılabiliyorsa null.
+/// IsBankTransferOffered: sohbette havale / EFT sunuluyor; sunulmuyorsa havale takibi açılamaz.
 /// </summary>
 public record StorefrontSourceOptionResponse(
     Guid CompanyExtensionId,
@@ -82,7 +88,9 @@ public record StorefrontSourceOptionResponse(
     bool UsesPlatformCodes = false,
     bool CanCancelOrder = false,
     bool CanGiveCoupon = false,
-    bool CanPairProducts = false);
+    bool CanPairProducts = false,
+    string? OrderReturnBlock = null,
+    bool IsBankTransferOffered = false);
 
 /// <summary>
 /// Asistanın bağlanabildiği e-ticaret altyapısı (Ticimax, ikas) ve orada çalışan ayarlar; şirketin o altyapıda sitesi olmasa da
@@ -111,6 +119,7 @@ public record StorefrontPlatformResponse(
 /// SmsTerminals: asistanın haber (stok, fiyat, havale, sepet) ve sipariş durumu SMS'lerinin gidebileceği eklentiler (NetGSM, Telsam).
 /// IsPhotoAvailable / IsVoiceAvailable: sunucuda resimle arama / sesi yazıya dökme çalışıyor; çalışmıyorsa mağazanın ayarı açık
 /// olsa da sohbette görünmez. Platforms: hangi ayarın hangi e-ticaret altyapısında çalıştığı.
+/// DefaultPoweredByUrl: mağaza adres yazmadıysa sohbetin altındaki "Powered by" bağlantısının gittiği adres.
 /// </summary>
 public record StorefrontWidgetPageResponse(
     StorefrontWidgetResponse? Widget,
@@ -120,7 +129,8 @@ public record StorefrontWidgetPageResponse(
     IReadOnlyList<StorefrontSmsTerminalResponse> SmsTerminals,
     bool IsPhotoAvailable,
     bool IsVoiceAvailable,
-    IReadOnlyList<StorefrontPlatformResponse> Platforms);
+    IReadOnlyList<StorefrontPlatformResponse> Platforms,
+    string DefaultPoweredByUrl);
 
 /// <summary>Şirketin SMS gönderebilen eklentisi.</summary>
 public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name, bool IsEnabled);
@@ -138,6 +148,8 @@ public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name
 /// VisibilityMode: sohbet sitede her zaman (always), yalnız mesai saatlerinde (within) ya da yalnız mesai dışında (outside)
 /// görünür; saatler WorkingHours günleridir. Verilmezse kayıtlı değer korunur.
 /// Shortcuts (yönlendirmeler) verilmezse kayıtlı değer korunur; boş liste bütün yönlendirmeleri kaldırır.
+/// IsTeaserShortcutsEnabled: dokunmatik ekranda sohbet düğmesindeki yönlendirmeler karşılama balonunun altında da durur.
+/// Verilmezse kayıtlı değer korunur (yeni widget'ta açık).
 /// CriticalStock: sohbette satılabilir stok bulunurken sitedeki stoktan her varyant için düşülen adet (0: düşülmez).
 /// Verilmezse kayıtlı değer korunur.
 /// ThemeCode: sohbet penceresinin hazır görünümü (classic, boutique, soft, dark). Verilmezse kayıtlı değer korunur.
@@ -149,7 +161,8 @@ public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name
 /// düşünce haber isteği alır. IsTransferFollowUpEnabled: sohbetten havaleyle verilen siparişin ödemesi onaylanınca müşteriye
 /// yazılır, TransferReminderHours (1-168) saat içinde gelmezse bir kez hatırlatılır; IsTransferSmsEnabled: bu mesajlar SMS ile
 /// de gider. Verilmeyen ayar korunur. SMS gönderen bir özellik istekte açılıyorsa StockAlertSmsCompanyExtensionId (ortak SMS
-/// terminali) zorunludur.
+/// terminali) zorunludur. Havale takibi açılırken sohbette havale / EFT sunulduğu denetlenir.
+/// IsPhoneVerificationEnabled: siparişten önce telefon SMS koduyla doğrulanır; açılırken şirketin açık SMS terminali aranır.
 /// IsOrderStatusEnabled: asistan, telefonunu SMS koduyla doğrulayan ziyaretçiye siparişlerinin durumunu gösterir; açıkken
 /// OrderStatusSmsCompanyExtensionId (kodu gönderen SMS terminali) zorunludur. Verilmezse ikisi de korunur.
 /// IsSizeFinderEnabled: sitenin ürün sayfasında "Bedenimi Bul" düğmesi görünür. Verilmezse kayıtlı değer korunur (yeni widget'ta açık).
@@ -170,12 +183,17 @@ public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name
 /// LogoUrl: asistanın simgesi yerine görünen logo (yalnız https, en fazla 500 karakter). Subtitle: sohbet başlığının altındaki
 /// yazı (en fazla 40 karakter). İkisi de verilmezse kayıtlı değer korunur; boş metin hazır simgeye / metne döner.
 /// LauncherDelaySeconds: karşılama balonunun sayfa açıldıktan kaç saniye sonra çıkacağı (1-300). Verilmezse kayıtlı değer korunur.
-/// IsOrderReturnEnabled: telefonunu doğrulayan ziyaretçi sohbetten iade / değişim talebi açabilir; yalnız sipariş durumu açıkken
-/// çalışır. Açılırken şirketin Sipariş Takip &amp; İade lisansı ve sitenin orada açık olduğu denetlenir. Verilmezse korunur.
+/// IsOrderReturnEnabled: telefonunu doğrulayan ziyaretçi sohbetten iade talebi (para iadesi, hediye çeki gibi değişim dışındaki
+/// işlemler), IsOrderExchangeEnabled: değişim talebi (yerine başka beden / renk) açabilir; ikisi ayrı açılır, yalnız sipariş
+/// durumu açıkken çalışır. Biri açılırken şirketin Sipariş Takip &amp; İade lisansı ve sitenin orada açık olduğu denetlenir.
+/// Verilmeyen korunur.
 /// OperatorWait: idare etme modu; yetkiliye bildirilen talebe cevap yazılmazsa müşteriye giden mesaj. Verilmezse korunur.
 /// IsOrderEnabled: sohbetten sipariş alınır; kapalıyken asistan ürün danışmanıdır. Açılırken (ya da site değişince) siteye sipariş
 /// yazılabildiği denetlenir. Verilmezse korunur; yeni widget'ta ve site değişince sitenin varsayılanı geçerlidir.
 /// Shipping: sohbetten verilen siparişin kargo ücreti ve ücretsiz kargo sınırı (StorefrontShippingFeeSettings). Verilmezse korunur.
+/// IsPoweredByEnabled: sohbetin altında "Powered by" bağlantısı görünür. PoweredByUrl: bağlantının adresi (yalnız https, en fazla
+/// 500 karakter); boş metin hazır adrese (DefaultPoweredByUrl) döner. İkisi de verilmezse kayıtlı değer korunur (yeni widget'ta
+/// açık, hazır adres).
 /// </summary>
 public record SaveStorefrontWidgetRequest(
     Guid CompanyExtensionId,
@@ -226,4 +244,8 @@ public record SaveStorefrontWidgetRequest(
     StorefrontOperatorWaitSettings? OperatorWait = null,
     bool? IsOrderEnabled = null,
     bool? IsPhoneAskedAfterAnswer = null,
-    StorefrontShippingFeeSettings? Shipping = null);
+    bool? IsOrderExchangeEnabled = null,
+    StorefrontShippingFeeSettings? Shipping = null,
+    bool? IsTeaserShortcutsEnabled = null,
+    bool? IsPoweredByEnabled = null,
+    string? PoweredByUrl = null);

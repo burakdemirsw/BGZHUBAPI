@@ -12,6 +12,7 @@ using SmartAlerts.Domain.Exceptions;
 using SmartAlerts.Persistance.Concretes.Services.Common;
 using SmartAlerts.Persistance.Concretes.Services.Reading;
 using SmartAlerts.Persistance.Concretes.Services.Rules;
+using SmartAlerts.Persistance.Context.Configurations;
 
 namespace SmartAlerts.Persistance.Concretes.Services;
 
@@ -22,6 +23,7 @@ public sealed class SmartAlertRuleService(
     ISmartAlertRepository<SmartAlertRuleSetting> settingRepository,
     ISmartAlertRepository<SmartAlertRuleValue> valueRepository,
     ISmartAlertRepository<SmartAlertRuleProduct> ruleProductRepository,
+    ISmartAlertRepository<SmartAlertBlacklistCustomer> blacklistRepository,
     ISmartAlertProductRepository productRepository,
     SmartAlertRuleSettingsReader ruleSettingsReader,
     SmartAlertProductReader productReader) : ISmartAlertRuleService
@@ -40,6 +42,7 @@ public sealed class SmartAlertRuleService(
         var items = (request.Rules ?? []).GroupBy(i => i.Code).Select(g => g.Last()).ToList();
         foreach (var item in items)
             Validate(item);
+        var blacklist = items.Where(i => i.Customers is not null).Select(i => CleanCustomers(i)).LastOrDefault();
 
         var now = DateTime.UtcNow;
         var settings = await settingRepository.GetWhere(s => s.CompanyId == companyId).ToDictionaryAsync(s => s.RuleCode, cancellationToken);
@@ -77,6 +80,9 @@ public sealed class SmartAlertRuleService(
             }
         }
 
+        if (blacklist is not null)
+            await SaveCustomersAsync(companyId, blacklist, now, cancellationToken);
+
         await settingRepository.SaveChangesAsync();
         return await BuildAsync(companyId, cancellationToken);
     }
@@ -113,6 +119,63 @@ public sealed class SmartAlertRuleService(
             throw SmartAlertErrors.ProductRequired(rule.Name);
     }
 
+    /// <summary>Kara listenin boşlukları atılmış hâli; geçersiz kayıtta hata fırlatır.</summary>
+    private static List<SaveSmartAlertBlacklistCustomer> CleanCustomers(SaveSmartAlertRuleItem item)
+    {
+        var rule = SmartAlertRuleCatalog.Find(item.Code)!;
+        if (rule.CustomerList is null)
+            throw SmartAlertErrors.CustomerListNotSupported(rule.Name);
+        if (item.Customers!.Count > SmartAlertRuleCatalog.MaxBlacklistCustomers)
+            throw SmartAlertErrors.TooManyCustomers(SmartAlertRuleCatalog.MaxBlacklistCustomers);
+
+        return item.Customers.Select(customer =>
+        {
+            var name = SmartAlertText.Clean(customer.FullName, SmartAlertColumnLengths.CustomerName) ?? throw SmartAlertErrors.CustomerNameRequired;
+            var phone = SmartAlertText.Clean(customer.Phone, SmartAlertColumnLengths.Phone);
+            var email = SmartAlertText.Clean(customer.Email, SmartAlertColumnLengths.Email);
+            if (phone is null && email is null)
+                throw SmartAlertErrors.CustomerContactRequired(name);
+            if (phone is not null && SmartAlertBlacklist.PhoneKey(phone) is null)
+                throw SmartAlertErrors.CustomerPhoneInvalid(name);
+            if (email is not null && SmartAlertBlacklist.EmailKey(email) is null)
+                throw SmartAlertErrors.CustomerEmailInvalid(name);
+
+            return new SaveSmartAlertBlacklistCustomer(
+                customer.Id, name, phone, email, SmartAlertText.Clean(customer.Note, SmartAlertColumnLengths.CustomerNote));
+        }).ToList();
+    }
+
+    /// <summary>
+    /// Kara listeyi verilen listeyle değiştirir: kimliği tutan kayıt güncellenir, listede olmayan silinir (siparişlerdeki eşleşmesi
+    /// boşalır, uyarısı sona erer), kalanlar eklenir.
+    /// </summary>
+    private async Task SaveCustomersAsync(Guid companyId, List<SaveSmartAlertBlacklistCustomer> customers, DateTime now, CancellationToken cancellationToken)
+    {
+        var saved = await blacklistRepository.GetWhere(c => c.CompanyId == companyId).ToDictionaryAsync(c => c.Id, cancellationToken);
+        var kept = new HashSet<Guid>();
+        foreach (var customer in customers)
+        {
+            if (customer.Id is { } id && saved.TryGetValue(id, out var row) && kept.Add(id))
+            {
+                if (row.FullName == customer.FullName && row.Phone == customer.Phone && row.Email == customer.Email && row.Note == customer.Note)
+                    continue;
+            }
+            else
+            {
+                row = new SmartAlertBlacklistCustomer { Id = Guid.NewGuid(), CompanyId = companyId, CreatedDate = now };
+                await blacklistRepository.AddAsync(row);
+            }
+
+            row.FullName = customer.FullName!;
+            row.Phone = customer.Phone;
+            row.Email = customer.Email;
+            row.Note = customer.Note;
+            row.UpdatedDate = now;
+        }
+
+        blacklistRepository.RemoveRange(saved.Values.Where(c => !kept.Contains(c.Id)));
+    }
+
     private async Task EnsureProductsExistAsync(Guid companyId, List<SaveSmartAlertRuleItem> items, CancellationToken cancellationToken)
     {
         var productIds = items.SelectMany(i => i.ProductIds ?? []).Distinct().ToList();
@@ -146,6 +209,12 @@ public sealed class SmartAlertRuleService(
         var hasReturnClaims = await referenceRepository.HasReturnClaimsAsync(companyId, cancellationToken);
         var states = await ruleSettingsReader.GetAsync(companyId, cancellationToken);
         var products = await GetSelectedProductsAsync(companyId, states, channels, cancellationToken);
+        var customers = states.Any(s => s.Definition.CustomerList is not null)
+            ? await blacklistRepository.GetWhere(c => c.CompanyId == companyId, tracking: false)
+                .OrderBy(c => c.FullName)
+                .Select(c => new SmartAlertBlacklistCustomerResponse(c.Id, c.FullName, c.Phone, c.Email, c.Note))
+                .ToListAsync(cancellationToken)
+            : [];
 
         return states
             .Select(state =>
@@ -164,7 +233,10 @@ public sealed class SmartAlertRuleService(
                         .Select(p => new SmartAlertRuleParameterResponse(
                             p.Key, p.Label, p.Unit, p.Description, p.DefaultValue, p.MinValue, p.MaxValue, state.Values[p.Key]))
                         .ToList(),
-                    MapProductSelection(state, products));
+                    MapProductSelection(state, products),
+                    rule.CustomerList is { } list
+                        ? new SmartAlertRuleCustomerListResponse(list.Label, list.Description, SmartAlertRuleCatalog.MaxBlacklistCustomers, customers)
+                        : null);
             })
             .ToList();
     }

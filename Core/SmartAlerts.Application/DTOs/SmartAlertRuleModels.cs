@@ -27,6 +27,7 @@ public enum SmartAlertRequirement
 /// gelip hemen yeniden biten ürün).
 /// </param>
 /// <param name="ProductSelection">Ürün bazlı uyarıda ürünlerin elle seçilmesi; ürüne bakmayan uyarıda null.</param>
+/// <param name="CustomerList">Uyarı şirketin kara listesine bakıyorsa listenin ekrandaki adı; bakmıyorsa null.</param>
 public sealed record SmartAlertRuleDefinition(
     string Code,
     string Name,
@@ -35,7 +36,11 @@ public sealed record SmartAlertRuleDefinition(
     SmartAlertRequirement Requirement,
     TimeSpan RepeatSilence,
     IReadOnlyList<SmartAlertParameterDefinition> Parameters,
-    SmartAlertProductSelectionDefinition? ProductSelection = null);
+    SmartAlertProductSelectionDefinition? ProductSelection = null,
+    SmartAlertCustomerListDefinition? CustomerList = null);
+
+/// <summary>Uyarının baktığı müşteri listesinin (kara liste) ekrandaki adı ve açıklaması.</summary>
+public sealed record SmartAlertCustomerListDefinition(string Label, string Description);
 
 /// <summary>Ürün bazlı uyarıda hangi ürünlere bakılacağının iki seçeneği; adları ve açıklamaları ekranda görünür.</summary>
 /// <param name="Default">Uyarının kendi ölçüsü (ör. "Çok satanlar ve eklediklerim", "Bütün ürünler").</param>

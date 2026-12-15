@@ -15,6 +15,9 @@ public static class AiSettingKeys
     public const string ApiUrl = "api_url";
     public const string TimeoutSeconds = "timeout_seconds";
 
+    /// <summary>Sağlayıcının internet aramasının fiyatı (1.000 arama başına USD).</summary>
+    public const string WebSearchPrice = "web_search_price";
+
     // ── Model bazlı (AiModelSettings) ──
     public const string Temperature = "temperature";
     public const string TopP = "top_p";
@@ -46,7 +49,8 @@ public static class AiSettingKeys
         return new AiChatProviderSettings(
             values.GetValueOrDefault(ApiKey),
             values.GetValueOrDefault(ApiUrl),
-            ParseInt(values.GetValueOrDefault(TimeoutSeconds)));
+            ParseInt(values.GetValueOrDefault(TimeoutSeconds)),
+            ParseDecimal(values.GetValueOrDefault(WebSearchPrice)));
     }
 
     // Panelden "0.70" de "0,70" de girilebilir; tr-TR'de "0.70" binlik ayraçla 70 okunacağından önce invariant denenir.

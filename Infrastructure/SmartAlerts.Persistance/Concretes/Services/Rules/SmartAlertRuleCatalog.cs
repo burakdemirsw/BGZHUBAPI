@@ -27,6 +27,9 @@ internal static class SmartAlertRuleCatalog
     /// <summary>Bir uyarı için elle seçilebilen en fazla ürün.</summary>
     internal const int MaxSelectedProducts = 500;
 
+    /// <summary>Kara listedeki en fazla müşteri.</summary>
+    internal const int MaxBlacklistCustomers = 1000;
+
     private static readonly SmartAlertProductSelectionDefinition BestSellerSelection = new(
         new("Çok satanlar ve eklediklerim",
             "Çok satan ürünler kendiliğinden bulunur. Eklediğiniz ürünler, az satılsa da izlenir."),
@@ -36,6 +39,14 @@ internal static class SmartAlertRuleCatalog
     private static readonly SmartAlertProductSelectionDefinition AllProductsSelection = new(
         new("Bütün ürünler", "Sitenizdeki her ürün izlenir."),
         new("Yalnız seçtiğim ürünler", "Uyarı yalnız seçtiğiniz ürünler için gelir."),
+        AddsToDefault: false);
+
+    /// <summary>Siparişe bakan uyarıda ürün seçimi: sipariş, satırlarından biri seçilen ürünse izlenir.</summary>
+    private static readonly SmartAlertProductSelectionDefinition OrderProductsSelection = new(
+        new("Bütün siparişler", "Her siparişin kargoya verme süresi izlenir."),
+        new("Seçtiğim ürünleri içeren siparişler",
+            "Uyarı yalnız seçtiğiniz ürünlerden birini içeren siparişler için gelir. Pazaryeri siparişindeki ürün, sitenizdeki ürünle "
+            + "barkodundan ya da stok kodundan tanınır; yeni gelen sipariş bir saate kadar geç tanınabilir."),
         AddsToDefault: false);
 
     /// <summary>Geriye bakılan en uzun süre (gün); siparişler bundan biraz uzun saklanır.</summary>
@@ -68,13 +79,14 @@ internal static class SmartAlertRuleCatalog
             BestSellerSelection),
         new(SmartAlertCodes.Rules.ShipDeadline,
             "Kargoya verme süresi doluyor",
-            "Pazaryerindeki siparişlerin kargoya verilmesi gereken son saat yaklaştığında haber verir. Her kanal için tek uyarı gelir.",
+            "Pazaryerindeki siparişlerin kargoya verilmesi gereken son saat yaklaştığında haber verir. Her kanal için tek uyarı gelir; isterseniz yalnız seçtiğiniz ürünleri içeren siparişler izlenir.",
             "fa-solid fa-truck-fast",
             SmartAlertRequirement.ShipDeadline,
             TimeSpan.FromHours(2),
             [
                 new(Keys.Hours, "Kaç saat kala", "saat", "Son saate bu kadar kala uyarı gelir; süresi geçen siparişler de yazılır.", 4, 1, 48)
-            ]),
+            ],
+            OrderProductsSelection),
         new(SmartAlertCodes.Rules.OrderFlowStopped,
             "Sipariş akışı durdu",
             "Bir kanaldan, normalde sipariş gelen saatlerde hiç sipariş gelmediğinde haber verir. Siparişler hiç okunamadığında da gelir.",
@@ -107,7 +119,16 @@ internal static class SmartAlertRuleCatalog
                 new(Keys.MinReturns, "En az iade", "adet", "Daha az iadesi olan ürün için uyarı gelmez.", 5, 2, 1000),
                 new(Keys.Days, "Bakılan süre", "gün", "Satış ve iade son bu kadar günden sayılır.", 30, 7, MaxDays)
             ],
-            AllProductsSelection)
+            AllProductsSelection),
+        new(SmartAlertCodes.Rules.BlacklistOrder,
+            "Kara listedeki müşteriden sipariş",
+            "Kara listenize eklediğiniz bir müşteriden sipariş gelince, siz kargoya vermeden önce haber verir. Müşteri siparişteki telefonundan ya da e-postasından tanınır.",
+            "fa-solid fa-user-slash",
+            SmartAlertRequirement.Orders,
+            TimeSpan.FromDays(7),
+            [],
+            CustomerList: new("Kara liste",
+                "Eklediğiniz müşterinin bundan sonra gelen siparişlerinde uyarı gelir. Trendyol gibi telefon ve e-postayı gizleyen pazaryerlerinde müşteri çoğu zaman tanınamaz."))
     ];
 
     private static readonly Dictionary<string, SmartAlertRuleDefinition> ByCode = All.ToDictionary(r => r.Code);

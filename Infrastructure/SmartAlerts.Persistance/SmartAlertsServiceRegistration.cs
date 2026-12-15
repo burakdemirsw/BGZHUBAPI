@@ -55,6 +55,7 @@ public static class SmartAlertsServiceRegistration
         services.AddScoped<ISmartAlertRule, OrderFlowStoppedRule>();
         services.AddScoped<ISmartAlertRule, PriceDropRule>();
         services.AddScoped<ISmartAlertRule, ReturnRateRule>();
+        services.AddScoped<ISmartAlertRule, BlacklistOrderRule>();
 
         // Şirket başına kontrol turu kendi kapsamında çalışır (SmartAlertCheckService yeni scope açıp bunu çözer).
         services.AddScoped<SmartAlertEvaluator>();

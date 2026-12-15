@@ -2,15 +2,18 @@
 // Bu dosya Migrations/Wms/generate-api.py tarafindan uretilmistir.
 // Elle duzenlemeyin; ozellestirmek icin entity adini MANUAL kumesine ekleyip dosyayi tasiyin.
 // </auto-generated>
+using Api.Common;
 using Api.Common.Models;
 using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Services.Generated;
+using Wms.Domain.Entities;
 
 namespace Api.Controllers.Wms.Generated;
 
 /// <summary>Sipariş satırı döviz tutarı (dbo.WmsOrderLineCurrencies).</summary>
+[WmsRecordAccessRequired(typeof(WmsOrderLineCurrency))]
 [Route("api/wms/order-line-currencies")]
 public class OrderLineCurrencyController : WmsControllerBase
 {
@@ -22,10 +25,10 @@ public class OrderLineCurrencyController : WmsControllerBase
     }
 
     /// <summary>
-    /// Sipariş satırı döviz tutarı kayıtlarını sayfalayarak getirir (SearchTerm ile arama, SortBy/SortDescending ile sıralama).
+    /// Şirketin sipariş satırı döviz tutarı kayıtlarını sayfalayarak getirir (SearchTerm ile arama, SortBy/SortDescending ile sıralama).
     /// </summary>
     [HttpPost("paged")]
-    public async Task<ActionResult<ApiResponse<PagedResult<OrderLineCurrencyResponse>>>> GetPagedAsync([FromBody] AdminPaginationRequest request, CancellationToken cancellationToken)
+    public async Task<ActionResult<ApiResponse<PagedResult<OrderLineCurrencyResponse>>>> GetPagedAsync([FromBody] PaginationRequest request, CancellationToken cancellationToken)
     {
         var data = await _service.GetPagedAsync(request, cancellationToken);
         return Ok(ApiResponse<PagedResult<OrderLineCurrencyResponse>>.Success(data, data.TotalCount));

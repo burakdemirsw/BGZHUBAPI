@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Ai.Application.DTOs.Ai;
+using Ai.Application.DTOs.Chat;
 using Ai.Application.DTOs.Report;
 
 namespace Ai.Application.Services
@@ -43,6 +44,8 @@ namespace Ai.Application.Services
     /// UserMessageId dolu ise kullanıcı mesajı zaten kaydedilmiştir; servis yeni mesaj oluşturmaz,
     /// yanıtlanmamış tüm kullanıcı mesajlarını geçmişten okuyarak tek turda işler.
     /// </summary>
+    /// <param name="Effort">Kullanıcının seçtiği düşünme düzeyi (AiAnswerEfforts); boşsa şirketin AI Ayarları'ndaki.</param>
+    /// <param name="AttachmentIds">Soruya eklenen, önceden yüklenmiş dosyalar; mesaj kaydedilince ona bağlanır.</param>
     public record AiChatRequest(
         Guid ConversationId,
         Guid CompanyId,
@@ -50,7 +53,9 @@ namespace Ai.Application.Services
         Guid? UserId = null,
         string? File = null,
         string? FileType = null,
-        Guid? UserMessageId = null
+        Guid? UserMessageId = null,
+        string? Effort = null,
+        IReadOnlyList<Guid>? AttachmentIds = null
     )
     {
         /// <summary>
@@ -68,7 +73,7 @@ namespace Ai.Application.Services
         DateTime EnqueuedAt);
 
     /// <summary>
-    /// AI Chat yanıtı.
+    /// AI Chat yanıtı. <c>Summary</c>: cevabın adımları, süresi ve durdurulup durdurulmadığı; başarısız yanıtta null.
     /// </summary>
     public record AiChatResponse(
         bool Success,
@@ -89,7 +94,9 @@ namespace Ai.Application.Services
         string? ImageUrl = null,
         bool HasExcel = false,
         string? ExcelUrl = null,
-        List<string>? FollowUpQuestions = null
+        List<string>? FollowUpQuestions = null,
+        List<AiAnswerSource>? Sources = null,
+        AiChatRunSummary? Summary = null
     )
     {
         /// <summary>
@@ -179,6 +186,8 @@ namespace Ai.Application.Services
     /// <param name="Export">Dışa aktarma isteğinde sunucunun okuduğu çağrı bilgisi.</param>
     /// <param name="Report">Yanıttaki özel raporun tarifi.</param>
     /// <param name="FollowUpQuestions">Cevabın altında düğme olarak gösterilen devam soruları; yoksa null.</param>
+    /// <param name="Sources">Cevabın dayandığı internet sayfaları; yoksa null.</param>
+    /// <param name="Summary">Cevabın nasıl hazırlandığı; adımların kaydedilmediği eski cevaplarda null.</param>
     public record AiChatRenderPayload(
         string ResponseType,
         List<AiChatContentBlock>? Blocks,
@@ -189,7 +198,9 @@ namespace Ai.Application.Services
         string? ExcelUrl,
         AiChatExportSource? Export = null,
         AiChatReport? Report = null,
-        List<string>? FollowUpQuestions = null);
+        List<string>? FollowUpQuestions = null,
+        List<AiAnswerSource>? Sources = null,
+        AiChatRunSummary? Summary = null);
 
     /// <summary>
     /// Ürün arama isteği (AI function tool).

@@ -73,6 +73,12 @@
     <EmbeddedResource Include="Migrations\Ai\2026-12-14\AddCompanyClaudeWorkspaces.sql" LogicalName="CompanyClaudeWorkspaces.Tables.sql" />
     <!-- AI sohbetinin bağlı olduğu müşteri kaydı (Sohbetler ekranındaki AI paneli) -->
     <EmbeddedResource Include="Migrations\Ai\2026-12-14\AddConversationSource.sql" LogicalName="ConversationSource.Tables.sql" />
+    <!-- AI uygulamalarının cevap kuralları: internette arama ve soru başına sınırlar -->
+    <EmbeddedResource Include="Migrations\Ai\2026-12-15\AddAiAppAnswerSettings.sql" LogicalName="AiAppAnswerSettings.Tables.sql" />
+    <!-- AI Sohbet'te soruya eklenen dosyalar -->
+    <EmbeddedResource Include="Migrations\Ai\2026-12-15\AddAiChatAttachments.sql" LogicalName="AiChatAttachments.Tables.sql" />
+    <!-- AI Sohbet listesinin düzeni: sohbetin adı, sabitleme ve bölümler -->
+    <EmbeddedResource Include="Migrations\Ai\2026-12-15\AddConversationSections.sql" LogicalName="ConversationSections.Tables.sql" />
     <!-- Uygulamaların kolonları / tabloları: AppSchemaInstaller API açılırken çalıştırır -->
     <EmbeddedResource Include="Migrations\Wms\2026-12-14\AddReturnClaimReportFields.sql" LogicalName="ReturnClaimReport.Fields.sql" />
     <EmbeddedResource Include="Migrations\Wms\2026-12-14\AddReturnClaimPolicies.sql" LogicalName="ReturnClaimPolicies.Tables.sql" />
@@ -93,11 +99,16 @@
     <EmbeddedResource Include="Migrations\Storefront\2026-12-14\AddStorefrontChatTools.sql" LogicalName="StorefrontChatTools.Fields.sql" />
     <EmbeddedResource Include="Migrations\SmartAlerts\2026-12-14\AddSmartAlerts.sql" LogicalName="SmartAlerts.Tables.sql" />
     <EmbeddedResource Include="Migrations\SmartAlerts\2026-12-15\AddSmartAlertRuleProducts.sql" LogicalName="SmartAlertRuleProducts.Tables.sql" />
+    <EmbeddedResource Include="Migrations\SmartAlerts\2026-12-15\AddSmartAlertBlacklist.sql" LogicalName="SmartAlertBlacklist.Tables.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-14\AddStorefrontOrderReturn.sql" LogicalName="StorefrontOrderReturn.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-14\AddStorefrontOrderEnabled.sql" LogicalName="StorefrontOrderEnabled.Fields.sql" />
     <EmbeddedResource Include="Migrations\OrderSms\2026-12-14\AddOrderSmsQuietHours.sql" LogicalName="OrderSmsQuietHours.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-14\AddStorefrontPhoneAfterAnswer.sql" LogicalName="StorefrontPhoneAfterAnswer.Fields.sql" />
+    <EmbeddedResource Include="Migrations\Storefront\2026-12-15\AddStorefrontOrderExchange.sql" LogicalName="StorefrontOrderExchange.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-15\AddStorefrontShippingFee.sql" LogicalName="StorefrontShippingFee.Fields.sql" />
+    <EmbeddedResource Include="Migrations\Storefront\2026-12-15\AddStorefrontTeaserShortcuts.sql" LogicalName="StorefrontTeaserShortcuts.Fields.sql" />
+    <EmbeddedResource Include="Migrations\Storefront\2026-12-15\AddStorefrontPoweredBy.sql" LogicalName="StorefrontPoweredBy.Fields.sql" />
+    <EmbeddedResource Include="Migrations\2026-12-15\AddUserSessions.sql" LogicalName="UserSessions.Tables.sql" />
     <EmbeddedResource Include="Migrations\Extension\2026-12-15\AddMarketplaceQuestionAlwaysSendCategories.sql" LogicalName="MarketplaceQuestionAlwaysSend.Fields.sql" />
   </ItemGroup>
   <ItemGroup>

@@ -37,6 +37,12 @@ namespace Ai.Application.Services
         /// </summary>
         Task ArchiveAsync(Guid userId, Guid id);
 
+        /// <summary>
+        /// Sohbetin adını değiştirir; ad firmadaki herkeste değişir, boş ad otomatik ada döndürür. Yetki
+        /// <see cref="ArchiveAsync"/> ile aynıdır.
+        /// </summary>
+        Task RenameAsync(Guid userId, Guid id, string? title);
+
         /// <summary>Sohbeti arşivden çıkarır; yetki <see cref="ArchiveAsync"/> ile aynıdır.</summary>
         Task UnarchiveAsync(Guid userId, Guid id);
         Task BlockAsync(Guid id);

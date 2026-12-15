@@ -26,8 +26,20 @@ public interface ISmartAlertOrderRepository
     /// <summary>Barkodların verilen andan sonraki satışı (iptaller hariç).</summary>
     Task<List<SmartAlertBarcodeSale>> GetBarcodeSalesAsync(Guid companyId, IReadOnlyCollection<string> barcodes, DateTime since, CancellationToken cancellationToken = default);
 
-    /// <summary>Kanalın kargoya verilme süresi verilen aralıkta dolan bekleyen siparişleri, en yakını önce.</summary>
-    Task<List<SmartAlertWaitingOrder>> GetWaitingOrdersAsync(Guid companyExtensionId, DateTime shipByFrom, DateTime shipByTo, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Kanalın kargoya verilme süresi verilen aralıkta dolan bekleyen siparişleri, en yakını önce. <paramref name="productIds"/>
+    /// verilirse yalnız bu ürünlerden birini iptal edilmemiş bir satırında taşıyan siparişler, null ise hepsi; satırın ürünü sitedeki
+    /// ürünle eşleşmediyse sipariş sayılmaz.
+    /// </summary>
+    Task<List<SmartAlertWaitingOrder>> GetWaitingOrdersAsync(
+        Guid companyExtensionId, DateTime shipByFrom, DateTime shipByTo, IReadOnlyCollection<Guid>? productIds = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Kara listedeki müşterilerin verilen andan sonraki, kargoya verilmemiş ve iptal edilmemiş siparişleri (durumu bilinmeyenler
+    /// dahil), yeniden eskiye.
+    /// </summary>
+    Task<List<SmartAlertBlacklistOrder>> GetBlacklistOrdersAsync(Guid companyId, DateTime since, CancellationToken cancellationToken = default);
 
     /// <summary>Kanalın son siparişinin zamanı (UTC); hiç sipariş yoksa null. İptal edilen siparişler de sayılır.</summary>
     Task<DateTime?> GetLastOrderDateAsync(Guid companyExtensionId, CancellationToken cancellationToken = default);

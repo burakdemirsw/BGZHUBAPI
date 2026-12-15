@@ -14,8 +14,16 @@ namespace Storefront.Application.Services;
 /// </summary>
 public interface IStorefrontReturnService
 {
-    /// <summary>Mağaza bu özelliği açmış mı; yalnız sipariş durumu açıkken çalışır.</summary>
+    /// <summary>
+    /// Mağaza iade ya da değişim talebinden en az birini açmış mı; yalnız sipariş durumu açıkken çalışır. Formda yalnız açık
+    /// olanın işlemleri sunulur.
+    /// </summary>
     bool IsEnabled(StorefrontWidget widget);
+
+    /// <summary>
+    /// Ayarın bu site için açılamama nedeni (StorefrontCodes.OrderReturnBlocks); açılabiliyorsa null. Panel ayarı buna göre kilitler.
+    /// </summary>
+    Task<string?> FindBlockAsync(Guid userId, Guid companyId, Guid companyExtensionId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Ayar açılırken: şirket Sipariş Takip &amp; İade'yi kullanabiliyor ve bağlı site orada açık mı. Değilse nedeni fırlatılır;

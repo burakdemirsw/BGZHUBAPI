@@ -166,16 +166,33 @@ public sealed class LocalFileUploadService : IFileUploadService
     }
 
     /// <inheritdoc />
+    public async Task<byte[]?> ReadFileAsync(string fileId, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileId);
+
+        var filePath = FindFile(fileId);
+        return filePath == null ? null : await File.ReadAllBytesAsync(filePath, ct);
+    }
+
+    /// <summary>
+    /// Kimliğin gösterdiği dosyanın yolu; dosya yoksa null. "../" ya da tam yol içeren kimlikle yükleme klasörünün dışındaki
+    /// bir dosyaya erişilemez.
+    /// </summary>
+    private string? FindFile(string fileId)
+    {
+        var filePath = Path.GetFullPath(Path.Combine(_uploadRoot, fileId));
+        var isInsideRoot = filePath.StartsWith(
+            Path.TrimEndingDirectorySeparator(_uploadRoot) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        return isInsideRoot && File.Exists(filePath) ? filePath : null;
+    }
+
+    /// <inheritdoc />
     public Task DeleteFileAsync(string fileId, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fileId);
 
-        // "../" ya da tam yol içeren kimlikle yükleme klasörünün dışındaki bir dosya silinemez.
-        var filePath = Path.GetFullPath(Path.Combine(_uploadRoot, fileId));
-        var isInsideRoot = filePath.StartsWith(
-            Path.TrimEndingDirectorySeparator(_uploadRoot) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
-
-        if (!isInsideRoot || !File.Exists(filePath))
+        var filePath = FindFile(fileId);
+        if (filePath == null)
         {
             _logger.LogWarning("Silinmek istenen dosya bulunamadı: {FileId}", fileId);
             return Task.CompletedTask;

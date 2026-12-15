@@ -1,4 +1,6 @@
-﻿using System;
+﻿#nullable enable
+
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -6,72 +8,51 @@ using Ai.Application.Services;
 using Extension.Application;
 
 namespace Ai.Persistance.Concretes.Services.AiChatServices;
+
 /// <summary>
-/// Kullanıcı mesajından hangi extension'ın kullanılacağını çözer:
-/// "/reply {extension} {mesaj}" komutu, "@mention" ifadeleri veya şirketin varsayılan extension'ı.
+/// Kullanıcının mesajda seçtiği veri kaynaklarını çözer: "@mention" ifadeleri ya da "/reply {extension} {mesaj}" komutu.
+/// Kaynak seçmek zorunlu değildir; seçilmediyse model soruya göre açar (<see cref="AiChatDataSourceTool"/>).
 /// Saf fonksiyondur; veri erişimi yapmaz.
 /// </summary>
-public static class AiChatExtensionResolver
+internal static class AiChatExtensionResolver
 {
     private const string ReplyCommand = "/reply";
-    private const string NoActiveExtensionError = "Şirket için aktif bir extension bulunamadı.";
 
-    private static readonly Regex MentionRegex = new(@"@[a-zA-Z0-9_]+", RegexOptions.CultureInvariant | RegexOptions.Compiled);
+    // E-posta adresindeki @ etiket değildir
+    private static readonly Regex MentionRegex = new(@"(?<![\w.+-])@[a-zA-Z0-9_]+", RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
-    /// <summary>
-    /// Çözümleme sonucu. IsSuccess=false ise Error dolu, Extension null'dur.
-    /// </summary>
-    internal sealed record Result(bool IsSuccess, string? Error, string EffectiveMessage, AiChatExtensionInfo? Extension)
+    /// <param name="Selected">Kullanıcının seçtiği kaynaklar, yazıldığı sırayla; seçmediyse boş.</param>
+    internal sealed record Result(string? Error, string EffectiveMessage, IReadOnlyList<AiChatExtensionInfo> Selected)
     {
-        public static Result Fail(string error, string message) => new(false, error, message, null);
+        public bool IsSuccess => Error is null;
     }
 
     internal static Result Resolve(string message, IReadOnlyList<AiChatExtensionInfo> activeExtensions)
     {
-        var effectiveMessage = message;
-        string? explicitCode = null;
+        if (!TryParseReplyCommand(message, out var extensionCode, out var messageFromReply, out var replyError))
+            return new Result(null, message, FindMentioned(message, activeExtensions));
+        if (replyError is not null)
+            return new Result(replyError, message, []);
 
-        if (TryParseReplyCommand(message, out var codeFromReply, out var messageFromReply, out var replyError))
-        {
-            if (replyError is not null)
-                return Result.Fail(replyError, message);
+        var selected = activeExtensions.FirstOrDefault(extension => string.Equals(extension.Code, extensionCode, StringComparison.OrdinalIgnoreCase));
+        return selected is null
+            ? new Result($"'{extensionCode}' extension'ı şirket için aktif değil veya tanımlı değil.", messageFromReply, [])
+            : new Result(null, messageFromReply, [selected]);
+    }
 
-            explicitCode = codeFromReply;
-            effectiveMessage = messageFromReply;
-        }
-        else
-        {
-            var mentions = ExtractMentions(message);
-            if (mentions.Count > 0)
-            {
-                if (activeExtensions.Count == 0)
-                    return Result.Fail(NoActiveExtensionError, message);
+    /// <summary>Metindeki etiketlerin eklentileri, yazıldığı sırayla. Tanınmayan etiket yok sayılır.</summary>
+    internal static List<AiChatExtensionInfo> FindMentioned(string? message, IReadOnlyList<AiChatExtensionInfo> activeExtensions)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+            return [];
 
-                var matched = mentions
-                    .Select(mention => activeExtensions.FirstOrDefault(extension => IsMentionMatch(extension, mention)))
-                    .FirstOrDefault(extension => extension is not null);
-
-                if (matched is null)
-                    return Result.Fail($"Mesajdaki mention için aktif extension bulunamadı: {string.Join(", ", mentions)}", message);
-
-                explicitCode = matched.Code;
-            }
-        }
-
-        var selected = explicitCode is null
-            ? activeExtensions.FirstOrDefault()
-            : activeExtensions.FirstOrDefault(x => string.Equals(x.Code, explicitCode, StringComparison.OrdinalIgnoreCase));
-
-        if (selected is null)
-        {
-            var error = explicitCode is null
-                ? NoActiveExtensionError
-                : $"'{explicitCode}' extension'ı şirket için aktif değil veya tanımlı değil.";
-
-            return Result.Fail(error, effectiveMessage);
-        }
-
-        return new Result(true, null, effectiveMessage, selected);
+        return MentionRegex.Matches(message)
+            .Select(match => ExtensionMentionAliases.Normalize(match.Value))
+            .Where(mention => !string.IsNullOrWhiteSpace(mention))
+            .Select(mention => activeExtensions.FirstOrDefault(extension => IsMentionMatch(extension, mention)))
+            .OfType<AiChatExtensionInfo>()
+            .DistinctBy(extension => extension.ExtensionId)
+            .ToList();
     }
 
     private static bool TryParseReplyCommand(string message, out string? extensionCode, out string effectiveMessage, out string? validationError)
@@ -111,29 +92,7 @@ public static class AiChatExtensionResolver
         return true;
     }
 
-    private static List<string> ExtractMentions(string message)
-    {
-        if (string.IsNullOrWhiteSpace(message))
-            return [];
-
-        return MentionRegex.Matches(message)
-            .Select(x => ExtensionMentionAliases.Normalize(x.Value))
-            .Where(x => !string.IsNullOrWhiteSpace(x))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-    }
-
     private static bool IsMentionMatch(AiChatExtensionInfo extension, string mention)
-    {
-        var normalizedMention = ExtensionMentionAliases.Normalize(mention);
-        if (string.IsNullOrWhiteSpace(normalizedMention))
-            return false;
-
-        if (string.Equals(normalizedMention, ExtensionMentionAliases.Normalize(extension.Code), StringComparison.OrdinalIgnoreCase))
-            return true;
-
-        return ExtensionMentionAliases.Parse(extension.Mention)
-            .Any(alias => string.Equals(normalizedMention, alias, StringComparison.OrdinalIgnoreCase));
-    }
-
+        => string.Equals(mention, ExtensionMentionAliases.Normalize(extension.Code), StringComparison.OrdinalIgnoreCase)
+            || ExtensionMentionAliases.Parse(extension.Mention).Any(alias => string.Equals(mention, alias, StringComparison.OrdinalIgnoreCase));
 }

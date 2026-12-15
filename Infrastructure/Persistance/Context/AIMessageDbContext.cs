@@ -55,6 +55,8 @@ namespace Persistance.Context
         public DbSet<AiToolGapReason> AiToolGapReasons { get; set; }
         public DbSet<AiToolGap> AiToolGaps { get; set; }
         public DbSet<AiAppModelSetting> AiAppModelSettings { get; set; }
+        public DbSet<AiAppAnswerSetting> AiAppAnswerSettings { get; set; }
+        public DbSet<AiChatAttachment> AiChatAttachments { get; set; }
         public DbSet<CompanyAiKey> CompanyAiKeys { get; set; }
         public DbSet<CompanyClaudeWorkspace> CompanyClaudeWorkspaces { get; set; }
         public DbSet<AiReport> AiReports { get; set; }
@@ -64,6 +66,8 @@ namespace Persistance.Context
         public DbSet<KnowledgeBaseEntry> KnowledgeBaseEntries { get; set; }
         public DbSet<Conversation> Conversations { get; set; }
         public DbSet<ConversationType> ConversationTypes { get; set; }
+        public DbSet<ConversationSection> ConversationSections { get; set; }
+        public DbSet<ConversationUserState> ConversationUserStates { get; set; }
         public DbSet<AppLog> AppLogs { get; set; }
         public DbSet<Tag> Tags { get; set; }
         public DbSet<ConversationTag> ConversationTags { get; set; }
@@ -169,6 +173,9 @@ namespace Persistance.Context
         // Şifremi unuttum kodları
         public DbSet<UserPasswordResetCode> UserPasswordResetCodes { get; set; }
 
+        // Kullanıcının geçerli oturumu (hesap aynı anda tek cihazda açık olur)
+        public DbSet<UserSession> UserSessions { get; set; }
+
         // File Storage Settings
         public DbSet<CloudinarySetting> CloudinarySettings { get; set; }
         public DbSet<AwsS3Setting> AwsS3Settings { get; set; }
@@ -224,6 +231,13 @@ namespace Persistance.Context
                 entity.Property(c => c.CodeHash).IsRequired().HasMaxLength(100);
                 entity.HasIndex(c => new { c.UserId, c.CreatedDate }).HasDatabaseName("IX_UserPasswordResetCodes_User_CreatedDate");
                 entity.HasOne(c => c.User).WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
+            });
+            // Migrations/2026-12-15/AddUserSessions.sql (API açılırken yoksa kurulur)
+            modelBuilder.Entity<UserSession>(entity =>
+            {
+                entity.ToTable("UserSessions");
+                entity.HasKey(s => s.UserId);
+                entity.HasOne<User>().WithOne().HasForeignKey<UserSession>(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
             });
             modelBuilder.Entity<Menu>(entity =>
             {
@@ -441,6 +455,8 @@ namespace Persistance.Context
                                         entity.HasIndex(c => c.ConversationTypeId)
                                             .HasDatabaseName("idx_Conversations_ConversationTypeId");
 
+                                        entity.Property(c => c.Title).HasMaxLength(100);
+
                                         // Başka bir ekrandaki müşteri kaydına bağlı AI sohbeti: kayıt başına tek
                                         entity.Property(c => c.SourceAppCode).HasMaxLength(50);
                                         entity.HasIndex(c => new { c.CompanyId, c.SourceAppCode, c.SourceRecordId })
@@ -448,6 +464,24 @@ namespace Persistance.Context
                                             .HasFilter("[SourceRecordId] IS NOT NULL")
                                             .HasDatabaseName("UQ_Conversations_Source");
                                     });
+
+            // AI Sohbet listesinin kişiye özel düzeni: bölümler, sabitleme
+            modelBuilder.Entity<ConversationSection>(entity =>
+            {
+                entity.ToTable("ConversationSections");
+                entity.HasKey(s => s.Id);
+                entity.Property(s => s.Name).IsRequired().HasMaxLength(50);
+                entity.HasOne<User>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+                entity.HasIndex(s => new { s.UserId, s.Name }).IsUnique().HasDatabaseName("UQ_ConversationSections_User_Name");
+            });
+            modelBuilder.Entity<ConversationUserState>(entity =>
+            {
+                entity.ToTable("ConversationUserStates");
+                entity.HasKey(s => new { s.UserId, s.ConversationId });
+                entity.HasOne<User>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+                entity.HasOne<Conversation>().WithMany().HasForeignKey(s => s.ConversationId).OnDelete(DeleteBehavior.Cascade);
+                entity.HasOne<ConversationSection>().WithMany().HasForeignKey(s => s.SectionId).OnDelete(DeleteBehavior.Restrict);
+            });
 
             // IntegrationType configuration
 
@@ -1509,6 +1543,47 @@ namespace Persistance.Context
                 entity.HasIndex(e => new { e.AppCode, e.CompanyId })
                     .IsUnique()
                     .HasDatabaseName("UQ_AiAppModelSettings_App_Company");
+            });
+
+            // AI uygulamasının cevap kuralları (internette arama, düşünme düzeyi, soru başına sınırlar): uygulama + şirket (boşsa genel) başına tek satır.
+            modelBuilder.Entity<AiAppAnswerSetting>(entity =>
+            {
+                entity.ToTable("AiAppAnswerSettings");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.AppCode).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.MaxCreditsPerQuestion).HasPrecision(9, 2);
+                entity.Property(e => e.DefaultEffort).HasMaxLength(10).IsUnicode(false);
+                entity.Property(e => e.MaxEffort).HasMaxLength(10).IsUnicode(false);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => new { e.AppCode, e.CompanyId })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_AiAppAnswerSettings_App_Company");
+            });
+
+            // AI Sohbet'te soruya eklenen dosya; gönderilene kadar sohbeti ve mesajı boştur.
+            modelBuilder.Entity<AiChatAttachment>(entity =>
+            {
+                entity.ToTable("AiChatAttachments");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.FileName).IsRequired().HasMaxLength(200);
+                entity.Property(e => e.ContentType).IsRequired().HasMaxLength(100).IsUnicode(false);
+                entity.Property(e => e.Kind).IsRequired().HasMaxLength(20).IsUnicode(false);
+                entity.Property(e => e.FileId).IsRequired().HasMaxLength(500);
+                entity.Property(e => e.Url).IsRequired().HasMaxLength(1000);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasIndex(e => new { e.ConversationId, e.CreatedDate }).HasDatabaseName("IX_AiChatAttachments_Conversation");
+                entity.HasIndex(e => new { e.UserId, e.MessageId }).HasDatabaseName("IX_AiChatAttachments_User_Message");
             });
 
             // Şirketin OpenAI projesi ve şifreli API anahtarı: şirket başına tek satır.

@@ -30,6 +30,7 @@ namespace Ai.Persistance.Concretes.Services.Communication
         private const string SearchCollation = "Latin1_General_100_CI_AI";
         private const string UserSource = nameof(AiMessageSource.user);
         private const int FirstMessageMaxLength = 200;
+        private const int TitleMaxLength = 100;
         private const int MaxSearchedSources = 500;
 
         private readonly AIMessageDbContext _context;
@@ -37,19 +38,28 @@ namespace Ai.Persistance.Concretes.Services.Communication
         private readonly IAiCreditService _aiCreditService;
         private readonly ICompanyAccessService _companyAccessService;
         private readonly IAiChatSourceService _sourceService;
+        private readonly IAiChatConcurrencyLimiter _concurrencyLimiter;
+        private readonly IAiChatRunTracker _runTracker;
+        private readonly IAiChatAttachmentService _attachmentService;
 
         public ConversationService(
             AIMessageDbContext context,
             IConversationRepository conversationRepository,
             IAiCreditService aiCreditService,
             ICompanyAccessService companyAccessService,
-            IAiChatSourceService sourceService)
+            IAiChatSourceService sourceService,
+            IAiChatConcurrencyLimiter concurrencyLimiter,
+            IAiChatRunTracker runTracker,
+            IAiChatAttachmentService attachmentService)
         {
             _context = context;
             _conversationRepository = conversationRepository;
             _aiCreditService = aiCreditService;
             _companyAccessService = companyAccessService;
             _sourceService = sourceService;
+            _concurrencyLimiter = concurrencyLimiter;
+            _runTracker = runTracker;
+            _attachmentService = attachmentService;
         }
 
         // ---- CRUD ----
@@ -192,6 +202,21 @@ namespace Ai.Persistance.Concretes.Services.Communication
         /// <inheritdoc />
         public Task UnarchiveAsync(Guid userId, Guid id) => SetArchivedAsync(userId, id, isArchived: false);
 
+        /// <inheritdoc />
+        public async Task RenameAsync(Guid userId, Guid id, string? title)
+        {
+            var trimmed = title?.Trim();
+            if (trimmed?.Length > TitleMaxLength)
+                throw AppErrors.ConversationTitleTooLong(TitleMaxLength);
+
+            await GetAccessibleConversationCompanyIdAsync(userId, id);
+
+            var newTitle = string.IsNullOrEmpty(trimmed) ? null : trimmed;
+            await _context.Conversations
+                .Where(c => c.Id == id)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(c => c.Title, newTitle));
+        }
+
         public Task BlockAsync(Guid id) => SetFlagAsync(id, c => c.IsBlocked = true);
         public Task UnblockAsync(Guid id) => SetFlagAsync(id, c => c.IsBlocked = false);
         public Task FavoriteAsync(Guid id) => SetFlagAsync(id, c => c.IsFavorite = true);
@@ -238,12 +263,25 @@ namespace Ai.Persistance.Concretes.Services.Communication
                 _ => query.Where(c => !c.IsArchived && !c.IsLocked && !c.IsEscalateToHuman && !c.IsTest)
             };
 
+            // Sabitleme ve bölüm kişiye özeldir; sabitlenen sohbet bölümünde ikinci kez listelenmez
+            var userStates = _context.ConversationUserStates.AsNoTracking().Where(s => s.UserId == userId);
+            query = request switch
+            {
+                { SectionId: { } sectionId } => query.Where(c =>
+                    userStates.Any(s => s.ConversationId == c.Id && s.SectionId == sectionId && !s.IsPinned)),
+                { Group: ConversationListGroup.Pinned } => query.Where(c => userStates.Any(s => s.ConversationId == c.Id && s.IsPinned)),
+                { Group: ConversationListGroup.Ungrouped } => query.Where(c => !userStates.Any(s => s.ConversationId == c.Id)),
+                _ => query
+            };
+
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
                 var searchTerm = FoldDotlessI(request.SearchTerm.Trim());
                 var sourceRecordIds = await FindSourceRecordIdsAsync(companyId.Value, searchTerm);
                 query = query.Where(c =>
                     c.Id.ToString().Contains(searchTerm)
+                    || (c.Title != null
+                        && EF.Functions.Collate(c.Title.Replace("ı", "i").Replace("İ", "i"), SearchCollation).Contains(searchTerm))
                     || (c.SourceRecordId != null && sourceRecordIds.Contains(c.SourceRecordId.Value))
                     || _context.Messages.Any(m => m.ConversationId == c.Id
                         && m.MessageContent != null
@@ -270,6 +308,11 @@ namespace Ai.Persistance.Concretes.Services.Communication
                     c.IsTest,
                     c.SourceAppCode,
                     c.SourceRecordId,
+                    c.Title,
+                    UserState = userStates
+                        .Where(s => s.ConversationId == c.Id)
+                        .Select(s => new { s.IsPinned, s.SectionId })
+                        .FirstOrDefault(),
                     UnreadCount = _context.Messages.Count(m => m.ConversationId == c.Id && !m.IsRead),
                     LastMessageText = _context.Messages
                         .Where(m => m.ConversationId == c.Id)
@@ -318,7 +361,10 @@ namespace Ai.Persistance.Concretes.Services.Communication
                     FirstMessage: c.FirstMessageText,
                     StartedBy: c.StartedByUserId is { } starterId && starterNames.TryGetValue(starterId, out var starterName)
                         ? new ConversationStarter(starterName, starterId == userId)
-                        : null))
+                        : null,
+                    Title: c.Title,
+                    IsPinned: c.UserState?.IsPinned ?? false,
+                    SectionId: c.UserState?.SectionId))
                 .ToList();
 
             return new ConversationListResponse(items, totalCount);
@@ -371,12 +417,16 @@ namespace Ai.Persistance.Concretes.Services.Communication
                 ? await _sourceService.GetCustomerNamesAsync(conversation.CompanyId, [new AiChatSourceRequest(sourceAppCode, sourceRecordId)])
                 : new Dictionary<Guid, string>();
 
+            // Mesajlardan önce bakılır: bu arada biten cevap listede yer alır
+            var isAnswering = _concurrencyLimiter.IsConversationBusy(conversationId);
+            var progress = _runTracker.Find(conversationId, userId);
             var messageEntities = await _context.Messages
                 .AsNoTracking()
                 .Where(m => m.ConversationId == conversationId)
                 .OrderBy(m => m.CreatedDate)
                 .ToListAsync();
 
+            var attachments = await _attachmentService.GetByConversationAsync(conversationId);
             var askers = ResolveAskers(messageEntities);
             var otherAskerNames = await GetUserNamesAsync(askers.Values.Where(id => id != userId));
 
@@ -404,7 +454,10 @@ namespace Ai.Persistance.Concretes.Services.Communication
                         m.IsLiked,
                         askerId is { } otherAskerId ? otherAskerNames.GetValueOrDefault(otherAskerId) : null,
                         renderPayload?.FollowUpQuestions,
-                        IsMine: askerId == userId);
+                        IsMine: askerId == userId,
+                        Sources: renderPayload?.Sources,
+                        Summary: renderPayload?.Summary,
+                        Attachments: attachments.GetValueOrDefault(m.Id));
                 })
                 .ToList();
 
@@ -417,7 +470,9 @@ namespace Ai.Persistance.Concretes.Services.Communication
                 Orders: new List<ConversationOrderSummary>(),
                 TotalCount: messages.Count,
                 Source: ToSource(conversation.SourceAppCode, conversation.SourceRecordId, sourceNames),
-                IsArchived: conversation.IsArchived);
+                IsArchived: conversation.IsArchived,
+                IsAnswering: isAnswering,
+                Progress: progress);
         }
 
         /// <summary>

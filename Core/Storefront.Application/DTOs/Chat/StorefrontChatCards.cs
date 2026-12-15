@@ -136,7 +136,8 @@ public sealed record StorefrontOrderStatusCard(IReadOnlyList<StorefrontOrderStat
 /// Siparişin durumu. State: StorefrontCodes.OrderStates; StatusName mağazadaki durum adı. Lines ilk ürünlerdir, siparişteki
 /// satır sayısı LineCount'tur. CancelMode: sipariş sohbetten iptal edilebiliyorsa düğmenin yapacağı iş
 /// (StorefrontCodes.OrderCancelModes; action: cancel_order, orderNumber), edilemiyorsa null. CanReturn: iade / değişim düğmesi
-/// görünür (action: start_return, orderNumber); kuralların tamamına düğmeye basılınca bakılır.
+/// görünür (action: start_return, orderNumber); kuralların tamamına düğmeye basılınca bakılır. ReturnLabel: düğmenin yazısı,
+/// mağazanın açtığına göre ("İade talebi", "Değişim talebi", "İade / değişim talebi"); eski kartlarda yoktur.
 /// </summary>
 public sealed record StorefrontOrderStatusItem(
     string OrderNumber,
@@ -149,7 +150,8 @@ public sealed record StorefrontOrderStatusItem(
     IReadOnlyList<StorefrontOrderStatusLine> Lines,
     int LineCount,
     string? CancelMode = null,
-    bool CanReturn = false);
+    bool CanReturn = false,
+    string? ReturnLabel = null);
 
 public sealed record StorefrontOrderStatusLine(string ProductName, string? Options, double Quantity, string? ImageUrl);
 
@@ -162,7 +164,8 @@ public sealed record StorefrontOrderStatusLookup(string Status, StorefrontChatCa
 /// <summary>
 /// İade / değişim formu (action: create_return, orderNumber + return). Lines iade edilebilecek ürünlerdir. Reasons boşsa neden
 /// sorulmaz; CargoCompanies birden çoksa ziyaretçi seçer. IsPhotoEnabled: ürünün fotoğrafı istenebilir (Reasons.IsPhotoAsked; neden
-/// listesi boşsa her üründe), IsPhotoRequired: istenen yerde zorunludur.
+/// listesi boşsa her üründe), IsPhotoRequired: istenen yerde zorunludur. Actions yalnız mağazanın sohbette açtığı türdendir (iade,
+/// değişim ya da ikisi); Title kartın başlığıdır ("İade talebi", "Değişim talebi", "İade / değişim talebi").
 /// </summary>
 public sealed record StorefrontReturnFormCard(
     string OrderNumber,
@@ -173,7 +176,8 @@ public sealed record StorefrontReturnFormCard(
     IReadOnlyList<string> Instructions,
     bool IsPhotoEnabled,
     bool IsPhotoRequired,
-    int MaxPhotosPerLine) : StorefrontChatCard;
+    int MaxPhotosPerLine,
+    string? Title = null) : StorefrontChatCard;
 
 public sealed record StorefrontReturnFormLine(string LineId, string ProductName, string? Options, int MaxQuantity, string? ImageUrl);
 
@@ -408,9 +412,9 @@ public sealed record StorefrontSiteCheckoutLine(
 /// (UTC); Changes o kontrolde sepette değişenler (tükenen ürün, düşen adet, yeni fiyat), değişiklik yoksa boştur. Bu
 /// alanlar eklenmeden önce kaydedilen kartlarda ikisi de yoktur. PaymentFee kapıda ödeme ücretidir (GrandTotal'e dahil, ücret
 /// yoksa null). DiscountTotal sohbette verilen kuponun (CouponCode) indirimidir, GrandTotal'den düşülmüştür; indirim
-/// uygulanamadıysa null'dır ve CouponNote nedenini söyler. Bilgiler sitedeki üyeden geldiyse ve telefon
-/// doğrulanmadıysa CustomerName, Email ve ShippingAddress maskelidir. ShippingFee kargo ücretidir (GrandTotal'e dahil; mağaza ücret
-/// girmediyse null, ücretsiz kargo sınırı aşıldıysa 0).
+/// uygulanamadıysa null'dır ve CouponNote nedenini söyler. ShippingFee kargo ücretidir (GrandTotal'e dahil; mağaza ücret girmediyse
+/// null, ücretsiz kargo sınırı aşıldıysa 0). Bilgiler sitedeki üyeden geldiyse ve telefon
+/// doğrulanmadıysa CustomerName, Email ve ShippingAddress maskelidir.
 /// </summary>
 public sealed record StorefrontOrderSummaryCard(
     IReadOnlyList<StorefrontCartCardLine> Lines,

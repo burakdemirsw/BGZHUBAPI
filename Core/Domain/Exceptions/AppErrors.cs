@@ -35,6 +35,12 @@ namespace Domain.Exceptions
         /// <summary>Kullanıcının hiçbir rolünde ekranın menüsü yok; ekrana bağlı kayıt yapılamaz.</summary>
         public static AppException MenuAccessDenied => new("AUTH_016", "Bu ekranda değişiklik yapma yetkiniz yok. Yöneticinizden rolünüze ekranın menüsünü eklemesini isteyin.", (int)HttpStatusCode.Forbidden);
 
+        /// <summary>Hesaba başka bir cihazdan girildi; bu token artık geçersiz. Client giriş ekranına döner.</summary>
+        public static AppException SessionReplaced => new("AUTH_017", "Hesabınıza başka bir cihazdan giriş yapıldığı için bu cihazdaki oturumunuz kapatıldı.", (int)HttpStatusCode.Unauthorized);
+
+        /// <summary>Şifre değişince hesap bütün cihazlarda kapanır; client giriş ekranına döner.</summary>
+        public static AppException SessionClosedByPasswordChange => new("AUTH_018", "Şifreniz değiştirildiği için oturumunuz kapatıldı. Yeni şifrenizle giriş yapın.", (int)HttpStatusCode.Unauthorized);
+
         // ── User ──
         public static AppException UserNotFound => new("USER_001", "Kullanıcı bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException UserMailAlreadyConfirmed => new("USER_002", "Kullanıcı e-postası zaten onaylanmış.", (int)HttpStatusCode.BadRequest);
@@ -206,6 +212,13 @@ namespace Domain.Exceptions
         public static AppException AiAppModelNotFound => new("AI_027", "Bu uygulama için kullanılabilir bir AI modeli yok. Uygulama yöneticisine başvurun.", (int)HttpStatusCode.BadRequest);
         public static AppException AiAppModelInvalidRequest(string message) => new("AI_028", message, (int)HttpStatusCode.BadRequest);
 
+        // ── AiAppAnswerSetting (internette arama ve soru başına sınırlar) ──
+        public static AppException AiAnswerSettingInvalid(string message) => new("AI_051", message, (int)HttpStatusCode.BadRequest);
+        public static AppException AiChatAttachmentInvalid(string message) => new("AI_053", message, (int)HttpStatusCode.BadRequest);
+        public static AppException AiChatAttachmentNotFound => new("AI_054", "Eklenen dosya bulunamadı; kaldırıp yeniden ekleyin.", (int)HttpStatusCode.BadRequest);
+        public static AppException AiChatAttachmentStoreFailed => new("AI_055", "Dosya şu an yüklenemedi. Birkaç dakika sonra yeniden deneyin.", (int)HttpStatusCode.BadGateway);
+        public static AppException AiAnswerSettingDenied => new("AI_052", "Bu ayarı yalnız Şirket Yöneticisi değiştirebilir.", (int)HttpStatusCode.Forbidden);
+
         // ── AI Sohbet listesinin Excel'e aktarılması ──
         public static AppException AiChatExportNotFound => new("AI_029", "Bu yanıtta Excel'e aktarılacak bir liste yok.", (int)HttpStatusCode.NotFound);
         public static AppException AiChatExportToolUnavailable => new("AI_030", "Bu listeye artık erişilemiyor: eklenti kapatılmış ya da izni kaldırılmış.", (int)HttpStatusCode.BadRequest);
@@ -285,6 +298,12 @@ namespace Domain.Exceptions
 
         // ── Conversation ──
         public static AppException ConversationNotFound => new("CONVERSATION_001", "Konuşma bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException ConversationTitleTooLong(int maxLength) => new("CONVERSATION_002", $"Sohbetin adı en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
+
+        // ── ConversationSection ──
+        public static AppException ConversationSectionNotFound => new("CONVERSATION_SECTION_001", "Bölüm bulunamadı; silinmiş olabilir.", (int)HttpStatusCode.NotFound);
+        public static AppException ConversationSectionInvalid(string message) => new("CONVERSATION_SECTION_002", message, (int)HttpStatusCode.BadRequest);
+        public static AppException ConversationSectionNameExists => new("CONVERSATION_SECTION_003", "Bu adda bir bölümünüz zaten var.", (int)HttpStatusCode.Conflict);
 
         // ── ConversationType ──
         public static AppException ConversationTypeNotFound => new("CONVERSATION_TYPE_001", "Konuşma türü bulunamadı.", (int)HttpStatusCode.NotFound);

@@ -15,7 +15,7 @@ namespace Wms.Application.Services.Generated
     public interface IInvoicePostalAddressService
     {
         /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
-        Task<PagedResult<InvoicePostalAddressResponse>> GetPagedAsync(AdminPaginationRequest request, CancellationToken cancellationToken = default);
+        Task<PagedResult<InvoicePostalAddressResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
         Task<InvoicePostalAddressResponse> GetByIdAsync(Guid id);
         Task<InvoicePostalAddressResponse> CreateAsync(CreateInvoicePostalAddressRequest request, Guid userId);
         Task UpdateAsync(Guid id, UpdateInvoicePostalAddressRequest request, Guid userId);

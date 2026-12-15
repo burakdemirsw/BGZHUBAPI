@@ -13,5 +13,6 @@ public record AiChatJob(
     Guid CompanyId,
     Guid? UserId,
     Guid UserMessageId,
-    DateTime EnqueuedAt
+    DateTime EnqueuedAt,
+    string? Effort = null
 );

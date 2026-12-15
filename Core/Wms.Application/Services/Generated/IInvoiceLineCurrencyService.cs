@@ -15,7 +15,7 @@ namespace Wms.Application.Services.Generated
     public interface IInvoiceLineCurrencyService
     {
         /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
-        Task<PagedResult<InvoiceLineCurrencyResponse>> GetPagedAsync(AdminPaginationRequest request, CancellationToken cancellationToken = default);
+        Task<PagedResult<InvoiceLineCurrencyResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
         Task<InvoiceLineCurrencyResponse> GetByIdAsync(Guid id);
         Task<InvoiceLineCurrencyResponse> CreateAsync(CreateInvoiceLineCurrencyRequest request, Guid userId);
         Task UpdateAsync(Guid id, UpdateInvoiceLineCurrencyRequest request, Guid userId);

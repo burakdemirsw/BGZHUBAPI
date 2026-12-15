@@ -1,8 +1,10 @@
 ﻿using Api.Common.Models;
+using Api.Common;
 using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Item;
 using Wms.Application.Services;
+using Wms.Domain.Entities;
 
 namespace Api.Controllers.Wms.Views;
 
@@ -10,6 +12,7 @@ namespace Api.Controllers.Wms.Views;
 /// Ürün ekranları: liste ve tek ürünün tüm detayı. Tablo bazlı CRUD aynı rota altındaki
 /// üretilmiş <c>ItemController</c>'dadır.
 /// </summary>
+[WmsRecordAccessRequired(typeof(WmsItem))]
 [Route("api/wms/items")]
 public class WmsItemViewsController : WmsControllerBase
 {

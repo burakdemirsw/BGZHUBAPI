@@ -74,7 +74,9 @@ public sealed class AiChatContextService : IAiChatContextService
                 .GetWhere(x => x.CompanyId == companyId && x.IsEnabled && x.IsChatEnabled && x.Extension.IsActive, tracking: false)
                 .OrderByDescending(x => x.Priority)
                 .ThenByDescending(x => x.UpdatedDate)
-                .Select(x => new AiChatExtensionInfo(x.ExtensionId, x.Extension.Code, x.Extension.Mention, x.Priority))
+                .Select(x => new AiChatExtensionInfo(
+                    x.ExtensionId, x.Extension.Code, x.Extension.Mention, x.Priority, x.Extension.Name,
+                    x.Extension.Category == null ? null : x.Extension.Category.Name))
                 .ToListAsync(cancellationToken));
     }
 
@@ -200,7 +202,7 @@ public sealed class AiChatContextService : IAiChatContextService
     }
 
     /// <inheritdoc />
-    public Task<AiChatKnowledgeInfo> GetKnowledgeAsync(Guid companyId, Guid extensionId, CancellationToken cancellationToken = default)
+    public Task<AiChatKnowledgeInfo> GetKnowledgeAsync(Guid companyId, Guid? extensionId, CancellationToken cancellationToken = default)
     {
         // Anahtar bilgi bankasının sürümünü taşır: kayıt değişince bu sunucu eski önbelleği kullanmaz.
         return GetOrCreateAsync($"knowledge:{_knowledgeBaseCacheSignal.Version}:{companyId}:{extensionId}", async () =>

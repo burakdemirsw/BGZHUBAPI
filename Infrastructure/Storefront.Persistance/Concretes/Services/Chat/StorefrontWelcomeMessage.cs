@@ -4,7 +4,8 @@ namespace Storefront.Persistance.Concretes.Services.Chat;
 
 /// <summary>
 /// Asistanın bir mağazada ziyaretçi için yapabildikleri; hazır açılış mesajı bunlardan kurulur. HasOrderTrackingPage: sohbetin
-/// başında sipariş takip düğmesi var (sipariş durumu sohbette gösterilemiyorsa asistan o sayfaya yönlendirir).
+/// başında sipariş takip düğmesi var (sipariş durumu sohbette gösterilemiyorsa asistan o sayfaya yönlendirir). CanReturnOrder:
+/// iade ya da değişim talebi açılabiliyor; IsExchangeOnly: yalnız değişim.
 /// </summary>
 internal sealed record StorefrontWelcomeFeatures(
     bool CanOrder,
@@ -14,7 +15,8 @@ internal sealed record StorefrontWelcomeFeatures(
     bool CanReturnOrder,
     bool HasOrderTrackingPage,
     bool CanAlertStock,
-    bool CanAlertPrice);
+    bool CanAlertPrice,
+    bool IsExchangeOnly = false);
 
 /// <summary>
 /// Mağaza açılış mesajı yazmadıysa sohbetin ilk mesajı: asistanın o mağazada yapabildiklerini sayar. Yalnız açık olan
@@ -50,7 +52,9 @@ internal static class StorefrontWelcomeMessage
         if (features.CanShowOrderStatus)
             yield return features switch
             {
+                { CanCancelOrder: true, CanReturnOrder: true, IsExchangeOnly: true } => "Sipariş, iptal ve değişime bakarım",
                 { CanCancelOrder: true, CanReturnOrder: true } => "Sipariş, iptal ve iadenize bakarım",
+                { CanReturnOrder: true, IsExchangeOnly: true } => "Sipariş durumu ve değişime bakarım",
                 { CanReturnOrder: true } => "Sipariş durumu ve iadenize bakarım",
                 { CanCancelOrder: true } => "Sipariş durumu ve iptaline bakarım",
                 _ => "Siparişinizin durumunu gösteririm",

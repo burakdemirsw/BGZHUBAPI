@@ -15,7 +15,7 @@ namespace Wms.Application.Services.Generated
     public interface IOrderPostalAddressService
     {
         /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
-        Task<PagedResult<OrderPostalAddressResponse>> GetPagedAsync(AdminPaginationRequest request, CancellationToken cancellationToken = default);
+        Task<PagedResult<OrderPostalAddressResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
         Task<OrderPostalAddressResponse> GetByIdAsync(Guid id);
         Task<OrderPostalAddressResponse> CreateAsync(CreateOrderPostalAddressRequest request, Guid userId);
         Task UpdateAsync(Guid id, UpdateOrderPostalAddressRequest request, Guid userId);

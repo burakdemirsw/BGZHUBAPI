@@ -1,4 +1,5 @@
 using Api.Common.Models;
+using Api.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.OperationLog;
 using Wms.Application.Services;
@@ -9,6 +10,7 @@ namespace Api.Controllers.Wms;
 /// Tüm WMS modüllerinin işlem günlüğü (sipariş aktarımı, fatura, stok, iade). Kayıtlar servislerce
 /// yazılır; bu uç yalnızca okur.
 /// </summary>
+[CompanyAccessRequired]
 [Route("api/wms/operation-logs")]
 public class WmsOperationLogsController : WmsControllerBase
 {

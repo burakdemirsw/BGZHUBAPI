@@ -23,6 +23,11 @@ public class StorefrontWidget : BaseEntity
     public string? LauncherText { get; set; }
     /// <summary>Balon sayfa açılınca kendiliğinden çıksın (varsayılan açık); kapalıyken yazı kayıtlı kalır.</summary>
     public bool IsLauncherTextEnabled { get; set; } = true;
+    /// <summary>
+    /// Dokunmatik ekranda (telefon, tablet) "sohbet düğmesinde göster"i açık yönlendirmeler karşılama balonunun altında durur
+    /// (varsayılan açık). Kapalıyken balonda yalnız yazı vardır; bilgisayardaki yelpaze ve sohbetin başındaki düğmeler sürer.
+    /// </summary>
+    public bool IsTeaserShortcutsEnabled { get; set; } = true;
     /// <summary>Sitedeki sohbet düğmesinin biçimi (StorefrontCodes.LauncherStyles): yuvarlak simge ya da başlıklı çubuk.</summary>
     public string LauncherStyle { get; set; } = "round";
     /// <summary>Karşılama balonunun sayfa açıldıktan kaç saniye sonra çıkacağı.</summary>
@@ -31,6 +36,10 @@ public class StorefrontWidget : BaseEntity
     public string? LogoUrl { get; set; }
     /// <summary>Sohbet başlığının altındaki yazı; boşsa hazır metin kullanılır.</summary>
     public string? Subtitle { get; set; }
+    /// <summary>Sohbetin altında "Powered by" bağlantısı görünsün (varsayılan açık).</summary>
+    public bool IsPoweredByEnabled { get; set; } = true;
+    /// <summary>"Powered by" bağlantısının adresi (https); boşsa <see cref="StorefrontCodes.PoweredBy.DefaultUrl"/>.</summary>
+    public string? PoweredByUrl { get; set; }
     public string? AccentColor { get; set; }
     /// <summary>Sohbet penceresinin hazır görünümü (StorefrontCodes.WidgetThemes); renk <see cref="AccentColor"/>'dan gelir.</summary>
     public string ThemeCode { get; set; } = "classic";
@@ -120,10 +129,16 @@ public class StorefrontWidget : BaseEntity
     /// <summary>Siparişin hangi aşamaya kadar iptal edilebileceği (<see cref="StorefrontCodes.OrderCancelLimits"/>).</summary>
     public string OrderCancelLimit { get; set; } = StorefrontCodes.OrderCancelLimits.BeforePreparation;
     /// <summary>
-    /// Telefonunu doğrulayan ziyaretçi sohbetten iade / değişim talebi açabilir (varsayılan kapalı). Talep Sipariş Takip &amp;
-    /// İade'ye düşer. Yalnız <see cref="IsOrderStatusEnabled"/> açıkken çalışır.
+    /// Telefonunu doğrulayan ziyaretçi sohbetten iade talebi açabilir: para iadesi, hediye çeki gibi değişim dışındaki işlemler
+    /// (varsayılan kapalı). Talep Sipariş Takip &amp; İade'ye düşer. Yalnız <see cref="IsOrderStatusEnabled"/> açıkken çalışır.
     /// </summary>
     public bool IsOrderReturnEnabled { get; set; }
+    /// <summary>
+    /// Telefonunu doğrulayan ziyaretçi sohbetten değişim talebi açabilir: ürünün yerine başka beden / renk ister (varsayılan
+    /// kapalı). İade talebinden ayrı açılır; talep yine Sipariş Takip &amp; İade'ye düşer. Yalnız <see cref="IsOrderStatusEnabled"/>
+    /// açıkken çalışır.
+    /// </summary>
+    public bool IsOrderExchangeEnabled { get; set; }
     /// <summary>Asistan çözemediği konuda "Yetkiliye bildireyim mi?" diye sorar (varsayılan açık).</summary>
     public bool IsOperatorRequestEnabled { get; set; } = true;
     /// <summary>

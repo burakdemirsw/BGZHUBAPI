@@ -22,4 +22,10 @@ public static class SmartAlertErrors
     public static AppException ProductRequired(string ruleName) => new("SMARTALERT_011", $"\"{ruleName}\" uyarısı için en az bir ürün seçin.", (int)HttpStatusCode.BadRequest);
     public static AppException TooManyProducts(string ruleName, int max) => new("SMARTALERT_012", $"\"{ruleName}\" uyarısı için en fazla {max} ürün seçilebilir.", (int)HttpStatusCode.BadRequest);
     public static AppException ProductNotFound => new("SMARTALERT_013", "Seçilen ürünlerden biri artık yok; sayfayı yenileyip yeniden seçin.", (int)HttpStatusCode.BadRequest);
+    public static AppException CustomerListNotSupported(string ruleName) => new("SMARTALERT_014", $"\"{ruleName}\" uyarısında kara liste kullanılmaz.", (int)HttpStatusCode.BadRequest);
+    public static AppException TooManyCustomers(int max) => new("SMARTALERT_015", $"Kara listeye en fazla {max} müşteri eklenebilir.", (int)HttpStatusCode.BadRequest);
+    public static AppException CustomerNameRequired => new("SMARTALERT_016", "Kara listedeki her müşterinin adını yazın.", (int)HttpStatusCode.BadRequest);
+    public static AppException CustomerContactRequired(string name) => new("SMARTALERT_017", $"Kara listedeki \"{name}\" için telefon ya da e-posta yazın.", (int)HttpStatusCode.BadRequest);
+    public static AppException CustomerPhoneInvalid(string name) => new("SMARTALERT_018", $"Kara listedeki \"{name}\" için telefon en az 10 haneli olmalıdır.", (int)HttpStatusCode.BadRequest);
+    public static AppException CustomerEmailInvalid(string name) => new("SMARTALERT_019", $"Kara listedeki \"{name}\" için e-posta geçersiz.", (int)HttpStatusCode.BadRequest);
 }

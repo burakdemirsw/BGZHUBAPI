@@ -398,6 +398,7 @@ public class OrderTrackingController : ControllerBase
     /// SMS gönderilemese bile bağlantı oluşur, sebebi yanıtta döner. Personel işlemi olduğu için yetki ister.
     /// </summary>
     [HttpPost("links")]
+    [CompanyAccessRequired]
     public async Task<ActionResult<ApiResponse<OrderTrackingLinkResultResponse>>> CreateLinkAsync(
         [FromBody] CreateOrderTrackingLinkRequest request,
         CancellationToken cancellationToken)
@@ -412,6 +413,7 @@ public class OrderTrackingController : ControllerBase
 
     /// <summary>Şirketin sipariş bağlantıları (en yeniden eskiye, sipariş numarasında arama). Yetki ister.</summary>
     [HttpPost("links/paged")]
+    [CompanyAccessRequired]
     public async Task<ActionResult<ApiResponse<PagedResult<OrderTrackingLinkResponse>>>> GetLinksPagedAsync(
         [FromBody] PaginationRequest request,
         CancellationToken cancellationToken)
@@ -422,6 +424,7 @@ public class OrderTrackingController : ControllerBase
 
     /// <summary>Bağlantıyı kullanıma kapatır ya da yeniden açar. Yetki ister.</summary>
     [HttpPost("links/status")]
+    [CompanyAccessRequired]
     public async Task<ActionResult<ApiResponse<OrderTrackingLinkResponse>>> SetLinkStatusAsync(
         [FromBody] OrderTrackingLinkStatusRequest request,
         CancellationToken cancellationToken)
@@ -432,6 +435,7 @@ public class OrderTrackingController : ControllerBase
 
     /// <summary>Var olan bağlantıyı siparişin telefonuna SMS ile yeniden gönderir. Yetki ister.</summary>
     [HttpPost("links/sms")]
+    [CompanyAccessRequired]
     public async Task<ActionResult<ApiResponse<OrderTrackingLinkResultResponse>>> SendLinkSmsAsync(
         [FromBody] OrderTrackingLinkSmsRequest request,
         CancellationToken cancellationToken)
@@ -445,6 +449,7 @@ public class OrderTrackingController : ControllerBase
 
     /// <summary>Bağlantı açılabilecek sağlayıcılar: şirkette etkin ve sipariş okuması desteklenenler. Yetki ister.</summary>
     [HttpPost("links/providers")]
+    [CompanyAccessRequired]
     public async Task<ActionResult<ApiResponse<List<OrderTrackingLinkProviderResponse>>>> GetLinkProvidersAsync(
         [FromBody] OrderTrackingLinkProviderRequest request,
         CancellationToken cancellationToken)
@@ -538,6 +543,7 @@ public class OrderTrackingController : ControllerBase
     /// Personel işlemi olduğu için yetki ister.
     /// </summary>
     [HttpPost("return-claims/approve")]
+    [CompanyAccessRequired]
     public async Task<ActionResult<ApiResponse<WmsReturnClaimDecisionResponse>>> ApproveReturnClaimAsync(
         [FromBody] WmsReturnClaimDecisionRequest request,
         CancellationToken cancellationToken)
@@ -552,6 +558,7 @@ public class OrderTrackingController : ControllerBase
     /// İade talebini reddeder (durum: Red) ve müşteriye bilgilendirme SMS'i gönderir. Yetki ister.
     /// </summary>
     [HttpPost("return-claims/reject")]
+    [CompanyAccessRequired]
     public async Task<ActionResult<ApiResponse<WmsReturnClaimDecisionResponse>>> RejectReturnClaimAsync(
         [FromBody] WmsReturnClaimDecisionRequest request,
         CancellationToken cancellationToken)
@@ -568,6 +575,7 @@ public class OrderTrackingController : ControllerBase
     /// siparişe yeni talep açılmasını engellemez. Personel işlemi olduğu için yetki ister.
     /// </summary>
     [HttpPost("return-claims/cancel")]
+    [CompanyAccessRequired]
     public async Task<ActionResult<ApiResponse<WmsReturnClaimCancelResponse>>> CancelReturnClaimAsync(
         [FromBody] WmsReturnClaimCancelRequest request,
         CancellationToken cancellationToken)
@@ -583,6 +591,7 @@ public class OrderTrackingController : ControllerBase
     /// Açık kargo gönderisi olan talep silinmez; önce iptal edilmelidir. Yetki ister.
     /// </summary>
     [HttpPost("return-claims/delete")]
+    [CompanyAccessRequired]
     public async Task<ActionResult<ApiResponse<object>>> DeleteReturnClaimAsync(
         [FromBody] WmsReturnClaimDeleteRequest request,
         CancellationToken cancellationToken)
@@ -596,6 +605,7 @@ public class OrderTrackingController : ControllerBase
     /// numarası şirket içinde tekil olduğu için sağlayıcı ve sipariş numarası istenmez. Yetki ister.
     /// </summary>
     [HttpPost("return-claims/cargo-tracking")]
+    [CompanyAccessRequired]
     public async Task<ActionResult<ApiResponse<List<OrderTrackingCargoTrackResponse>>>> GetReturnClaimCargoTrackingAsync(
         [FromBody] WmsReturnClaimCargoTrackingRequest request,
         CancellationToken cancellationToken)
@@ -613,6 +623,7 @@ public class OrderTrackingController : ControllerBase
     /// açılmaz. Yetki ister.
     /// </summary>
     [HttpPost("return-claims/cargo")]
+    [CompanyAccessRequired]
     public async Task<ActionResult<ApiResponse<WmsReturnClaimCargoResultResponse>>> CreateReturnClaimCargoAsync(
         [FromBody] CreateWmsReturnClaimCargoRequest request,
         CancellationToken cancellationToken)
@@ -629,6 +640,7 @@ public class OrderTrackingController : ControllerBase
     /// Yetki ister.
     /// </summary>
     [HttpPost("return-claims/cargo/cancel")]
+    [CompanyAccessRequired]
     public async Task<ActionResult<ApiResponse<WmsReturnClaimCargoResponse>>> CancelReturnClaimCargoAsync(
         [FromBody] CancelWmsReturnClaimCargoRequest request,
         CancellationToken cancellationToken)

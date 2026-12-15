@@ -71,6 +71,13 @@ public sealed class AiChatConcurrencyLimiter : IAiChatConcurrencyLimiter, IDispo
         });
     }
 
+    /// <inheritdoc />
+    public bool IsConversationBusy(Guid conversationId)
+    {
+        lock (_sync)
+            return _conversationLocks.ContainsKey(conversationId);
+    }
+
     private static async Task<IDisposable> AcquireAsync(SemaphoreSlim semaphore, CancellationToken cancellationToken)
     {
         await semaphore.WaitAsync(cancellationToken);

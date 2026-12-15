@@ -20,6 +20,12 @@ public class PresenceHub : Hub
     /// <summary>Kullanıcının bildirim listesine (zil simgesi) yeni kayıt eklendi; içerik gönderilmez.</summary>
     public const string NotificationReceivedEvent = "NotificationReceived";
 
+    /// <summary>Hesaba yeni giriş yapıldı; yeni oturumun kimliğini taşır. Oturumu farklı olan sayfa giriş ekranına döner.</summary>
+    public const string SessionStartedEvent = "SessionStarted";
+
+    /// <summary>Şifre değişti, hesap bütün cihazlarda kapandı; açık sayfalar giriş ekranına döner.</summary>
+    public const string SessionsClosedEvent = "SessionsClosed";
+
     private const int MaxPageLength = 100;
 
     private readonly IPresenceTracker _presenceTracker;

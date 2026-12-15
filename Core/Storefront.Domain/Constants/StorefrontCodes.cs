@@ -189,6 +189,13 @@ public static class StorefrontCodes
         public static readonly string[] All = [Classic, Boutique, Soft, Dark];
     }
 
+    /// <summary>Sohbetin altındaki "Powered by" bağlantısı (dbo.StorefrontWidgets.IsPoweredByEnabled / PoweredByUrl).</summary>
+    public static class PoweredBy
+    {
+        /// <summary>Mağaza adres yazmadıysa bağlantının gittiği yer; yazısı adresin alan adıdır.</summary>
+        public const string DefaultUrl = "https://bogazicisoft.com/";
+    }
+
     /// <summary>dbo.StorefrontWidgets.VisibilityMode: sohbetin sitede göründüğü zaman (mesai saatlerine göre).</summary>
     public static class VisibilityModes
     {
@@ -475,6 +482,15 @@ public static class StorefrontCodes
         public const string BeforeShipping = "shipping";
 
         public static readonly string[] All = [BeforePreparation, BeforeShipping];
+    }
+
+    /// <summary>Sohbetten iade talebi ayarının açılamama nedeni (StorefrontSourceOptionResponse.OrderReturnBlock).</summary>
+    public static class OrderReturnBlocks
+    {
+        /// <summary>Şirketin Sipariş Takip &amp; İade lisansı yok.</summary>
+        public const string App = "app";
+        /// <summary>Site Sipariş Takip &amp; İade'de kapalı.</summary>
+        public const string Site = "site";
     }
 
     /// <summary>Sipariş sonucu kartının durumu (order_result.status).</summary>

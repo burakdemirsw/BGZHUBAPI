@@ -54,7 +54,8 @@ public interface IAiChatContextService
     /// Bilgi bankasından (AI Sohbet uygulaması) şirketin ve genel kayıtların bu eklentide geçen aktif talimatlarını ve
     /// bilgilerini döner. Bilgi bankası değişince bu sunucudaki önbellek hemen yenilenir.
     /// </summary>
-    Task<AiChatKnowledgeInfo> GetKnowledgeAsync(Guid companyId, Guid extensionId, CancellationToken cancellationToken = default);
+    /// <param name="extensionId">Boşsa yalnız eklentiye bağlı olmayan kayıtlar döner.</param>
+    Task<AiChatKnowledgeInfo> GetKnowledgeAsync(Guid companyId, Guid? extensionId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Şirketin Nebim Integrator'a bağlanabildiğini doğrular. Başarılı sonuç kısa süre önbelleklenir.
@@ -65,11 +66,15 @@ public interface IAiChatContextService
 /// <summary>
 /// Şirkete tanımlı aktif extension özeti.
 /// </summary>
+/// <param name="Name">Eklentinin ekrandaki adı.</param>
+/// <param name="CategoryName">Eklentinin türü, ör. Pazaryeri; yoksa null.</param>
 public record AiChatExtensionInfo(
     Guid ExtensionId,
     string Code,
     string? Mention,
-    int Priority);
+    int Priority,
+    string Name,
+    string? CategoryName);
 
 /// <summary>
 /// AI sağlayıcı özeti. Name, AiProviders.FirmDescription'dır; istemci türü bu addan çözülür.
@@ -102,7 +107,9 @@ public record AiChatModelInfo(
     /// <param name="outputTokens">Çıkış token'ı.</param>
     /// <param name="cachedTokens">Girişin önbellekten okunan kısmı; modelin önbellek fiyatı boşsa giriş fiyatından hesaplanır.</param>
     /// <param name="cacheWriteTokens">Girişin önbelleğe yazılan kısmı; modelin yazma fiyatı boşsa giriş fiyatından hesaplanır.</param>
-    public decimal? CalculateCostUsd(int? inputTokens, int? outputTokens, int? cachedTokens = null, int? cacheWriteTokens = null)
+    /// <param name="longestPromptTokens">Sağlayıcı tek istekte modeli birkaç kez çalıştırdıysa (internette arama) en uzun istemin token'ı; boşsa bütün giriş.</param>
+    public decimal? CalculateCostUsd(
+        int? inputTokens, int? outputTokens, int? cachedTokens = null, int? cacheWriteTokens = null, int? longestPromptTokens = null)
     {
         if (InputPrice is null && OutputPrice is null)
             return null;
@@ -113,7 +120,7 @@ public record AiChatModelInfo(
         var uncached = Math.Max((inputTokens ?? 0) - cached - written, 0);
 
         // Bazı modellerde (ör. Claude Haiku 5.5) sınırı aşan istem bütün kalemleriyle daha yüksek tarifeden ücretlendirilir
-        var rate = LongPromptThreshold is { } threshold && inputTokens > threshold ? LongPromptMultiplier ?? 1 : 1;
+        var rate = LongPromptThreshold is { } threshold && (longestPromptTokens ?? inputTokens) > threshold ? LongPromptMultiplier ?? 1 : 1;
 
         return rate * (uncached * inputPrice
             + cached * (CachedInputPrice ?? inputPrice)
@@ -131,12 +138,22 @@ public record AiChatToolGapReasonInfo(
     bool IsActive);
 
 /// <summary>
-/// Sağlayıcı bağlantı ayarları (api_key, api_url, timeout_seconds). Önbellekte paylaşıldığı için değişmezdir.
+/// Sağlayıcı ayarları (api_key, api_url, timeout_seconds, web_search_price). Önbellekte paylaşıldığı için değişmezdir.
 /// </summary>
+/// <param name="WebSearchPrice">1.000 internet aramasının USD ücreti.</param>
 public record AiChatProviderSettings(
     string? ApiKey = null,
     string? ApiUrl = null,
-    int? TimeoutSeconds = null);
+    int? TimeoutSeconds = null,
+    decimal? WebSearchPrice = null)
+{
+    // Ayar silinmişse arama bedava sayılıp krediden düşülmeden kalmasın
+    private const decimal FallbackWebSearchPrice = 10;
+
+    /// <summary>Token maliyetine arama ücretini ekler; hiç arama yapılmadıysa maliyet aynen döner.</summary>
+    public decimal? AddWebSearchCost(decimal? tokenCostUsd, int searchCount)
+        => searchCount <= 0 ? tokenCostUsd : (tokenCostUsd ?? 0) + searchCount * (WebSearchPrice ?? FallbackWebSearchPrice) / 1000m;
+}
 
 /// <summary>
 /// Sohbet turunun bilgi bankası kayıtları: platform politikaları, talimatlar (koşullu olanlar dahil) ve bilgiler, AI'a

@@ -22,22 +22,26 @@ namespace Wms.Persistance.Concretes.Services.Generated
     public class OrderPostalAddressService : IOrderPostalAddressService
     {
         private readonly IOrderPostalAddressRepository _repository;
+        private readonly IOrderRepository _parentRepository;
 
-        public OrderPostalAddressService(IOrderPostalAddressRepository repository)
+        public OrderPostalAddressService(IOrderPostalAddressRepository repository, IOrderRepository parentRepository)
         {
             _repository = repository;
+            _parentRepository = parentRepository;
         }
 
         /// <summary>
         /// Kayıtları sayfalayarak getirir. Listeleme tüm tabloyu asla çekmez: sayfa boyutu
         /// WmsPagination sınırlarına kıstırılır, sıralama yoksa en yeni kayıt başa gelir.
         /// </summary>
-        public async Task<PagedResult<OrderPostalAddressResponse>> GetPagedAsync(AdminPaginationRequest request, CancellationToken cancellationToken = default)
+        public async Task<PagedResult<OrderPostalAddressResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default)
         {
             var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
             var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
 
-            var query = _repository.GetAll(tracking: false);
+            // Satırın şirketi üst belgesindedir
+            var parents = _parentRepository.GetWhere(p => p.CompanyId == request.CompanyId, tracking: false);
+            var query = _repository.GetWhere(x => parents.Any(p => p.Id == x.OrderHeaderId), tracking: false);
 
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {

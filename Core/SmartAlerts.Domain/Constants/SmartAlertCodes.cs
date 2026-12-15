@@ -12,6 +12,7 @@ public static class SmartAlertCodes
         public const string OrderFlowStopped = "ORDER_FLOW_STOPPED";
         public const string PriceDrop = "PRICE_DROP";
         public const string ReturnRate = "RETURN_RATE";
+        public const string BlacklistOrder = "BLACKLIST_ORDER";
     }
 
     /// <summary>Siparişin kanallar arası ortak durumu (dbo.SmartAlertOrders.StatusCode).</summary>

@@ -20,6 +20,7 @@ namespace Api.Controllers.OrderTracking;
 /// modelinde taşınır; okuma uçları da <c>POST</c>'tur.
 /// </summary>
 [AppAccessRequired("ORDER_TRACKING")]
+[CompanyAccessRequired]
 [Route("order-tracking/order-shipments")]
 public class OrderShipmentController : WmsControllerBase
 {

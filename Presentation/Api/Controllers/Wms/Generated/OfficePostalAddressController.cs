@@ -2,15 +2,18 @@
 // Bu dosya Migrations/Wms/generate-api.py tarafindan uretilmistir.
 // Elle duzenlemeyin; ozellestirmek icin entity adini MANUAL kumesine ekleyip dosyayi tasiyin.
 // </auto-generated>
+using Api.Common;
 using Api.Common.Models;
 using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Services.Generated;
+using Wms.Domain.Entities;
 
 namespace Api.Controllers.Wms.Generated;
 
 /// <summary>Ofis adresi (dbo.WmsOfficePostalAddresses).</summary>
+[WmsRecordAccessRequired(typeof(WmsOfficePostalAddress))]
 [Route("api/wms/office-postal-addresses")]
 public class OfficePostalAddressController : WmsControllerBase
 {

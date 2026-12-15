@@ -38,11 +38,14 @@ public class SmartAlertOrderRepository(SmartAlertsDbContext context) : ISmartAle
             if (!incoming.Remove(current.SourceOrderKey, out var order))
                 continue;
 
-            if (current.StatusCode != order.StatusCode || current.ShipByDate != order.ShipByDate || current.OrderDate != order.OrderDate)
+            // Kara liste eşleşmesi de yenilenir: listeye sonradan eklenen müşterinin son siparişleri örtüşme payında tanınır.
+            if (current.StatusCode != order.StatusCode || current.ShipByDate != order.ShipByDate || current.OrderDate != order.OrderDate
+                || current.BlacklistCustomerId != order.BlacklistCustomerId)
             {
                 current.StatusCode = order.StatusCode;
                 current.ShipByDate = order.ShipByDate;
                 current.OrderDate = order.OrderDate;
+                current.BlacklistCustomerId = order.BlacklistCustomerId;
                 current.UpdatedDate = DateTime.UtcNow;
             }
 
@@ -109,13 +112,32 @@ public class SmartAlertOrderRepository(SmartAlertsDbContext context) : ISmartAle
 
     /// <inheritdoc />
     public Task<List<SmartAlertWaitingOrder>> GetWaitingOrdersAsync(
-        Guid companyExtensionId, DateTime shipByFrom, DateTime shipByTo, CancellationToken cancellationToken = default)
-        => context.Set<SmartAlertOrder>().AsNoTracking()
+        Guid companyExtensionId, DateTime shipByFrom, DateTime shipByTo, IReadOnlyCollection<Guid>? productIds = null,
+        CancellationToken cancellationToken = default)
+    {
+        var orders = context.Set<SmartAlertOrder>().AsNoTracking()
             .Where(o => o.CompanyExtensionId == companyExtensionId
                         && o.StatusCode == SmartAlertCodes.OrderStatuses.Waiting
-                        && o.ShipByDate >= shipByFrom && o.ShipByDate <= shipByTo)
+                        && o.ShipByDate >= shipByFrom && o.ShipByDate <= shipByTo);
+
+        if (productIds is not null)
+            orders = orders.Where(o => o.Lines.Any(l => l.ProductId != null && l.Quantity > l.CancelledQuantity && productIds.Contains(l.ProductId.Value)));
+
+        return orders
             .OrderBy(o => o.ShipByDate)
             .Select(o => new SmartAlertWaitingOrder(o.OrderNumber, o.ShipByDate!.Value, o.CreatedDate))
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<List<SmartAlertBlacklistOrder>> GetBlacklistOrdersAsync(Guid companyId, DateTime since, CancellationToken cancellationToken = default)
+        => (from order in context.Set<SmartAlertOrder>().AsNoTracking()
+            join customer in context.Set<SmartAlertBlacklistCustomer>().AsNoTracking() on order.BlacklistCustomerId equals (Guid?)customer.Id
+            where order.CompanyId == companyId && order.OrderDate >= since
+                  && order.StatusCode != SmartAlertCodes.OrderStatuses.Shipped
+                  && order.StatusCode != SmartAlertCodes.OrderStatuses.Cancelled
+            orderby order.OrderDate descending
+            select new SmartAlertBlacklistOrder(order.Id, order.CompanyExtensionId, order.OrderNumber, order.OrderDate, customer.FullName, customer.Note))
             .ToListAsync(cancellationToken);
 
     /// <inheritdoc />

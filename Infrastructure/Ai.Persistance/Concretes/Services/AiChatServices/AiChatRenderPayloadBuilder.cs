@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using Ai.Application.DTOs.Ai;
+using Ai.Application.DTOs.Chat;
 using Extension.Application.DTOs.Marketplace;
 using Extension.Application.DTOs.Nebim;
 using Ai.Application.Services;
@@ -55,7 +56,12 @@ internal static class AiChatRenderPayloadBuilder
     }
 
     internal static RenderResult Build(
-        string? finalResponse, List<NebimToolExecutionResponse> toolExecutions, List<string>? followUpQuestions = null, bool isChartRequested = false)
+        string? finalResponse,
+        List<NebimToolExecutionResponse> toolExecutions,
+        List<string>? followUpQuestions = null,
+        bool isChartRequested = false,
+        List<AiAnswerSource>? sources = null,
+        AiChatRunSummary? summary = null)
     {
         // Yalnızca son başarılı tool çıktısı görselleştirilir; ara adımlar modele özet olarak verilmiştir.
         var renderExecutions = SelectRenderToolExecutions(toolExecutions);
@@ -79,7 +85,9 @@ internal static class AiChatRenderPayloadBuilder
             ExcelUrl: null,
             export,
             ReadReport(renderExecutions.LastOrDefault()),
-            followUpQuestions is { Count: > 0 } ? followUpQuestions : null);
+            followUpQuestions is { Count: > 0 } ? followUpQuestions : null,
+            sources,
+            summary);
 
         return new RenderResult(payload, JsonSerializer.Serialize(payload));
     }

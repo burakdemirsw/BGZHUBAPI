@@ -13,6 +13,7 @@ using Storefront.Application.DTOs.Chat;
 using Storefront.Application.DTOs.Order;
 using Storefront.Application.Repositories;
 using Storefront.Application.Services;
+using Storefront.Domain.Constants;
 using Storefront.Domain.Entities;
 using Storefront.Domain.Exceptions;
 using Storefront.Persistance.Concretes.Services.Common;
@@ -32,23 +33,32 @@ public class StorefrontReturnService(
     private const int MaxIbanOwnerLength = 200;
 
     /// <inheritdoc />
-    public bool IsEnabled(StorefrontWidget widget) => widget is { IsOrderStatusEnabled: true, IsOrderReturnEnabled: true };
+    public bool IsEnabled(StorefrontWidget widget)
+        => widget is { IsOrderStatusEnabled: true } && (widget.IsOrderReturnEnabled || widget.IsOrderExchangeEnabled);
+
+    /// <inheritdoc />
+    public async Task<string?> FindBlockAsync(Guid userId, Guid companyId, Guid companyExtensionId, CancellationToken cancellationToken = default)
+    {
+        if (!await subscriptionService.CanUseAppAsync(userId, AppCodes.OrderTracking, cancellationToken))
+            return StorefrontCodes.OrderReturnBlocks.App;
+
+        // Şirkette kapatılmış siteyle ayar zaten kaydedilemez; burada ayrıca neden yazılmaz.
+        if (await referenceRepository.GetEnabledExtensionAsync(companyExtensionId, cancellationToken) is not { } extension)
+            return null;
+
+        var selection = await siteSelectionService.GetAsync(companyId, cancellationToken);
+        return selection.Includes(extension.Code) ? null : StorefrontCodes.OrderReturnBlocks.Site;
+    }
 
     /// <inheritdoc />
     public async Task EnsureCanEnableAsync(Guid userId, Guid companyId, Guid companyExtensionId, CancellationToken cancellationToken = default)
     {
-        if (!await subscriptionService.CanUseAppAsync(userId, AppCodes.OrderTracking, cancellationToken))
-            throw StorefrontErrors.OrderReturnAppRequired;
-
-        var extension = await referenceRepository.GetEnabledExtensionAsync(companyExtensionId, cancellationToken)
-            ?? throw StorefrontErrors.SourceExtensionInvalid;
-        try
+        switch (await FindBlockAsync(userId, companyId, companyExtensionId, cancellationToken))
         {
-            await siteSelectionService.EnsureInUseAsync(companyId, extension.Id, cancellationToken);
-        }
-        catch (AppException ex) when (ex.ErrorCode == AppErrors.OrderTrackingSiteNotInUse.ErrorCode)
-        {
-            throw StorefrontErrors.OrderReturnSiteNotInUse;
+            case StorefrontCodes.OrderReturnBlocks.App:
+                throw StorefrontErrors.OrderReturnAppRequired;
+            case StorefrontCodes.OrderReturnBlocks.Site:
+                throw StorefrontErrors.OrderReturnSiteNotInUse;
         }
     }
 
@@ -59,15 +69,25 @@ public class StorefrontReturnService(
             widget,
             extensionId => returnRequestService.GetFormAsync(widget.CompanyId, extensionId, orderNumber, cancellationToken),
             cancellationToken);
-        return form is null
-            ? new StorefrontReturnForm(null, blockReasons.Count > 0 ? blockReasons : [StorefrontErrors.OrderReturnUnavailable.Message])
-            : new StorefrontReturnForm(ToCard(form, widget), []);
+        if (form is null)
+            return new StorefrontReturnForm(null, blockReasons.Count > 0 ? blockReasons : [StorefrontErrors.OrderReturnUnavailable.Message]);
+
+        // Mağazanın kapattığı türün işlemleri sunulmaz. Şirket işlem tanımlamadıysa talep iadedir.
+        var actions = form.Actions.Where(a => StorefrontReturnKinds.Allows(widget, a.IsExchange)).ToList();
+        if (form.Actions.Count > 0 ? actions.Count == 0 : !widget.IsOrderReturnEnabled)
+            return new StorefrontReturnForm(
+                null, [$"Bu sipariş için sohbetten {StorefrontReturnKinds.Name(widget)} talebi açılamıyor; mağazayla iletişime geçebilirsiniz."]);
+
+        return new StorefrontReturnForm(ToCard(form, actions, widget), []);
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<StorefrontReturnLineVariants>> GetVariantsAsync(
         StorefrontWidget widget, string orderNumber, IReadOnlyCollection<string> lineIds, CancellationToken cancellationToken = default)
     {
+        // Beden / renk yalnız değişimde seçilir.
+        if (!widget.IsOrderExchangeEnabled)
+            throw StorefrontErrors.OrderReturnUnavailable;
         if (lineIds.Count is 0 or > MaxLines)
             throw StorefrontErrors.OrderReturnLinesRequired;
 
@@ -104,7 +124,9 @@ public class StorefrontReturnService(
                     note,
                     Clean(input.Iban),
                     ibanOwner,
-                    request.Ip),
+                    request.Ip,
+                    IsReturnAllowed: widget.IsOrderReturnEnabled,
+                    IsExchangeAllowed: widget.IsOrderExchangeEnabled),
                 CancellationToken.None),
             cancellationToken);
         logger.LogInformation("Sohbetten iade talebi açıldı. Session={SessionId}, Claim={ClaimNumber}", session.Id, result.ClaimNumber);
@@ -161,17 +183,18 @@ public class StorefrontReturnService(
             .ToList();
     }
 
-    private static StorefrontReturnFormCard ToCard(OrderReturnForm form, StorefrontWidget widget) => new(
+    private static StorefrontReturnFormCard ToCard(OrderReturnForm form, IReadOnlyList<OrderReturnFormAction> actions, StorefrontWidget widget) => new(
         form.OrderNumber,
         form.Lines.Select(l => new StorefrontReturnFormLine(
             l.LineId, l.ProductName ?? "Ürün", l.Options, l.MaxQuantity, StorefrontDomainRules.ResolveSiteUrl(l.ImageUrl, widget.AllowedDomains))).ToList(),
         form.Reasons.Select(r => new StorefrontReturnFormReason(r.Code, r.Name, r.IsPhotoAsked)).ToList(),
-        form.Actions.Select(a => new StorefrontReturnFormAction(a.Code, a.Name, a.NeedsIban, a.NeedsVariant, a.Note)).ToList(),
+        actions.Select(a => new StorefrontReturnFormAction(a.Code, a.Name, a.NeedsIban, a.NeedsVariant, a.Note)).ToList(),
         form.CargoCompanies.Select(c => new StorefrontReturnFormCargo(c.Id, c.Name)).ToList(),
         form.Instructions,
         form.IsPhotoEnabled,
         form.IsPhotoRequired,
-        form.MaxPhotosPerLine);
+        form.MaxPhotosPerLine,
+        StorefrontReturnKinds.RequestLabel(widget));
 
     private static string? CheckLength(string field, string? value, int maxLength)
         => Clean(value) is { } text && text.Length > maxLength ? throw StorefrontErrors.FieldTooLong(field, maxLength) : Clean(value);

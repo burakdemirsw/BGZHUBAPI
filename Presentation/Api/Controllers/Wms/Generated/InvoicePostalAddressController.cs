@@ -2,15 +2,18 @@
 // Bu dosya Migrations/Wms/generate-api.py tarafindan uretilmistir.
 // Elle duzenlemeyin; ozellestirmek icin entity adini MANUAL kumesine ekleyip dosyayi tasiyin.
 // </auto-generated>
+using Api.Common;
 using Api.Common.Models;
 using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Services.Generated;
+using Wms.Domain.Entities;
 
 namespace Api.Controllers.Wms.Generated;
 
 /// <summary>Fatura adresi (dbo.WmsInvoicePostalAddresses).</summary>
+[WmsRecordAccessRequired(typeof(WmsInvoicePostalAddress))]
 [Route("api/wms/invoice-postal-addresses")]
 public class InvoicePostalAddressController : WmsControllerBase
 {
@@ -22,10 +25,10 @@ public class InvoicePostalAddressController : WmsControllerBase
     }
 
     /// <summary>
-    /// Fatura adresi kayıtlarını sayfalayarak getirir (SearchTerm ile arama, SortBy/SortDescending ile sıralama).
+    /// Şirketin fatura adresi kayıtlarını sayfalayarak getirir (SearchTerm ile arama, SortBy/SortDescending ile sıralama).
     /// </summary>
     [HttpPost("paged")]
-    public async Task<ActionResult<ApiResponse<PagedResult<InvoicePostalAddressResponse>>>> GetPagedAsync([FromBody] AdminPaginationRequest request, CancellationToken cancellationToken)
+    public async Task<ActionResult<ApiResponse<PagedResult<InvoicePostalAddressResponse>>>> GetPagedAsync([FromBody] PaginationRequest request, CancellationToken cancellationToken)
     {
         var data = await _service.GetPagedAsync(request, cancellationToken);
         return Ok(ApiResponse<PagedResult<InvoicePostalAddressResponse>>.Success(data, data.TotalCount));

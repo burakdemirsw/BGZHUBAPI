@@ -4,8 +4,8 @@ using SmartAlerts.Domain.Entities;
 
 namespace SmartAlerts.Persistance.Context.Configurations;
 
-// Kolon boyları Migrations/SmartAlerts script'leriyle (2026-12-14/AddSmartAlerts.sql, 2026-12-15/AddSmartAlertRuleProducts.sql)
-// aynıdır; biri değişirse diğeri de değişir.
+// Kolon boyları Migrations/SmartAlerts script'leriyle (2026-12-14/AddSmartAlerts.sql, 2026-12-15/AddSmartAlertRuleProducts.sql,
+// 2026-12-15/AddSmartAlertBlacklist.sql) aynıdır; biri değişirse diğeri de değişir.
 
 /// <summary>Metin kolonlarının boyları; kanaldan gelen metin yazılmadan önce bu boylara kısaltılır.</summary>
 internal static class SmartAlertColumnLengths
@@ -20,6 +20,24 @@ internal static class SmartAlertColumnLengths
     public const int Url = 500;
     public const int Detail = 500;
     public const int SubjectKey = 120;
+    public const int CustomerName = 200;
+    public const int Phone = 30;
+    public const int Email = 200;
+    public const int CustomerNote = 300;
+}
+
+internal sealed class SmartAlertBlacklistCustomerConfiguration : IEntityTypeConfiguration<SmartAlertBlacklistCustomer>
+{
+    public void Configure(EntityTypeBuilder<SmartAlertBlacklistCustomer> entity)
+    {
+        entity.ToTable("SmartAlertBlacklistCustomers", "dbo");
+        entity.HasKey(e => e.Id);
+        entity.Property(e => e.FullName).HasMaxLength(SmartAlertColumnLengths.CustomerName).IsRequired();
+        entity.Property(e => e.Phone).HasMaxLength(SmartAlertColumnLengths.Phone);
+        entity.Property(e => e.Email).HasMaxLength(SmartAlertColumnLengths.Email);
+        entity.Property(e => e.Note).HasMaxLength(SmartAlertColumnLengths.CustomerNote);
+        entity.HasIndex(e => e.CompanyId);
+    }
 }
 
 internal sealed class SmartAlertSettingConfiguration : IEntityTypeConfiguration<SmartAlertSetting>
@@ -89,7 +107,9 @@ internal sealed class SmartAlertOrderConfiguration : IEntityTypeConfiguration<Sm
         entity.Property(e => e.SourceOrderKey).HasMaxLength(SmartAlertColumnLengths.OrderKey).IsRequired();
         entity.Property(e => e.OrderNumber).HasMaxLength(SmartAlertColumnLengths.OrderKey).IsRequired();
         entity.HasMany(e => e.Lines).WithOne(l => l.Order).HasForeignKey(l => l.OrderId).OnDelete(DeleteBehavior.Cascade);
+        entity.HasOne<SmartAlertBlacklistCustomer>().WithMany().HasForeignKey(e => e.BlacklistCustomerId).OnDelete(DeleteBehavior.SetNull);
         entity.HasIndex(e => new { e.CompanyExtensionId, e.SourceOrderKey }).IsUnique();
+        entity.HasIndex(e => e.BlacklistCustomerId).HasFilter("[BlacklistCustomerId] IS NOT NULL");
         entity.HasIndex(e => new { e.CompanyExtensionId, e.OrderDate });
         entity.HasIndex(e => new { e.CompanyId, e.OrderDate });
     }

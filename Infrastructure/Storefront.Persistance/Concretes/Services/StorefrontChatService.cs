@@ -89,7 +89,8 @@ public class StorefrontChatService(
             await CanSendVoiceAsync(widget, cancellationToken), _options.MaxVoiceSeconds,
             widget.LauncherStyle, widget.IsSizeFinderEnabled, canOrder && StorefrontAdvertSmsConsent.IsAsked(widget),
             StorefrontPageTeasers.GetActive(widget),
-            widget.LogoUrl, widget.Subtitle, widget.LauncherDelaySeconds, widget.IsRatingEnabled, widget.IsFeedbackEnabled);
+            widget.LogoUrl, widget.Subtitle, widget.LauncherDelaySeconds, widget.IsRatingEnabled, widget.IsFeedbackEnabled,
+            widget.IsTeaserShortcutsEnabled, widget.IsPoweredByEnabled, widget.PoweredByUrl ?? StorefrontCodes.PoweredBy.DefaultUrl);
     }
 
     /// <summary>Mağaza fotoğrafla aramayı kapatmadı ve sunucuda resimle arama çalışıyor.</summary>
@@ -110,7 +111,8 @@ public class StorefrontChatService(
             CanReturnOrder: returnService.IsEnabled(widget),
             HasOrderTrackingPage: shortcuts.Any(s => s.Type == StorefrontCodes.ShortcutTypes.OrderTracking),
             CanAlertStock: stockAlertService.IsEnabled(widget),
-            CanAlertPrice: priceAlertService.IsEnabled(widget)));
+            CanAlertPrice: priceAlertService.IsEnabled(widget),
+            IsExchangeOnly: widget is { IsOrderReturnEnabled: false, IsOrderExchangeEnabled: true }));
 
     /// <summary>Sepet ve sipariş düğmeleri, mağaza sohbetten sipariş almıyorsa kabul edilmez.</summary>
     private async Task<bool> CanOrderAsync(StorefrontWidget widget, CancellationToken cancellationToken)

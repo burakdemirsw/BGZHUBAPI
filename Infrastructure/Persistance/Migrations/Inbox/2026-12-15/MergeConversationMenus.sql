@@ -44,7 +44,8 @@ FROM (SELECT DISTINCT rm.RoleId
       FROM dbo.RoleMenus rm
       JOIN dbo.Menus m ON m.Id = rm.MenuId
       WHERE rm.IsBlocked = 0 AND m.Url IN (N'/marketplace-questions', N'/storefront/conversations')) src
-CROSS JOIN (SELECT TOP 1 Id FROM dbo.Menus WHERE Url = N'/conversations') target
+-- Üst düzeydeki satır; uygulama gruplarındaki Sohbetler satırlarının rolleri ConversationMenusInAppGroups.sql'dedir
+CROSS JOIN (SELECT TOP 1 Id FROM dbo.Menus WHERE Url = N'/conversations' AND ParentId IS NULL) target
 WHERE NOT EXISTS (SELECT 1 FROM dbo.RoleMenus x WHERE x.RoleId = src.RoleId AND x.MenuId = target.Id);
 
 UPDATE dbo.Menus

@@ -7,6 +7,7 @@ using Ai.Persistance.Concretes.Repositories;
 using Ai.Persistance.Concretes.Services;
 using Ai.Persistance.Concretes.Services.AiChatServices;
 using Ai.Persistance.Concretes.Services.AiChatServices.Export;
+using Ai.Persistance.Concretes.Services.AiChatServices.Files;
 using Ai.Persistance.Concretes.Services.AiChatServices.Push;
 using Ai.Persistance.Concretes.Services.AiChatServices.Validators;
 using Ai.Persistance.Concretes.Services.Communication;
@@ -40,6 +41,7 @@ namespace Ai.Persistance
             services.AddScoped<IMessageService, MessageService>();
             services.AddScoped<IConversationRepository, ConversationRepository>();
             services.AddScoped<IConversationService, ConversationService>();
+            services.AddScoped<IConversationOrganizerService, ConversationOrganizerService>();
             // Müşteri kaydına bağlı AI sohbeti; kaydı tanıtan IAiChatSourceProvider'lar kendi uygulamalarının kaydındadır
             services.AddScoped<IAiChatSourceService, AiChatSourceService>();
             services.AddScoped<IConversationSegmentRepository, ConversationSegmentRepository>();
@@ -69,9 +71,21 @@ namespace Ai.Persistance
             services.AddScoped<INebimCustomQueryChatTool, NebimCustomQueryChatTool>();
             services.AddScoped<AiChatActionApproval>();
             services.AddScoped<IMarketplaceChangeChatTool, MarketplaceChangeChatTool>();
+            services.AddScoped<AiChatExtensionLoader>();
+            services.AddScoped<AiChatToolsetBuilder>();
+            services.AddScoped<AiChatToolExecutor>();
+            services.AddScoped<AiChatToolGapRecorder>();
+            services.AddScoped<AiChatAnswerLoop>();
             services.AddScoped<IAiChatService, AiChatService>();
             services.AddScoped<IAiChatExportService, AiChatExportService>();
             services.AddScoped<IAiChatListReader, AiChatListReader>();
+
+            // AI Sohbet'te soruya eklenen dosyalar
+            services.AddScoped<IAiChatAttachmentRepository, AiChatAttachmentRepository>();
+            services.AddScoped<IAiChatAttachmentService, AiChatAttachmentService>();
+            services.AddScoped<AiChatFileStore>();
+            services.AddScoped<AiChatFileContextBuilder>();
+            services.AddScoped<AiChatFileTool>();
 
             // AI Sohbet'in özel raporları: hazırlama aracı, kaydetme, mail ve zamanlama
             services.AddScoped<IAiReportRepository, AiReportRepository>();
@@ -94,6 +108,8 @@ namespace Ai.Persistance
 
             services.AddScoped<IAiAppModelSettingRepository, AiAppModelSettingRepository>();
             services.AddScoped<IAiAppModelService, AiAppModelService>();
+            services.AddScoped<IAiAppAnswerSettingRepository, AiAppAnswerSettingRepository>();
+            services.AddScoped<IAiAppAnswerSettingService, AiAppAnswerSettingService>();
 
             // Şirkete özel OpenAI anahtarı: proje / anahtar açma ve isteğin hangi anahtarla gideceği
             services.Configure<OpenAiAdminOptions>(configuration.GetSection(OpenAiAdminOptions.SectionName));
@@ -129,6 +145,7 @@ namespace Ai.Persistance
             // AI chat yük yönetimi: eşzamanlılık limiti, konfigürasyon önbelleği ve LLM bağlantı havuzu
             services.Configure<AiChatProcessingOptions>(configuration.GetSection(AiChatProcessingOptions.SectionName));
             services.AddSingleton<IAiChatConcurrencyLimiter, AiChatConcurrencyLimiter>();
+            services.AddSingleton<IAiChatRunTracker, AiChatRunTracker>();
             services.AddSingleton<ILlmHttpTransport, LlmHttpTransport>();
             services.AddScoped<IAiChatContextService, AiChatContextService>();
             services.AddHttpClient(LlmHttpTransport.HttpClientName)

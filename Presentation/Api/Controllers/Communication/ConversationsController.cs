@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.StaticFiles;
 using System.Security.Claims;
-using System.Text.RegularExpressions;
 
 namespace Api.Controllers;
 
@@ -19,21 +18,30 @@ namespace Api.Controllers;
 public class ConversationsController : ControllerBase
 {
     private readonly IConversationService _conversationService;
+    private readonly IConversationOrganizerService _organizerService;
     private readonly IAiChatSourceService _sourceService;
     private readonly IAiChatService _aiChatService;
+    private readonly IAiChatAttachmentService _attachmentService;
+    private readonly IAiChatRunTracker _runTracker;
     private readonly IWebHostEnvironment _webHostEnvironment;
     private readonly IHostApplicationLifetime _applicationLifetime;
 
     public ConversationsController(
         IConversationService conversationService,
+        IConversationOrganizerService organizerService,
         IAiChatSourceService sourceService,
         IAiChatService aiChatService,
+        IAiChatAttachmentService attachmentService,
+        IAiChatRunTracker runTracker,
         IWebHostEnvironment webHostEnvironment,
         IHostApplicationLifetime applicationLifetime)
     {
         _conversationService = conversationService;
+        _organizerService = organizerService;
         _sourceService = sourceService;
         _aiChatService = aiChatService;
+        _attachmentService = attachmentService;
+        _runTracker = runTracker;
         _webHostEnvironment = webHostEnvironment;
         _applicationLifetime = applicationLifetime;
     }
@@ -129,7 +137,8 @@ public class ConversationsController : ControllerBase
     [HttpPost("{conversationId:guid}/reply")]
     public async Task<ActionResult<ApiResponse<ConversationReplyResponse>>> ReplyAsync(
         Guid conversationId,
-        [FromBody] ConversationReplyRequest request)
+        [FromBody] ConversationReplyRequest request,
+        CancellationToken cancellationToken)
     {
         var validationError = ValidateReplyRequest(request);
         if (validationError is not null)
@@ -137,7 +146,8 @@ public class ConversationsController : ControllerBase
 
         var userId = GetUserIdFromClaims();
         var companyId = await _conversationService.GetAccessibleConversationCompanyIdAsync(userId, conversationId);
-        // İsteğin iptali bilerek kullanılmaz: kullanıcı uygulamadan çıkınca cevap yarıda kalmamalı
+        await _attachmentService.EnsurePendingAsync(userId, request.AttachmentIds ?? [], cancellationToken);
+        // Cevapta isteğin iptali bilerek kullanılmaz: kullanıcı uygulamadan çıkınca cevap yarıda kalmamalı
         var aiResponse = await _aiChatService.SendMessageAsync(
             BuildAiChatRequest(conversationId, companyId, request, userId), _applicationLifetime.ApplicationStopping);
 
@@ -174,9 +184,22 @@ public class ConversationsController : ControllerBase
 
         var userId = GetUserIdFromClaims();
         var companyId = await _conversationService.GetAccessibleConversationCompanyIdAsync(userId, conversationId);
+        await _attachmentService.EnsurePendingAsync(userId, request.AttachmentIds ?? [], cancellationToken);
         var data = await _aiChatService.EnqueueMessageAsync(BuildAiChatRequest(conversationId, companyId, request, userId), cancellationToken);
 
         return Accepted(ApiResponse<AiChatEnqueueResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Hazırlanan cevabı durdurur; yalnız soruyu soran durdurabilir. Durdurulan cevap sohbete "Cevap durduruldu." olarak yazılır.
+    /// Cevap bittiyse ya da henüz sıradaysa <c>isStopped</c> false döner.
+    /// </summary>
+    [HttpPost("{conversationId:guid}/stop")]
+    public async Task<ActionResult<ApiResponse<ConversationStopResponse>>> StopAsync(Guid conversationId)
+    {
+        var userId = GetUserIdFromClaims();
+        await _conversationService.GetAccessibleConversationCompanyIdAsync(userId, conversationId);
+        return Ok(ApiResponse<ConversationStopResponse>.Success(new ConversationStopResponse(_runTracker.TryStop(conversationId, userId))));
     }
 
     /// <summary>
@@ -354,6 +377,46 @@ public class ConversationsController : ControllerBase
     }
 
     /// <summary>
+    /// Konuşmanın adını değiştirir (firmadaki herkeste); boş ad otomatik ada döndürür.
+    /// </summary>
+    [HttpPost("{id:guid}/rename")]
+    public async Task<ActionResult<ApiResponse<object>>> RenameAsync(Guid id, [FromBody] RenameConversationRequest request, CancellationToken cancellationToken)
+    {
+        await _conversationService.RenameAsync(GetUserIdFromClaims(), id, request.Title);
+        return Ok(ApiResponse<object>.NoContent("Konuşmanın adı değiştirildi."));
+    }
+
+    /// <summary>
+    /// Konuşmayı kullanıcının kendi listesinde üste sabitler.
+    /// </summary>
+    [HttpPost("{id:guid}/pin")]
+    public async Task<ActionResult<ApiResponse<object>>> PinAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await _organizerService.SetPinnedAsync(GetUserIdFromClaims(), id, isPinned: true, cancellationToken);
+        return Ok(ApiResponse<object>.NoContent("Konuşma sabitlendi."));
+    }
+
+    /// <summary>
+    /// Konuşmanın sabitlemesini kaldırır.
+    /// </summary>
+    [HttpPost("{id:guid}/unpin")]
+    public async Task<ActionResult<ApiResponse<object>>> UnpinAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await _organizerService.SetPinnedAsync(GetUserIdFromClaims(), id, isPinned: false, cancellationToken);
+        return Ok(ApiResponse<object>.NoContent("Konuşmanın sabitlemesi kaldırıldı."));
+    }
+
+    /// <summary>
+    /// Konuşmayı kullanıcının kendi bölümüne taşır; bölüm boşsa bölümden çıkarır.
+    /// </summary>
+    [HttpPost("{id:guid}/section")]
+    public async Task<ActionResult<ApiResponse<object>>> MoveToSectionAsync(Guid id, [FromBody] MoveConversationRequest request, CancellationToken cancellationToken)
+    {
+        await _organizerService.MoveToSectionAsync(GetUserIdFromClaims(), id, request.SectionId, cancellationToken);
+        return Ok(ApiResponse<object>.NoContent("Konuşma taşındı."));
+    }
+
+    /// <summary>
     /// Konuşmayı engeller.
     /// </summary>
     [HttpPost("{id:guid}/block")]
@@ -453,18 +516,10 @@ public class ConversationsController : ControllerBase
         return userId;
     }
 
-    private static bool HasAtLeastOneMention(string message)
-    {
-        return Regex.IsMatch(message, @"@[a-zA-Z0-9_]+", RegexOptions.CultureInvariant);
-    }
-
     private static string? ValidateReplyRequest(ConversationReplyRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Message))
             return "Message zorunludur.";
-
-        if (!HasAtLeastOneMention(request.Message))
-            return "Message içinde en az bir extension mention (@nebim, @ticimax vb.) zorunludur.";
 
         // Model AI Sohbet'in AI Ayarları'ndan gelir (uygulama + şirket bazında); istekte asistan / model seçilmez.
         return null;
@@ -479,14 +534,23 @@ public class ConversationsController : ControllerBase
             Message: request.Message,
             UserId: userId,
             File: request.File,
-            FileType: request.FileType);
+            FileType: request.FileType,
+            Effort: request.Effort,
+            AttachmentIds: request.AttachmentIds);
     }
 }
 
+/// <param name="Effort">Düşünme düzeyi (low, medium, high, xhigh, max); boşsa şirketin AI Ayarları'ndaki geçerlidir.</param>
+/// <param name="AttachmentIds">Soruya eklenen dosyalar (AiChatAttachments/upload ile yüklenmiş).</param>
 public record ConversationReplyRequest(
     string Message,
     string? File = null,
-    string? FileType = null);
+    string? FileType = null,
+    string? Effort = null,
+    List<Guid>? AttachmentIds = null);
+
+/// <param name="IsStopped">Cevap durduruldu.</param>
+public record ConversationStopResponse(bool IsStopped);
 
 public record ConversationMessageReactionRequest(
     bool? IsLiked,

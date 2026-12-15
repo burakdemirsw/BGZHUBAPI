@@ -14,6 +14,7 @@ using Ai.Application.Services;
 using Anthropic;
 using Anthropic.Core;
 using Anthropic.Exceptions;
+using Anthropic.Helpers;
 using Anthropic.Models.Messages;
 using Domain.Enums;
 using Microsoft.Extensions.Logging;
@@ -37,6 +38,18 @@ public sealed record AnthropicChatRequest(
 
     /// <summary>İsteğin yazılacağı çalışma alanı; yalnız kuruluş anahtarıyla verilir, boşsa anahtarın kendi alanı.</summary>
     public string? WorkspaceId { get; init; }
+
+    /// <summary>İnternette arama sınırları; boşsa model internette arayamaz.</summary>
+    public AiWebSearchLimits? WebSearch { get; init; }
+
+    /// <summary>Araçlar gönderilir ama çağrılamaz; model eldeki sonuçlarla cevap verir.</summary>
+    public bool IsToolUseClosed { get; init; }
+
+    /// <summary>Uzun rapor yazılacak: modelin çıkış sınırı yerine daha geniş bir sınır kullanılır.</summary>
+    public bool IsLongAnswer { get; init; }
+
+    /// <summary>Verilirse Claude'un ara cümleleri ve internet aramaları oldukça bildirilir.</summary>
+    public Action<AiModelProgress>? OnProgress { get; init; }
 }
 
 /// <summary>
@@ -46,6 +59,9 @@ public sealed record AnthropicChatRequest(
 public sealed record AnthropicChatResult(bool IsSuccess, string? Error)
 {
     public bool IsSkipped { get; init; }
+
+    /// <summary>Çağıran isteği durdurdu; o ana kadar bilinen token'lar sonuçtadır.</summary>
+    public bool IsCanceled { get; init; }
     public string? Text { get; init; }
     public List<OpenAiToolCall>? ToolCalls { get; init; }
     public string? Model { get; init; }
@@ -54,6 +70,18 @@ public sealed record AnthropicChatResult(bool IsSuccess, string? Error)
     public int? OutputTokens { get; init; }
     public int? CachedTokens { get; init; }
     public int? CacheWriteTokens { get; init; }
+
+    /// <summary>En uzun istemin token'ı. İnternette arayan model tek istekte birkaç kez çalışır, InputTokens bunların toplamıdır.</summary>
+    public int? LongestPromptTokens { get; init; }
+
+    /// <summary>Ücretli arama sayısı; hata alan arama sayılmaz.</summary>
+    public int WebSearchCount { get; init; }
+
+    /// <summary>Model internetten bir şey okudu.</summary>
+    public bool HasWebContent { get; init; }
+
+    /// <summary>Cevabın dayandığı sayfalar; yoksa null.</summary>
+    public List<AiAnswerSource>? Sources { get; init; }
     public string? RequestBody { get; init; }
     public string? ResponseBody { get; init; }
     public int? StatusCode { get; init; }
@@ -65,7 +93,8 @@ public sealed record AnthropicChatResult(bool IsSuccess, string? Error)
 public interface IAnthropicChatClient
 {
     /// <summary>
-    /// İsteği gönderir. Sağlayıcı hatasında exception fırlatmaz, başarısız sonuç döner; yalnız çağıranın iptali fırlatılır.
+    /// İsteği gönderir. Sağlayıcı hatasında ve çağıranın iptalinde exception fırlatmaz, başarısız sonuç döner; yalnız sıra
+    /// beklenirken gelen iptal fırlatılır.
     /// </summary>
     Task<AnthropicChatResult> SendAsync(AnthropicChatRequest request, CancellationToken cancellationToken = default);
 }
@@ -88,8 +117,20 @@ public sealed class AnthropicChatClient(
 
     // Akışsız istekte daha uzun cevap bağlantıyı zaman aşımına düşürür; sohbet cevabı için fazlasıyla yeter.
     private const int MaxOutputTokens = 16_000;
+
+    // Derin araştırmada düşünme de bu sınırdan harcar; böyle isteğin zaman aşımı da uzundur
+    private const int MaxLongAnswerTokens = 64_000;
     private const int MinTimeoutSeconds = 5;
     private const int MaxErrorLength = 500;
+
+    // Yarıda bırakılan uzun arama ve metinsiz biten cevap en fazla bu kadar sürdürülür
+    private const int MaxContinuations = 3;
+
+    // Aramalı ya da uzun istek dakikalar sürebilir; zaman aşımında baştan iki kez daha denenmez
+    private const int MaxLongRequestRetries = 1;
+    private const string CanceledError = "AI isteği iptal edildi.";
+    private const string AnswerRequest = "Araçlar artık kapalı. Eldeki bilgilerle cevabını şimdi yaz.";
+    private const string TruncatedNote = "…\n\n(Cevap uzunluk sınırında kesildi. Devamı için \"devam et\" yazabilirsiniz.)";
     private static readonly TimeSpan PauseDuration = TimeSpan.FromMinutes(1);
 
     private readonly AiChatProcessingOptions _processingOptions = processingOptions.Value;
@@ -123,16 +164,24 @@ public sealed class AnthropicChatClient(
             AuthToken = null,
             BaseUrl = baseUrl,
             HttpClient = httpClient,
-            MaxRetries = Math.Max(0, _processingOptions.LlmMaxRetries),
+            MaxRetries = Math.Clamp(_processingOptions.LlmMaxRetries, 0, IsLongRequest(request) ? MaxLongRequestRetries : int.MaxValue),
             Timeout = TimeSpan.FromSeconds(Math.Max(MinTimeoutSeconds, request.TimeoutSeconds)),
             ExtraHeaders = AnthropicAdminClient.CreateWorkspaceHeaders(workspaceId)
         });
 
         var stopwatch = Stopwatch.StartNew();
+        var messages = new List<Message>();
+        var progress = request.OnProgress is { } onProgress ? new AnthropicProgressReader(onProgress) : null;
         try
         {
-            var message = await client.Messages.Create(parameters, cancellationToken);
-            return ReadMessage(message, failure with { DurationMs = stopwatch.ElapsedMilliseconds, StatusCode = 200 });
+            messages.Add(await CreateAsync(client, parameters, request, progress, cancellationToken));
+            while (messages.Count <= MaxContinuations && ContinueAfter(messages[^1], request.IsToolUseClosed) is { } continuation)
+            {
+                parameters = parameters with { Messages = [.. parameters.Messages, .. continuation] };
+                messages.Add(await CreateAsync(client, parameters, request, progress, cancellationToken));
+            }
+
+            return ReadMessages(messages, request, failure with { DurationMs = stopwatch.ElapsedMilliseconds, StatusCode = 200 });
         }
         catch (AnthropicApiException ex)
         {
@@ -143,7 +192,7 @@ public sealed class AnthropicChatClient(
                 Pause(AllWorkspaces);
 
             logger.LogWarning("Claude isteği başarısız. Model={Model}, StatusCode={StatusCode}", request.Model, statusCode);
-            return failure with
+            return AddUsage(failure, messages) with
             {
                 Error = $"Claude API hatası: {statusCode}",
                 StatusCode = statusCode,
@@ -151,26 +200,53 @@ public sealed class AnthropicChatClient(
                 DurationMs = stopwatch.ElapsedMilliseconds
             };
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (Exception) when (cancellationToken.IsCancellationRequested)
         {
-            throw;
+            return AddUsage(failure, messages) with { IsCanceled = true, Error = CanceledError, DurationMs = stopwatch.ElapsedMilliseconds };
         }
         catch (Exception ex) when (ex is AnthropicException or HttpRequestException or OperationCanceledException or TimeoutException)
         {
-            Pause(AllWorkspaces);
+            // Uzun süren bir araştırma Claude'un kapalı olduğunu göstermez; diğer sohbetler bekletilmez
+            if (!IsLongRequest(request) || ex is HttpRequestException)
+                Pause(AllWorkspaces);
             logger.LogWarning(ex, "Claude'a ulaşılamadı. Model={Model}", request.Model);
-            return failure with { Error = Truncate($"Claude'a ulaşılamadı: {ex.Message}"), DurationMs = stopwatch.ElapsedMilliseconds };
+            return AddUsage(failure, messages) with { Error = Truncate($"Claude'a ulaşılamadı: {ex.Message}"), DurationMs = stopwatch.ElapsedMilliseconds };
         }
     }
 
+    /// <summary>
+    /// Tek yanıtı alır. İnternette arayan istek dakikalar sürebilir: ilerleme isteniyorsa yanıt akışla okunur, aramalar oldukça
+    /// bildirilir.
+    /// </summary>
+    private static async Task<Message> CreateAsync(
+        AnthropicClient client, MessageCreateParams parameters, AnthropicChatRequest request, AnthropicProgressReader? progress, CancellationToken cancellationToken)
+    {
+        if (progress is null || request.WebSearch is null)
+        {
+            var message = await client.Messages.Create(parameters, cancellationToken);
+            progress?.Read(message);
+            return message;
+        }
+
+        // SDK'nın zaman aşımı akışın yalnız başlamasını sınırlar; burada yanıtın tamamı sınırlanır
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(Math.Max(MinTimeoutSeconds, request.TimeoutSeconds)));
+        var aggregator = new MessageContentAggregator();
+        await foreach (var streamEvent in client.Messages.CreateStreaming(parameters, timeout.Token).CollectAsync(aggregator).WithCancellation(timeout.Token))
+            progress.Read(streamEvent);
+        return aggregator.Message();
+    }
+
     private bool IsPaused(string key) => _pausedUntil.TryGetValue(key, out var until) && DateTime.UtcNow < until;
+
+    private static bool IsLongRequest(AnthropicChatRequest request) => request.WebSearch is not null || request.IsLongAnswer;
 
     private void Pause(string key) => _pausedUntil[key] = DateTime.UtcNow.Add(PauseDuration);
 
     // temperature / top_p gönderilmez: güncel Claude modelleri reddeder.
     private static MessageCreateParams BuildParameters(AnthropicChatRequest request)
     {
-        var hasTools = request.Tools is { Count: > 0 };
+        var hasTools = request.Tools is { Count: > 0 } || request.WebSearch is not null;
         // Araçlar kapatıldıysa (token sınırı) istemin başı değişmiştir; eski düşünme blokları geçersizdir.
         var conversation = AnthropicMessageMapper.MapConversation(request.Input, request.IsThinkingIncluded && hasTools);
         // Geçmişinde araç çağrısı olan istek araç tanımı da ister; kullanılmasın diye tool_choice none verilir.
@@ -179,15 +255,15 @@ public sealed class AnthropicChatClient(
         return new MessageCreateParams
         {
             Model = request.Model,
-            MaxTokens = Math.Clamp(request.OutputTokenLimit ?? MaxOutputTokens, 1, MaxOutputTokens),
+            MaxTokens = request.IsLongAnswer ? MaxLongAnswerTokens : Math.Clamp(request.OutputTokenLimit ?? MaxOutputTokens, 1, MaxOutputTokens),
             Messages = conversation.Messages,
             System = string.IsNullOrWhiteSpace(request.Instructions)
                 ? null
                 : (MessageCreateParamsSystem)new List<TextBlockParam> { new() { Text = request.Instructions, CacheControl = new CacheControlEphemeral() } },
             Tools = hasTools
-                ? AnthropicMessageMapper.MapTools(request.Tools!)
+                ? [.. AnthropicMessageMapper.MapTools(request.Tools ?? []), .. AnthropicMessageMapper.MapWebTools(request.WebSearch)]
                 : closedTools.Count > 0 ? AnthropicMessageMapper.MapTools(closedTools) : null,
-            ToolChoice = closedTools.Count > 0 ? (ToolChoice)new ToolChoiceNone() : null,
+            ToolChoice = closedTools.Count > 0 || (hasTools && request.IsToolUseClosed) ? (ToolChoice)new ToolChoiceNone() : null,
             // Araç döngüsünde sonraki tur aynı konuşmayı önbellekten okur; tek seferlik istekte yazma ücreti boşa gider
             CacheControl = hasTools ? new CacheControlEphemeral() : null,
             OutputConfig = ResolveEffort(request.Effort) is { } effort ? new OutputConfig { Effort = effort } : null
@@ -205,40 +281,96 @@ public sealed class AnthropicChatClient(
         _ => null
     };
 
-    private static AnthropicChatResult ReadMessage(Message message, AnthropicChatResult response)
+    /// <summary>
+    /// Yanıt bitmediyse konuşmaya eklenecek mesajlar; bittiyse null. Claude uzun süren aramayı yarıda bırakıp yanıtını geri ister;
+    /// araçlar kapalıyken de bazen yalnız düşünüp metin yazmadan bitirir.
+    /// </summary>
+    private static List<MessageParam>? ContinueAfter(Message message, bool isToolUseClosed)
+    {
+        var stopReason = message.StopReason?.Raw();
+        var isPaused = stopReason == "pause_turn";
+        var isEmptyAnswer = isToolUseClosed && stopReason == "end_turn"
+            && !message.Content.Select(block => block.Value).OfType<TextBlock>().Any(block => !string.IsNullOrWhiteSpace(block.Text));
+        if (!isPaused && !isEmptyAnswer)
+            return null;
+
+        var continuation = new List<MessageParam>();
+        if (message.Content.Count > 0)
+            continuation.Add(new AssistantMessageParam { Content = message.Content.Select(block => new ContentBlockParam(block.Json)).ToList() });
+        if (isEmptyAnswer)
+            continuation.Add(new UserMessageParam { Content = AnswerRequest });
+        return continuation;
+    }
+
+    /// <summary>Yanıtların token ve arama toplamı; hiç yanıt gelmediyse sonuç aynen döner.</summary>
+    private static AnthropicChatResult AddUsage(AnthropicChatResult result, IReadOnlyList<Message> messages)
+    {
+        if (messages.Count == 0)
+            return result;
+
+        var cached = (int)messages.Sum(message => message.Usage.CacheReadInputTokens ?? 0);
+        var written = (int)messages.Sum(message => message.Usage.CacheCreationInputTokens ?? 0);
+        return result with
+        {
+            InputTokens = (int)messages.Sum(message => message.Usage.InputTokens) + cached + written,
+            OutputTokens = (int)messages.Sum(message => message.Usage.OutputTokens),
+            CachedTokens = cached,
+            CacheWriteTokens = written,
+            LongestPromptTokens = messages.Max(EstimateLongestPrompt),
+            WebSearchCount = (int)messages.Sum(message => message.Usage.ServerToolUse?.WebSearchRequests ?? 0)
+        };
+    }
+
+    /// <summary>
+    /// Yanıt üretilirken çalışan istemlerin en uzunu. Claude yalnız toplamı verir: istem her aramada uzar ve yeni kısmı bir kez
+    /// ücretlenir, bu yüzden önbellekten okunmayan giriş ile ortalama istemin büyüğü alınır.
+    /// </summary>
+    private static int EstimateLongestPrompt(Message message)
     {
         var usage = message.Usage;
-        var cached = (int)(usage.CacheReadInputTokens ?? 0);
-        var written = (int)(usage.CacheCreationInputTokens ?? 0);
-        var result = response with
+        var fresh = usage.InputTokens + (usage.CacheCreationInputTokens ?? 0);
+        var total = fresh + (usage.CacheReadInputTokens ?? 0);
+        var webResultCount = message.Content.Count(block => AnthropicMessageMapper.IsWebResult(AnthropicMessageMapper.TypeOf(block.Json)));
+        return (int)(webResultCount == 0 ? total : Math.Max(fresh, total / (webResultCount + 1)));
+    }
+
+    /// <param name="messages">Claude'un yanıtı; yarıda bırakıp sürdürdüyse parçaları, sırayla.</param>
+    private static AnthropicChatResult ReadMessages(IReadOnlyList<Message> messages, AnthropicChatRequest request, AnthropicChatResult response)
+    {
+        var message = messages[^1];
+        var blocks = messages.SelectMany(part => part.Content).Select(block => block.Json).ToList();
+        var result = AddUsage(response, messages) with
         {
             Model = message.Model.Raw(),
             ResponseId = message.ID,
-            ResponseBody = JsonSerializer.Serialize(message.RawData),
-            InputTokens = (int)usage.InputTokens + cached + written,
-            OutputTokens = (int)usage.OutputTokens,
-            CachedTokens = cached,
-            CacheWriteTokens = written
+            ResponseBody = messages.Count == 1 ? JsonSerializer.Serialize(message.RawData) : JsonSerializer.Serialize(messages.Select(part => part.RawData)),
+            HasWebContent = blocks.Exists(block => AnthropicMessageMapper.IsWebResult(AnthropicMessageMapper.TypeOf(block)))
         };
 
         var stopReason = message.StopReason?.Raw();
         if (stopReason == "refusal")
             return result with { Error = Truncate($"Claude cevap vermeyi reddetti: {message.StopDetails?.Category?.Raw() ?? "belirtilmedi"}") };
 
-        var toolCalls = ReadToolCalls(message);
-        var text = string.Concat(message.Content.Select(block => block.Value).OfType<TextBlock>().Select(block => block.Text)).Trim();
+        var toolCalls = ReadToolCalls(message, blocks);
+        var (text, sources) = AnthropicAnswerReader.Read(blocks, request.Input);
 
         // Yarıda kesilen araç çağrısının parametreleri eksik olabilir, çalıştırılmaz
-        if (stopReason == "max_tokens" && (toolCalls is not null || text.Length == 0))
+        if (stopReason == "max_tokens" && (toolCalls is not null || text is null))
             return result with { Error = "Claude cevabı token sınırında yarıda kaldı." };
 
-        return result with { IsSuccess = true, ToolCalls = toolCalls, Text = toolCalls is null && text.Length > 0 ? text : null };
+        if (toolCalls is null && text is null && (request.IsToolUseClosed || request.WebSearch is not null))
+            return result with { Error = "Claude cevap metni yazmadı." };
+
+        return toolCalls is null
+            ? result with { IsSuccess = true, Text = stopReason == "max_tokens" ? text + TruncatedNote : text, Sources = sources }
+            : result with { IsSuccess = true, ToolCalls = toolCalls };
     }
 
     /// <summary>
-    /// Araç çağrıları; ilk çağrı yanıtın tamamını (düşünme blokları dahil) taşır, sonraki istekte Claude'a aynen geri verilir.
+    /// Araç çağrıları; ilk çağrı yanıtın tamamını (düşünme blokları ve internette bulunan sayfalar dahil) taşır, sonraki istekte
+    /// Claude'a aynen geri verilir.
     /// </summary>
-    private static List<OpenAiToolCall>? ReadToolCalls(Message message)
+    private static List<OpenAiToolCall>? ReadToolCalls(Message message, IReadOnlyList<JsonElement> blocks)
     {
         var toolUses = message.Content.Select(block => block.Value).OfType<ToolUseBlock>().ToList();
         if (toolUses.Count == 0)
@@ -255,7 +387,7 @@ public sealed class AnthropicChatClient(
             new OpenAiInputItem
             {
                 Type = OpenAiInputItem.ReasoningType,
-                ProviderContentJson = JsonSerializer.Serialize(message.Content.Select(block => block.Json))
+                ProviderContentJson = JsonSerializer.Serialize(blocks)
             }
         ];
         return toolCalls;

@@ -1,4 +1,5 @@
 ﻿using Api.Common.Models;
+using Api.Common;
 using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Setting;
@@ -10,6 +11,7 @@ namespace Api.Controllers.Wms;
 /// WMS ayarları: kategori → tanım → şirket değeri. Hangi ayarın var olduğu veritabanındadır;
 /// bu uçlar şirketin değerlerini okur ve yazar.
 /// </summary>
+[CompanyAccessRequired]
 [Route("api/wms/settings")]
 public class WmsSettingsController : WmsControllerBase
 {

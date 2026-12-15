@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Api.Controllers;
 
 /// <summary>
-/// Ortak bilgi bankası tipleri: uygulama ekranı o uygulamanın ve ortak tipleri görür. Liste herkese açık (kayıt sayısı yalnız
+/// Ortak bilgi bankası tipleri: Bilgi Bankası ekranı uygulamasının ve ortak tipleri, tip yönetimi bütün tipleri görür. Liste herkese açık (kayıt sayısı yalnız
 /// Sistem Yöneticisi'ne dolu); ekleme, değiştirme ve silme yalnız Sistem Yöneticisi.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
@@ -29,9 +29,9 @@ public class KnowledgeBaseTypesController : ControllerBase
             ? id
             : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
 
-    /// <summary>Uygulamada geçen tipler (pasifler dahil).</summary>
+    /// <summary>Uygulamada geçen tipler (pasifler dahil); uygulama verilmezse bütün tipler.</summary>
     [HttpPost("list")]
-    public async Task<ActionResult<ApiResponse<List<KnowledgeBaseTypeDetailResponse>>>> GetTypesAsync([FromBody] KnowledgeBaseAppRequest request, CancellationToken cancellationToken)
+    public async Task<ActionResult<ApiResponse<List<KnowledgeBaseTypeDetailResponse>>>> GetTypesAsync([FromBody] KnowledgeBaseTypeListRequest request, CancellationToken cancellationToken)
     {
         var data = await _typeService.GetTypesAsync(CurrentUserId, request, cancellationToken);
         return Ok(ApiResponse<List<KnowledgeBaseTypeDetailResponse>>.Success(data));

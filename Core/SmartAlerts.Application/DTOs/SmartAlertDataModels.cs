@@ -17,6 +17,15 @@ public sealed record SmartAlertWaitingOrder(string OrderNumber, DateTime ShipByD
 /// <summary>Sitedeki ürünle henüz eşleşmemiş sipariş satırı.</summary>
 public sealed record SmartAlertUnmatchedLine(Guid LineId, Guid CompanyExtensionId, string? ExternalProductId, string? Barcode, string? StockCode);
 
+/// <summary>Kara listedeki müşterinin kargoya verilmemiş siparişi; ad ve not firmanın kara liste kaydındandır.</summary>
+public sealed record SmartAlertBlacklistOrder(
+    Guid OrderId,
+    Guid CompanyExtensionId,
+    string OrderNumber,
+    DateTime OrderDate,
+    string CustomerName,
+    string? Note);
+
 /// <summary>İade edilen barkodun satışı.</summary>
 public sealed record SmartAlertBarcodeSale(string Barcode, Guid? ProductId, int Quantity);
 

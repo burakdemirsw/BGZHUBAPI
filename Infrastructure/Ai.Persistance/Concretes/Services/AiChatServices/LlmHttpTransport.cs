@@ -1,6 +1,7 @@
 ﻿using Ai.Application.DTOs.Ai;
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -53,13 +54,37 @@ public sealed class LlmHttpTransport : ILlmHttpTransport
             method, url, () => json is null ? null : new StringContent(json, Encoding.UTF8, "application/json"), apiKey, timeoutSeconds, cancellationToken);
 
     /// <inheritdoc />
-    public async Task<LlmHttpResult> SendContentAsync(
+    public Task<LlmHttpResult> SendContentAsync(
         HttpMethod method,
         string url,
         Func<HttpContent?> createContent,
         string? apiKey,
         int timeoutSeconds,
         CancellationToken cancellationToken = default)
+        => SendAsync(method, url, createContent, apiKey, timeoutSeconds, readEvents: null, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<LlmHttpResult> SendStreamAsync(
+        string url,
+        string json,
+        string? apiKey,
+        int timeoutSeconds,
+        Func<Stream, CancellationToken, Task<LlmStreamResult>> readEvents,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(readEvents);
+        return SendAsync(
+            HttpMethod.Post, url, () => new StringContent(json, Encoding.UTF8, "application/json"), apiKey, timeoutSeconds, readEvents, cancellationToken);
+    }
+
+    private async Task<LlmHttpResult> SendAsync(
+        HttpMethod method,
+        string url,
+        Func<HttpContent?> createContent,
+        string? apiKey,
+        int timeoutSeconds,
+        Func<Stream, CancellationToken, Task<LlmStreamResult>>? readEvents,
+        CancellationToken cancellationToken)
     {
         var maxRetries = Math.Max(0, _processingOptions.LlmMaxRetries);
 
@@ -69,7 +94,10 @@ public sealed class LlmHttpTransport : ILlmHttpTransport
             {
                 using var slot = await _concurrencyLimiter.AcquireLlmSlotAsync(cancellationToken);
                 using var client = _httpClientFactory.CreateClient(HttpClientName);
-                client.Timeout = TimeSpan.FromSeconds(Math.Max(5, timeoutSeconds));
+                // HttpClient'ın kendi süresi akışta yalnız yanıtın başlamasını sınırlar
+                client.Timeout = Timeout.InfiniteTimeSpan;
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeout.CancelAfter(TimeSpan.FromSeconds(Math.Max(5, timeoutSeconds)));
 
                 using var request = new HttpRequestMessage(method, url);
                 request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
@@ -78,16 +106,17 @@ public sealed class LlmHttpTransport : ILlmHttpTransport
                 request.Content = createContent();
 
                 var stopwatch = Stopwatch.StartNew();
-                using var response = await client.SendAsync(request, cancellationToken);
-                var body = await response.Content.ReadAsStringAsync(cancellationToken);
+                using var response = await client.SendAsync(
+                    request, readEvents is null ? HttpCompletionOption.ResponseContentRead : HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+                var (statusCode, body) = await ReadBodyAsync(response, readEvents, timeout.Token);
                 stopwatch.Stop();
 
-                var result = new LlmHttpResult(response.StatusCode, body, stopwatch.ElapsedMilliseconds);
-                if (result.IsSuccess || attempt >= maxRetries || !IsRetryableStatus(response.StatusCode))
+                var result = new LlmHttpResult(statusCode, body, stopwatch.ElapsedMilliseconds);
+                if (result.IsSuccess || attempt >= maxRetries || !IsRetryableStatus(statusCode))
                     return result;
 
                 var delay = ResolveRetryDelay(response.Headers.RetryAfter, attempt);
-                _logger.LogWarning("LLM isteği {StatusCode} döndü; {Delay}s sonra tekrar denenecek. Attempt={Attempt}", (int)response.StatusCode, delay.TotalSeconds, attempt + 1);
+                _logger.LogWarning("LLM isteği {StatusCode} döndü; {Delay}s sonra tekrar denenecek. Attempt={Attempt}", (int)statusCode, delay.TotalSeconds, attempt + 1);
                 await Task.Delay(delay, cancellationToken);
             }
             catch (HttpRequestException ex) when (attempt < maxRetries)
@@ -96,13 +125,31 @@ public sealed class LlmHttpTransport : ILlmHttpTransport
                 _logger.LogWarning(ex, "LLM bağlantı hatası; {Delay}s sonra tekrar denenecek. Attempt={Attempt}", delay.TotalSeconds, attempt + 1);
                 await Task.Delay(delay, cancellationToken);
             }
-            catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested && attempt < maxRetries)
+            catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested && attempt < maxRetries)
             {
-                // HttpClient timeout (kullanıcı iptali değil)
+                // Zaman aşımı (kullanıcı iptali değil)
                 var delay = ResolveRetryDelay(null, attempt);
                 _logger.LogWarning(ex, "LLM isteği zaman aşımına uğradı; {Delay}s sonra tekrar denenecek. Attempt={Attempt}", delay.TotalSeconds, attempt + 1);
                 await Task.Delay(delay, cancellationToken);
             }
+        }
+    }
+
+    private static async Task<(HttpStatusCode StatusCode, string Body)> ReadBodyAsync(
+        HttpResponseMessage response, Func<Stream, CancellationToken, Task<LlmStreamResult>>? readEvents, CancellationToken cancellationToken)
+    {
+        if (readEvents is null || !response.IsSuccessStatusCode)
+            return (response.StatusCode, await response.Content.ReadAsStringAsync(cancellationToken));
+
+        try
+        {
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            var result = await readEvents(stream, cancellationToken);
+            return (result.IsSuccess ? response.StatusCode : HttpStatusCode.InternalServerError, result.Body);
+        }
+        catch (IOException ex)
+        {
+            throw new HttpRequestException("AI yanıtı yarıda kesildi.", ex);
         }
     }
 

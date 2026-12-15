@@ -8,10 +8,12 @@ using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Services.Generated;
+using Wms.Domain.Entities;
 
 namespace Api.Controllers.Wms.Generated;
 
 /// <summary>İade kargo şirketi (dbo.WmsReturnClaimCargoCompanies).</summary>
+[WmsRecordAccessRequired(typeof(WmsReturnClaimCargoCompany))]
 [Route("api/wms/return-claim-cargo-companies")]
 public class ReturnClaimCargoCompanyController : WmsControllerBase
 {

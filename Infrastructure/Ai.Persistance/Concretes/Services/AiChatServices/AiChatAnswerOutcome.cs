@@ -1,0 +1,66 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using Ai.Application.DTOs.Ai;
+using Ai.Application.Services;
+using Extension.Application.DTOs.Nebim;
+
+namespace Ai.Persistance.Concretes.Services.AiChatServices;
+
+/// <summary>Birden fazla LLM çağrısının token / maliyet toplamı.</summary>
+internal sealed class AiChatUsageTotals
+{
+    public int InputTokens { get; private set; }
+    public int OutputTokens { get; private set; }
+    public int TotalTokens { get; private set; }
+    public decimal? CostUsd { get; private set; }
+
+    public void Add(OpenAiCallResult result)
+    {
+        var input = result.InputTokens ?? 0;
+        var output = result.OutputTokens ?? 0;
+
+        InputTokens += input;
+        OutputTokens += output;
+        TotalTokens += result.TotalTokens ?? (input + output);
+
+        if (result.CostUsd.HasValue || CostUsd.HasValue)
+            CostUsd = (CostUsd ?? 0m) + (result.CostUsd ?? 0m);
+    }
+}
+
+/// <summary>
+/// Sorunun biriken durumu: cevap, kullanım, araç çıktıları ve henüz yazılmamış AiMessage kayıtları. Cevap yarıda durdurulsa da
+/// o ana kadar toplananlar burada kalır.
+/// </summary>
+internal sealed class AiChatAnswerOutcome
+{
+    public string? FinalResponse { get; private set; }
+    public List<AiAnswerSource>? Sources { get; private set; }
+    public string? ResponseId { get; private set; }
+    public string? FirstModel { get; private set; }
+    public AiChatUsageTotals Usage { get; } = new();
+    public List<NebimToolExecutionResponse> ToolExecutions { get; } = [];
+    public List<CreateAiMessageRequest> PendingAiMessages { get; } = [];
+    public AiChatResponse? Failure { get; private set; }
+
+    public void Accept(OpenAiCallResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+
+        FirstModel ??= result.Model;
+        FinalResponse = result.Response;
+        Sources = result.Sources;
+        ResponseId = result.ResponseId ?? ResponseId;
+        Usage.Add(result);
+    }
+
+    public void Fail(OpenAiCallResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+
+        FirstModel ??= result.Model;
+        Failure = AiChatResponse.Failure(result.Error, result.Model, result.InputTokens, result.OutputTokens, result.TotalTokens, result.CostUsd);
+    }
+}

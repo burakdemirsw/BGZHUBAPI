@@ -23,8 +23,20 @@ internal static class AnthropicMessageMapper
 {
     private const string ConversationStart = "(Önceki konuşmanın devamı)";
     private const string UnreadableImage = "[Görsel okunamadı]";
+    private const string PdfDataPrefix = "data:application/pdf;base64,";
     private const string DataUriPrefix = "data:";
     private const string Base64Marker = ";base64,";
+
+    // Aramanın sonuçları Türkiye'ye göre sıralansın
+    private const string SearchCountry = "TR";
+    private const string SearchTimezone = "Europe/Istanbul";
+
+    /// <summary>Açılan sayfadan modele verilen en fazla token; uzun sayfa sorunun bütçesini tek başına bitirmesin.</summary>
+    private const int MaxPageTokens = 15_000;
+
+    internal const string ServerToolUseType = "server_tool_use";
+    private const string WebSearchResultType = "web_search_tool_result";
+    private const string WebFetchResultType = "web_fetch_tool_result";
 
     private static readonly JsonSerializerOptions SchemaOptions = new()
     {
@@ -42,7 +54,10 @@ internal static class AnthropicMessageMapper
     };
 
     /// <param name="input">Sohbetin kayıtları.</param>
-    /// <param name="isThinkingIncluded">Claude'un önceki yanıtları düşünme bloklarıyla aynen geri verilsin mi; değilse yalnız araç çağrıları yazılır.</param>
+    /// <param name="isThinkingIncluded">
+    /// Claude'un önceki yanıtları düşünme bloklarıyla aynen geri verilsin mi; değilse araç çağrıları ve internette bulduğu
+    /// sayfalar yazılır.
+    /// </param>
     internal static AnthropicConversation MapConversation(IReadOnlyList<OpenAiInputItem> input, bool isThinkingIncluded)
     {
         var answeredCallIds = input
@@ -59,7 +74,7 @@ internal static class AnthropicMessageMapper
             {
                 case OpenAiInputItem.ReasoningType:
                     // Başka sağlayıcının düşünme kaydında ham içerik yoktur, atlanır
-                    if (isThinkingIncluded && ReadEchoBlocks(item.ProviderContentJson, answeredCallIds) is { } echo)
+                    if (ReadEchoBlocks(item.ProviderContentJson, answeredCallIds, isThinkingIncluded && !item.IsThinkingExpired) is { } echo)
                     {
                         echoedCallIds.UnionWith(echo.CallIds);
                         foreach (var block in echo.Blocks)
@@ -116,6 +131,41 @@ internal static class AnthropicMessageMapper
             })
             .ToList();
 
+    /// <summary>
+    /// Claude'un sunucusunda çalışan arama ve sayfa açma araçları. Modelin açabileceği adresler kullanıcının yazdıkları ve
+    /// arama sonuçlarıdır; firmanın verisinde geçen adres açılmaz.
+    /// </summary>
+    internal static IEnumerable<ToolUnion> MapWebTools(AiWebSearchLimits? limits)
+    {
+        if (limits is null)
+            yield break;
+
+        yield return new WebSearchTool20260318
+        {
+            MaxUses = limits.MaxSearches,
+            AllowedCallers = [WebSearchTool20260318AllowedCaller.Direct],
+            UserLocation = new UserLocation { Country = SearchCountry, Timezone = SearchTimezone }
+        };
+
+        if (limits.MaxPages > 0)
+            yield return new WebFetchTool20260318
+            {
+                MaxUses = limits.MaxPages,
+                AllowedCallers = [WebFetchTool20260318AllowedCaller.Direct],
+                MaxContentTokens = MaxPageTokens,
+                Citations = new CitationsConfigParam { Enabled = true },
+                UrlSources = new WebFetchUrlSources { ClientToolResults = new WebFetchUrlSourceNone() }
+            };
+    }
+
+    /// <summary>İnternetten gelen içerik (arama sonucu ya da açılan sayfa).</summary>
+    internal static bool IsWebResult(string? blockType) => blockType is WebSearchResultType or WebFetchResultType;
+
+    /// <summary>Claude'un kendi sunucusunda çalıştırdığı aracın çağrısı ya da sonucu.</summary>
+    internal static bool IsServerToolBlock(string? blockType) => blockType == ServerToolUseType || IsWebResult(blockType);
+
+    internal static string? TypeOf(JsonElement block) => block.GetProperty("type").GetString();
+
     // Claude kimlikte yalnız harf, rakam, "_" ve "-" kabul eder; başka sağlayıcıdan kalan kimliklerde başka karakter olabilir.
     private static string ToCallId(string callId)
         => string.Concat(callId.Select(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' ? c : '_'));
@@ -132,17 +182,27 @@ internal static class AnthropicMessageMapper
 
     /// <summary>
     /// Claude'un önceki yanıtının blokları. Yanıttaki çağrılardan birinin sonucu yoksa null: eksik sonuçlu yanıt isteğin
-    /// tamamını geçersiz yapar.
+    /// tamamını geçersiz yapar. Düşünme blokları istenmiyorsa yalnız internette arama yapılmış yanıt döner, çünkü bulunan
+    /// sayfalar başka yerde saklanmaz; diğerlerinde araç çağrıları çağırana bırakılır.
     /// </summary>
-    private static (List<ContentBlockParam> Blocks, List<string> CallIds)? ReadEchoBlocks(string? contentJson, IReadOnlySet<string> answeredCallIds)
+    private static (List<ContentBlockParam> Blocks, List<string> CallIds)? ReadEchoBlocks(
+        string? contentJson, IReadOnlySet<string> answeredCallIds, bool isThinkingIncluded)
     {
         if (string.IsNullOrWhiteSpace(contentJson))
             return null;
 
         using var document = JsonDocument.Parse(contentJson);
         var blocks = document.RootElement.EnumerateArray().Select(block => block.Clone()).ToList();
+        if (!isThinkingIncluded)
+        {
+            if (!blocks.Exists(block => IsServerToolBlock(TypeOf(block))))
+                return null;
+
+            blocks.RemoveAll(block => TypeOf(block) is "thinking" or "redacted_thinking");
+        }
+
         var callIds = blocks
-            .Where(block => block.GetProperty("type").GetString() == "tool_use")
+            .Where(block => TypeOf(block) == "tool_use")
             .Select(block => block.GetProperty("id").GetString()!)
             .ToList();
 
@@ -165,6 +225,8 @@ internal static class AnthropicMessageMapper
                 {
                     if (!string.IsNullOrWhiteSpace(part.ImageUrl))
                         yield return MapImage(part.ImageUrl);
+                    else if (part.FileData?.StartsWith(PdfDataPrefix, StringComparison.OrdinalIgnoreCase) == true)
+                        yield return new DocumentBlockParam { Source = new Base64PdfSource { Data = part.FileData[PdfDataPrefix.Length..] }, Title = part.FileName };
                     else if (!string.IsNullOrWhiteSpace(part.Text))
                         yield return new TextBlockParam { Text = part.Text };
                 }

@@ -22,6 +22,9 @@ namespace Ai.Domain.Entities
         public int TotalPromptTokens { get; set; }
         public int TotalCompletionTokens { get; set; }
 
+        /// <summary>Kullanıcının verdiği ad; boşsa sohbet ilk soruyla (müşteri sohbetinde müşterinin adıyla) anılır.</summary>
+        public string? Title { get; set; }
+
         /// <summary>
         /// Sohbetin bağlı olduğu müşteri kaydının uygulaması ve kimliği (ör. Sohbetler ekranındaki site sohbeti); AI Sohbet
         /// ekranında açılan sohbette boştur. Kayıt başına tek AI sohbeti vardır; bağlı sohbet yalnız okur.

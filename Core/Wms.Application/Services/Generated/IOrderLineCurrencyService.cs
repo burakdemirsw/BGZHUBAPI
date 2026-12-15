@@ -15,7 +15,7 @@ namespace Wms.Application.Services.Generated
     public interface IOrderLineCurrencyService
     {
         /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
-        Task<PagedResult<OrderLineCurrencyResponse>> GetPagedAsync(AdminPaginationRequest request, CancellationToken cancellationToken = default);
+        Task<PagedResult<OrderLineCurrencyResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
         Task<OrderLineCurrencyResponse> GetByIdAsync(Guid id);
         Task<OrderLineCurrencyResponse> CreateAsync(CreateOrderLineCurrencyRequest request, Guid userId);
         Task UpdateAsync(Guid id, UpdateOrderLineCurrencyRequest request, Guid userId);

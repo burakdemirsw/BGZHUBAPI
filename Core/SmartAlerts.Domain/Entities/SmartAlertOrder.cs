@@ -26,6 +26,12 @@ public class SmartAlertOrder : BaseEntity
     /// <summary>Kargoya verilmesi gereken son an (UTC); bildirmeyen kanalda null.</summary>
     public DateTime? ShipByDate { get; set; }
 
+    /// <summary>
+    /// Müşterisi şirketin kara listesindeyse o kayıt (dbo.SmartAlertBlacklistCustomers); sipariş okunurken telefon ya da e-postayla
+    /// eşleşir. Müşterinin kendi bilgisi yine tutulmaz. Kayıt listeden çıkarılınca boşalır.
+    /// </summary>
+    public Guid? BlacklistCustomerId { get; set; }
+
     public ICollection<SmartAlertOrderLine> Lines { get; set; } = [];
 }
 

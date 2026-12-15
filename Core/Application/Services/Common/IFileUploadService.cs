@@ -64,6 +64,14 @@ public interface IFileUploadService
         CancellationToken ct = default);
 
     /// <summary>
+    /// Dosyanın içeriğini okur.
+    /// </summary>
+    /// <param name="fileId">Yüklemede dönen dosya kimliği.</param>
+    /// <param name="ct">İptal token'ı.</param>
+    /// <returns>Dosyanın baytları; dosya yoksa null.</returns>
+    Task<byte[]?> ReadFileAsync(string fileId, CancellationToken ct = default);
+
+    /// <summary>
     /// Dosyayı siler.
     /// </summary>
     /// <param name="fileId">Dosya ID'si (storage provider'a özgü).</param>

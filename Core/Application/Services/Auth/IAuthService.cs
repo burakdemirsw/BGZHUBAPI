@@ -58,14 +58,14 @@ namespace Application.Services
         Task<User> CreateUserForCompanyAsync(AdminCreateUserRequest request);
 
         /// <summary>
-        /// Yöneticinin kullanıcıya yeni şifre vermesi (mevcut şifre sorulmaz; yetki controller'da denetlenir). Kullanıcının
-        /// refresh token'ı silinir: oturumu yenilenmez, süresi dolunca yeni şifreyle girer. Kendi şifresi
+        /// Yöneticinin kullanıcıya yeni şifre vermesi (mevcut şifre sorulmaz; yetki controller'da denetlenir). Kullanıcı
+        /// bütün cihazlarda çıkarılır, yeni şifreyle girer. Kendi şifresi
         /// <c>AppErrors.UserCannotResetOwnPassword</c>, kurala uymayan şifre <c>AppErrors.NewPasswordInvalid</c>.
         /// </summary>
         Task ResetUserPasswordAsync(Guid userId, string newPassword, Guid requestedByUserId);
 
         /// <summary>
-        /// Şifresini unutan kullanıcı, e-postasına gelen kodla yeni şifresini belirler. Oturum açılmaz; kullanıcı yeni
+        /// Şifresini unutan kullanıcı, e-postasına gelen kodla yeni şifresini belirler. Bütün cihazlarda çıkarılır; yeni
         /// şifreyle girer (iki adımlı doğrulama açıksa kodu yine sorulur). Adres kayıtlı değilse, kullanıcı engelliyse ya da
         /// kod geçersizse hep <c>AppErrors.PasswordResetCodeInvalid</c>.
         /// </summary>

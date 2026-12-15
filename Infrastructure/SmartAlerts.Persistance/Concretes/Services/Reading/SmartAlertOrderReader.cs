@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Extension.Application.Services;
+using Microsoft.EntityFrameworkCore;
 using SmartAlerts.Application.DTOs;
 using SmartAlerts.Application.Repositories;
 using SmartAlerts.Domain.Constants;
@@ -17,13 +18,14 @@ using Wms.Application.Services;
 namespace SmartAlerts.Persistance.Concretes.Services.Reading;
 
 /// <summary>
-/// Bir kanalın siparişlerini kaldığı yerden okuyup özetini yazar. Müşteri bilgileri alınmaz. Hata fırlatır; okuma durumunu
-/// çağıran yazar. Uzun okuma (ilk okuma, uzun kesintiden sonrası) gün gün ilerler: yarıda kalırsa baştan başlamaz, çok
-/// sürerse kalanı sonraki tura bırakır.
+/// Bir kanalın siparişlerini kaldığı yerden okuyup özetini yazar. Müşteri bilgileri alınmaz; yalnız müşteri şirketin kara
+/// listesindeyse o kaydın kimliği yazılır. Hata fırlatır; okuma durumunu çağıran yazar. Uzun okuma (ilk okuma, uzun kesintiden
+/// sonrası) gün gün ilerler: yarıda kalırsa baştan başlamaz, çok sürerse kalanı sonraki tura bırakır.
 /// </summary>
 public sealed class SmartAlertOrderReader(
     IEnumerable<IWmsOrderSourceAdapter> adapters,
-    ISmartAlertOrderRepository orderRepository)
+    ISmartAlertOrderRepository orderRepository,
+    ISmartAlertRepository<SmartAlertBlacklistCustomer> blacklistRepository)
 {
     /// <summary>Uzun okumada ilerlemenin kaydedildiği parça.</summary>
     private static readonly TimeSpan CatchUpStep = TimeSpan.FromDays(1);
@@ -54,6 +56,8 @@ public sealed class SmartAlertOrderReader(
         var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var isCatchUp = window.IsCatchUp(traits);
         var step = isCatchUp && CatchUpStep < adapter.MaxWindow ? CatchUpStep : adapter.MaxWindow;
+        var blacklist = new SmartAlertBlacklist(
+            await blacklistRepository.GetWhere(c => c.CompanyId == channel.CompanyId, tracking: false).ToListAsync(cancellationToken));
         var elapsed = Stopwatch.StartNew();
 
         for (var chunkStart = window.Start; chunkStart < window.End; chunkStart = chunkStart.Add(step))
@@ -74,7 +78,7 @@ public sealed class SmartAlertOrderReader(
 
                 var orders = page.Orders
                     .Where(o => !IsReadFromMarketplace(o, marketplaceCodes))
-                    .Select(o => Map(channel, traits, o))
+                    .Select(o => Map(channel, traits, blacklist, o))
                     .ToList();
                 await orderRepository.SavePageAsync(channel.CompanyExtensionId, orders, cancellationToken);
                 seenKeys.UnionWith(orders.Select(o => o.SourceOrderKey));
@@ -103,7 +107,7 @@ public sealed class SmartAlertOrderReader(
         return salesChannel.Length > 0 && marketplaceCodes.Any(salesChannel.Contains);
     }
 
-    private static SmartAlertOrder Map(SmartAlertChannel channel, SmartAlertChannelTraits traits, WmsOrderImportRequest order)
+    private static SmartAlertOrder Map(SmartAlertChannel channel, SmartAlertChannelTraits traits, SmartAlertBlacklist blacklist, WmsOrderImportRequest order)
     {
         var now = DateTime.UtcNow;
         var orderDate = traits.OrderClock.ToUtc(order.OrderDate);
@@ -118,6 +122,10 @@ public sealed class SmartAlertOrderReader(
             OrderDate = orderDate > now ? now : orderDate,
             StatusCode = SmartAlertOrderStatusMap.Map(traits, order.SourceStatus),
             ShipByDate = traits.ShipByClock is { } clock && order.AgreedDeliveryDate is { } shipBy ? clock.ToUtc(shipBy) : null,
+            // Müşterinin, teslimat ve fatura alıcısının telefonu; telefonu gizleyen pazaryerinde çoğu zaman eşleşmez.
+            BlacklistCustomerId = blacklist.Match(
+                [order.Customer?.Phone, order.ShippingAddress?.Phone, order.BillingAddress?.Phone],
+                [order.Customer?.Email]),
             CreatedDate = now,
             UpdatedDate = now,
             Lines = order.Lines.Where(l => !l.IsServiceLine).Select(l => MapLine(channel.CompanyId, l, now)).ToList()

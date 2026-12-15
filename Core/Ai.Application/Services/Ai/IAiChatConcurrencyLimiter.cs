@@ -25,4 +25,9 @@ public interface IAiChatConcurrencyLimiter
     /// Aynı konuşmanın turlarının birbirine karışmaması için konuşma bazlı kilit alır.
     /// </summary>
     Task<IDisposable> AcquireConversationLockAsync(Guid conversationId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Konuşmanın bir turu şu an bu sunucuda işleniyor ya da sırasını bekliyor.
+    /// </summary>
+    bool IsConversationBusy(Guid conversationId);
 }

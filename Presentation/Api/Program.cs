@@ -168,6 +168,8 @@ builder.Services.AddScoped<IChatNotificationService, ChatNotificationService>();
 builder.Services.AddScoped<Storefront.Application.Services.IStorefrontChatNotifier, StorefrontChatNotifier>();
 // Zil simgesinin canlı yenilenmesi (PresenceHub, kullanıcı grubu)
 builder.Services.AddScoped<INotificationInboxNotifier, NotificationInboxNotifier>();
+// Hesaba başka cihazdan girilince açık sayfaların kapanması (PresenceHub, kullanıcı grubu)
+builder.Services.AddScoped<IUserSessionNotifier, UserSessionNotifier>();
 // Mesaj Merkezi ekranının canlı bildirimi (InboxHub)
 builder.Services.AddScoped<Inbox.Application.Services.IInboxNotifier, InboxNotifier>();
 
@@ -208,7 +210,10 @@ builder.Services
                     context.Token = accessToken;
                 }
                 return Task.CompletedTask;
-            }
+            },
+            // Hesap aynı anda tek cihazda açık olur: yeni girişten sonra önceki cihazın token'ı geçersizdir
+            OnTokenValidated = SingleSessionValidation.ValidateAsync,
+            OnChallenge = SingleSessionValidation.WriteReasonAsync
         };
     })
     .AddApiDocsCookie();

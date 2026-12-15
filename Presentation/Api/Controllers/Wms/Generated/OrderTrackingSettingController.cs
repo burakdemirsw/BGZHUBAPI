@@ -8,10 +8,12 @@ using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Services.Generated;
+using Wms.Domain.Entities;
 
 namespace Api.Controllers.Wms.Generated;
 
 /// <summary>Sipariş takip ekranı ayarı (dbo.WmsOrderTrackingSettings).</summary>
+[WmsRecordAccessRequired(typeof(WmsOrderTrackingSetting))]
 [Route("api/wms/order-tracking-settings")]
 public class OrderTrackingSettingController : WmsControllerBase
 {

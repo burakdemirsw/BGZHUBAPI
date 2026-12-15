@@ -18,8 +18,9 @@ public interface IKnowledgeBaseChatTool
     bool IsRememberTool(string toolName);
 
     /// <summary>
-    /// Kuralı kullanıcının şirketine, konuşulan eklentiye bağlı bilgi olarak kaydeder; bir sonraki soruda geçerli olur.
+    /// Kuralı kullanıcının şirketine bilgi olarak kaydeder; bir sonraki soruda geçerli olur.
     /// Kaydedilemeyen kural modele başarısız sonuç olarak döner, sohbet turu düşmez.
     /// </summary>
-    Task<NebimToolExecutionResponse> ExecuteAsync(Guid? userId, Guid extensionId, string argumentsJson, CancellationToken cancellationToken = default);
+    /// <param name="extensionId">Kuralın geçerli olacağı eklenti; boşsa kural her eklentide geçerlidir.</param>
+    Task<NebimToolExecutionResponse> ExecuteAsync(Guid? userId, Guid? extensionId, string argumentsJson, CancellationToken cancellationToken = default);
 }

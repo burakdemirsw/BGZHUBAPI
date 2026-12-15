@@ -13,7 +13,8 @@ namespace SmartAlerts.Persistance.Concretes.Services.Rules;
 
 /// <summary>
 /// Kargoya verme süresi doluyor: kanal başına tek uyarı. Uyarı sürerken süresi yaklaşan yeni siparişler eklenirse yeniden
-/// bildirilir, ama en erken sınırın yarısı kadar saat sonra.
+/// bildirilir, ama en erken sınırın yarısı kadar saat sonra. Yalnız seçilen ürünler izleniyorsa o ürünlerden birini içeren
+/// siparişlere bakılır.
 /// </summary>
 public sealed class ShipDeadlineRule(ISmartAlertOrderRepository orderRepository) : ISmartAlertRule
 {
@@ -31,11 +32,12 @@ public sealed class ShipDeadlineRule(ISmartAlertOrderRepository orderRepository)
     {
         var hours = context.Value(SmartAlertRuleCatalog.Keys.Hours);
         var sources = context.Sources.Where(s => s is { HasShipDeadline: true, AreOrdersFresh: true }).ToList();
+        var productIds = context.Products.OnlySelected ? context.Products.SelectedIds.ToList() : null;
         var findings = new List<SmartAlertFinding>();
         foreach (var source in sources)
         {
             var orders = await orderRepository.GetWaitingOrdersAsync(
-                source.CompanyExtensionId, context.Now - OverdueLimit, context.Now.AddHours(hours), cancellationToken);
+                source.CompanyExtensionId, context.Now - OverdueLimit, context.Now.AddHours(hours), productIds, cancellationToken);
             if (orders.Count > 0)
                 findings.Add(ToFinding(source, orders, hours, context.Now));
         }

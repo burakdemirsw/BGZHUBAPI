@@ -44,6 +44,7 @@ public sealed record SaveSmartAlertSettingsRequest(bool IsEnabled, List<Guid> So
 /// <param name="IsAvailable">Seçili kanallarla çalışabilir mi.</param>
 /// <param name="UnavailableReason">Çalışamıyorsa neyin eksik olduğu.</param>
 /// <param name="ProductSelection">Ürünlerin elle seçilmesi; ürüne bakmayan uyarıda null.</param>
+/// <param name="CustomerList">Kara liste; şirketin müşteri listesine bakmayan uyarıda null.</param>
 public sealed record SmartAlertRuleResponse(
     string Code,
     string Name,
@@ -53,7 +54,18 @@ public sealed record SmartAlertRuleResponse(
     bool IsAvailable,
     string? UnavailableReason,
     List<SmartAlertRuleParameterResponse> Parameters,
-    SmartAlertRuleProductSelectionResponse? ProductSelection);
+    SmartAlertRuleProductSelectionResponse? ProductSelection,
+    SmartAlertRuleCustomerListResponse? CustomerList = null);
+
+/// <summary>Uyarının baktığı kara liste: ekrandaki adı, açıklaması ve şirketin eklediği müşteriler (ada göre sıralı).</summary>
+public sealed record SmartAlertRuleCustomerListResponse(
+    string Label,
+    string Description,
+    int MaxCount,
+    List<SmartAlertBlacklistCustomerResponse> Customers);
+
+/// <summary>Kara listedeki müşteri; siparişte telefonundan ya da e-postasından tanınır.</summary>
+public sealed record SmartAlertBlacklistCustomerResponse(Guid Id, string FullName, string? Phone, string? Email, string? Note);
 
 /// <summary>Uyarının hangi ürünlere bakacağı: iki seçenek, şirketin seçimi ve elle seçtiği ürünler.</summary>
 /// <param name="Default">Uyarının kendi ölçüsü (ör. "Bütün ürünler").</param>
@@ -85,9 +97,15 @@ public sealed record SaveSmartAlertRulesRequest(List<SaveSmartAlertRuleItem> Rul
 /// <summary>Bir uyarının seçimi; <see cref="Values"/>'da olmayan sınır değişmez.</summary>
 /// <param name="OnlySelectedProducts">Yalnız elle seçilen ürünlere mi bakılsın; null ise seçim değişmez.</param>
 /// <param name="ProductIds">Elle seçilen ürünlerin tamamı (listede olmayan ürün seçimden çıkar); null ise liste değişmez.</param>
+/// <param name="Customers">Kara listenin tamamı (listede olmayan müşteri çıkar); null ise liste değişmez.</param>
 public sealed record SaveSmartAlertRuleItem(
     string Code,
     bool IsEnabled,
     Dictionary<string, int>? Values = null,
     bool? OnlySelectedProducts = null,
-    List<Guid>? ProductIds = null);
+    List<Guid>? ProductIds = null,
+    List<SaveSmartAlertBlacklistCustomer>? Customers = null);
+
+/// <summary>Kara listedeki müşteri; telefon ya da e-postadan en az biri yazılır.</summary>
+/// <param name="Id">Listedeki kaydı; yeni eklenen müşteride (ya da artık olmayan kayıtta) null, yeni kayıt açılır.</param>
+public sealed record SaveSmartAlertBlacklistCustomer(Guid? Id, string? FullName, string? Phone, string? Email, string? Note);

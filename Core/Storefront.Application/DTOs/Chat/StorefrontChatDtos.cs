@@ -21,6 +21,7 @@ public record StorefrontChatConfigRequest(string PublicKey);
 /// IsVisible: sohbet düğmesi şu an gösterilir (görünme saatleri). VisibilityChangesInSeconds: bunun kaç saniye sonra
 /// değişeceği (hep aynı kalacaksa null); ziyaretçinin saati yanlış olabileceğinden tarih yerine süre döner.
 /// Shortcuts: balonda ve sohbetin başında gösterilen yönlendirme düğmeleri (sipariş takip, sayfa, hazır soru).
+/// IsTeaserShortcutsEnabled: dokunmatik ekranda sohbet düğmesindeki yönlendirmeler karşılama balonunun altında durur.
 /// ThemeCode: pencerenin hazır görünümü (StorefrontCodes.WidgetThemes).
 /// PrivacyNoticeUrl: KVKK aydınlatma metni; kişisel bilgi istenen formlarda bağlantısı gösterilir (girilmediyse null).
 /// LauncherStyle: sohbet düğmesinin biçimi (StorefrontCodes.LauncherStyles); çubukta Title yazar.
@@ -31,6 +32,8 @@ public record StorefrontChatConfigRequest(string PublicKey);
 /// LogoUrl: asistanın simgesi yerine görünen logo (yoksa null). Subtitle: başlığın altındaki yazı (yoksa null, widget hazır metni yazar).
 /// LauncherDelaySeconds: karşılama balonunun sayfa açıldıktan kaç saniye sonra çıkacağı.
 /// IsRatingEnabled: sohbetin sonunda puan istenir ve başlıkta yıldız durur. IsFeedbackEnabled: cevabın altında Yeterli / Yetersiz durur.
+/// IsPoweredByEnabled: sohbetin altında "Powered by" bağlantısı durur; PoweredByUrl bağlantının adresidir (mağaza yazmadıysa hazır
+/// adres), yazısı adresin alan adıdır.
 /// </summary>
 public record StorefrontChatConfigResponse(
     string Title,
@@ -55,7 +58,10 @@ public record StorefrontChatConfigResponse(
     string? Subtitle = null,
     int LauncherDelaySeconds = 3,
     bool IsRatingEnabled = true,
-    bool IsFeedbackEnabled = true);
+    bool IsFeedbackEnabled = true,
+    bool IsTeaserShortcutsEnabled = true,
+    bool IsPoweredByEnabled = true,
+    string? PoweredByUrl = null);
 
 /// <summary>Sohbet oturumu açar; tarayıcıda saklanan token verilirse ve geçerliyse aynı oturum sürdürülür.</summary>
 public record StartStorefrontChatSessionRequest(string PublicKey, string? SessionToken);

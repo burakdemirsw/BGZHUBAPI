@@ -24,9 +24,15 @@ public sealed class SmartAlertPushNotificationTypeProvider : IPushNotificationTy
         .Select((rule, index) => new PushNotificationTypeDefinition(
             SmartAlertPushTypes.CodeOf(rule.Code),
             rule.Name,
-            $"{rule.Description} Sınırları Uyarı Ayarları sayfasından değişir.",
+            $"{rule.Description} {SettingsHint(rule)}",
             SmartAlertPushTypes.MenuUrl,
             IsDefaultEnabled: true,
             SortOrder: index + 1))
         .ToList();
+
+    /// <summary>Uyarının neyinin Uyarı Ayarları'nda değiştiği.</summary>
+    private static string SettingsHint(SmartAlertRuleDefinition rule)
+        => rule.CustomerList is { } list && rule.Parameters.Count == 0
+            ? $"{list.Label} Uyarı Ayarları sayfasından düzenlenir."
+            : "Sınırları Uyarı Ayarları sayfasından değişir.";
 }

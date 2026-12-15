@@ -34,7 +34,11 @@ public sealed record OrderReturnFormReason(string Code, string Name, bool IsPhot
 /// <param name="NeedsIban">Tutar hesaba aktarılır; IBAN ve hesap sahibi istenir.</param>
 /// <param name="NeedsVariant">Müşteri her ürünün yerine istediği beden / rengi seçer.</param>
 /// <param name="Note">İşlemin müşteriye gösterilecek açıklaması (ör. hediye çekinin geçerlilik süresi).</param>
-public sealed record OrderReturnFormAction(string Code, string Name, bool NeedsIban, bool NeedsVariant, string? Note);
+/// <param name="IsExchange">
+/// İşlem değişimdir (para iadesi değil). Şirket beden / renk seçimini kapattıysa da değişimdir, yalnız <paramref name="NeedsVariant"/>
+/// false olur. Çağıran uygulama iade ve değişimi ayrı açabilir (<see cref="OrderReturnRequest.IsExchangeAllowed"/>).
+/// </param>
+public sealed record OrderReturnFormAction(string Code, string Name, bool NeedsIban, bool NeedsVariant, string? Note, bool IsExchange = false);
 
 public sealed record OrderReturnFormCargo(Guid Id, string Name);
 
@@ -46,6 +50,8 @@ public sealed record OrderReturnVariant(string VariantId, string Name, int MaxQu
 
 /// <summary>Müşterinin doldurduğu talep.</summary>
 /// <param name="CargoId">Boşsa şirketin ilk kargo firması kullanılır.</param>
+/// <param name="IsReturnAllowed">Değişim dışındaki işlemle (ya da işlem tanımlı değilse işlemsiz) talep açılabilir.</param>
+/// <param name="IsExchangeAllowed">Değişim işlemiyle talep açılabilir. İzin verilmeyen işlemle gelen talep reddedilir.</param>
 public sealed record OrderReturnRequest(
     string OrderNumber,
     IReadOnlyList<OrderReturnRequestLine> Lines,
@@ -54,7 +60,9 @@ public sealed record OrderReturnRequest(
     string? Note,
     string? Iban,
     string? IbanOwner,
-    string? CreatedIp);
+    string? CreatedIp,
+    bool IsReturnAllowed = true,
+    bool IsExchangeAllowed = true);
 
 /// <param name="Photos">Base64.</param>
 public sealed record OrderReturnRequestLine(

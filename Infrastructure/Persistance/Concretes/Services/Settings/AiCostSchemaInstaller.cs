@@ -24,7 +24,10 @@ namespace Persistance.Concretes.Services
     /// sorgularının sıralaması (Migrations/Extension/2026-12-13/AddNebimCustomQueryOrderBy.sql), şirkete özel OpenAI
     /// anahtarları dbo.CompanyAiKeys (Migrations/Ai/2026-12-13/AddCompanyAiKeys.sql), şirketlerin Claude
     /// çalışma alanları dbo.CompanyClaudeWorkspaces (Migrations/Ai/2026-12-14/AddCompanyClaudeWorkspaces.sql), AI sohbetinin bağlı olduğu müşteri
-    /// kaydı Conversations.SourceAppCode / SourceRecordId (Migrations/Ai/2026-12-14/AddConversationSource.sql). Önce uygulama kodu
+    /// kaydı Conversations.SourceAppCode / SourceRecordId (Migrations/Ai/2026-12-14/AddConversationSource.sql), AI uygulamalarının
+    /// cevap kuralları dbo.AiAppAnswerSettings (Migrations/Ai/2026-12-15/AddAiAppAnswerSettings.sql), sohbetin adı, sabitleme ve
+    /// bölümler (Migrations/Ai/2026-12-15/AddConversationSections.sql), AI Sohbet'te soruya eklenen dosyalar dbo.AiChatAttachments
+    /// (Migrations/Ai/2026-12-15/AddAiChatAttachments.sql). Önce uygulama kodu
     /// kolonlarının eski adı (ModuleCode) AppCode yapılır (Migrations/2026-12-12/RenameModuleCodeToAppCode.sql). Script'ler
     /// projeye gömülüdür ve idempotenttir; elle çalıştırmak da güvenlidir.
     /// </summary>
@@ -35,8 +38,8 @@ namespace Persistance.Concretes.Services
     /// </remarks>
     public sealed class AiCostSchemaInstaller(IServiceScopeFactory scopeFactory, ILogger<AiCostSchemaInstaller> logger) : IHostedService
     {
-        // Sohbet kolonları önce: onlar olmadan hiçbir AI sohbeti açılamaz, öndeki bir script'in hatası onları engellememeli
-        private static readonly string[] ScriptResources = { "ConversationSource.Tables.sql", "AiRequestLogSource.Tables.sql", "AiLocalCost.Tables.sql", "AppCode.Rename.sql",
+        // Sohbetin okudukları önce: onlar olmadan hiçbir AI sohbeti çalışmaz, öndeki bir script'in hatası onları engellememeli
+        private static readonly string[] ScriptResources = { "ConversationSource.Tables.sql", "ConversationSections.Tables.sql", "AiChatAttachments.Tables.sql", "AiAppAnswerSettings.Tables.sql", "AiRequestLogSource.Tables.sql", "AiLocalCost.Tables.sql", "AppCode.Rename.sql",
             "KnowledgeBase.Tables.sql", "KnowledgeBase.AppMove.sql", "AiAppModelSettings.Tables.sql", "AiReports.Tables.sql", "NebimCustomQueries.OrderBy.sql",
             "CompanyAiKeys.Tables.sql", "CompanyClaudeWorkspaces.Tables.sql" };
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
@@ -63,7 +66,7 @@ namespace Persistance.Concretes.Services
             }
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
-                logger.LogError(ex, "AI tabloları / kolonları kurulamadı (Conversations.Source, AiRequestLogs, ExchangeRates, KnowledgeBase, AiAppModelSettings, AiReports, NebimCustomQueries.OrderBy, CompanyAiKeys, CompanyClaudeWorkspaces). Script'ler elle çalıştırılmalı.");
+                logger.LogError(ex, "AI tabloları / kolonları kurulamadı (Conversations.Source, ConversationSections, AiChatAttachments, AiAppAnswerSettings, AiRequestLogs, ExchangeRates, KnowledgeBase, AiAppModelSettings, AiReports, NebimCustomQueries.OrderBy, CompanyAiKeys, CompanyClaudeWorkspaces). Script'ler elle çalıştırılmalı.");
             }
         }
 

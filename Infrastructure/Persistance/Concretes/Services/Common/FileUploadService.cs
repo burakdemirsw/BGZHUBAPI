@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.Repositories;
@@ -18,6 +19,8 @@ namespace Persistance.Concretes.Services;
 /// </summary>
 public sealed class FileUploadService : IFileUploadService
 {
+    private static readonly HttpClient DownloadClient = new();
+
     private readonly ICloudinarySettingRepository _settingRepository;
     private readonly ILogger<FileUploadService> _logger;
 
@@ -190,6 +193,25 @@ public sealed class FileUploadService : IFileUploadService
             _logger.LogError(ex, "Dosya yükleme hatası (path): {FilePath}", filePath);
             return CreateFailResult(filePath, ex.Message);
         }
+    }
+
+    /// <inheritdoc />
+    public async Task<byte[]?> ReadFileAsync(string fileId, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileId);
+
+        // Cloudinary kaydı türüyle birlikte arar; yüklemede resim "image", belge "raw" olarak saklanır.
+        var cloudinary = await CreateCloudinaryClientAsync();
+        foreach (var resourceType in new[] { ResourceType.Image, ResourceType.Raw })
+        {
+            var resource = await cloudinary.GetResourceAsync(new GetResourceParams(fileId) { ResourceType = resourceType }, ct);
+            if (resource.Error != null || string.IsNullOrEmpty(resource.SecureUrl))
+                continue;
+
+            return await DownloadClient.GetByteArrayAsync(resource.SecureUrl, ct);
+        }
+
+        return null;
     }
 
     /// <inheritdoc />

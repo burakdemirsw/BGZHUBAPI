@@ -14,6 +14,9 @@ public static class AiProviderKind
 
     private const string ClaudeName = "claude";
 
+    /// <summary>Sağlayıcının kendi internet araması var mı.</summary>
+    public static bool CanSearchWeb(string? providerName) => Resolve(providerName) is OpenAi or Anthropic;
+
     /// <summary>
     /// İstemci türünü döner; tanınmayan sağlayıcılar için null.
     /// </summary>

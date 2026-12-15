@@ -57,7 +57,8 @@
  *   gider (message pageTeaser), sunucu yazıyı sohbete işler. Boş sepette ve ödeme adımlarında çıkmaz.
  * - Yönlendirmeler: config.shortcuts (type, label, url, message, isShownInLauncher). Fare açma düğmesinin üstüne gelince
  *   (ya da klavyeyle odaklanınca) isShownInLauncher olanlar düğmenin çevresinde yelpaze gibi açılır (sf-fan); düğmeye ve
- *   balona basınca yine sohbet açılır. Dokunmatik ekranda üstüne gelme olmadığından aynı düğmeler balonun altında durur.
+ *   balona basınca yine sohbet açılır. Dokunmatik ekranda üstüne gelme olmadığından aynı düğmeler balonun altında durur;
+ *   config.isTeaserShortcutsEnabled false ise (ayarda kapalı) balonda yalnız yazı vardır.
  *   Yönlendirme ya bir sayfa açar (order_tracking: sipariş takip, link) ya da sohbeti açıp hazır soruyu sorar (message;
  *   telefon bekleniyorsa girildikten sonra). Hepsi yeni sohbetin başında da durur. Asistanın yönlendirmesi mesajda "link"
  *   kartı olarak gelir.
@@ -76,6 +77,8 @@
  *   Renk yine accentColor'dan gelir; koyu temada okunmayan renk açılır.
  * - Logo ve alt yazı: config.logoUrl varsa asistanın simgesi yerine logo durur (avatar); görsel açılamazsa simgeye dönülür.
  *   Başlığın altında config.subtitle, boşsa DEFAULT_SUBTITLE yazar. Butik temada ikisi yalnız mağaza yazdıysa görünür.
+ * - "Powered by": sohbetin ve "Mesajlar" ekranının altında config.poweredByUrl'e giden bağlantı durur, yazısı adresin alan adıdır
+ *   (www'siz). config.isPoweredByEnabled false ise (ayarda kapalı) gösterilmez; adres yoksa DEFAULT_POWERED_BY_URL.
  * - Masaüstünde başlıktaki düğmeyle tam ekrana geçilir (sekmede hatırlanır, sohbet kapanınca normale döner);
  *   telefonda sohbet zaten tam ekrandır.
  * - Mesai saatleri pencerede sürekli yazmaz ("şu an mesai dışı" yazısı sohbetin kapalı olduğunu düşündürüyordu): ziyaretçi
@@ -131,8 +134,9 @@
  * - Sipariş iptali: mağaza açtıysa iptal edilebilen siparişin altında (cancelMode) "Siparişi iptal et" ya da "İptal talebi
  *   gönder" düğmesi çıkar; kartın içinde onay istenir, sonra cancel_order gider. Numara uzun süre önce doğrulandıysa sunucu yeni
  *   kod ister ("order_code" kartı). isCancel kartların yazısını iptale göre değiştirir.
- * - İade / değişim: mağaza açtıysa iade edilebilen siparişin altında (canReturn) "İade / değişim talebi" düğmesi çıkar
- *   (start_return) ve "return_form" kartı açılır: ürünler, nedenleri ve fotoğrafları, sonra ne istendiği seçilir. Değişimde
+ * - İade / değişim: mağaza açtıysa iade edilebilen siparişin altında (canReturn) düğme çıkar; yazısı (returnLabel) mağazanın
+ *   açtığına göredir ("İade talebi", "Değişim talebi", "İade / değişim talebi"). Düğme start_return gönderir ve "return_form"
+ *   kartı açılır (başlığı title): ürünler, nedenleri ve fotoğrafları, sonra ne istendiği seçilir; işlemler yalnız açık türdendir. Değişimde
  *   yerine istenebilecek beden / renkler sunucudan istenir (return-variants). Gönderilince (create_return) talep numarası ve
  *   kargo bilgisi "return_result" kartında gelir. IBAN ve fotoğraflar sohbete yazılmaz, yalnız talebe gider.
  * - Yetkiliye bildirme: asistan çözemediği konuda "operator_request" kartıyla sorar; "Evet, bildir" (request_operator)
@@ -183,6 +187,8 @@
   const apiBase = (script.getAttribute('data-api') || script.src.replace(/\/storefront\/widget\.js(?:[?#].*)?$/i, '')).replace(/\/+$/, '');
 
   const DEFAULT_ACCENT = '#0b6bcb';
+  /** Ayarı taşımayan eski config'de "Powered by" bağlantısının adresi (sunucuda StorefrontCodes.PoweredBy.DefaultUrl). */
+  const DEFAULT_POWERED_BY_URL = 'https://bogazicisoft.com/';
   const DEFAULT_THEME = 'classic';
   /** Koyu temanın pencere zemini; vurgu rengi bunun üstünde okunur hâle getirilir. */
   const DARK_SURFACE = '#1c1e23';
@@ -1763,11 +1769,16 @@ label.sf-star:hover { transform: scale(1.12); }
     return el('div', { class: 'sf-avatar', 'aria-hidden': 'true' }, face(), online ? el('span', { class: 'sf-online' }) : null);
   }
 
-  /** Sohbetin ve "Mesajlar" ekranının altındaki yazı: asistan bilgisi, altında yapımcının bağlantısı. */
+  /** "Powered by" bağlantısının adresi; mağaza kapattıysa null. */
+  let poweredByUrl = null;
+
+  /** Sohbetin ve "Mesajlar" ekranının altındaki yazı: asistan bilgisi, altında (mağaza kapatmadıysa) "Powered by" bağlantısı. */
   function footnote() {
     return [
       el('div', { class: 'sf-footnote' }, icon('spark'), 'Yapay zekâ destekli asistan'),
-      el('div', { class: 'sf-powered' }, 'Powered by ', el('a', { href: 'https://bogazicisoft.com/', target: '_blank', rel: 'noopener', onclick: () => trackClick('footer') }, 'bogazicisoft.com')),
+      poweredByUrl
+        ? el('div', { class: 'sf-powered' }, 'Powered by ', el('a', { href: poweredByUrl, target: '_blank', rel: 'noopener', onclick: () => trackClick('footer') }, new URL(poweredByUrl).hostname.replace(/^www\./, '')))
+        : null,
     ];
   }
 
@@ -1794,6 +1805,8 @@ label.sf-star:hover { transform: scale(1.12); }
     const isBar = !!config && config.launcherStyle === 'bar';
     const subtitle = String((config && config.subtitle) || '').trim();
     logoUrl = safeUrl(config && config.logoUrl);
+    // Ayarı taşımayan eski config'de bağlantı durur.
+    poweredByUrl = config && config.isPoweredByEnabled === false ? null : safeUrl(config && config.poweredByUrl) || DEFAULT_POWERED_BY_URL;
     const root = el('div', { class: `sf-root sf-theme-${themeCode} ${config && config.position === 'left' ? 'sf-left' : 'sf-right'}${isBar ? ' sf-bar' : ''}${local.get('seen') ? ' sf-seen' : ''}${logoUrl ? ' sf-has-logo' : ''}${subtitle ? ' sf-has-subtitle' : ''}` });
     applyAccent(root, /^#[0-9a-f]{6}$/i.test((config && config.accentColor) || '') ? config.accentColor : DEFAULT_ACCENT, theme.darkSurface);
 
@@ -2029,7 +2042,9 @@ label.sf-star:hover { transform: scale(1.12); }
     if (text) {
       teaserTimer = setTimeout(() => {
         // Sayfanın kendi balonu varsa karşılama balonu orada çıkmaz.
-        if (!currentPageTeaser()) showTeaser({ text, onOpen: () => { trackClick('teaser'); toggle(true); }, hasShortcuts: true });
+        // Ayarı taşımayan eski config'de yönlendirmeler balonda durur.
+        const hasShortcuts = ui.config.isTeaserShortcutsEnabled !== false;
+        if (!currentPageTeaser()) showTeaser({ text, onOpen: () => { trackClick('teaser'); toggle(true); }, hasShortcuts });
       }, (Number(ui.config.launcherDelaySeconds) || DEFAULT_TEASER_DELAY) * 1000);
     }
     startPageTeasers();
@@ -4946,7 +4961,7 @@ svg { width: 18px; height: 18px; }
     return el('div', { class: 'sf-order-return', 'data-stateful': '' },
       error,
       el('div', { class: 'sf-actions' },
-        el('button', { type: 'button', class: 'sf-btn', onclick: () => runAction('start_return', { orderNumber: order.orderNumber }, error) }, 'İade / değişim talebi')));
+        el('button', { type: 'button', class: 'sf-btn', onclick: () => runAction('start_return', { orderNumber: order.orderNumber }, error) }, order.returnLabel || 'İade / değişim talebi')));
   }
 
   /** Siparişin durumu ve kargosu. Tek siparişte ürünler görseliyle, birden çok siparişte yalnız adıyla yazar. */
@@ -5079,7 +5094,7 @@ svg { width: 18px; height: 18px; }
     const error = errorBox();
     const buttons = el('div', { class: 'sf-actions' });
     const view = el('form', { class: 'sf-card sf-form', novalidate: true },
-      el('div', { class: 'sf-card-title' }, icon('receipt'), 'İade / değişim'), step, content, error, buttons);
+      el('div', { class: 'sf-card-title' }, icon('receipt'), card.title || 'İade / değişim'), step, content, error, buttons);
     let next = null;
     view.addEventListener('submit', (e) => {
       e.preventDefault();

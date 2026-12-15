@@ -21,6 +21,7 @@ namespace Wms.Persistance.Concretes.Services.Return
         private const string NothingLeftReason = "Siparişte iade talebi açılabilecek ürün kalmadı.";
         private const string ReasonRequiredReason = "Seçtiğiniz her ürün için iade nedenini belirtin.";
         private const string ActionRequiredReason = "İade edilen ürün için ne yapılmasını istediğinizi seçin.";
+        private const string ActionNotOfferedReason = "Seçtiğiniz işlem için buradan talep açılamıyor; mağazayla iletişime geçebilirsiniz.";
 
         /// <summary>Talep kurallarının hataları (<see cref="WmsErrors"/>); yazıları müşteriye göredir.</summary>
         private const string RuleErrorPrefix = "WMS_RETURNCLAIM_";
@@ -121,6 +122,8 @@ namespace Wms.Persistance.Concretes.Services.Return
             var action = actions.FirstOrDefault(a => string.Equals(a.ActionCode, request.ActionCode, StringComparison.OrdinalIgnoreCase));
             if (action is null && actions.Count > 0)
                 throw AppErrors.OrderReturnRejected(ActionRequiredReason);
+            if (IsCode(action?.ActionCode, WmsReturnClaimActionCodes.Exchange) ? !request.IsExchangeAllowed : !request.IsReturnAllowed)
+                throw AppErrors.OrderReturnRejected(ActionNotOfferedReason);
 
             var cargoId = request.CargoId
                 ?? (await _returnClaimService.GetCargoCompaniesAsync(companyId, cancellationToken)).FirstOrDefault()?.CargoExtensionId;
@@ -204,7 +207,8 @@ namespace Wms.Persistance.Concretes.Services.Return
             action.ActionDescription,
             NeedsIban: IsCode(action.ActionCode, WmsReturnClaimActionCodes.Bank),
             NeedsVariant: options.IsExchangeEnabled && IsCode(action.ActionCode, WmsReturnClaimActionCodes.Exchange),
-            options.IsGiftVoucherEnabled && IsCode(action.ActionCode, WmsReturnClaimActionCodes.GiftVoucher) ? DescribeVoucher(options) : null);
+            options.IsGiftVoucherEnabled && IsCode(action.ActionCode, WmsReturnClaimActionCodes.GiftVoucher) ? DescribeVoucher(options) : null,
+            IsExchange: IsCode(action.ActionCode, WmsReturnClaimActionCodes.Exchange));
 
         private static string DescribeVoucher(WmsReturnClaimOptionsResponse options) => options.GiftVoucherBonusPercent > 0
             ? $"İade tutarından %{options.GiftVoucherBonusPercent} fazla; {options.GiftVoucherValidDays} gün geçerli."

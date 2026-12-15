@@ -136,8 +136,11 @@ public sealed record KnowledgeBaseMetaResponse(
     List<KnowledgeBaseConditionResponse> Conditions,
     List<KnowledgeBaseExtensionResponse> Extensions);
 
+/// <summary>Tip listesi isteği; AppCode boşsa bütün uygulamaların tipleri döner.</summary>
+public sealed record KnowledgeBaseTypeListRequest(string? AppCode);
+
 /// <summary>
-/// Tip yönetimi ekranındaki tip. IsShared: bütün uygulamalarda geçer (AppCode boş); RecordCount: bu tipteki kayıt sayısı
+/// Tip yönetimi ekranındaki tip. AppCode: tipin geçtiği uygulama; IsShared: bütün uygulamalarda geçer (AppCode boş); RecordCount: bu tipteki kayıt sayısı
 /// (bütün şirketler, tipin geçtiği bütün uygulamalar; silme ve kullanım değişikliği buna bakar), yalnız Sistem Yöneticisi'ne dolu.
 /// </summary>
 public sealed record KnowledgeBaseTypeDetailResponse(
@@ -148,14 +151,15 @@ public sealed record KnowledgeBaseTypeDetailResponse(
     int SortOrder,
     bool IsActive,
     bool IsSystem,
+    string? AppCode,
     bool IsShared,
     int? RecordCount,
     DateTime CreatedDate,
     DateTime UpdatedDate);
 
-/// <summary>Tip ekler (yalnız Sistem Yöneticisi). IsShared true ise tip bütün uygulamalarda geçer.</summary>
+/// <summary>Tip ekler (yalnız Sistem Yöneticisi). IsShared true ise tip bütün uygulamalarda geçer, AppCode'a bakılmaz.</summary>
 public sealed record CreateKnowledgeBaseTypeRequest(
-    string AppCode,
+    string? AppCode,
     bool IsShared,
     string? Name,
     string? Usage,

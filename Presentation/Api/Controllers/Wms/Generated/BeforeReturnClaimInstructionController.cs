@@ -8,10 +8,12 @@ using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Services.Generated;
+using Wms.Domain.Entities;
 
 namespace Api.Controllers.Wms.Generated;
 
 /// <summary>İade öncesi bilgilendirme maddesi (dbo.WmsBeforeReturnClaimInstructions).</summary>
+[WmsRecordAccessRequired(typeof(WmsBeforeReturnClaimInstruction))]
 [Route("api/wms/before-return-claim-instructions")]
 public class BeforeReturnClaimInstructionController : WmsControllerBase
 {

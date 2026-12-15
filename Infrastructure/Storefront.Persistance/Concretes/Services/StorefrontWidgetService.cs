@@ -39,6 +39,7 @@ public partial class StorefrontWidgetService(
     private const int MaxPrivacyNoticeUrlLength = 500;
     private const int MaxLogoUrlLength = 500;
     private const int MaxSubtitleLength = 40;
+    private const int MaxPoweredByUrlLength = 500;
     private const int MinLauncherDelaySeconds = 1;
     private const int MaxLauncherDelaySeconds = 300;
     private const int MaxOrderSourceNameLength = 50;
@@ -57,9 +58,9 @@ public partial class StorefrontWidgetService(
         var widget = await widgetRepository
             .GetWhere(w => w.CompanyId == companyId, tracking: false)
             .FirstOrDefaultAsync(cancellationToken);
-        var sources = (await referenceRepository.GetSourceExtensionsAsync(companyId, StorefrontCodes.SourceProviders.Supported, cancellationToken))
-            .Select(sourceFeatures.Describe)
-            .ToList();
+        var sources = new List<StorefrontSourceOptionResponse>();
+        foreach (var source in await referenceRepository.GetSourceExtensionsAsync(companyId, StorefrontCodes.SourceProviders.Supported, cancellationToken))
+            sources.Add(await DescribeSourceAsync(userId, companyId, source, cancellationToken));
         var catalog = widget is null ? null : await catalogService.GetStatusAsync(userId, cancellationToken);
 
         var orderTrackingUrl = widget is null ? null : await shortcutService.GetOrderTrackingUrlAsync(widget, cancellationToken);
@@ -70,8 +71,22 @@ public partial class StorefrontWidgetService(
 
         return new StorefrontWidgetPageResponse(
             widget is null ? null : ToResponse(widget), sources, catalog, orderTrackingUrl, smsTerminals,
-            photoService.IsEnabled, await voiceService.IsTranscriptionEnabledAsync(cancellationToken), sourceFeatures.DescribePlatforms());
+            photoService.IsEnabled, await voiceService.IsTranscriptionEnabledAsync(cancellationToken), sourceFeatures.DescribePlatforms(),
+            StorefrontCodes.PoweredBy.DefaultUrl);
     }
+
+    /// <summary>Sitede çalışan ayarlar ve başka bir tanıma bağlı ayarların eksiği; panel eksiği olan ayarı açtırmaz.</summary>
+    private async Task<StorefrontSourceOptionResponse> DescribeSourceAsync(
+        Guid userId, Guid companyId, StorefrontSourceOptionResponse source, CancellationToken cancellationToken)
+        => sourceFeatures.Describe(source) with
+        {
+            OrderReturnBlock = await returnService.FindBlockAsync(userId, companyId, source.CompanyExtensionId, cancellationToken),
+            IsBankTransferOffered = await IsBankTransferOfferedAsync(companyId, source.CompanyExtensionId, cancellationToken),
+        };
+
+    private async Task<bool> IsBankTransferOfferedAsync(Guid companyId, Guid companyExtensionId, CancellationToken cancellationToken)
+        => (await paymentMethodService.GetEnabledAsync(companyId, companyExtensionId, cancellationToken))
+            .Any(m => m.Code == StorefrontCodes.PaymentMethods.BankTransfer);
 
     private Task<List<StorefrontSourceOptionResponse>> GetSmsTerminalsAsync(Guid companyId, CancellationToken cancellationToken)
         => referenceRepository.GetSourceExtensionsAsync(companyId, StorefrontCodes.SmsProviders.All, cancellationToken);
@@ -126,6 +141,7 @@ public partial class StorefrontWidgetService(
 
         var privacyNoticeUrl = NormalizeHttpsUrl(request.PrivacyNoticeUrl, MaxPrivacyNoticeUrlLength, StorefrontErrors.PrivacyNoticeUrlInvalid);
         var logoUrl = NormalizeHttpsUrl(request.LogoUrl, MaxLogoUrlLength, StorefrontErrors.LogoUrlInvalid);
+        var poweredByUrl = NormalizeHttpsUrl(request.PoweredByUrl, MaxPoweredByUrlLength, StorefrontErrors.PoweredByUrlInvalid);
         var orderSourceName = NormalizeOrderSourceName(request.OrderSourceName);
 
         var sources = await referenceRepository.GetSourceExtensionsAsync(companyId, StorefrontCodes.SourceProviders.Supported, cancellationToken);
@@ -146,11 +162,21 @@ public partial class StorefrontWidgetService(
             .GetWhere(w => w.CompanyId == companyId)
             .FirstOrDefaultAsync(cancellationToken);
 
-        // Yalnız açılırken (ya da site değişince) denetlenir: lisans sonradan bitse de diğer ayarlar kaydedilebilir.
-        if (request.IsOrderReturnEnabled == true
-            && (widget is not { IsOrderReturnEnabled: true } || widget.CompanyExtensionId != request.CompanyExtensionId))
+        // Yalnız açılırken (ya da site değişince) denetlenir: lisans sonradan bitse de diğer ayarlar kaydedilebilir. İade ve
+        // değişim talebi aynı uygulamaya düşer; ikisinin şartı da aynıdır.
+        var sameSite = widget?.CompanyExtensionId == request.CompanyExtensionId ? widget : null;
+        if ((request.IsOrderReturnEnabled == true && sameSite is not { IsOrderReturnEnabled: true })
+            || (request.IsOrderExchangeEnabled == true && sameSite is not { IsOrderExchangeEnabled: true }))
             await returnService.EnsureCanEnableAsync(userId, companyId, request.CompanyExtensionId, cancellationToken);
         var isOrderEnabled = await ResolveOrderEnabledAsync(companyId, widget, source, request.IsOrderEnabled, cancellationToken);
+        // Aynı nedenle yalnız açılırken: SMS eklentisi ya da havale sonradan kapatılsa da diğer ayarlar kaydedilebilir.
+        if (request.IsPhoneVerificationEnabled && widget is not { IsPhoneVerificationEnabled: true }
+            && !(await GetSmsTerminalsAsync(companyId, cancellationToken)).Any(t => t.IsEnabled))
+            throw StorefrontErrors.PhoneVerificationSmsRequired;
+        if (isOrderEnabled && request.IsTransferFollowUpEnabled == true
+            && (widget is not { IsTransferFollowUpEnabled: true } || widget.CompanyExtensionId != request.CompanyExtensionId)
+            && !await IsBankTransferOfferedAsync(companyId, request.CompanyExtensionId, cancellationToken))
+            throw StorefrontErrors.TransferFollowUpMethodRequired;
 
         if (widget is null)
         {
@@ -186,6 +212,9 @@ public partial class StorefrontWidgetService(
             widget.LogoUrl = logoUrl;
         if (request.Subtitle is not null)
             widget.Subtitle = Truncate(request.Subtitle.Trim(), MaxSubtitleLength);
+        widget.IsPoweredByEnabled = request.IsPoweredByEnabled ?? widget.IsPoweredByEnabled;
+        if (request.PoweredByUrl is not null)
+            widget.PoweredByUrl = poweredByUrl;
         if (request.ChatTools is { } chatTools)
             ApplyChatTools(widget, chatTools);
         widget.IsPhoneVerificationEnabled = request.IsPhoneVerificationEnabled;
@@ -204,6 +233,7 @@ public partial class StorefrontWidgetService(
         StorefrontWorkingHours.ApplyVisibility(widget, request.VisibilityMode);
         if (request.Shortcuts is { } shortcuts)
             shortcutService.Apply(widget, shortcuts);
+        widget.IsTeaserShortcutsEnabled = request.IsTeaserShortcutsEnabled ?? widget.IsTeaserShortcutsEnabled;
         if (request.PageTeasers is { } pageTeasers)
             StorefrontPageTeasers.Apply(widget, pageTeasers);
         widget.MaxAiCostPerChat = request.MaxAiCostPerChat is { } maxCost ? Math.Round(maxCost, 2) : null;
@@ -235,6 +265,7 @@ public partial class StorefrontWidgetService(
         widget.OrderCancelMode = request.OrderCancelMode ?? widget.OrderCancelMode;
         widget.OrderCancelLimit = request.OrderCancelLimit ?? widget.OrderCancelLimit;
         widget.IsOrderReturnEnabled = request.IsOrderReturnEnabled ?? widget.IsOrderReturnEnabled;
+        widget.IsOrderExchangeEnabled = request.IsOrderExchangeEnabled ?? widget.IsOrderExchangeEnabled;
 
         widget.IsActive = request.IsActive;
         widget.LastUpdatedUserId = userId;
@@ -407,7 +438,11 @@ public partial class StorefrontWidgetService(
         StorefrontOperatorWaitRules.ToSettings(w),
         w.IsOrderEnabled,
         w.IsPhoneAskedAfterAnswer,
-        StorefrontShippingFeeRules.ToSettings(w));
+        w.IsOrderExchangeEnabled,
+        StorefrontShippingFeeRules.ToSettings(w),
+        w.IsTeaserShortcutsEnabled,
+        w.IsPoweredByEnabled,
+        w.PoweredByUrl);
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexColorRegex();
