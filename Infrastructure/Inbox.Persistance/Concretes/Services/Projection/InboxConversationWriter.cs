@@ -46,7 +46,7 @@ public sealed class InboxConversationWriter(
             conversation.UnreadCount = 0;
             conversation.UpdatedDate = DateTime.UtcNow;
             await conversationRepository.SaveChangesAsync();
-            return new InboxProjectionResult(conversation.CompanyId, sourceId, false, false, true, null);
+            return new InboxProjectionResult(conversation.CompanyId, sourceId, conversation.TypeCode, false, false, true, null);
         }
 
         var now = DateTime.UtcNow;
@@ -72,7 +72,7 @@ public sealed class InboxConversationWriter(
         conversation.UpdatedDate = now;
         await conversationRepository.SaveChangesAsync();
         return new InboxProjectionResult(
-            conversation.CompanyId, sourceId, addedMessages.Count > 0,
+            conversation.CompanyId, sourceId, conversation.TypeCode, addedMessages.Count > 0,
             addedMessages.Any(m => m.RoleCode == InboxCodes.MessageRoles.Customer), conversation.IsMuted, conversation.LastMessageDate);
     }
 

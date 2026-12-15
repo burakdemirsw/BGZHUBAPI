@@ -54,13 +54,17 @@ public sealed class InboxService(
         var visible = Visible(access).Where(c => !c.IsArchived);
         var waiting = await CountByChannelAsync(visible.WhereWaiting(now), cancellationToken);
         var unread = await CountByChannelAsync(visible.WhereUnread(), cancellationToken);
+        var platforms = await referenceRepository.GetPlatformsAsync(
+            channels.Where(c => c.CompanyExtensionId != null).Select(c => c.CompanyExtensionId!.Value).Distinct().ToList(), cancellationToken);
 
         return channels
             .Select(c =>
             {
                 var adapter = access.AdapterOf(c.SourceCode);
                 return new InboxChannelResponse(
-                    c.Id, c.ChannelCode, c.DisplayName, adapter.Icon, c.IsActive,
+                    c.Id, c.ChannelCode, c.DisplayName, InboxCodes.ConversationTypes.NameOf(adapter.ConversationTypeCode), c.ExternalAccountId,
+                    c.CompanyExtensionId is { } extensionId ? platforms.GetValueOrDefault(extensionId) : null,
+                    adapter.Icon, c.IsActive,
                     waiting.GetValueOrDefault(c.Id), unread.GetValueOrDefault(c.Id), adapter.GetCapabilities(c.ChannelCode));
             })
             .ToList();
@@ -92,7 +96,7 @@ public sealed class InboxService(
             await conversations.WhereView(InboxViews.Mine, userId, now).CountAsync(cancellationToken),
             await conversations.WhereView(InboxViews.Archived, userId, now).CountAsync(cancellationToken));
 
-        var query = ApplySearch(conversations.WhereView(request.View, userId, now), request.Search);
+        var query = ApplySearch(conversations.WhereView(request.View, userId, now).WhereDates(request.StartDate, request.EndDate), request.Search);
         var totalCount = await query.CountAsync(cancellationToken);
 
         // Acil görünümünde süresi en yakın olan, diğerlerinde son yazılan başta durur.
@@ -284,7 +288,8 @@ public sealed class InboxService(
 
         row.UpdatedDate = DateTime.UtcNow;
         await conversationRepository.SaveChangesAsync();
-        await notifier.NotifyAsync(access.CompanyId, new InboxActivityNotification(conversationId, InboxCodes.ActivityKinds.State));
+        await notifier.NotifyAsync(access.CompanyId, new InboxActivityNotification(
+            conversationId, InboxCodes.ActivityKinds.State, Type: InboxCodes.ConversationTypes.NameOf(row.TypeCode)));
     }
 
     /// <inheritdoc />

@@ -29,7 +29,8 @@ public static class StorefrontConversationTabs
 /// <summary>
 /// Sohbet listesi isteği. Şirket istekte gelmez, oturumdaki kullanıcıdan çözülür. Search: müşteri adı, telefon,
 /// e-posta, sipariş no ve mesaj metninde arar. Tarihler son mesaj tarihine göredir (gün dahil). LabelId: yalnız bu etiketli
-/// sohbetler.
+/// sohbetler. WidgetId: yalnız bu sitenin sohbetleri; sekme ve etiket sayıları da o siteye göre döner. Ids: yalnız bu
+/// sohbetler (ortak listede gösterilen satırların ayrıntısı için; sayıları etkilemez).
 /// </summary>
 public record StorefrontConversationListRequest(
     int Page = 1,
@@ -38,7 +39,9 @@ public record StorefrontConversationListRequest(
     string? Tab = null,
     DateTime? StartDate = null,
     DateTime? EndDate = null,
-    Guid? LabelId = null);
+    Guid? LabelId = null,
+    Guid? WidgetId = null,
+    IReadOnlyList<Guid>? Ids = null);
 
 /// <summary>
 /// Listedeki sohbet satırı. Role: son mesajı yazan (visitor / assistant / operator). VisitorReadDate: ziyaretçi bu tarihe

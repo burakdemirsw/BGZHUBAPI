@@ -65,6 +65,8 @@ public partial class StorefrontConversationService(
 
         // Mesajı olmayan oturum (widget açılıp yazılmadan kapatılan) listelenmez.
         var companySessions = sessionRepository.GetWhere(s => s.CompanyId == companyId && s.LastMessageDate != null, tracking: false);
+        if (request.WidgetId is { } widgetId)
+            companySessions = companySessions.Where(s => s.WidgetId == widgetId);
 
         var counts = new StorefrontConversationCountsResponse(
             await ApplyTab(companySessions, StorefrontConversationTabs.All, onlineSince, userId, isAiOutOfCredit).CountAsync(cancellationToken),
@@ -81,6 +83,11 @@ public partial class StorefrontConversationService(
         var labelCounts = await GetLabelCountsAsync(companySessions, cancellationToken);
 
         var tabSessions = ApplyLabel(ApplyTab(companySessions, request.Tab, onlineSince, userId, isAiOutOfCredit), request.LabelId);
+        if (request.Ids is { Count: > 0 } ids)
+        {
+            var pageIds = ids.Take(MaxPageSize).ToList();
+            tabSessions = tabSessions.Where(s => pageIds.Contains(s.Id));
+        }
         var query = ApplySearch(ApplyDates(tabSessions, request.StartDate, request.EndDate), request.Search);
         var totalCount = await query.CountAsync(cancellationToken);
         var ratingAverage = NormalizeTab(request.Tab) == StorefrontConversationTabs.Rated

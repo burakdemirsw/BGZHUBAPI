@@ -38,8 +38,8 @@ public sealed class InboxSyncJob(
 
     public BackgroundJobDefinition Definition => new(
         BackgroundJobCodes.InboxSync,
-        "Mesaj Merkezi eşitlemesi",
-        "Pazaryeri sorularını ve site sohbetlerini Mesaj Merkezi'nde toplar; anlık aktarımda kaçanları yakalar (takip: dbo.InboxSyncStates).",
+        "Sohbetler eşitlemesi",
+        "Pazaryeri sorularını ve site sohbetlerini Sohbetler ekranının ortak listesinde toplar; anlık aktarımda kaçanları yakalar (takip: dbo.InboxSyncStates).",
         _defaults.Enabled,
         _defaults.PollSeconds,
         null,

@@ -9,6 +9,8 @@ namespace Inbox.Persistance.Concretes.Services.Conversations;
 /// <summary>Liste görünümlerinin süzgeçleri; liste, görünüm sayıları ve hesap sayıları aynı kuralı kullanır.</summary>
 internal static class InboxQueries
 {
+    private static readonly TimeSpan TurkeyOffset = TimeSpan.FromHours(3);
+
     /// <summary>Firmanın cevabını bekleyen; son cevap tarihi geçen soru cevaplanamadığı için dahil değildir.</summary>
     public static IQueryable<InboxConversation> WhereWaiting(this IQueryable<InboxConversation> query, DateTime utcNow)
         => query.Where(c => c.StatusCode == InboxCodes.ConversationStatuses.Waiting && (c.ReplyDeadline == null || c.ReplyDeadline > utcNow));
@@ -18,6 +20,22 @@ internal static class InboxQueries
 
     public static IQueryable<InboxConversation> WhereUnread(this IQueryable<InboxConversation> query)
         => query.Where(c => c.UnreadCount > 0 || c.IsMarkedUnread);
+
+    /// <summary>Son mesaj tarihine göre, Türkiye günü (bitiş günü dahil).</summary>
+    public static IQueryable<InboxConversation> WhereDates(this IQueryable<InboxConversation> query, DateTime? startDate, DateTime? endDate)
+    {
+        if (startDate is { } start)
+        {
+            var from = start.Date - TurkeyOffset;
+            query = query.Where(c => c.LastMessageDate >= from);
+        }
+        if (endDate is { } end)
+        {
+            var to = end.Date.AddDays(1) - TurkeyOffset;
+            query = query.Where(c => c.LastMessageDate < to);
+        }
+        return query;
+    }
 
     /// <summary>Arşivdeki konuşma yalnız archived görünümündedir; tanınmayan görünüm "tümü" sayılır.</summary>
     public static IQueryable<InboxConversation> WhereView(this IQueryable<InboxConversation> query, string? view, Guid userId, DateTime utcNow)

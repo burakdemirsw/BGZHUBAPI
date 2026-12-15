@@ -1,0 +1,5 @@
+Sürüm 1.0.0.86 - 15.12.2026 10:13
+
+Sohbetler
+- Web sitesi sohbetleri ve pazaryeri soruları aynı listeden okunuyor; liste platforma (örn. Ticimax, Trendyol) ve tarihe
+  göre süzülebiliyor, her platformda kaç kaydın cevap beklediği geliyor.

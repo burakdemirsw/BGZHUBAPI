@@ -42,6 +42,7 @@ public sealed class StorefrontChatInboxAdapter(
     public string AppCode => "STOREFRONT_ASSISTANT";
     public string MenuUrl => StorefrontPushTypes.ConversationsUrl;
     public string Icon => "fa-solid fa-globe";
+    public byte ConversationTypeCode => InboxCodes.ConversationTypes.Chat;
 
     /// <inheritdoc />
     public InboxChannelCapabilities GetCapabilities(string channelCode)
@@ -104,7 +105,7 @@ public sealed class StorefrontChatInboxAdapter(
             session.Id,
             session.CompanyId,
             new InboxChannelSnapshot(ChannelCode, session.WidgetId.ToString(), widget.CompanyExtensionId, SiteName(widget.AllowedDomains, widget.Title), widget.IsActive),
-            InboxCodes.ConversationTypes.Chat,
+            ConversationTypeCode,
             isWaiting ? InboxCodes.ConversationStatuses.Waiting : InboxCodes.ConversationStatuses.Answered,
             session.CreatedDate,
             messages.Select(m => ToMessage(m, session)).ToList())

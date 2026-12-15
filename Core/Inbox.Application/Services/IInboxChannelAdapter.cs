@@ -26,6 +26,9 @@ public interface IInboxChannelAdapter
     /// <summary>Kanal simgesi (Font Awesome sınıfı).</summary>
     string Icon { get; }
 
+    /// <summary>Konuşmaların türü (InboxCodes.ConversationTypes): tek soru ya da karşılıklı yazışma.</summary>
+    byte ConversationTypeCode { get; }
+
     InboxChannelCapabilities GetCapabilities(string channelCode);
 
     /// <summary>since'ten sonra güncellenen kayıtlar, eskiden yeniye, en fazla take kadar (since null: baştan).</summary>

@@ -32,6 +32,7 @@ public sealed class MarketplaceQuestionInboxAdapter(
     public string AppCode => "MARKETPLACE_QUESTIONS";
     public string MenuUrl => MarketplaceQuestionPushTypes.MenuUrl;
     public string Icon => "fa-solid fa-store";
+    public byte ConversationTypeCode => InboxCodes.ConversationTypes.Question;
 
     /// <inheritdoc />
     public InboxChannelCapabilities GetCapabilities(string channelCode)
@@ -77,7 +78,7 @@ public sealed class MarketplaceQuestionInboxAdapter(
             question.Id,
             question.CompanyId,
             new InboxChannelSnapshot(channel.Extension.Code.ToLowerInvariant(), channel.Id.ToString(), channel.Id, channel.Extension.Name, channel.IsEnabled),
-            InboxCodes.ConversationTypes.Question,
+            ConversationTypeCode,
             isOpen ? InboxCodes.ConversationStatuses.Waiting
                 : question.Answers.Any(a => !a.IsRejected) ? InboxCodes.ConversationStatuses.Answered
                 : InboxCodes.ConversationStatuses.Closed,

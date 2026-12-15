@@ -39,11 +39,20 @@ public sealed record InboxChannelCapabilities(
     bool CanSendTyping = false,
     bool HasReadReceipts = false);
 
-/// <summary>Firmanın mesaj aldığı hesap ve sayıları (arşivdekiler hariç). Icon: Font Awesome sınıfı.</summary>
+/// <summary>Hesabın bağlı olduğu platform (Trendyol, Ticimax); eklentisi olmayan hesapta null'dır. Code küçük harftir.</summary>
+public sealed record InboxPlatformResponse(string Code, string Name, string? PhotoUrl);
+
+/// <summary>
+/// Firmanın mesaj aldığı hesap ve sayıları (arşivdekiler hariç). Type: konuşmalarının türü (question / chat). AccountId:
+/// hesabın kaynaktaki kimliği (pazaryerinde eklenti kaydı, sitede sohbet penceresi). Icon: Font Awesome sınıfı.
+/// </summary>
 public sealed record InboxChannelResponse(
     Guid Id,
     string ChannelCode,
     string DisplayName,
+    string Type,
+    string AccountId,
+    InboxPlatformResponse? Platform,
     string Icon,
     bool IsActive,
     int WaitingCount,
@@ -52,14 +61,16 @@ public sealed record InboxChannelResponse(
 
 /// <summary>
 /// Liste isteği. Şirket istekte gelmez, oturumdaki kullanıcıdan çözülür. Search: kişi adı, telefon, ürün, soru numarası ve
-/// mesaj metninde arar.
+/// mesaj metninde arar. Tarihler son mesaj tarihine göredir (Türkiye günü, bitiş günü dahil).
 /// </summary>
 public sealed record InboxConversationListRequest(
     int Page = 1,
     int PageSize = 20,
     string? View = null,
     Guid? ChannelId = null,
-    string? Search = null);
+    string? Search = null,
+    DateTime? StartDate = null,
+    DateTime? EndDate = null);
 
 /// <summary>
 /// Listedeki konuşma. Type: question / chat. Status: waiting / answered / closed. LastMessageRole: customer / assistant /
@@ -183,5 +194,8 @@ public sealed record InboxAssigneeResponse(Guid Id, string FullName);
 /// <summary>Hazır cevap; cevap alanında "/ShortCode" ile önerilir.</summary>
 public sealed record InboxQuickReplyResponse(string Title, string ShortCode, string Content);
 
-/// <summary>Ekranın canlı bildirimi (InboxHub, olay "InboxActivity"). Kind: message / state / typing.</summary>
-public sealed record InboxActivityNotification(Guid ConversationId, string Kind, bool IsFromCustomer = false, bool IsMuted = false);
+/// <summary>
+/// Ekranın canlı bildirimi (InboxHub, olay "InboxActivity"). Kind: message / state / typing. Type: question / chat;
+/// "yazıyor" bildiriminde null'dır.
+/// </summary>
+public sealed record InboxActivityNotification(Guid ConversationId, string Kind, bool IsFromCustomer = false, bool IsMuted = false, string? Type = null);

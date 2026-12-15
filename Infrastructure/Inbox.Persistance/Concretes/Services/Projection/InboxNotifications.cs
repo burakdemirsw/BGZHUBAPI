@@ -11,5 +11,6 @@ internal static class InboxNotifications
             result.ConversationId,
             result.HasNewMessage ? InboxCodes.ActivityKinds.Message : InboxCodes.ActivityKinds.State,
             result.HasNewCustomerMessage,
-            result.IsMuted);
+            result.IsMuted,
+            InboxCodes.ConversationTypes.NameOf(result.TypeCode));
 }

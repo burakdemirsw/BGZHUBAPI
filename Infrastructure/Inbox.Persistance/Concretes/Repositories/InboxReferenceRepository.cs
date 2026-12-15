@@ -43,4 +43,17 @@ public class InboxReferenceRepository(InboxDbContext context) : IInboxReferenceR
             .ToListAsync(cancellationToken);
         return users.Select(u => new InboxAssigneeResponse(u.Id, $"{u.Name} {u.LastName}".Trim())).ToList();
     }
+
+    /// <inheritdoc />
+    public async Task<Dictionary<Guid, InboxPlatformResponse>> GetPlatformsAsync(IReadOnlyCollection<Guid> companyExtensionIds, CancellationToken cancellationToken = default)
+    {
+        if (companyExtensionIds.Count == 0)
+            return [];
+
+        var rows = await context.CompanyExtensions.AsNoTracking()
+            .Where(ce => companyExtensionIds.Contains(ce.Id))
+            .Join(context.ExtensionDefinitions, ce => ce.ExtensionId, e => e.Id, (ce, e) => new { ce.Id, e.Code, e.Name, e.PhotoUrl })
+            .ToListAsync(cancellationToken);
+        return rows.ToDictionary(r => r.Id, r => new InboxPlatformResponse(r.Code.ToLowerInvariant(), r.Name, r.PhotoUrl));
+    }
 }

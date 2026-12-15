@@ -49,9 +49,10 @@ public interface IInboxProjector
     Task<InboxProjectionResult?> ProjectAsync(string sourceCode, Guid sourceId, CancellationToken cancellationToken = default);
 }
 
+/// <param name="TypeCode">InboxCodes.ConversationTypes değeri.</param>
 /// <param name="HasNewCustomerMessage">Müşteriden yeni mesaj eklendi.</param>
 /// <param name="LastMessageDate">Konuşmanın son mesajı; eski kaydın ilk aktarımı bildirilmesin diye bakılır.</param>
-public sealed record InboxProjectionResult(Guid CompanyId, Guid ConversationId, bool HasNewMessage, bool HasNewCustomerMessage, bool IsMuted, DateTime? LastMessageDate);
+public sealed record InboxProjectionResult(Guid CompanyId, Guid ConversationId, byte TypeCode, bool HasNewMessage, bool HasNewCustomerMessage, bool IsMuted, DateTime? LastMessageDate);
 
 /// <summary>
 /// Kaynakta değişen kayıtların sırası. Yazmak beklemez ve hata fırlatmaz: kaynağın işi Mesaj Merkezi yüzünden yavaşlamaz,
