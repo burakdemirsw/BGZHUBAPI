@@ -1655,12 +1655,17 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     (`StorefrontTryOnQueue` → `StorefrontTryOnWorker`) ve `try_on_image` kartını `pending` döner; işçi görseli üretip saklar
     (`IFileUploadService`, `Conversation`) ve sonucu aynı `jobId`'li kartla (`ready` / `failed`) yeni asistan mesajına yazar
     (`isDelivered: false`, widget yoklamayla alır). API kapanırsa sıradaki iş kaybolur; kart `expiresAt`'te oluşturulamadı sayılır.
-  - Görsel ürünün kendi fotoğraflarından (ilk 2) üretilir: `IImageGenerationService` (Ai katmanı, `OpenAiImageGenerationService`,
-    `/images/edits`; ayar `ImageGeneration` bölümü, varsayılan `gpt-image-2.6-sunburst`, 1024x1536, `input_fidelity` gönderilmez).
-    Model OpenAI'de kapanınca istek 400 alır, nedeni `AiRequestLogs.ErrorMessage`'a yazılır; model adı `/v1/models`'tan seçilir.
-    **Ziyaretçinin fotoğrafı kullanılmaz;**
-    tarife (`StorefrontTryOnRules.BuildPrompt`) yalnız sayılar ve sabit seçenekler girer, ziyaretçinin yazdığı metin girmez.
-    Yalnız giysi (`GarmentType` ≠ `Unsupported`): ayakkabı, aksesuar, çocuk ürünü `STOREFRONT_205`.
+  - Görsel `IImageGenerationService` ile üretilir (Ai katmanı, `OpenAiImageGenerationService`, `/images/edits`; ayar
+    `ImageGeneration` bölümü, varsayılan `gpt-image-2.6-sunburst`, 1024x1536, `input_fidelity` gönderilmez). Model OpenAI'de
+    kapanınca istek 400 alır, nedeni `AiRequestLogs.ErrorMessage`'a yazılır; model adı `/v1/models`'tan seçilir.
+  - **Ziyaretçi sohbete fotoğraf gönderdiyse görsel o fotoğrafta hazırlanır, yalnız ürünün giysisi değişir** (kullanıcı kararı,
+    2026-12-15): form (`PhotoUrl`) ziyaretçinin son fotoğrafını önerir, `usePhoto` ile boy / kilo sorulmaz. İlk görsel ziyaretçinin
+    fotoğrafıdır (dosya deposundan okunur), sonrakiler ürünün fotoğrafları; tarif `BuildPhotoPrompt`, çıktı fotoğrafın oranında
+    (`PhotoOutputSize`). İç çamaşırı, mayo, gecelik ziyaretçinin fotoğrafına giydirilmez (`AllowsVisitorPhoto`), model üzerinde olur.
+  - Fotoğraf yoksa (ya da "model üzerinde" seçilirse) ürünün fotoğraflarından (ilk 2) ziyaretçinin ölçülerinde yeni bir model
+    üretilir (`BuildPrompt`); mankenin öteki kıyafetleri kopyalanmasın diye üst / ayakkabı tarifte sabittir.
+  - Tarife yalnız sayılar ve sabit seçenekler girer, ziyaretçinin yazdığı metin girmez. Yalnız giysi (`GarmentType` ≠
+    `Unsupported`): ayakkabı, aksesuar, çocuk ürünü `STOREFRONT_205`.
   - Maliyet `AiRequestLogs`'a `storefront-try-on` kaynağıyla yazılır (kredi oradan düşer), sohbetin harcama sınırına sayılır; işten
     önce kredi ve sohbet sınırı denetlenir. Ölçüler tabloya yazılmaz, yalnız kartta (sohbet geçmişi) kalır; görsel loglanmaz.
   - Hatalar: `STOREFRONT_201` sınır aralığı, `202` kapalı / çalışmıyor, `203` günlük sınır doldu, `204` görsel hazırlanıyor,

@@ -92,7 +92,7 @@ public sealed class OpenAiImageGenerationService(
             { new StringContent(_options.Model), "model" },
             { new StringContent(request.Prompt), "prompt" },
             { new StringContent("1"), "n" },
-            { new StringContent(_options.Size), "size" },
+            { new StringContent(request.Size ?? _options.Size), "size" },
             { new StringContent(_options.Quality), "quality" },
             { new StringContent(_options.OutputFormat), "output_format" },
         };
@@ -197,7 +197,7 @@ public sealed class OpenAiImageGenerationService(
                 {
                     prompt,
                     images = request.Images.Select(i => new { file = i.FileName, bytes = i.Data.Length }),
-                    size = _options.Size,
+                    size = request.Size ?? _options.Size,
                     quality = _options.Quality,
                 }),
                 ResponseBody: isSuccess

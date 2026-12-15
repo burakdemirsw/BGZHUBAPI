@@ -6,6 +6,7 @@ namespace Storefront.Application.DTOs.Chat;
 /// <summary>
 /// Tahmini görsel için ziyaretçinin verdiği bilgiler (cm / kg). Size: ürünün beden seçeneği (boşsa boy ve kiloya uygun beden
 /// düşünülür). Gender: SizeGenders; boşsa üründen ve mağazadan anlaşılır. BodyShape: StorefrontCodes.BodyShapes (isteğe bağlı).
+/// UsePhoto: görsel ziyaretçinin sohbete gönderdiği son fotoğrafta hazırlanır (yalnız giysi değişir); boy ve kilo sorulmaz.
 /// Görselin tarifine yalnız bu alanlar girer; ziyaretçinin yazdığı serbest metin girmez.
 /// </summary>
 public sealed record StorefrontTryOnInput(
@@ -13,11 +14,14 @@ public sealed record StorefrontTryOnInput(
     decimal? WeightKg = null,
     string? Size = null,
     string? Gender = null,
-    string? BodyShape = null);
+    string? BodyShape = null,
+    bool UsePhoto = false);
 
 /// <summary>
 /// Tahmini görsel formu (action: create_try_on, productId ve tryOn alanıyla). Sizes ürünün satıştaki beden seçenekleridir.
 /// AsksGender: ürünü kimin giyeceği anlaşılamadı, ziyaretçi seçer. Diğer alanlar sohbette yazılanlarla dolu gelir.
+/// PhotoUrl: ziyaretçinin bu sohbete gönderdiği son fotoğraf; varsa form önce onu önerir (görselde yalnız giysi değişir). İç
+/// çamaşırı ve mayo gibi ürünlerde verilmez.
 /// </summary>
 public sealed record StorefrontTryOnFormCard(
     string ProductId,
@@ -28,13 +32,15 @@ public sealed record StorefrontTryOnFormCard(
     decimal? HeightCm,
     decimal? WeightKg,
     string? Size,
-    string? BodyShape) : StorefrontChatCard;
+    string? BodyShape,
+    string? PhotoUrl = null) : StorefrontChatCard;
 
 /// <summary>
 /// Tahmini görsel. Status: StorefrontCodes.TryOnCardStatuses. Görsel arka planda hazırlanır: önce "pending" kartı gelir, hazır
 /// olunca (ya da oluşturulamazsa) aynı JobId ile yeni mesaj yazılır, widget onu yoklayarak alır. ExpiresAt: "pending" kartında bu
 /// saate kadar sonuç gelmediyse widget görselin oluşturulamadığını yazar (API yeniden açıldıysa iş yarıda kalmıştır).
-/// Product: hazır görselin altındaki "Sepete ekle" / "Ürünü İncele" için ürünün kartı.
+/// Product: hazır görselin altındaki "Sepete ekle" / "Ürünü İncele" için ürünün kartı. UsesPhoto: ziyaretçinin fotoğrafında
+/// hazırlandı (boy ve kilo boştur).
 /// </summary>
 public sealed record StorefrontTryOnImageCard(
     Guid JobId,
@@ -43,11 +49,15 @@ public sealed record StorefrontTryOnImageCard(
     string ProductName,
     string? ProductImageUrl,
     string? ImageUrl,
-    decimal HeightCm,
-    decimal WeightKg,
+    decimal? HeightCm,
+    decimal? WeightKg,
     string? Size,
     DateTime? ExpiresAt = null,
-    StorefrontProductCard? Product = null) : StorefrontChatCard;
+    StorefrontProductCard? Product = null,
+    bool UsesPhoto = false) : StorefrontChatCard;
 
-/// <summary>Sıradaki görsel işi. Ziyaretçinin bilgileri yalnız bellekte durur (veritabanına yazılmaz).</summary>
-public sealed record StorefrontTryOnJob(Guid ImageId, Guid SessionId, string ProductId, StorefrontTryOnInput Input);
+/// <summary>
+/// Sıradaki görsel işi. Ziyaretçinin bilgileri yalnız bellekte durur (veritabanına yazılmaz). PhotoUrl: görselin hazırlanacağı,
+/// ziyaretçinin bu sohbete gönderdiği fotoğraf (sunucunun kendi kaydından okunur).
+/// </summary>
+public sealed record StorefrontTryOnJob(Guid ImageId, Guid SessionId, string ProductId, StorefrontTryOnInput Input, string? PhotoUrl = null);

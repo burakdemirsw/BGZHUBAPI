@@ -119,10 +119,11 @@
  *   eklediğine dokunulmaz. Site kabul etmezse sohbetteki sepet yine geçerlidir.
  * - Beden önerisi: asistan boy ve kiloyu bilmiyorsa "size_form" kartını gösterir; form (recommend_size) AI çağırmadan "size_result"
  *   kartını getirir. Bedeni sunucu hesaplar; kartta neden, güven düzeyi ve o bedenin "Sepete ekle" seçenekleri vardır.
- * - Tahmini görsel: mağaza açtıysa asistan "try_on_form" kartını gösterir (boy, kilo, beden, vücut yapısı). Form (create_try_on)
- *   işi sıraya alır ve "try_on_image" kartını status: pending ile getirir; görsel arka planda hazırlanınca aynı jobId'li kart
- *   (ready / failed) yeni mesajla yoklamada gelir ve bekleyen kartın yazısı değişir. expiresAt'e kadar gelmezse oluşturulamadı
- *   sayılır. Ziyaretçinin fotoğrafı kullanılmaz.
+ * - Tahmini görsel: mağaza açtıysa asistan "try_on_form" kartını gösterir. Ziyaretçi sohbete fotoğraf gönderdiyse (photoUrl) form
+ *   önce onu önerir: görsel fotoğrafında, yalnız giysi değiştirilerek hazırlanır (usePhoto, yalnız beden sorulur); "model üzerinde"
+ *   seçilirse ya da fotoğraf yoksa boy, kilo, beden ve vücut yapısı sorulur. Form (create_try_on) işi sıraya alır ve "try_on_image"
+ *   kartını status: pending ile getirir; görsel arka planda hazırlanınca aynı jobId'li kart (ready / failed) yeni mesajla yoklamada
+ *   gelir ve bekleyen kartın yazısı değişir. expiresAt'e kadar gelmezse oluşturulamadı sayılır.
  * - Bedenimi Bul: config.isSizeFinderEnabled açıksa sitenin ürün sayfasında, beden seçeneklerinin altına düğme konur
  *   (startSizeFinder). Sayfanın ürünü ve düğmenin yeri platforma göre PRODUCT_PAGES'ta tanımlıdır; tanınmayan sayfada düğme
  *   çıkmaz. Beden önerilebilen ürün olup olmadığını sunucu söyler (size-advice). Aynı form küçük bir pencerede açılır;
@@ -994,6 +995,9 @@ textarea.sf-input { resize: vertical; }
 .sf-size-alt { font-size: 13px; line-height: 1.45; }
 .sf-tryon-img { display: block; width: 100%; max-width: 320px; border: 1px solid var(--sf-border); border-radius: 14px; overflow: hidden; background: var(--sf-soft); line-height: 0; }
 .sf-tryon-img img { display: block; width: 100%; height: auto; max-height: 460px; object-fit: contain; }
+.sf-tryon-measures { display: flex; flex-direction: column; gap: 12px; }
+.sf-tryon-photo { display: flex; justify-content: center; }
+.sf-tryon-photo img { display: block; max-width: 140px; max-height: 200px; border: 1px solid var(--sf-border); border-radius: 12px; object-fit: cover; background: var(--sf-soft); }
 .sf-tryon-wait { display: flex; align-items: center; gap: 8px; color: var(--sf-accent); font-size: 13px; line-height: 1.4; }
 .sf-tryon-done { color: var(--sf-muted); }
 .sf-order { display: flex; flex-direction: column; gap: 10px; }
@@ -1089,7 +1093,7 @@ label.sf-star:hover { transform: scale(1.12); }
   .sf-icon-btn, .sf-chip, .sf-option, .sf-return-item, .sf-stepper, .sf-stepper button, .sf-thumb, .sf-thumb-btn, .sf-gallery-track, .sf-gallery-nav, .sf-tag, .sf-facts, .sf-pre,
   .sf-notice, .sf-changes, .sf-stock, .sf-viewed, .sf-viewed-img, .sf-photo, .sf-photo-thumb img, .sf-photo-missing, .sf-video, .sf-file, .sf-voice, .sf-voice-btn, .sf-recorder, .sf-reactions, .sf-reacted, .sf-preview, .sf-quote, .sf-system, .sf-sheet, .sf-page,
   .sf-chat-open, .sf-chat-count, .sf-card-title .sf-icon, .sf-composer-box) { border-radius: 0; }
-.sf-theme-boutique :is(.sf-panel, .sf-page-fit, .sf-size-badge, .sf-tryon-img) { border-radius: 0; }
+.sf-theme-boutique :is(.sf-panel, .sf-page-fit, .sf-size-badge, .sf-tryon-img, .sf-tryon-photo img) { border-radius: 0; }
 .sf-theme-boutique :is(.sf-btn-primary, .sf-btn-primary:hover, .sf-send, .sf-avatar, .sf-teaser-icon, .sf-tag, .sf-result-icon) { box-shadow: none; }
 .sf-theme-boutique .sf-header::before, .sf-theme-boutique .sf-header::after { content: none; }
 .sf-theme-boutique .sf-chat-header { padding-left: 10px; }
@@ -4413,8 +4417,9 @@ label.sf-star:hover { transform: scale(1.12); }
   }
 
   /**
-   * Form kartı. body / secondary, kartın hata kutusunu alan fonksiyonlardır. Zorunlu alan boşsa istek gönderilmez;
-   * ayrıntılı doğrulama sunucudadır, hata aynı kutuda gösterilir. submit verilirse kart işlemi yerine o çağrılır (sohbet dışı form).
+   * Form kartı. body / secondary, kartın hata kutusunu alan fonksiyonlardır. Zorunlu alan boşsa istek gönderilmez (when verilen
+   * alan yalnız when(values) doğruysa zorunludur); ayrıntılı doğrulama sunucudadır, hata aynı kutuda gösterilir. submit verilirse
+   * kart işlemi yerine o çağrılır (sohbet dışı form).
    */
   function formCard(options) {
     const error = errorBox();
@@ -4441,7 +4446,7 @@ label.sf-star:hover { transform: scale(1.12); }
         }
       });
 
-      const missing = (options.required || []).find((item) => !values[item.name]);
+      const missing = (options.required || []).find((item) => (!item.when || item.when(values)) && !values[item.name]);
       if (missing) {
         error.textContent = missing.message || `${missing.label} boş olamaz.`;
         error.hidden = false;
@@ -4711,44 +4716,77 @@ label.sf-star:hover { transform: scale(1.12); }
   ];
 
   /**
-   * Tahmini görselin formu: boy ve kilo zorunlu; beden ve vücut yapısı isteğe bağlı. Asistan sohbette yazılanlarla doldurur.
-   * Gönderilince (create_try_on) görsel arka planda hazırlanır; sonuç ayrı mesajla gelir.
+   * Tahmini görselin formu. Ziyaretçi sohbete fotoğraf gönderdiyse (card.photoUrl) önce o önerilir: görsel fotoğrafında hazırlanır,
+   * yalnız beden sorulur. "Model üzerinde" seçilirse ya da fotoğraf yoksa boy ve kilo zorunlu; beden ve vücut yapısı isteğe bağlı.
+   * Asistan sohbette yazılanlarla doldurur. Gönderilince (create_try_on) görsel arka planda hazırlanır; sonuç ayrı mesajla gelir.
    */
   function tryOnFormCard(card) {
     const sizes = Array.isArray(card.sizes) ? card.sizes.filter((size) => typeof size === 'string' && size) : [];
+    const photo = safeUrl(card.photoUrl);
+    const canSendPhoto = !!(ui && ui.config && ui.config.canSendPhoto);
+    const usesPhoto = (values) => !!photo && values.mode !== 'model';
+    const needsMeasures = (values) => !usesPhoto(values);
     const choice = (label, name, options, selected) => field(label, el('select', { class: 'sf-select', name },
       options.map((option) => el('option', { value: option[0], selected: !!selected && option[0] === selected }, option[1]))));
     return formCard({
       title: 'Üzerimde nasıl durur?',
       icon: 'spark',
-      intro: 'Bilgilerinize göre ürünü giymiş bir model görseli hazırlayalım.',
-      body: () => [
-        stockAlertLine(card, null),
-        el('div', { class: 'sf-grid-2' },
-          field('Boy (cm)', input('height', card.heightCm, { inputmode: 'decimal', autocomplete: 'off', placeholder: '165', maxlength: 6 })),
-          field('Kilo (kg)', input('weight', card.weightKg, { inputmode: 'decimal', autocomplete: 'off', placeholder: '60', maxlength: 6 }))),
-        sizes.length ? choice('Beden', 'size', [['', 'Seçin (isteğe bağlı)']].concat(sizes.map((size) => [size, size])), card.size) : null,
-        card.asksGender ? choice('Kim giyecek?', 'gender', [['', 'Seçin'], ['female', 'Kadın'], ['male', 'Erkek']], null) : null,
-        choice('Vücut yapınız (isteğe bağlı)', 'bodyShape', BODY_SHAPES, card.bodyShape),
-        el('div', { class: 'sf-privacy' }, 'Görsel bu bilgilerle yapay zekâyla oluşturulur; fotoğrafınız kullanılmaz. Bilgileriniz yalnız bu sohbette kalır.'),
-        privacyNotice(),
-      ],
+      intro: photo
+        ? 'Ürünü gönderdiğiniz fotoğrafta ya da ölçülerinize göre bir model üzerinde gösterelim.'
+        : 'Bilgilerinize göre ürünü giymiş bir model görseli hazırlayalım.',
+      body: () => {
+        const measures = el('div', { class: 'sf-tryon-measures' },
+          el('div', { class: 'sf-grid-2' },
+            field('Boy (cm)', input('height', card.heightCm, { inputmode: 'decimal', autocomplete: 'off', placeholder: '165', maxlength: 6 })),
+            field('Kilo (kg)', input('weight', card.weightKg, { inputmode: 'decimal', autocomplete: 'off', placeholder: '60', maxlength: 6 }))),
+          card.asksGender ? choice('Kim giyecek?', 'gender', [['', 'Seçin'], ['female', 'Kadın'], ['male', 'Erkek']], null) : null,
+          choice('Vücut yapınız (isteğe bağlı)', 'bodyShape', BODY_SHAPES, card.bodyShape));
+        const privacy = el('div', { class: 'sf-privacy' });
+        const sync = (mode) => {
+          const withPhoto = !!photo && mode !== 'model';
+          measures.hidden = withPhoto;
+          privacy.textContent = withPhoto
+            ? 'Fotoğrafınız yalnız bu görseli hazırlamak için yapay zekâya gönderilir; fotoğrafınızda yalnız bu ürün değişir.'
+            : 'Görsel bu bilgilerle yapay zekâyla oluşturulur. Bilgileriniz yalnız bu sohbette kalır.'
+              + (!photo && canSendPhoto ? ' Kendi üzerinizde görmek isterseniz sohbete boydan bir fotoğrafınızı gönderin.' : '');
+        };
+        let modes = null;
+        if (photo) {
+          modes = optionGroup('Görsel nasıl hazırlansın?', 'mode', [
+            { value: 'photo', name: 'Gönderdiğim fotoğrafta', description: 'Fotoğrafınızda yalnız bu ürün değişir.', checked: true },
+            { value: 'model', name: 'Ölçülerime göre bir model üzerinde', description: 'Boy ve kilonuzu yazarsınız.' },
+          ]);
+          modes.addEventListener('change', (e) => { if (e.target && e.target.name === 'mode') sync(e.target.value); });
+        }
+        sync(photo ? 'photo' : 'model');
+        return [
+          stockAlertLine(card, null),
+          photo ? el('div', { class: 'sf-tryon-photo' }, el('img', { src: photo, alt: 'Gönderdiğiniz fotoğraf', loading: 'lazy' })) : null,
+          modes,
+          sizes.length ? choice('Beden', 'size', [['', 'Seçin (isteğe bağlı)']].concat(sizes.map((size) => [size, size])), card.size) : null,
+          measures,
+          privacy,
+          privacyNotice(),
+        ];
+      },
       required: [
-        { name: 'height', message: 'Lütfen boyunuzu yazın.' },
-        { name: 'weight', message: 'Lütfen kilonuzu yazın.' },
-        card.asksGender ? { name: 'gender', message: 'Lütfen ürünü kimin giyeceğini seçin.' } : null,
+        { name: 'height', message: 'Lütfen boyunuzu yazın.', when: needsMeasures },
+        { name: 'weight', message: 'Lütfen kilonuzu yazın.', when: needsMeasures },
+        card.asksGender ? { name: 'gender', message: 'Lütfen ürünü kimin giyeceğini seçin.', when: needsMeasures } : null,
       ].filter(Boolean),
       submitLabel: 'Görseli oluştur',
       action: 'create_try_on',
       payload: (v) => ({
         productId: card.productId,
-        tryOn: {
-          heightCm: heightOf(v.height),
-          weightKg: numberOf(v.weight),
-          size: v.size || null,
-          gender: v.gender || null,
-          bodyShape: v.bodyShape || null,
-        },
+        tryOn: usesPhoto(v)
+          ? { usePhoto: true, size: v.size || null }
+          : {
+            heightCm: heightOf(v.height),
+            weightKg: numberOf(v.weight),
+            size: v.size || null,
+            gender: v.gender || null,
+            bodyShape: v.bodyShape || null,
+          },
       }),
     });
   }
@@ -4766,10 +4804,12 @@ label.sf-star:hover { transform: scale(1.12); }
 
   const decimalText = (value) => String(value).replace('.', ',');
 
-  /** "162 cm · 63 kg · M beden" */
+  /** "162 cm · 63 kg · M beden"; ziyaretçinin fotoğrafında hazırlandıysa "Fotoğrafınızda · M beden". */
   function tryOnMeasures(card) {
-    return [card.heightCm ? `${decimalText(card.heightCm)} cm` : null, card.weightKg ? `${decimalText(card.weightKg)} kg` : null,
-      card.size ? `${card.size} beden` : null].filter(Boolean).join(' · ');
+    const size = card.size ? `${card.size} beden` : null;
+    if (card.usesPhoto) return ['Fotoğrafınızda', size].filter(Boolean).join(' · ');
+    return [card.heightCm ? `${decimalText(card.heightCm)} cm` : null, card.weightKg ? `${decimalText(card.weightKg)} kg` : null, size]
+      .filter(Boolean).join(' · ');
   }
 
   const TRY_ON_READY = 'Görseliniz hazırlandı.';

@@ -22,8 +22,12 @@ public interface IImageGenerationService
 /// <summary>Sağlayıcıya gönderilen görsel (JPEG / PNG / WebP).</summary>
 public sealed record ImageGenerationInput(byte[] Data, string FileName, string ContentType);
 
-/// <summary>Prompt: üretilecek görselin tarifi. Images: kaynak görseller (en az bir). LogContext isteği başlatan uygulamayı ve kaydı taşır.</summary>
-public sealed record ImageGenerationRequest(string Prompt, IReadOnlyList<ImageGenerationInput> Images, AiRequestLogContext LogContext);
+/// <summary>
+/// Prompt: üretilecek görselin tarifi. Images: kaynak görseller (en az bir). LogContext isteği başlatan uygulamayı ve kaydı taşır.
+/// Size: ayardaki boyut yerine istenen boyut (GENİŞLİKxYÜKSEKLİK, kenarlar 16'nın katı; örn. kaynak fotoğrafın oranı korunsun).
+/// </summary>
+public sealed record ImageGenerationRequest(
+    string Prompt, IReadOnlyList<ImageGenerationInput> Images, AiRequestLogContext LogContext, string? Size = null);
 
 /// <summary>Üretilen görselin dosyası; Extension noktayla başlar (".jpeg").</summary>
 public sealed record GeneratedImage(byte[] Data, string ContentType, string Extension);

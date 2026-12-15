@@ -1,0 +1,7 @@
+Sürüm 1.0.0.96 - 15.12.2026 20:51
+
+E-Ticaret AI Asistanı
+- Tahmini görsel müşterinin kendi fotoğrafında hazırlanabiliyor: müşteri sohbete fotoğrafını gönderdiyse form önce onu önerir;
+  görselde yalnız ürün değişir, yüzü, öteki kıyafetleri ve arka plan aynı kalır. İç çamaşırı ve mayo fotoğrafa giydirilmez.
+  Fotoğraf yoksa görsel yine boy ve kilosuna göre bir model üzerinde hazırlanır; o görselde de ürün fotoğrafındaki mankenin
+  üstü ve ayakkabısı artık kopyalanmıyor.

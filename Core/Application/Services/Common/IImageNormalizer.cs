@@ -10,5 +10,8 @@ namespace Application.Services
     {
         /// <summary>JPEG baytları; dosya okunabilir bir fotoğraf değilse ya da boyutları aşırı büyükse null.</summary>
         byte[]? ToJpeg(byte[] data, int maxDimension);
+
+        /// <summary>Görselin yönü düzeltilmiş genişliği ve yüksekliği; okunabilir bir fotoğraf değilse null.</summary>
+        (int Width, int Height)? ReadSize(byte[] data);
     }
 }

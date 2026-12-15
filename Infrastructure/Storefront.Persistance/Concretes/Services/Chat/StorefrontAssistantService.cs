@@ -673,7 +673,9 @@ public class StorefrontAssistantService(
         var size = GetString(card, "size") is { } label ? $", {label} beden" : null;
         return GetString(card, "status") switch
         {
-            StorefrontCodes.TryOnCardStatuses.Ready => $"tahmini görsel gösterildi: {product}, {GetNumber(card, "heightCm")} cm, {GetNumber(card, "weightKg")} kg{size}",
+            StorefrontCodes.TryOnCardStatuses.Ready => IsTrue(card, "usesPhoto")
+                ? $"tahmini görsel gösterildi: {product}, ziyaretçinin fotoğrafında{size}"
+                : $"tahmini görsel gösterildi: {product}, {GetNumber(card, "heightCm")} cm, {GetNumber(card, "weightKg")} kg{size}",
             StorefrontCodes.TryOnCardStatuses.Failed => $"tahmini görsel oluşturulamadı: {product}",
             _ => $"tahmini görsel hazırlanıyor: {product}; hazır olunca sohbete ayrı mesajla gelir",
         };
@@ -1278,7 +1280,7 @@ public class StorefrontAssistantService(
         StorefrontTryOnFormCard form;
         try
         {
-            form = await tryOnService.CreateFormAsync(turn.Widget, product, StorefrontTryOnTool.ReadInput(args), cancellationToken);
+            form = await tryOnService.CreateFormAsync(turn.Widget, turn.Session, product, StorefrontTryOnTool.ReadInput(args), cancellationToken);
         }
         catch (AppException ex)
         {
@@ -1291,7 +1293,10 @@ public class StorefrontAssistantService(
         {
             status = "form_shown",
             product = product.Name,
-            note = "Form gösterildi. Ziyaretçiye eksik bilgileri doldurup \"Görseli oluştur\" düğmesine basmasını söyle; görsel bir dakika kadar içinde sohbete gelir. Görseli oluşturduğunu söyleme.",
+            note = (form.PhotoUrl is null
+                    ? "Form gösterildi; ziyaretçinin fotoğrafı yok, görsel ölçülerine göre bir model üzerinde hazırlanır (kendi üzerinde görmek isterse boydan bir fotoğrafını gönderebilir). "
+                    : "Form gösterildi; ziyaretçinin gönderdiği fotoğrafı önerir: görselde fotoğrafındaki yalnız bu giysi değişir. ")
+                + "Ziyaretçiye formu doldurup \"Görseli oluştur\" düğmesine basmasını söyle; görsel bir dakika kadar içinde sohbete gelir. Görseli oluşturduğunu söyleme.",
         });
     }
 

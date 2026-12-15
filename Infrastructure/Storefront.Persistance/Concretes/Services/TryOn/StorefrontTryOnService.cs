@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Ai.Application.Services;
@@ -33,6 +34,7 @@ public sealed class StorefrontTryOnService(
     IStorefrontRepository<StorefrontTryOnImage> imageRepository,
     IStorefrontRepository<StorefrontChatSession> sessionRepository,
     IStorefrontRepository<StorefrontWidget> widgetRepository,
+    IStorefrontRepository<StorefrontChatMessage> messageRepository,
     IStorefrontTryOnQueue queue,
     IHttpClientFactory httpClientFactory,
     IImageNormalizer imageNormalizer,
@@ -40,7 +42,10 @@ public sealed class StorefrontTryOnService(
     StorefrontAssistantMessageWriter messageWriter,
     ILogger<StorefrontTryOnService> logger) : IStorefrontTryOnService
 {
-    /// <summary>DI'da yalnız internetteki adreslere bağlanan işleyiciyle kaydedilir (StorefrontPublicHttpHandler): adres sitenin ürün görselidir.</summary>
+    /// <summary>
+    /// DI'da yalnız internetteki adreslere bağlanan işleyiciyle kaydedilir (StorefrontPublicHttpHandler): adres sitenin ürün görseli
+    /// ya da (dosya deposundan okunamazsa) ziyaretçinin fotoğrafıdır.
+    /// </summary>
     public const string HttpClientName = "StorefrontTryOnImages";
 
     /// <summary>Sağlayıcıya gönderilen ürün görselinin uzun kenarı.</summary>
@@ -51,6 +56,10 @@ public sealed class StorefrontTryOnService(
     private const string PendingText = "Görseliniz hazırlanıyor, bir dakika kadar sürebilir. Hazır olunca burada göreceksiniz; bu sırada alışverişe devam edebilirsiniz.";
     private const string ReadyText = "Tahmini görseliniz hazır. Görsel yapay zekâyla oluşturuldu; ürünün üzerinizdeki gerçek duruşu farklı olabilir.";
     private const string FailedText = "Görseli şu anda oluşturamadım. Biraz sonra yeniden deneyebilirsiniz.";
+    private const string PhotoMissingText = "Fotoğrafınızı bulamadım. Sohbete boydan bir fotoğrafınızı gönderin ya da ölçülerinizle deneyin.";
+
+    /// <summary>Ziyaretçinin fotoğrafı: sağlayıcıya giden JPEG ve oranı korunacak boyutu.</summary>
+    private sealed record VisitorPhoto(ImageGenerationInput Image, int Width, int Height);
 
     /// <inheritdoc />
     public Task<bool> IsAvailableAsync(CancellationToken cancellationToken = default)
@@ -75,12 +84,19 @@ public sealed class StorefrontTryOnService(
 
     /// <inheritdoc />
     public async Task<StorefrontTryOnFormCard> CreateFormAsync(
-        StorefrontWidget widget, StorefrontCatalogProductModel product, StorefrontTryOnInput input, CancellationToken cancellationToken = default)
+        StorefrontWidget widget,
+        StorefrontChatSession session,
+        StorefrontCatalogProductModel product,
+        StorefrontTryOnInput input,
+        CancellationToken cancellationToken = default)
     {
         EnsureWearable(product);
         var isMale = await FindIsMaleAsync(widget, product, input, cancellationToken);
         var sizes = StorefrontTryOnRules.SizesOf(product.ActiveVariants.Select(v => v.Label), isMale ?? false);
         var normalized = StorefrontTryOnRules.Normalize(input, sizes);
+        var photoUrl = StorefrontTryOnRules.AllowsVisitorPhoto(product.Name, product.Category)
+            ? await FindVisitorPhotoAsync(session.Id, cancellationToken)
+            : null;
         return new StorefrontTryOnFormCard(
             product.ExternalProductId,
             product.Name,
@@ -90,7 +106,8 @@ public sealed class StorefrontTryOnService(
             normalized.HeightCm,
             normalized.WeightKg,
             normalized.Size,
-            normalized.BodyShape);
+            normalized.BodyShape,
+            photoUrl);
     }
 
     /// <inheritdoc />
@@ -108,11 +125,20 @@ public sealed class StorefrontTryOnService(
         if (product is not { IsActive: true })
             throw StorefrontErrors.ProductNotFound;
 
-        var form = await CreateFormAsync(widget, product, request.TryOn ?? new StorefrontTryOnInput(), cancellationToken);
+        var form = await CreateFormAsync(widget, session, product, request.TryOn ?? new StorefrontTryOnInput(), cancellationToken);
         var input = StorefrontTryOnRules.Normalize(request.TryOn ?? new StorefrontTryOnInput(), form.Sizes);
-        StorefrontTryOnRules.EnsureComplete(input);
-        if (form.AsksGender && input.Gender is null)
-            throw StorefrontErrors.TryOnInputInvalid("Lütfen ürünü kimin giyeceğini seçin.");
+        // Fotoğrafta kişi ve bedeni fotoğraftan anlaşılır: boy, kilo, vücut yapısı sorulmaz, karta da yazılmaz.
+        var photoUrl = input.UsePhoto ? form.PhotoUrl ?? throw StorefrontErrors.TryOnInputInvalid(PhotoMissingText) : null;
+        if (photoUrl is null)
+        {
+            StorefrontTryOnRules.EnsureComplete(input);
+            if (form.AsksGender && input.Gender is null)
+                throw StorefrontErrors.TryOnInputInvalid("Lütfen ürünü kimin giyeceğini seçin.");
+        }
+        else
+        {
+            input = input with { HeightCm = null, WeightKg = null, BodyShape = null, Gender = null };
+        }
 
         var now = DateTime.UtcNow;
         var expired = now - StorefrontTryOnRules.PendingLifetime;
@@ -137,7 +163,7 @@ public sealed class StorefrontTryOnService(
         // İş sıraya girmeden kayıt yazılır: işçi kaydı bulamazsa işi atlar.
         await imageRepository.SaveChangesAsync();
 
-        if (!queue.TryEnqueue(new StorefrontTryOnJob(record.Id, session.Id, product.ExternalProductId, input)))
+        if (!queue.TryEnqueue(new StorefrontTryOnJob(record.Id, session.Id, product.ExternalProductId, input, photoUrl)))
         {
             logger.LogWarning("Storefront tahmini görsel sırası dolu. Session={SessionId}", session.Id);
             Complete(record, StorefrontCodes.TryOnStatuses.Failed, null);
@@ -152,10 +178,11 @@ public sealed class StorefrontTryOnService(
             product.Name,
             form.ImageUrl,
             ImageUrl: null,
-            input.HeightCm!.Value,
-            input.WeightKg!.Value,
+            input.HeightCm,
+            input.WeightKg,
             input.Size,
-            ExpiresAt: now + StorefrontTryOnRules.PendingLifetime));
+            ExpiresAt: now + StorefrontTryOnRules.PendingLifetime,
+            UsesPhoto: photoUrl is not null));
     }
 
     /// <inheritdoc />
@@ -190,10 +217,11 @@ public sealed class StorefrontTryOnService(
             product?.Name ?? string.Empty,
             product is null ? null : StorefrontDomainRules.ResolveSiteUrl(product.ImageUrl, widget.AllowedDomains),
             url,
-            job.Input.HeightCm ?? 0,
-            job.Input.WeightKg ?? 0,
+            job.Input.HeightCm,
+            job.Input.WeightKg,
             job.Input.Size,
-            Product: isReady && product is not null ? StorefrontProductCards.Create(product, widget.AllowedDomains) : null);
+            Product: isReady && product is not null ? StorefrontProductCards.Create(product, widget.AllowedDomains) : null,
+            UsesPhoto: job.PhotoUrl is not null);
         // Ziyaretçi mesajı yoklayarak alır; sayfadan ayrıldıysa sohbeti açınca görür.
         await messageWriter.AddAsync(session, isReady ? ReadyText : FailedText, [card], isDelivered: false);
     }
@@ -218,11 +246,31 @@ public sealed class StorefrontTryOnService(
                 return (product, null);
             }
 
-            var isMale = await FindIsMaleAsync(widget, product, job.Input, timeout.Token) ?? false;
-            var prompt = StorefrontTryOnRules.BuildPrompt(product.Name, product.Category, GarmentType.Of(product.Name, product.Category), isMale, job.Input);
+            var kind = GarmentType.Of(product.Name, product.Category);
+            string prompt;
+            string? size = null;
+            if (job.PhotoUrl is { } photoUrl)
+            {
+                // Ziyaretçinin fotoğrafı ilk görseldir: tarif "ilk görseli düzenle" der, ürün görselleri yalnız giysinin örneğidir.
+                if (await ReadVisitorPhotoAsync(widget.CompanyId, session.Id, photoUrl, timeout.Token) is not { } photo)
+                {
+                    logger.LogWarning("Storefront tahmini görseli için ziyaretçinin fotoğrafı okunamadı. Session={SessionId}", session.Id);
+                    return (product, null);
+                }
+
+                images = [photo.Image, .. images];
+                prompt = StorefrontTryOnRules.BuildPhotoPrompt(product.Name, product.Category, kind, job.Input);
+                size = StorefrontTryOnRules.PhotoOutputSize(photo.Width, photo.Height);
+            }
+            else
+            {
+                var isMale = await FindIsMaleAsync(widget, product, job.Input, timeout.Token) ?? false;
+                prompt = StorefrontTryOnRules.BuildPrompt(product.Name, product.Category, kind, isMale, job.Input);
+            }
+
             var image = await imageService.EditAsync(
                 new ImageGenerationRequest(prompt, images,
-                    new AiRequestLogContext(widget.CompanyId, Source: AiRequestSources.StorefrontTryOn, SourceRecordId: session.Id)),
+                    new AiRequestLogContext(widget.CompanyId, Source: AiRequestSources.StorefrontTryOn, SourceRecordId: session.Id), size),
                 timeout.Token);
             return (product, image is null ? null : await StoreAsync(widget.CompanyId, session.Id, image, timeout.Token));
         }
@@ -263,6 +311,74 @@ public sealed class StorefrontTryOnService(
             }
         }
         return images;
+    }
+
+    /// <summary>Ziyaretçinin bu sohbete gönderdiği son fotoğrafın adresi (temsilcinin gönderdiği sayılmaz); yoksa null.</summary>
+    private async Task<string?> FindVisitorPhotoAsync(Guid sessionId, CancellationToken cancellationToken)
+    {
+        var cardsJson = await messageRepository
+            .GetWhere(m => m.SessionId == sessionId && m.RoleCode == StorefrontCodes.MessageRoles.Visitor
+                && m.CardsJson != null && m.CardsJson.Contains(StorefrontConversationRules.PhotoCardMarker), tracking: false)
+            .OrderByDescending(m => m.CreatedDate)
+            .Select(m => m.CardsJson)
+            .FirstOrDefaultAsync(cancellationToken);
+        return PhotoUrlOf(cardsJson);
+    }
+
+    private static string? PhotoUrlOf(string? cardsJson)
+    {
+        if (string.IsNullOrWhiteSpace(cardsJson))
+            return null;
+        try
+        {
+            using var document = JsonDocument.Parse(cardsJson);
+            if (document.RootElement.ValueKind != JsonValueKind.Array)
+                return null;
+            foreach (var card in document.RootElement.EnumerateArray())
+            {
+                if (card.ValueKind == JsonValueKind.Object
+                    && card.TryGetProperty("type", out var type) && type.GetString() == StorefrontCodes.CardTypes.Photo
+                    && card.TryGetProperty("imageUrl", out var url) && url.ValueKind == JsonValueKind.String
+                    && !string.IsNullOrWhiteSpace(url.GetString()))
+                    return url.GetString();
+            }
+        }
+        catch (JsonException)
+        {
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Ziyaretçinin fotoğrafı dosya deposundan okunur (sohbetin klasöründe, adresin son parçası dosyanın adıdır); okunamazsa
+    /// adresinden indirilir. JPEG'e çevrilip küçültülür.
+    /// </summary>
+    private async Task<VisitorPhoto?> ReadVisitorPhotoAsync(Guid companyId, Guid sessionId, string url, CancellationToken cancellationToken)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+            return null;
+
+        byte[]? data = null;
+        var fileName = Uri.UnescapeDataString(uri.Segments[^1]);
+        if (fileName.Length > 0 && fileName.IndexOfAny(['/', '\\']) < 0 && !fileName.Contains("..", StringComparison.Ordinal))
+            data = await fileUploadService.ReadFileAsync(
+                $"{FileUploadPathBuilder.BuildFolderPath(companyId, FileUploadCategory.Conversation, sessionId)}/{fileName}", cancellationToken);
+        if (data is null && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp))
+        {
+            try
+            {
+                data = await httpClientFactory.CreateClient(HttpClientName).GetByteArrayAsync(uri, cancellationToken);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+            {
+                logger.LogInformation(ex, "Storefront ziyaretçi fotoğrafı indirilemedi. Session={SessionId}", sessionId);
+            }
+        }
+
+        if (data is null || imageNormalizer.ToJpeg(data, SourceImageMaxDimension) is not { } jpeg
+            || imageNormalizer.ReadSize(jpeg) is not { } size)
+            return null;
+        return new VisitorPhoto(new ImageGenerationInput(jpeg, "musteri-fotografi.jpg", "image/jpeg"), size.Width, size.Height);
     }
 
     private async Task<string?> StoreAsync(Guid companyId, Guid sessionId, GeneratedImage image, CancellationToken cancellationToken)

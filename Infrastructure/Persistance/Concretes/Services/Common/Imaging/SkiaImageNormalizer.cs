@@ -26,5 +26,12 @@ namespace Persistance.Concretes.Services
             using var jpeg = output.Encode(SKEncodedImageFormat.Jpeg, JpegQuality);
             return jpeg?.ToArray();
         }
+
+        /// <inheritdoc />
+        public (int Width, int Height)? ReadSize(byte[] data)
+        {
+            using var source = SkiaImageReader.Decode(data);
+            return source is null ? null : (source.Width, source.Height);
+        }
     }
 }

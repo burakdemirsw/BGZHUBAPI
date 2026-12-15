@@ -8,8 +8,9 @@ using Storefront.Domain.Entities;
 namespace Storefront.Application.Services;
 
 /// <summary>
-/// Tahmini görsel: ziyaretçi bir giysinin kendisinde nasıl duracağını görür. Görsel ürünün kendi fotoğraflarından, ziyaretçinin
-/// boy, kilo, beden ve vücut tipine göre üretilir (IImageGenerationService). Mağaza Ayarlar → Görünüm → Sohbet araçları'ndan açar
+/// Tahmini görsel: ziyaretçi bir giysinin kendisinde nasıl duracağını görür. Ziyaretçi sohbete fotoğrafını gönderdiyse görsel o
+/// fotoğrafta, yalnız giysi değiştirilerek hazırlanır; göndermediyse ürünün kendi fotoğraflarından, ziyaretçinin boy, kilo, beden
+/// ve vücut tipindeki bir model üzerinde üretilir (IImageGenerationService). Mağaza Ayarlar → Görünüm → Sohbet araçları'ndan açar
 /// ve günlük sınırını belirler; AI kredisi harcar. Görsel arka planda hazırlanır, hazır olunca sohbete yeni mesajla yazılır.
 /// </summary>
 public interface IStorefrontTryOnService
@@ -24,11 +25,15 @@ public interface IStorefrontTryOnService
     Task<int> CountTodayAsync(Guid companyId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Asistanın aracı: formu sohbette yazılanlarla doldurur. Ürün giyilebilir bir giysi değilse (ayakkabı, aksesuar, çocuk ürünü)
-    /// STOREFRONT_205, geçersiz ölçüde STOREFRONT_206 fırlatır.
+    /// Asistanın aracı: formu sohbette yazılanlarla ve ziyaretçinin sohbete gönderdiği son fotoğrafla doldurur. Ürün giyilebilir bir
+    /// giysi değilse (ayakkabı, aksesuar, çocuk ürünü) STOREFRONT_205, geçersiz ölçüde STOREFRONT_206 fırlatır.
     /// </summary>
     Task<StorefrontTryOnFormCard> CreateFormAsync(
-        StorefrontWidget widget, StorefrontCatalogProductModel product, StorefrontTryOnInput input, CancellationToken cancellationToken = default);
+        StorefrontWidget widget,
+        StorefrontChatSession session,
+        StorefrontCatalogProductModel product,
+        StorefrontTryOnInput input,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Form gönderildi: sınıra ve krediye bakar, işi sıraya alır ve "hazırlanıyor" kartını döner. Kapalıysa STOREFRONT_202,
