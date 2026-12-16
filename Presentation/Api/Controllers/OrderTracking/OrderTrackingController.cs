@@ -47,6 +47,7 @@ public class OrderTrackingController : ControllerBase
     private readonly IOrderTrackingUsageService _usageService;
     private readonly IWmsOrderTrackingPanelSettingService _panelSettingService;
     private readonly IWmsReturnClaimReportService _returnClaimReportService;
+    private readonly IWmsReturnClaimListService _returnClaimListService;
 
     public OrderTrackingController(
         IOrderTrackingService orderTrackingService,
@@ -58,7 +59,8 @@ public class OrderTrackingController : ControllerBase
         IOrderTrackingSiteSelectionService siteSelectionService,
         IOrderTrackingUsageService usageService,
         IWmsOrderTrackingPanelSettingService panelSettingService,
-        IWmsReturnClaimReportService returnClaimReportService)
+        IWmsReturnClaimReportService returnClaimReportService,
+        IWmsReturnClaimListService returnClaimListService)
     {
         _orderTrackingService = orderTrackingService;
         _returnCatalogService = returnCatalogService;
@@ -70,6 +72,7 @@ public class OrderTrackingController : ControllerBase
         _usageService = usageService;
         _panelSettingService = panelSettingService;
         _returnClaimReportService = returnClaimReportService;
+        _returnClaimListService = returnClaimListService;
     }
 
     /// <summary>Bağlantıyı açan personel; token'da kullanıcı yoksa boş kalır.</summary>
@@ -525,6 +528,21 @@ public class OrderTrackingController : ControllerBase
             HttpContext.Connection.RemoteIpAddress?.ToString(), cancellationToken);
 
         return Ok(ApiResponse<WmsReturnClaimResultResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Personel ekranının (/otp/claims) iade talepleri listesi: sayfalı, en yeni önce; arama (talep no, sipariş no, müşteri adı,
+    /// kargo takip no) ve durum, iade nedeni, talep tipi, tarih aralığı, fotoğraf süzgeçleri. Satır müşterinin eklediği
+    /// fotoğrafları taşır. Yetki ister; kullanıcı yalnız kendi şirketini okur.
+    /// </summary>
+    [HttpPost("return-claims/list")]
+    [CompanyAccessRequired]
+    public async Task<ActionResult<ApiResponse<PagedResult<WmsReturnClaimRowResponse>>>> GetReturnClaimListAsync(
+        [FromBody] WmsReturnClaimListRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await _returnClaimListService.GetPagedAsync(CurrentUserId ?? Guid.Empty, request, cancellationToken);
+        return Ok(ApiResponse<PagedResult<WmsReturnClaimRowResponse>>.Success(data, data.TotalCount));
     }
 
     /// <summary>

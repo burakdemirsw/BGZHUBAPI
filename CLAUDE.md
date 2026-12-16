@@ -956,6 +956,11 @@ olsa da); başka geçerli talebi olan siparişte ret de durumu değiştirmez.
 - Sitede kayıt açan iki uç `WmsReturnClaimSiteActionLock` altında çalışır (`SiteActionDate`, `WMS_RETURNCLAIM_025`). Yeni site yalnız
   sağlayıcı yazılarak eklenir. Onay SMS metninde `{cargoCode}` iade kargo kodudur; gönderi açılmadıysa boş kalır.
 
+**İade Talepleri listesi (2026-12-16)** — `POST return-claims/list` (`IWmsReturnClaimListService`): client `/otp/claims`'in
+sayfalı listesi. Arama (talep / sipariş no, müşteri adı, kargo takip no) ve durum, iade nedeni, talep tipi, tarih aralığı (Türkiye
+günü), fotoğraflı / fotoğrafsız süzgeçleri; satır müşterinin fotoğraflarını (`PhotoUrls`) taşır. Üretilmiş `api/wms/return-claims/paged`
+bu ekranda kullanılmaz; yeni süzgeç buraya eklenir.
+
 **İade raporu (2026-12-14)** — `POST return-claims/report` (sayılar, nedenler, en çok iade edilen ürün / beden, ortalama sonuçlanma
 süresi) ve `return-claims/report/rate` (iade oranı; sipariş sayısı siteden okunduğu için ayrı ve yavaştır, sayısı okunamayan sitenin
 nedeni satırında döner). Client `/otp/reports`. Günler Türkiye saatiyledir, iptal edilen talep orana girmez. Kolonlar

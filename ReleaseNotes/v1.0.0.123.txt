@@ -1,0 +1,6 @@
+Sürüm 1.0.0.123 - 16.12.2026 19:59
+
+Sipariş Takip & İade
+- İade Talepleri listesi sayfa sayfa gelir; talep numarası, sipariş numarası, müşteri adı ve kargo takip numarasıyla
+  arama, durum, iade nedeni, talep tipi, tarih aralığı ve fotoğraflı / fotoğrafsız süzgeçleri bütün talepler üzerinde
+  çalışır. Müşterinin talebe eklediği fotoğraflar listede de görünür.

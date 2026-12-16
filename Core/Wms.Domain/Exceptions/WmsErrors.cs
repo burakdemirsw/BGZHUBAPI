@@ -78,6 +78,7 @@ namespace Wms.Domain.Exceptions
         public static AppException ReturnClaimExchangeOrderInvalid(string reason) => new("WMS_RETURNCLAIM_027", reason, (int)HttpStatusCode.Conflict);
         public static AppException ReturnClaimGiftVoucherInvalid(string reason) => new("WMS_RETURNCLAIM_028", reason, (int)HttpStatusCode.Conflict);
         public static AppException ReturnClaimPolicyInvalid(string reason) => new("WMS_RETURNCLAIM_029", reason, (int)HttpStatusCode.BadRequest);
+        public static AppException ReturnClaimListRangeInvalid => new("WMS_RETURNCLAIM_030", "Başlangıç tarihi bitiş tarihinden sonra olamaz.", (int)HttpStatusCode.BadRequest);
 
         private static string ProductOrDefault(string? productName) => string.IsNullOrWhiteSpace(productName) ? "Ürün" : $"\"{productName.Trim()}\"";
 
