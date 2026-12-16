@@ -50,6 +50,18 @@ public sealed record AnthropicChatRequest(
 
     /// <summary>Verilirse Claude'un ara cümleleri ve internet aramaları oldukça bildirilir.</summary>
     public Action<AiModelProgress>? OnProgress { get; init; }
+
+    /// <summary>
+    /// Sorunun güncel araç listesi. <see cref="Tools"/> sorunun ilk listesidir; sonradan değişenler konuşmanın içinde (sistem
+    /// mesajıyla) verilir. Claude bu biçimi kabul etmezse istek güncel listeyle ve talimata eklenen metinlerle yinelenir.
+    /// </summary>
+    public IReadOnlyList<OpenAiTool>? CurrentTools { get; init; }
+
+    /// <summary>Araç değişiklikleri konuşmanın içinde değil, eski biçimde (güncel liste + talimata ekli metin) gönderilir.</summary>
+    public bool AreToolChangesFlattened { get; init; }
+
+    /// <summary>Araç değişikliği konuşmanın içinde sistem mesajıyla gidecek.</summary>
+    public bool HasInlineToolChanges => !AreToolChangesFlattened && Input.Any(item => item.ToolChange is not null);
 }
 
 /// <summary>
@@ -115,6 +127,10 @@ public sealed class AnthropicChatClient(
     private const string NoEffort = "none";
     private const string AllWorkspaces = "*";
 
+    // Konuşmanın içinde araç ekleme / değiştirme (sistem mesajındaki tool_addition / tool_removal)
+    private const string BetaHeader = "anthropic-beta";
+    private const string InlineToolsBeta = "inline-tools-2026-09-15";
+
     // Akışsız istekte daha uzun cevap bağlantıyı zaman aşımına düşürür; sohbet cevabı için fazlasıyla yeter.
     private const int MaxOutputTokens = 16_000;
 
@@ -157,6 +173,9 @@ public sealed class AnthropicChatClient(
         using var slot = await concurrencyLimiter.AcquireLlmSlotAsync(cancellationToken);
         using var httpClient = httpClientFactory.CreateClient(LlmHttpTransport.HttpClientName);
         httpClient.Timeout = Timeout.InfiniteTimeSpan; // Süreyi SDK yönetir
+        var headers = AnthropicAdminClient.CreateWorkspaceHeaders(workspaceId);
+        if (request.HasInlineToolChanges)
+            headers[BetaHeader] = InlineToolsBeta;
         // Adres ve kimlik açıkça verilir: sunucudaki ANTHROPIC_* ortam değişkenleri isteği başka yere yönlendirmesin
         var client = new AnthropicClient(new ClientOptions
         {
@@ -166,7 +185,7 @@ public sealed class AnthropicChatClient(
             HttpClient = httpClient,
             MaxRetries = Math.Clamp(_processingOptions.LlmMaxRetries, 0, IsLongRequest(request) ? MaxLongRequestRetries : int.MaxValue),
             Timeout = TimeSpan.FromSeconds(Math.Max(MinTimeoutSeconds, request.TimeoutSeconds)),
-            ExtraHeaders = AnthropicAdminClient.CreateWorkspaceHeaders(workspaceId)
+            ExtraHeaders = headers
         });
 
         var stopwatch = Stopwatch.StartNew();
@@ -246,9 +265,14 @@ public sealed class AnthropicChatClient(
     // temperature / top_p gönderilmez: güncel Claude modelleri reddeder.
     private static MessageCreateParams BuildParameters(AnthropicChatRequest request)
     {
-        var hasTools = request.Tools is { Count: > 0 } || request.WebSearch is not null;
+        // Soru sürerken değişen araçlar konuşmanın içinde verilir: araç listesi ve talimat ilk istekteki gibi kalır. Eski biçimde
+        // güncel liste gider, değişikliklerin metni talimata eklenir.
+        var isInline = request.HasInlineToolChanges;
+        var tools = isInline ? request.Tools : request.CurrentTools ?? request.Tools;
+        var instructions = isInline ? request.Instructions : AppendToolChangeTexts(request.Instructions, request.Input);
+        var hasTools = tools is { Count: > 0 } || request.WebSearch is not null;
         // Araçlar kapatıldıysa (token sınırı) istemin başı değişmiştir; eski düşünme blokları geçersizdir.
-        var conversation = AnthropicMessageMapper.MapConversation(request.Input, request.IsThinkingIncluded && hasTools);
+        var conversation = AnthropicMessageMapper.MapConversation(request.Input, request.IsThinkingIncluded && hasTools, isInline);
         // Geçmişinde araç çağrısı olan istek araç tanımı da ister; kullanılmasın diye tool_choice none verilir.
         var closedTools = hasTools ? [] : conversation.CalledToolNames.Select(name => new OpenAiTool { Name = name }).ToList();
 
@@ -257,17 +281,35 @@ public sealed class AnthropicChatClient(
             Model = request.Model,
             MaxTokens = request.IsLongAnswer ? MaxLongAnswerTokens : Math.Clamp(request.OutputTokenLimit ?? MaxOutputTokens, 1, MaxOutputTokens),
             Messages = conversation.Messages,
-            System = string.IsNullOrWhiteSpace(request.Instructions)
+            System = string.IsNullOrWhiteSpace(instructions)
                 ? null
-                : (MessageCreateParamsSystem)new List<TextBlockParam> { new() { Text = request.Instructions, CacheControl = new CacheControlEphemeral() } },
+                : (MessageCreateParamsSystem)new List<TextBlockParam> { new() { Text = instructions, CacheControl = new CacheControlEphemeral() } },
             Tools = hasTools
-                ? [.. AnthropicMessageMapper.MapTools(request.Tools ?? []), .. AnthropicMessageMapper.MapWebTools(request.WebSearch)]
+                ? [.. AnthropicMessageMapper.MapTools(tools ?? []), .. AnthropicMessageMapper.MapWebTools(request.WebSearch)]
                 : closedTools.Count > 0 ? AnthropicMessageMapper.MapTools(closedTools) : null,
             ToolChoice = closedTools.Count > 0 || (hasTools && request.IsToolUseClosed) ? (ToolChoice)new ToolChoiceNone() : null,
             // Araç döngüsünde sonraki tur aynı konuşmayı önbellekten okur; tek seferlik istekte yazma ücreti boşa gider
             CacheControl = hasTools ? new CacheControlEphemeral() : null,
             OutputConfig = ResolveEffort(request.Effort) is { } effort ? new OutputConfig { Effort = effort } : null
         };
+    }
+
+    /// <summary>Eski biçim: soru sürerken gelen talimat metinleri sırasıyla talimatın sonuna eklenir.</summary>
+    private static string? AppendToolChangeTexts(string? instructions, IReadOnlyList<OpenAiInputItem> input)
+    {
+        var texts = input
+            .Where(item => item.ToolChange is not null)
+            .Select(item => item.Content as string)
+            .OfType<string>()
+            .Where(text => !string.IsNullOrWhiteSpace(text))
+            .Select(text => text.Trim())
+            .ToList();
+        if (texts.Count == 0)
+            return instructions;
+
+        if (!string.IsNullOrWhiteSpace(instructions))
+            texts.Insert(0, instructions);
+        return string.Join("\n\n", texts);
     }
 
     // Güncel Claude modellerinin bir kısmında düşünme kapatılamaz; "none" en düşük seviyeye çevrilir.

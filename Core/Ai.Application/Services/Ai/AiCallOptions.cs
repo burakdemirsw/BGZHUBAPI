@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
 namespace Ai.Application.Services;
@@ -15,13 +16,18 @@ namespace Ai.Application.Services;
 /// <param name="MinTimeoutSeconds">Sağlayıcının zaman aşımı bundan kısaysa bu kadar beklenir.</param>
 /// <param name="IsLongAnswer">Cevap uzun bir rapor; düşünme ve cevap için daha çok çıkış token'ı ayrılır.</param>
 /// <param name="OnProgress">Verilirse modelin ara cümleleri ve internet aramaları oldukça bildirilir (Claude ve OpenAI).</param>
+/// <param name="InitialTools">
+/// Sorunun ilk isteğindeki araçlar. Doluysa Claude'a araç listesi olarak bunlar gider; sonradan eklenenler input'taki
+/// <see cref="OpenAiInputItem.ToolChange"/> kayıtlarıyla verilir. Diğer sağlayıcılar güncel araç listesini kullanır.
+/// </param>
 public sealed record AiCallOptions(
     AiWebSearchLimits? WebSearch = null,
     bool IsToolUseClosed = false,
     string? Effort = null,
     int MinTimeoutSeconds = 0,
     bool IsLongAnswer = false,
-    Action<AiModelProgress>? OnProgress = null);
+    Action<AiModelProgress>? OnProgress = null,
+    IReadOnlyList<OpenAiTool>? InitialTools = null);
 
 /// <param name="MaxSearches">Tek istekte en fazla arama.</param>
 /// <param name="MaxPages">Tek istekte en fazla açılan sayfa; 0 ise sayfa açılmaz, yalnız arama sonuçları okunur.</param>

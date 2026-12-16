@@ -31,6 +31,10 @@ public class OpenAiClientService : IOpenAiClientService
     private readonly ILlmHttpTransport _llmHttpTransport;
     private readonly INvidiaService _nvidiaService;
     private readonly IAnthropicChatClient _anthropicChatClient;
+
+    /// <summary>Claude konuşma içindeki araç değişikliğini reddederse bu süre boyunca eski biçim kullanılır.</summary>
+    private static readonly TimeSpan InlineToolChangesPause = TimeSpan.FromHours(1);
+    private static DateTime _inlineToolChangesPausedUntil = DateTime.MinValue;
     private readonly IAiChatContextService _contextService;
     private readonly IAiRequestLogService _aiRequestLogService;
     private readonly ICompanyAiKeyRouter _companyAiKeyRouter;
@@ -652,12 +656,15 @@ public class OpenAiClientService : IOpenAiClientService
             ResolveEffort(modelInfo, options),
             instructions,
             input,
-            tools)
+            // Soru sürerken değişen araçlar konuşmanın içinde verilir; araç listesi sorunun ilk isteğindeki gibi kalır
+            options.InitialTools ?? tools)
         {
             WebSearch = options.WebSearch,
             IsToolUseClosed = options.IsToolUseClosed,
             IsLongAnswer = options.IsLongAnswer,
-            OnProgress = options.OnProgress
+            OnProgress = options.OnProgress,
+            CurrentTools = tools,
+            AreToolChangesFlattened = DateTime.UtcNow < _inlineToolChangesPausedUntil
         };
 
         var result = await SendAnthropicAsync(
@@ -708,6 +715,16 @@ public class OpenAiClientService : IOpenAiClientService
         await LogAnthropicAsync(logContext, result, pricing);
         if (result.IsCanceled)
             throw new OperationCanceledException(cancellationToken);
+
+        // Konuşmanın içinde araç değiştirme reddedildi: bir süre eski biçim (güncel araç listesi, talimata ekli metin) kullanılır
+        if (result.StatusCode == (int)HttpStatusCode.BadRequest && request.HasInlineToolChanges)
+        {
+            _inlineToolChangesPausedUntil = DateTime.UtcNow.Add(InlineToolChangesPause);
+            _logger.LogWarning("Claude konuşma içindeki araç değişikliğini kabul etmedi; istek eski biçimde yineleniyor. Error={Error}", result.Error);
+            result = await _anthropicChatClient.SendAsync(request with { AreToolChangesFlattened = true, IsThinkingIncluded = false }, cancellationToken);
+            await LogAnthropicAsync(logContext, result, pricing);
+            return result.IsCanceled ? throw new OperationCanceledException(cancellationToken) : result;
+        }
 
         if (result.StatusCode != (int)HttpStatusCode.BadRequest || request.Input.All(item => item.ProviderContentJson is null))
             return result;

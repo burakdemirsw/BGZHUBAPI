@@ -26,32 +26,38 @@ internal static class AiChatDataSourceTool
 
     internal static bool IsOpenTool(string? toolName) => ToolName.Equals(toolName, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Aracın tanımı; açılabilecek kaynak kalmadıysa null.</summary>
-    internal static OpenAiTool? GetTool(IReadOnlyList<AiChatExtensionInfo> closedExtensions)
-        => closedExtensions.Count == 0
+    /// <summary>
+    /// Aracın tanımı; kaynak yoksa null. Kaynak listesi soru boyunca aynı kalır (açık kaynak da listededir): tanım değişirse
+    /// istemin önbelleği boşa gider.
+    /// </summary>
+    internal static OpenAiTool? GetTool(IReadOnlyList<AiChatExtensionInfo> usableExtensions)
+        => usableExtensions.Count == 0
             ? null
             : new OpenAiTool
             {
                 Name = ToolName,
                 Description = "Firmanın bağlı bir veri kaynağını (pazaryeri, web sitesi, kargo, ERP) açar; kaynağın araçları bir sonraki adımda kullanılabilir. "
+                    + "Çok araçlı kaynakta araçlar adı ve kısa açıklamasıyla listelenir, gerekenleri " + AiChatToolCatalog.ToolName + " ile yüklersin. "
                     + "Birkaç kaynak gerekiyorsa hepsini aynı anda ayrı çağrılarla aç.",
                 Parameters = new OpenAiFunctionParameters
                 {
                     Properties = new Dictionary<string, OpenAiPropertyDefinition>
                     {
-                        [SourceArgument] = new() { Type = "string", Description = "Kaynağın kodu.", Enum = closedExtensions.Select(extension => extension.Code).ToList() }
+                        [SourceArgument] = new() { Type = "string", Description = "Kaynağın kodu.", Enum = usableExtensions.Select(extension => extension.Code).ToList() }
                     },
                     Required = [SourceArgument]
                 }
             };
 
     /// <param name="selectedExtensions">Kullanıcının bu soruda @ ile seçtikleri; seçmediyse boş.</param>
-    /// <param name="hasReportTool">Kaynakları açmadan birleştirebilen rapor aracı sunuldu.</param>
+    /// <param name="hasReportTool">Kaynakları açmadan birleştirebilen rapor aracı var.</param>
+    /// <param name="isReportToolLoaded">Rapor aracının tanımı verildi; değilse önce yüklenmesi gerekir.</param>
     internal static string BuildInstruction(
         IReadOnlyList<AiChatExtensionInfo> usableExtensions,
         IReadOnlyList<AiChatExtensionInfo> openExtensions,
         IReadOnlyList<AiChatExtensionInfo> selectedExtensions,
-        bool hasReportTool)
+        bool hasReportTool,
+        bool isReportToolLoaded)
     {
         if (usableExtensions.Count == 0)
             return "VERİ KAYNAKLARI: Firmanın bağlı veri kaynağı yok. Firma verisi (sipariş, ürün, stok…) sorulursa önce Eklentiler ekranından bağlantı kurulması gerektiğini söyle.";
@@ -68,9 +74,11 @@ internal static class AiChatDataSourceTool
 
         lines.Add($"Soruya gereken kaynak kapalıysa {ToolName} ile aç. Hangi kaynağa bakılacağını sorudan ve önceki mesajlardan anla; kullanıcıya kaynak sorma, \"@\" ile seçmesini isteme. " +
             "Firma verisi gerektirmeyen soruda kaynak açma. Kapalı kaynağın araçları sana görünmez: istenen işlemin (ör. stok ya da fiyat güncelleme) yapılamadığını o kaynağı açmadan söyleme.");
-        lines.Add(hasReportTool
-            ? "Soru kaynak söylemeden genel satış, sipariş, stok toplamı ya da karşılaştırması istiyorsa kaynakları tek tek açma, create_report ile hepsini birleştir; tek kaydı ararken kaynakları aç."
-            : "Soru kaynak söylemiyorsa konuyla ilgili kaynakların hepsine bak ve sonucu kaynağa göre ayır.");
+        lines.Add(!hasReportTool
+            ? "Soru kaynak söylemiyorsa konuyla ilgili kaynakların hepsine bak ve sonucu kaynağa göre ayır."
+            : isReportToolLoaded
+                ? "Soru kaynak söylemeden genel satış, sipariş, stok toplamı ya da karşılaştırması istiyorsa kaynakları tek tek açma, create_report ile hepsini birleştir; tek kaydı ararken kaynakları aç."
+                : $"Soru kaynak söylemeden genel satış, sipariş, stok toplamı ya da karşılaştırması istiyorsa kaynakları tek tek açma, create_report'u {AiChatToolCatalog.ToolName} ile yükleyip hepsini birleştir; tek kaydı ararken kaynakları aç.");
         return string.Join("\n", lines);
     }
 
@@ -95,8 +103,9 @@ internal static class AiChatDataSourceTool
     internal static AiChatExtensionInfo? Find(IReadOnlyList<AiChatExtensionInfo> extensions, string? code)
         => extensions.FirstOrDefault(extension => string.Equals(extension.Code, code, StringComparison.OrdinalIgnoreCase));
 
+    /// <param name="catalog">Kaynağın tanımı verilmemiş araçları; model gerekenleri yükler.</param>
     // ResponseJson boş bırakılır: aynı turda çizilecek bir liste varsa ekranda o kalır.
-    internal static NebimToolExecutionResponse BuildOpened(AiChatOpenExtension extension)
+    internal static NebimToolExecutionResponse BuildOpened(AiChatOpenExtension extension, IReadOnlyList<AiChatCatalogEntry> catalog)
         => new(true, ToolName, ToolName, RouteType, string.Empty, null, null, null)
         {
             IsShownOnScreen = false,
@@ -106,10 +115,13 @@ internal static class AiChatDataSourceTool
                     success = true,
                     source = extension.Info.Code,
                     name = extension.Info.Name,
-                    tools = extension.Tools.Select(tool => tool.Name),
-                    hint = extension.Tools.Count > 0
-                        ? "Kaynak açıldı; araçları artık kullanılabilir."
-                        : "Kaynak açıldı ama bu firmada kullanılabilecek aracı yok; bunu kullanıcıya söyle."
+                    tools = extension.Tools.Where(tool => extension.IsLoaded(tool.Name)).Select(tool => tool.Name),
+                    catalog = catalog.Count > 0 ? AiChatToolCatalog.BuildLines(catalog) : null,
+                    hint = extension.Tools.Count == 0
+                        ? "Kaynak açıldı ama bu firmada kullanılabilecek aracı yok; bunu kullanıcıya söyle."
+                        : catalog.Count > 0
+                            ? $"Kaynak açıldı. catalog'daki araçların tanımı henüz verilmedi: gerekenleri {AiChatToolCatalog.ToolName} ile tek çağrıda yükle, sonra kullan."
+                            : "Kaynak açıldı; araçları artık kullanılabilir."
                 },
                 ModelJsonOptions)
         };

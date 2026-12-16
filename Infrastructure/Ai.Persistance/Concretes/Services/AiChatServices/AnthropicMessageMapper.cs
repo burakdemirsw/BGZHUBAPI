@@ -58,7 +58,11 @@ internal static class AnthropicMessageMapper
     /// Claude'un önceki yanıtları düşünme bloklarıyla aynen geri verilsin mi; değilse araç çağrıları ve internette bulduğu
     /// sayfalar yazılır.
     /// </param>
-    internal static AnthropicConversation MapConversation(IReadOnlyList<OpenAiInputItem> input, bool isThinkingIncluded)
+    /// <param name="areToolChangesInline">
+    /// Soru sürerken değişen araçlar (<see cref="OpenAiInputItem.ToolChange"/>) konuşmanın içinde sistem mesajıyla verilir; değilse
+    /// bu kayıtlar atlanır, araç listesi ve talimat çağıranca güncel hâliyle gönderilir.
+    /// </param>
+    internal static AnthropicConversation MapConversation(IReadOnlyList<OpenAiInputItem> input, bool isThinkingIncluded, bool areToolChangesInline = false)
     {
         var answeredCallIds = input
             .Where(item => item.Type == nameof(AiMessageSource.function_call_output) && item.CallId is not null)
@@ -67,14 +71,18 @@ internal static class AnthropicMessageMapper
         var echoedCallIds = new HashSet<string>(StringComparer.Ordinal);
         var calledTools = new HashSet<string>(StringComparer.Ordinal);
         var turns = new List<Turn>();
+        // Eski biçimde talimat ve araç listesi son değişikliğe göre gider; ondan önceki düşünme blokları geçersizdir
+        var lastChangeIndex = areToolChangesInline ? -1 : FindLastIndex(input, item => item.ToolChange is not null);
 
-        foreach (var item in input)
+        for (var index = 0; index < input.Count; index++)
         {
+            var item = input[index];
             switch (item.Type)
             {
                 case OpenAiInputItem.ReasoningType:
+                    var isThinkingValid = isThinkingIncluded && !item.IsThinkingExpired && index > lastChangeIndex;
                     // Başka sağlayıcının düşünme kaydında ham içerik yoktur, atlanır
-                    if (ReadEchoBlocks(item.ProviderContentJson, answeredCallIds, isThinkingIncluded && !item.IsThinkingExpired) is { } echo)
+                    if (ReadEchoBlocks(item.ProviderContentJson, answeredCallIds, isThinkingValid) is { } echo)
                     {
                         echoedCallIds.UnionWith(echo.CallIds);
                         foreach (var block in echo.Blocks)
@@ -96,6 +104,11 @@ internal static class AnthropicMessageMapper
                         Append(turns, isAssistant: false, new ToolResultBlockParam { ToolUseID = ToCallId(item.CallId), Content = item.Output ?? string.Empty });
                     break;
 
+                case null when item.ToolChange is { } change:
+                    if (areToolChangesInline && BuildToolChangeMessage(item.Content as string, change) is { } message)
+                        turns.Add(new Turn(false, [], message));
+                    break;
+
                 default:
                     var isAssistant = item.Role == nameof(AiMessageSource.assistant);
                     foreach (var block in MapContent(item.Content))
@@ -108,12 +121,65 @@ internal static class AnthropicMessageMapper
             turns.Insert(0, new Turn(false, [new TextBlockParam { Text = ConversationStart }]));
 
         var messages = turns
-            .Select(turn => turn.IsAssistant
-                ? (MessageParam)new AssistantMessageParam { Content = turn.Blocks }
-                : new UserMessageParam { Content = turn.Blocks })
+            .Select(turn => turn.System is { } system
+                ? new MessageParam(system)
+                : turn.IsAssistant
+                    ? (MessageParam)new AssistantMessageParam { Content = turn.Blocks }
+                    : new UserMessageParam { Content = turn.Blocks })
             .ToList();
         return new AnthropicConversation(messages, calledTools);
     }
+
+    private static int FindLastIndex(IReadOnlyList<OpenAiInputItem> input, Func<OpenAiInputItem, bool> predicate)
+    {
+        for (var index = input.Count - 1; index >= 0; index--)
+        {
+            if (predicate(input[index]))
+                return index;
+        }
+        return -1;
+    }
+
+    /// <summary>
+    /// Araç seti değişikliğinin sistem mesajı: yeni talimat metni, eklenen / tanımı değişen araçlar (tanımıyla) ve kaldırılanlar.
+    /// İstemin başı (araç listesi, talimat) değişmez; önbellek ve önceki düşünme kayıtları geçerli kalır.
+    /// </summary>
+    private static JsonElement? BuildToolChangeMessage(string? text, AiToolChange change)
+    {
+        if (string.IsNullOrWhiteSpace(text) && change.IsEmpty)
+            return null;
+
+        var content = new List<object>();
+        if (!string.IsNullOrWhiteSpace(text))
+            content.Add(new { type = "text", text });
+        // Önce kaldırılanlar: tanımı değişen araç aynı adla kaldırılıp yeniden eklenir
+        content.AddRange(change.Removed.Distinct(StringComparer.Ordinal).Select(name => (object)new
+        {
+            type = "tool_removal",
+            tool = new { type = "tool_reference", name }
+        }));
+        content.AddRange(change.Added.DistinctBy(tool => tool.Name, StringComparer.Ordinal).Select(tool => (object)new
+        {
+            type = "tool_addition",
+            tool = new { type = "tool_definition", definition = MapToolDefinition(tool) }
+        }));
+        return JsonSerializer.SerializeToElement(new { role = "system", content });
+    }
+
+    private static object MapToolDefinition(OpenAiTool tool) => new
+    {
+        name = tool.Name,
+        description = tool.Description ?? string.Empty,
+        input_schema = new
+        {
+            type = "object",
+            properties = MapProperties(tool),
+            required = tool.Parameters?.Required ?? new List<string>()
+        }
+    };
+
+    private static Dictionary<string, JsonElement> MapProperties(OpenAiTool tool)
+        => (tool.Parameters?.Properties ?? []).ToDictionary(p => p.Key, p => JsonSerializer.SerializeToElement(p.Value, SchemaOptions));
 
     internal static List<ToolUnion> MapTools(IEnumerable<OpenAiTool> tools)
         => tools
@@ -124,8 +190,7 @@ internal static class AnthropicMessageMapper
                 Description = tool.Description ?? string.Empty,
                 InputSchema = new InputSchema
                 {
-                    Properties = (tool.Parameters?.Properties ?? [])
-                        .ToDictionary(p => p.Key, p => JsonSerializer.SerializeToElement(p.Value, SchemaOptions)),
+                    Properties = MapProperties(tool),
                     Required = tool.Parameters?.Required ?? []
                 }
             })
@@ -170,11 +235,12 @@ internal static class AnthropicMessageMapper
     private static string ToCallId(string callId)
         => string.Concat(callId.Select(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' ? c : '_'));
 
-    private sealed record Turn(bool IsAssistant, List<ContentBlockParam> Blocks);
+    /// <param name="System">Doluysa mesaj bir sistem mesajıdır (araç değişikliği), olduğu gibi gönderilir.</param>
+    private sealed record Turn(bool IsAssistant, List<ContentBlockParam> Blocks, JsonElement? System = null);
 
     private static void Append(List<Turn> turns, bool isAssistant, ContentBlockParam block)
     {
-        if (turns.Count == 0 || turns[^1].IsAssistant != isAssistant)
+        if (turns.Count == 0 || turns[^1].System is not null || turns[^1].IsAssistant != isAssistant)
             turns.Add(new Turn(isAssistant, []));
 
         turns[^1].Blocks.Add(block);

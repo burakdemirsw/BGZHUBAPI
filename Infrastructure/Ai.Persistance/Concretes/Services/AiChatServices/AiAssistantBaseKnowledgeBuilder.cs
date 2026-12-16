@@ -15,6 +15,21 @@ internal static class AiAssistantBaseKnowledgeBuilder
 
     internal static string BuildPromptText(
         IEnumerable<KnowledgeBasePromptEntry> policies, IEnumerable<string> instructions, IEnumerable<KnowledgeBasePromptEntry> knowledge)
+        => BuildSections(policies, instructions, knowledge, isRuntimeContextIncluded: true);
+
+    /// <summary>
+    /// Soru sürerken eklenen kayıtların metni (ör. açılan kaynağın Bilgi Bankası kayıtları); çalışma bilgisi talimatta zaten
+    /// olduğu için yazılmaz.
+    /// </summary>
+    internal static string BuildAddedText(
+        IEnumerable<KnowledgeBasePromptEntry> policies, IEnumerable<string> instructions, IEnumerable<KnowledgeBasePromptEntry> knowledge)
+        => BuildSections(policies, instructions, knowledge, isRuntimeContextIncluded: false);
+
+    private static string BuildSections(
+        IEnumerable<KnowledgeBasePromptEntry> policies,
+        IEnumerable<string> instructions,
+        IEnumerable<KnowledgeBasePromptEntry> knowledge,
+        bool isRuntimeContextIncluded)
     {
         ArgumentNullException.ThrowIfNull(policies);
         ArgumentNullException.ThrowIfNull(instructions);
@@ -23,7 +38,8 @@ internal static class AiAssistantBaseKnowledgeBuilder
         var sections = new List<string>();
         if (KnowledgeBasePolicyPrompt.Build(policies) is { } policyText)
             sections.Add(policyText);
-        sections.Add(BuildRuntimeContextText());
+        if (isRuntimeContextIncluded)
+            sections.Add(BuildRuntimeContextText());
         sections.AddRange(instructions.Where(static text => !string.IsNullOrWhiteSpace(text)).Select(static text => text.Trim()));
 
         var knowledgeLines = knowledge

@@ -19,9 +19,13 @@ internal sealed class AiChatQuestionBudget(AiAnswerRules rules, AiWebSearchLimit
     private const string WebSearchClosedNote =
         "Bu soru için internette arama hakkı doldu; yeni arama yapma ve sayfa açma. Gerekirse firma araçlarını kullan, sonra eldeki sonuçlarla cevap ver.";
 
+    /// <summary>Yalnız araç yüklenen turlardan bu kadarı araç turu sayılmaz: katalog yüzünden soru sınırdan önce kesilmesin.</summary>
+    private const int MaxUncountedLoadingRounds = 2;
+
     private readonly long _maxTokens = (long)maxTokensPerQuestion * rules.Effort.TokenBudgetFactor;
     private long _usedTokens;
     private decimal _costUsd;
+    private int _uncountedLoadingRounds;
 
     public int Rounds { get; private set; }
     public int WebSearchCount { get; private set; }
@@ -44,9 +48,13 @@ internal sealed class AiChatQuestionBudget(AiAnswerRules rules, AiWebSearchLimit
     }
 
     /// <summary>Araç turu bitti; modele sıradaki istekte verilecek not ve isteğin son olup olmadığı.</summary>
-    public AiChatBudgetStep CompleteRound()
+    /// <param name="isToolLoadingOnly">Turda yalnız katalogdaki araçlar yüklendi; token ve tutar sınırları yine sayılır.</param>
+    public AiChatBudgetStep CompleteRound(bool isToolLoadingOnly = false)
     {
-        Rounds++;
+        if (isToolLoadingOnly && _uncountedLoadingRounds < MaxUncountedLoadingRounds)
+            _uncountedLoadingRounds++;
+        else
+            Rounds++;
         var isWebSearchUsedUp = webSearch is not null && WebSearchCount >= webSearch.MaxSearches;
         var isLast = IsRoundLimitReached
             || (_maxTokens > 0 && _usedTokens >= _maxTokens)

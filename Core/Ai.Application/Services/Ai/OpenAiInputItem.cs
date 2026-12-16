@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
 namespace Ai.Application.Services;
@@ -75,4 +76,18 @@ public class OpenAiInputItem
     /// </summary>
     [JsonIgnore]
     public bool IsThinkingExpired { get; set; }
+
+    /// <summary>
+    /// Soru sürerken araç seti değişti (kaynak açıldı, araç yüklendi). Doluysa kayıt bir sistem mesajıdır (<see cref="Role"/>
+    /// "system", <see cref="Content"/> yeni talimat). Claude'a araç listesi ve talimat değiştirilmeden bu mesajla verilir (istemin
+    /// başı ve önbelleği korunur); diğer sağlayıcılara araçlar güncel listeyle, metin sistem mesajıyla gider.
+    /// </summary>
+    [JsonIgnore]
+    public AiToolChange? ToolChange { get; set; }
+}
+
+/// <summary>Soru sürerken modele eklenen ya da tanımı değişen araçlar ve kaldırılanlar.</summary>
+public sealed record AiToolChange(IReadOnlyList<OpenAiTool> Added, IReadOnlyList<string> Removed)
+{
+    public bool IsEmpty => Added.Count == 0 && Removed.Count == 0;
 }

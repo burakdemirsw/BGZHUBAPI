@@ -21,7 +21,11 @@ namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <param name="ToolSelection">ERP'nin araç seçimi; ERP olmayan kaynakta boş.</param>
 /// <param name="CodeTools">Eklentinin koddaki bütün araçları, izin verilmeyenler dahil; ERP'de boş.</param>
 /// <param name="ToolAccess">Şirketin araç izinleri; ERP'de ve aracı olmayan eklentide null.</param>
-/// <param name="Tools">Modele sunulan araçlar.</param>
+/// <param name="Tools">Kaynağın bu soruda kullanılabilecek bütün araçları.</param>
+/// <param name="LoadedToolNames">
+/// Modele tanımıyla sunulan araçlar; null ise hepsi. Çok araçlı kaynakta yalnız gerekenler yüklenir, diğerleri modele adı ve kısa
+/// açıklamasıyla listelenir, model istediğini <c>load_tools</c> ile yükler (her araç tanımı her istekte yeniden okunur).
+/// </param>
 internal sealed record AiChatOpenExtension(
     AiChatExtensionInfo Info,
     bool IsErp,
@@ -29,7 +33,22 @@ internal sealed record AiChatOpenExtension(
     IReadOnlyList<OpenAiTool> CodeTools,
     ExtensionToolAccess? ToolAccess,
     IReadOnlyList<OpenAiTool> Tools,
-    AiChatKnowledgeInfo Knowledge);
+    AiChatKnowledgeInfo Knowledge,
+    IReadOnlySet<string>? LoadedToolNames = null)
+{
+    public bool IsLoaded(string toolName) => LoadedToolNames is null || LoadedToolNames.Contains(toolName);
+
+    /// <summary>Verilen araçlar da yüklenmiş hâli; hepsi zaten yüklüyse kendisi.</summary>
+    public AiChatOpenExtension WithLoaded(IEnumerable<string> toolNames)
+    {
+        if (LoadedToolNames is null)
+            return this;
+
+        var loaded = new HashSet<string>(LoadedToolNames, StringComparer.OrdinalIgnoreCase);
+        loaded.UnionWith(toolNames);
+        return loaded.Count == LoadedToolNames.Count ? this : this with { LoadedToolNames = loaded };
+    }
+}
 
 /// <param name="Error">Kaynak açılamadıysa kullanıcıya da söylenebilecek neden.</param>
 internal sealed record AiChatExtensionLoadResult(AiChatOpenExtension? Extension, string? Error = null);
@@ -47,12 +66,23 @@ internal sealed class AiChatExtensionLoader(
 
     private const int MaxInitialSources = 3;
 
+    /// <summary>Bundan çok aracı olan kaynakta araçlar hepsi birden değil, model istedikçe yüklenir.</summary>
+    internal const int MaxToolsLoadedAtOnce = 8;
+
     /// <summary>Bir kaynağa ait olmayan sohbet araçları.</summary>
     private static readonly HashSet<string> SharedToolNames = new(StringComparer.OrdinalIgnoreCase)
     {
         AiReportChatTool.ToolName, AiSavedReportChatTool.ToolName, AiReportMailChatTool.ToolName,
-        AiMemoryChatTool.SaveToolName, AiMemoryChatTool.ForgetToolName, AiChatFileTool.ToolName
+        AiMemoryChatTool.SaveToolName, AiMemoryChatTool.ForgetToolName, AiChatFileTool.ToolName, AiChatToolCatalog.ToolName
     };
+
+    /// <summary>Geçmişte çağrılan araçların adları: devam sorusunda aynı araçlar baştan yüklenir.</summary>
+    internal static List<string> GetCalledToolNames(IReadOnlyList<ChatHistoryItem> history)
+        => history
+            .Where(item => item.ItemType == ChatHistoryItemType.FunctionCall && !string.IsNullOrWhiteSpace(item.ToolName))
+            .Select(item => item.ToolName!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
     private static readonly NebimToolSelectionResponse EmptyToolSelection = new([], [], [], false, false);
 
@@ -112,8 +142,12 @@ internal sealed class AiChatExtensionLoader(
             .ToList() ?? [];
 
     /// <param name="isReadOnly">Yalnız okuyan araçlar açılır (müşteri kaydına bağlı sohbet).</param>
+    /// <param name="toolNamesToLoad">
+    /// Kaynağın çok aracı varsa yalnız bunlar yüklenir (önceki soruda kullanılanlar ya da modelin istedikleri); az araçlı kaynağın
+    /// hepsi yüklenir.
+    /// </param>
     public async Task<AiChatExtensionLoadResult> LoadAsync(
-        Guid companyId, AiChatExtensionInfo extension, bool isReadOnly, CancellationToken cancellationToken)
+        Guid companyId, AiChatExtensionInfo extension, bool isReadOnly, IEnumerable<string> toolNamesToLoad, CancellationToken cancellationToken)
     {
         if (IsErp(extension) && !await contextService.CanAccessNebimAsync(companyId, cancellationToken))
         {
@@ -122,9 +156,12 @@ internal sealed class AiChatExtensionLoader(
         }
 
         var knowledge = await contextService.GetKnowledgeAsync(companyId, extension.ExtensionId, cancellationToken);
-        return new AiChatExtensionLoadResult(IsErp(extension)
+        var opened = IsErp(extension)
             ? await LoadErpAsync(companyId, extension, knowledge, isReadOnly, cancellationToken)
-            : await LoadCodeToolsAsync(companyId, extension, knowledge, isReadOnly, cancellationToken));
+            : await LoadCodeToolsAsync(companyId, extension, knowledge, isReadOnly, cancellationToken);
+        return new AiChatExtensionLoadResult(opened.Tools.Count <= MaxToolsLoadedAtOnce
+            ? opened
+            : opened with { LoadedToolNames = new HashSet<string>(toolNamesToLoad, StringComparer.OrdinalIgnoreCase) });
     }
 
     private async Task<AiChatOpenExtension> LoadErpAsync(

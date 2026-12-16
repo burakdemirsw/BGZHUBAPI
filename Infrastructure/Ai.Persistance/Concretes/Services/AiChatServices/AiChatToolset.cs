@@ -3,6 +3,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Ai.Application.DTOs.AiAppAnswer;
@@ -42,21 +44,37 @@ internal sealed record AiChatTurnSetup(
     public bool CanWriteMemory => !IsReadOnly && UserId is not null;
 }
 
-/// <summary>Modele bir istekte sunulan araçlar ve sistem talimatı; kaynak açıldıkça yeniden kurulur.</summary>
-/// <param name="Definitions">Modele gönderilen araç tanımları.</param>
+/// <summary>
+/// Modele bir istekte sunulan araçlar; kaynak açıldıkça ya da araç yüklendikçe yeniden kurulur. Talimat soru başında bir kez
+/// kurulur, sonraki değişiklikler konuşmaya eklenir (<see cref="AiChatToolsetBuilder.BuildChangeAsync"/>).
+/// </summary>
+/// <param name="Definitions">Modele tanımıyla gönderilen araçlar.</param>
 /// <param name="ReadOnlyToolNames">Yalnız okuyan araçlar.</param>
+/// <param name="Catalog">Tanımı gönderilmeyen, adı ve kısa açıklamasıyla listelenen araçlar (<c>load_tools</c> ile yüklenir).</param>
+/// <param name="LoadedSharedTools">Katalogdaki sohbet araçlarından (rapor, mail) yüklenenler.</param>
+/// <param name="Knowledge">Açık kaynakların Bilgi Bankası kayıtları; kaynak açık değilse genel kayıtlar.</param>
+/// <param name="HasToolMatch">Koşullu talimatların koşulu (soruya uygun araç var).</param>
+/// <param name="HasReportTool">Rapor aracı var (tanımıyla ya da katalogda).</param>
 internal sealed record AiChatToolset(
-    string SystemPrompt,
     List<OpenAiTool> Definitions,
     IReadOnlyDictionary<string, OpenAiTool> OfferedTools,
     IReadOnlySet<string> ReadOnlyToolNames,
-    IReadOnlyList<AiChatOpenExtension> OpenExtensions)
+    IReadOnlyList<AiChatOpenExtension> OpenExtensions,
+    IReadOnlyList<AiChatCatalogEntry> Catalog,
+    IReadOnlySet<string> LoadedSharedTools,
+    AiChatKnowledgeInfo Knowledge,
+    bool HasToolMatch,
+    bool HasReportTool)
 {
     /// <summary>Aracın ait olduğu açık kaynak; sohbetin kendi araçlarında null.</summary>
     public AiChatOpenExtension? FindOwner(string? toolName)
         => OpenExtensions.FirstOrDefault(extension => extension.Tools.Any(tool => tool.Name.Equals(toolName, StringComparison.OrdinalIgnoreCase)));
 
     public bool IsOpen(AiChatExtensionInfo extension) => OpenExtensions.Any(open => open.Info.ExtensionId == extension.ExtensionId);
+
+    /// <summary>Tanımı verilmemiş araç; tanımı verilmişse ya da hiç yoksa null.</summary>
+    public AiChatCatalogEntry? FindInCatalog(string? toolName)
+        => Catalog.FirstOrDefault(entry => entry.Name.Equals(toolName, StringComparison.OrdinalIgnoreCase));
 }
 
 /// <summary>Açık kaynaklara göre modele sunulacak araçları ve talimatı kurar.</summary>
@@ -71,34 +89,42 @@ internal sealed class AiChatToolsetBuilder(
     INebimCustomQueryChatTool customQueryChatTool,
     IAppActionChatTool appActionChatTool)
 {
+    private static readonly JsonSerializerOptions DefinitionJsonOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    /// <param name="loadedSharedTools">Katalogdaki sohbet araçlarından (rapor, mail) tanımı verilecek olanlar.</param>
     public async Task<AiChatToolset> BuildAsync(
-        AiChatTurnSetup setup, IReadOnlyList<AiChatOpenExtension> openExtensions, CancellationToken cancellationToken)
+        AiChatTurnSetup setup,
+        IReadOnlyList<AiChatOpenExtension> openExtensions,
+        IReadOnlySet<string> loadedSharedTools,
+        CancellationToken cancellationToken)
     {
         var erp = openExtensions.FirstOrDefault(extension => extension.IsErp);
-        var tools = openExtensions.SelectMany(extension => extension.Tools).ToList();
         var readOnlyNames = openExtensions
             .SelectMany(GetReadOnlyTools)
             .Select(tool => tool.Name)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var catalog = new List<AiChatCatalogEntry>();
 
-        var reportTool = await reportChatTool.GetToolAsync(setup.CompanyId, tools, erp is not null, cancellationToken);
-        AddReadOnly(reportTool);
+        // Önce sohbetin kendi araçları, en sonda kaynakların araçları: liste soru boyunca yalnız sonundan uzar, sağlayıcının
+        // önbelleği kaynak açılınca da geçerli kalır.
+        var tools = new List<OpenAiTool>();
+        // Rapor aracı açık kaynakların bütün araçlarını (yüklenmemiş olanlar dahil) bilir: tanımı araç yüklendikçe değişmesin
+        var reportTool = await reportChatTool.GetToolAsync(
+            setup.CompanyId, openExtensions.SelectMany(extension => extension.Tools).ToList(), erp is not null, cancellationToken);
+        AddShared(reportTool, isReadOnly: true);
         AddReadOnly(await savedReportChatTool.GetToolAsync(setup.CompanyId, setup.UserId, cancellationToken));
         AddReadOnly(AiChatFileTool.GetTool(setup.Files));
-        if (openExtensions.Count < AiChatDataSourceTool.MaxOpenSources)
-            AddReadOnly(AiChatDataSourceTool.GetTool(GetClosedExtensions(setup, openExtensions)));
+        // Tek kaynak soru başında açıldıysa açılacak başka kaynak yoktur
+        if (setup.UsableExtensions.Count > 1 || openExtensions.Count == 0)
+            AddReadOnly(AiChatDataSourceTool.GetTool(setup.UsableExtensions));
 
         // Mail gönderen, hafızaya yazan ve sorgu kaydeden araçlar
         if (!setup.IsReadOnly)
         {
-            if (reportMailChatTool.GetTool(setup.UserId) is { } reportMailTool)
-                tools.Add(reportMailTool);
-            if (chatMailTool.GetTool(setup.UserId) is { } mailTool)
-                tools.Add(mailTool);
+            AddShared(reportMailChatTool.GetTool(setup.UserId), isReadOnly: false);
+            AddShared(chatMailTool.GetTool(setup.UserId), isReadOnly: false);
             if (setup.CanWriteMemory)
                 tools.AddRange(memoryChatTool.GetTools());
-            if (erp is not null)
-                tools.AddRange(customQueryChatTool.GetTools(erp.ToolSelection));
 
             // Uygulamaların (Akıllı Uyarılar, E-Ticaret SMS …) ayarları ve kayıtları, soranın adına ve yetkisiyle
             if (setup.UserId is not null)
@@ -109,16 +135,42 @@ internal sealed class AiChatToolsetBuilder(
             }
         }
 
+        var sourceTools = new List<OpenAiTool>();
+        foreach (var extension in openExtensions)
+        {
+            foreach (var tool in GetAllTools(setup, extension))
+            {
+                if (extension.IsLoaded(tool.Name))
+                    sourceTools.Add(tool);
+                else
+                    catalog.Add(AiChatToolCatalog.ToEntry(tool, extension.Info.ExtensionId));
+            }
+        }
+
+        // Tanımı soru boyunca aynıdır; kaynağı olan firmada açılan kaynak çok araçlı olabilir
+        if (catalog.Count > 0 || setup.UsableExtensions.Count > 0)
+            AddReadOnly(AiChatToolCatalog.GetTool());
+        tools.AddRange(sourceTools);
+
+        // Araç yükleme ekranda adım olarak gösterilmez, adım metni istenmez
         var definitions = tools
             .DistinctBy(tool => tool.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(AiChatStepNote.AddTo)
+            .Select(tool => AiChatToolCatalog.IsLoadTool(tool.Name) ? tool : AiChatStepNote.AddTo(tool))
             .ToList();
+        var offered = definitions.ToDictionary(tool => tool.Name, StringComparer.OrdinalIgnoreCase);
         return new AiChatToolset(
-            await BuildSystemPromptAsync(setup, openExtensions, erp, reportTool is not null, cancellationToken),
             definitions,
-            definitions.ToDictionary(tool => tool.Name, StringComparer.OrdinalIgnoreCase),
+            offered,
             readOnlyNames,
-            openExtensions);
+            openExtensions,
+            catalog.Where(entry => !offered.ContainsKey(entry.Name)).DistinctBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase).ToList(),
+            loadedSharedTools,
+            openExtensions.Count == 0
+                ? await contextService.GetKnowledgeAsync(setup.CompanyId, null, cancellationToken)
+                : Merge(openExtensions),
+            // Kaynak açılmadan "uygun araç yok" denmez; model gerekeni açar
+            openExtensions.Count == 0 || erp?.ToolSelection.HasToolMatch == true,
+            reportTool is not null);
 
         void AddReadOnly(OpenAiTool? tool)
         {
@@ -127,31 +179,52 @@ internal sealed class AiChatToolsetBuilder(
             tools.Add(tool);
             readOnlyNames.Add(tool.Name);
         }
+
+        // Seyrek kullanılan uzun tanımlı sohbet aracı: yüklenmediyse adıyla listelenir
+        void AddShared(OpenAiTool? tool, bool isReadOnly)
+        {
+            if (tool is null)
+                return;
+            if (isReadOnly)
+                readOnlyNames.Add(tool.Name);
+            if (loadedSharedTools.Contains(tool.Name) || !AiChatToolCatalog.DeferredSharedToolNames.Contains(tool.Name))
+                tools.Add(tool);
+            else
+                catalog.Add(AiChatToolCatalog.ToEntry(tool, null));
+        }
     }
 
-    private static IReadOnlyList<OpenAiTool> GetReadOnlyTools(AiChatOpenExtension extension)
-        => extension.IsErp ? AiChatReadOnlyTools.Filter(extension.ToolSelection).Tools : AiChatReadOnlyTools.Filter(extension.Tools);
+    /// <summary>Kaynağın tanımı verilmemiş araçları; hepsi yüklüyse boş.</summary>
+    public List<AiChatCatalogEntry> GetCatalog(AiChatTurnSetup setup, AiChatOpenExtension extension)
+        => GetAllTools(setup, extension)
+            .Where(tool => !extension.IsLoaded(tool.Name))
+            .Select(tool => AiChatToolCatalog.ToEntry(tool, extension.Info.ExtensionId))
+            .ToList();
 
-    private static List<AiChatExtensionInfo> GetClosedExtensions(AiChatTurnSetup setup, IReadOnlyList<AiChatOpenExtension> openExtensions)
-        => setup.UsableExtensions.Where(extension => openExtensions.All(open => open.Info.ExtensionId != extension.ExtensionId)).ToList();
+    /// <summary>Kaynağın modele sunulabilecek bütün araçları: kendi araçları ve ERP'de sorgu kaydetme / okuma araçları.</summary>
+    private IReadOnlyList<OpenAiTool> GetAllTools(AiChatTurnSetup setup, AiChatOpenExtension extension)
+        => extension.IsErp && !setup.IsReadOnly
+            ? [.. extension.Tools, .. customQueryChatTool.GetTools(extension.ToolSelection)]
+            : extension.Tools;
 
-    /// <summary>Koşullu talimatlar (ör. uygun araç yoksa) araçlara göre eklendiği için talimat araçlarla birlikte kurulur.</summary>
-    private async Task<string> BuildSystemPromptAsync(
-        AiChatTurnSetup setup, IReadOnlyList<AiChatOpenExtension> openExtensions, AiChatOpenExtension? erp, bool hasReportTool, CancellationToken cancellationToken)
+    /// <summary>Sorunun sistem talimatı; soru boyunca değişmez. Koşullu talimatlar (ör. uygun araç yoksa) soru başındaki araçlara göre eklenir.</summary>
+    public async Task<string> BuildSystemPromptAsync(AiChatTurnSetup setup, AiChatToolset toolset, CancellationToken cancellationToken)
     {
-        var knowledge = openExtensions.Count == 0
-            ? await contextService.GetKnowledgeAsync(setup.CompanyId, null, cancellationToken)
-            : Merge(openExtensions);
-        // Kaynak açılmadan "uygun araç yok" denmez; model gerekeni açar
-        var hasToolMatch = openExtensions.Count == 0 || erp?.ToolSelection.HasToolMatch == true;
+        var openExtensions = toolset.OpenExtensions;
+        var erp = openExtensions.FirstOrDefault(extension => extension.IsErp);
 
         return AiChatInstructionBuilder.BuildSystemPrompt(
-            knowledge,
-            hasToolMatch,
+            toolset.Knowledge,
+            toolset.HasToolMatch,
             [
                 AiChatMemoryPrompt.Build(setup.Memories ?? [], setup.CanWriteMemory),
                 AiChatDataSourceTool.BuildInstruction(
-                    setup.UsableExtensions, openExtensions.Select(extension => extension.Info).ToList(), setup.SelectedExtensions, hasReportTool),
+                    setup.UsableExtensions,
+                    openExtensions.Select(extension => extension.Info).ToList(),
+                    setup.SelectedExtensions,
+                    toolset.HasReportTool,
+                    toolset.OfferedTools.ContainsKey(AiReportChatTool.ToolName)),
+                AiChatToolCatalog.BuildInstruction(toolset.Catalog, openExtensions),
                 .. openExtensions.Select(BuildClosedToolsInstruction),
                 AiChatStepNote.Instruction,
                 setup.Files.Count > 0 ? AiChatFileTool.Instruction : null,
@@ -167,6 +240,65 @@ internal sealed class AiChatToolsetBuilder(
                 setup.SourceInstruction
             ]);
     }
+
+    /// <summary>
+    /// Araç seti değiştiyse konuşmaya eklenecek sistem mesajı: açılan kaynakların talimatları ve Bilgi Bankası kayıtları, eklenen /
+    /// tanımı değişen / kaldırılan araçlar. Talimat ve ilk araç listesi değişmediği için istemin önbelleği geçerli kalır.
+    /// Değişiklik yoksa null.
+    /// </summary>
+    /// <param name="openedExtensions">Bu turda açılan kaynaklar.</param>
+    public async Task<OpenAiInputItem?> BuildChangeAsync(
+        AiChatTurnSetup setup,
+        AiChatToolset previous,
+        AiChatToolset current,
+        IReadOnlyList<AiChatOpenExtension> openedExtensions,
+        CancellationToken cancellationToken)
+    {
+        var added = current.Definitions
+            .Where(tool => !previous.OfferedTools.TryGetValue(tool.Name, out var before) || !IsSameDefinition(before, tool))
+            .ToList();
+        var removed = previous.Definitions
+            .Where(tool => !current.OfferedTools.TryGetValue(tool.Name, out var now) || !IsSameDefinition(tool, now))
+            .Select(tool => tool.Name)
+            .ToList();
+
+        var sections = new List<string?>();
+        foreach (var extension in openedExtensions)
+        {
+            sections.Add($"VERİ KAYNAĞI AÇILDI: {extension.Info.Name}");
+            sections.Add(BuildClosedToolsInstruction(extension));
+            if (extension.IsErp)
+                sections.Add(await BuildSavedQueriesInstructionAsync(setup, extension, cancellationToken));
+        }
+        sections.Add(AiChatInstructionBuilder.BuildKnowledgeUpdate(previous.Knowledge, previous.HasToolMatch, current.Knowledge, current.HasToolMatch));
+        var newNames = added.Where(tool => !previous.OfferedTools.ContainsKey(tool.Name)).Select(tool => tool.Name).ToList();
+        if (newNames.Count > 0)
+            sections.Add("Yüklenen araçlar (artık kullanılabilir): " + string.Join(", ", newNames));
+        var changedNames = added.Where(tool => previous.OfferedTools.ContainsKey(tool.Name)).Select(tool => tool.Name).ToList();
+        if (changedNames.Count > 0)
+            sections.Add("Tanımı güncellenen araçlar: " + string.Join(", ", changedNames));
+
+        var text = string.Join("\n\n", sections.Where(section => !string.IsNullOrWhiteSpace(section)));
+        if (string.IsNullOrWhiteSpace(text) && removed.Count == 0)
+            return null;
+
+        return new OpenAiInputItem
+        {
+            Role = "system",
+            Content = string.IsNullOrWhiteSpace(text) ? "Araç listesi güncellendi." : text,
+            ToolChange = new AiToolChange(added, removed)
+        };
+    }
+
+    private static bool IsSameDefinition(OpenAiTool first, OpenAiTool second)
+        => ReferenceEquals(first, second)
+            || JsonSerializer.Serialize(first, DefinitionJsonOptions) == JsonSerializer.Serialize(second, DefinitionJsonOptions);
+
+    private static IReadOnlyList<OpenAiTool> GetReadOnlyTools(AiChatOpenExtension extension)
+        => extension.IsErp ? AiChatReadOnlyTools.Filter(extension.ToolSelection).Tools : AiChatReadOnlyTools.Filter(extension.Tools);
+
+    private static List<AiChatExtensionInfo> GetClosedExtensions(AiChatTurnSetup setup, IReadOnlyList<AiChatOpenExtension> openExtensions)
+        => setup.UsableExtensions.Where(extension => openExtensions.All(open => open.Info.ExtensionId != extension.ExtensionId)).ToList();
 
     /// <summary>Kapalı işlemler; birden çok kaynak açıkken hangi kaynağın olduğu da yazılır.</summary>
     private static string? BuildClosedToolsInstruction(AiChatOpenExtension extension)

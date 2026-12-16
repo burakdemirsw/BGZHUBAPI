@@ -1,0 +1,5 @@
+Sürüm 1.0.0.106 - 16.12.2026 03:47
+
+AI Sohbet
+- Veri kaynağından (ERP, pazaryeri, web sitesi) cevaplanan sorular daha az AI kredisi harcar: yapay zekâya kaynağın bütün
+  işlemleri değil, yalnız soruya gerekenler verilir; aynı sorunun sonraki adımları da daha ucuza okunur.

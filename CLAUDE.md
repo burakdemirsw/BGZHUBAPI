@@ -1263,16 +1263,29 @@ Sistem Yöneticisi'ne atanır (menü script'i `Wms/2026-12-14/MergeOrderTracking
   `IAiAppAnswerSettingService.ResolveAsync` kullanılır.
 - **İnternette arama** (`AiCallOptions.WebSearch`): aramayı sağlayıcı yapar (Claude `web_search` / `web_fetch`, OpenAI `web_search`);
   ücreti `web_search_price` sağlayıcı ayarıyla (1.000 arama, USD) istek logunun maliyetine, oradan krediye eklenir.
-  - Araç listesi bir sorunun bütün isteklerinde aynı kalır (değişirse Claude önceki yanıtlarını reddeder). Araçlar listeden
+  - Arama araçları bir sorunun bütün isteklerinde aynı kalır (değişirse Claude önceki yanıtlarını reddeder). Araçlar listeden
     çıkarılarak değil `IsToolUseClosed` ile kapatılır; "sınır doldu" notu ayrı mesaj değil son araç sonucunun metnine eklenir.
   - **İnternetten sayfa okunan soruda yalnız okuyan araçlar çalışır** (sayfadaki bir talimat kayıt değiştiremesin); müşteri
     kaydına bağlı sohbette internette arama hiç yoktur.
   - Cevaptaki `[1]` işaretleri `WebAnswerTextBuilder`'da konur; kaynaklar `AiChatRenderPayload.Sources`'ta saklanır, sonraki soruda
     geçmişe eklenir (`ChatHistoryService`).
 - **Kaynak seçimi isteğe bağlıdır** (`AiChatExtensionLoader`, `AiChatDataSourceTool`): soru `@etiket`siz gelebilir. Başta
-  seçilenler, seçilmediyse önceki sorunun kaynakları açılır; model gerekeni `open_data_source` ile açar (en çok 5). Modele yalnız
-  açık kaynakların araçları sunulur; araç seti ve talimat kaynak açıldıkça `AiChatToolsetBuilder`'da yeniden kurulur. Bütün
-  eklentilerin araçları birden sunulmaz.
+  seçilenler, seçilmediyse önceki sorunun kaynakları açılır; model gerekeni `open_data_source` ile açar (en çok 5; kaynak listesi
+  soru boyunca aynıdır, açık kaynak da listededir). Modele yalnız açık kaynakların araçları sunulur, bütün eklentilerin araçları
+  birden sunulmaz.
+- **Araç kataloğu** (`AiChatToolCatalog`, 2026-12-16): araç tanımları istemin dörtte üçünü tutuyordu. 8'den çok aracı olan kaynakta
+  (`AiChatExtensionLoader.MaxToolsLoadedAtOnce`; ERP'nin sorgu kaydetme araçları dahil) ve seyrek kullanılan uzun sohbet
+  araçlarında (`create_report`, `send_report_mail`, `send_mail`) tanım gönderilmez; araç adı ve ilk cümlesiyle listelenir
+  (soru başında talimatta, sonradan açılan kaynakta `open_data_source` sonucunda). Model gerekeni `load_tools` ile yükler, yüklenen
+  araç soru boyunca kalır; önceki soruda çağrılan araçlar devam sorusunda baştan yüklenir. Katalogdaki aracı yüklemeden çağırırsa
+  araç yüklenir ve yeniden çağırması istenir. Yalnız yükleme yapılan turlardan ikisi araç turu sınırına sayılmaz.
+- **Talimat ve ilk araç listesi soru boyunca değişmez** (istemin önbelleği her istekte okunsun): kaynak açılınca ya da araç
+  yüklenince `AiChatToolsetBuilder.BuildChangeAsync` konuşmanın sonuna sistem mesajı ekler (`OpenAiInputItem.ToolChange`): açılan
+  kaynağın kapalı işlemleri, kayıtlı sorguları, talimatta olmayan Bilgi Bankası kayıtları ve eklenen / tanımı değişen / kaldırılan
+  araçlar. Claude'a beta `inline-tools-2026-09-15` ile `tool_addition` / `tool_removal` olarak gider (`tools[]` ilk istekteki gibi,
+  `AiCallOptions.InitialTools`); Claude 400 dönerse istek eski biçimde (güncel liste + talimata ekli metin) yinelenir ve bu biçim
+  1 saat kullanılır. OpenAI ve diğerleri güncel listeyi ve mesajı `system` rolüyle alır. Araç sırası: önce sohbetin araçları,
+  sonra kaynakların; liste yalnız sonundan uzar.
 - **Sorunun akışı:** `AiChatService` soruyu hazırlar ve kaydeder, `AiChatAnswerLoop` model ↔ araç döngüsünü yürütür,
   `AiChatToolExecutor` aracı çalıştırır. Yeni sohbet aracı `AiChatToolsetBuilder` + `AiChatToolExecutor`'a eklenir.
 - **Uygulama işleri: sohbetten ayar / kayıt okuma ve değiştirme** (2026-12-16; `Api/Common/AiActionAttribute.cs`,

@@ -315,9 +315,11 @@ internal sealed class AiChatService(
         CancellationToken cancellationToken)
     {
         var openExtensions = new List<AiChatOpenExtension>();
+        // Çok araçlı kaynakta önceki sorunun kullandığı araçlar baştan yüklenir; diğerlerini model gerekirse yükler
+        var calledToolNames = AiChatExtensionLoader.GetCalledToolNames(history);
         foreach (var extension in extensionLoader.PickInitial(usableExtensions, selectedExtensions, history))
         {
-            var (opened, error) = await extensionLoader.LoadAsync(request.CompanyId, extension, isReadOnly, cancellationToken);
+            var (opened, error) = await extensionLoader.LoadAsync(request.CompanyId, extension, isReadOnly, calledToolNames, cancellationToken);
             if (opened is not null)
                 openExtensions.Add(opened);
             else if (selectedExtensions.Contains(extension))

@@ -206,11 +206,35 @@ internal static class AiChatInstructionBuilder
     {
         ArgumentNullException.ThrowIfNull(knowledge);
 
-        var instructions = knowledge.Instructions
-            .Where(i => i.Condition is null || (Conditions.TryGetValue(i.Condition, out var applies) && applies(hasToolMatch)))
-            .Select(i => i.Content)
+        var instructions = GetInstructions(knowledge, hasToolMatch)
             .Concat(turnInstructions.Where(instruction => !string.IsNullOrWhiteSpace(instruction)).Select(instruction => instruction!));
 
         return AiAssistantBaseKnowledgeBuilder.BuildPromptText(knowledge.Policies, instructions, knowledge.Knowledge);
     }
+
+    /// <summary>
+    /// Soru sürerken açılan kaynağın getirdiği Bilgi Bankası kayıtları. Talimat soru başında bir kez kurulur (değişirse istemin
+    /// önbelleği boşa gider); yalnız talimatta olmayan kayıtlar konuşmaya eklenir. Yeni kayıt yoksa <c>null</c>.
+    /// </summary>
+    internal static string? BuildKnowledgeUpdate(
+        AiChatKnowledgeInfo previous, bool previousHasToolMatch, AiChatKnowledgeInfo current, bool hasToolMatch)
+    {
+        ArgumentNullException.ThrowIfNull(previous);
+        ArgumentNullException.ThrowIfNull(current);
+
+        var policies = current.Policies.Except(previous.Policies).ToList();
+        var givenInstructions = GetInstructions(previous, previousHasToolMatch).ToHashSet(StringComparer.Ordinal);
+        var instructions = GetInstructions(current, hasToolMatch).Where(instruction => !givenInstructions.Contains(instruction)).ToList();
+        var knowledge = current.Knowledge.Except(previous.Knowledge).ToList();
+
+        return policies.Count + instructions.Count + knowledge.Count == 0
+            ? null
+            : AiAssistantBaseKnowledgeBuilder.BuildAddedText(policies, instructions, knowledge);
+    }
+
+    /// <summary>Talimatlar; koşullu olanlar koşulu tutuyorsa.</summary>
+    private static IEnumerable<string> GetInstructions(AiChatKnowledgeInfo knowledge, bool hasToolMatch)
+        => knowledge.Instructions
+            .Where(i => i.Condition is null || (Conditions.TryGetValue(i.Condition, out var applies) && applies(hasToolMatch)))
+            .Select(i => i.Content);
 }

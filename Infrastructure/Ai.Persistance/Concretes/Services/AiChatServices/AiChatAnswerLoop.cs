@@ -36,7 +36,8 @@ internal sealed record AiChatAnswerContext(
 
 /// <summary>
 /// Model → araç → model döngüsü. Araç çağrısı kalmayınca ya da sorunun sınırlarından biri dolunca (araçlar kapatılarak istenen)
-/// cevap alınır. Model gereken veri kaynağını kendisi açar; kaynak açılınca araç seti ve talimat yeniden kurulur.
+/// cevap alınır. Model gereken veri kaynağını açar, katalogdaki aracı yükler. Talimat ve ilk araç listesi soru boyunca aynı
+/// kalır (istemin önbelleği her istekte okunur); açılan kaynak ve yüklenen araç konuşmaya sistem mesajıyla eklenir.
 /// </summary>
 internal sealed class AiChatAnswerLoop(
     IOpenAiClientService openAiClientService,
@@ -61,14 +62,20 @@ internal sealed class AiChatAnswerLoop(
     {
         var (setup, run) = (context.Setup, context.Run);
         var budget = new AiChatQuestionBudget(setup.Rules, setup.WebSearch, processingOptions.Value.MaxTokensPerQuestion);
-        var toolset = await toolsetBuilder.BuildAsync(setup, context.OpenExtensions, cancellationToken);
+        // Önceki soruda kullanılan rapor ve mail araçları devam sorusunda baştan yüklenir
+        var loadedSharedTools = AiChatExtensionLoader.GetCalledToolNames(context.FileContext.History)
+            .Where(AiChatToolCatalog.DeferredSharedToolNames.Contains)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var toolset = await toolsetBuilder.BuildAsync(setup, context.OpenExtensions, loadedSharedTools, cancellationToken);
         var (instructions, input) = openAiClientService.BuildOpenAiMessages(
-            toolset.SystemPrompt, context.FileContext.History, context.Question, context.LegacyFile, context.LegacyFileType, context.FileContext.QuestionParts);
+            await toolsetBuilder.BuildSystemPromptAsync(setup, toolset, cancellationToken),
+            context.FileContext.History, context.Question, context.LegacyFile, context.LegacyFileType, context.FileContext.QuestionParts);
+        var initialTools = toolset.Definitions;
 
         var isLast = false;
         while (true)
         {
-            var options = budget.ToCallOptions(isLast) with { OnProgress = progress => Report(run, progress) };
+            var options = budget.ToCallOptions(isLast) with { OnProgress = progress => Report(run, progress), InitialTools = initialTools };
             var result = await openAiClientService.SendChatCompletionAsync(
                 instructions, input, toolset.Definitions, context.LogContext, context.ModelCodes, context.AiProviderId, options, run.Token);
             if (!result.Success)
@@ -82,27 +89,30 @@ internal sealed class AiChatAnswerLoop(
             if (isLast || result.ToolCalls is not { Count: > 0 } toolCalls)
                 return;
 
-            var openedExtensions = new List<AiChatOpenExtension>();
+            var changes = new AiChatToolsetChanges();
+            var isToolLoadingOnly = toolCalls.All(toolCall => AiChatToolCatalog.IsLoadTool(toolCall.Function?.Name)
+                || toolset.FindInCatalog(toolCall.Function?.Name) is not null);
             foreach (var toolCall in toolCalls)
             {
                 run.Token.ThrowIfCancellationRequested();
-                await HandleToolCallAsync(context, toolset, toolCall, openedExtensions, input, outcome, budget.HasReadWeb, cancellationToken);
+                await HandleToolCallAsync(context, toolset, toolCall, changes, input, outcome, budget.HasReadWeb, cancellationToken);
             }
 
-            var step = budget.CompleteRound();
+            var step = budget.CompleteRound(isToolLoadingOnly);
             isLast = step.IsLast;
             await RecordLimitsAsync(context, toolset, budget, outcome, isLast, cancellationToken);
 
-            // Not ayrı mesaj olarak değil son sonucun içinde gider: Claude araç sonuçlarının yanına yazılan metni kabul etmez
+            // Not ayrı mesaj olarak değil son sonucun içinde gider: araç sonuçlarının arasına metin yazılamaz
             if (step.Note is not null)
                 input[^1].Output = $"{input[^1].Output}\n\n{step.Note}";
 
-            if (openedExtensions.Count > 0)
+            if (changes.HasAny)
             {
-                toolset = await toolsetBuilder.BuildAsync(setup, [.. toolset.OpenExtensions, .. openedExtensions], cancellationToken);
-                instructions = BuildInstructions(toolset.SystemPrompt, context.FileContext.History);
-                // Talimat ve araç listesi değişince Claude önceki düşünme kayıtlarını kabul etmez
-                input.ForEach(item => item.IsThinkingExpired = true);
+                var next = await toolsetBuilder.BuildAsync(
+                    setup, changes.Apply(toolset.OpenExtensions), changes.ApplyShared(toolset.LoadedSharedTools), cancellationToken);
+                if (await toolsetBuilder.BuildChangeAsync(setup, toolset, next, changes.Opened, cancellationToken) is { } changeItem)
+                    input.Add(changeItem);
+                toolset = next;
             }
         }
     }
@@ -111,7 +121,7 @@ internal sealed class AiChatAnswerLoop(
         AiChatAnswerContext context,
         AiChatToolset toolset,
         OpenAiToolCall toolCall,
-        List<AiChatOpenExtension> openedExtensions,
+        AiChatToolsetChanges changes,
         List<OpenAiInputItem> input,
         AiChatAnswerOutcome outcome,
         bool hasReadWeb,
@@ -140,7 +150,18 @@ internal sealed class AiChatAnswerLoop(
         NebimToolExecutionResponse execution;
         if (AiChatDataSourceTool.IsOpenTool(toolName))
         {
-            execution = await OpenSourceAsync(context, toolset, openedExtensions, arguments, note);
+            execution = await OpenSourceAsync(context, toolset, changes, arguments, note);
+        }
+        else if (AiChatToolCatalog.IsLoadTool(toolName))
+        {
+            // Yükleme kullanıcıya adım olarak gösterilmez: yalnız modelin hazırlığıdır
+            execution = LoadTools(context.Setup, toolset, changes, arguments);
+        }
+        else if (toolset.FindInCatalog(toolName) is { } unloaded)
+        {
+            // Model tanımını görmediği aracı adından çağırdı: argümanlar tahmin olabilir, araç yüklenir ve yeniden çağrılır
+            changes.Load(unloaded);
+            execution = AiChatToolCatalog.BuildCalledBeforeLoad(unloaded.Name);
         }
         else
         {
@@ -177,9 +198,9 @@ internal sealed class AiChatAnswerLoop(
         });
     }
 
-    /// <summary>Modelin istediği kaynağı açar; araçları sıradaki istekte sunulur.</summary>
+    /// <summary>Modelin istediği kaynağı açar; araçları sıradaki istekte sunulur. Açık kaynak için yüklenmemiş araçlarını listeler.</summary>
     private async Task<NebimToolExecutionResponse> OpenSourceAsync(
-        AiChatAnswerContext context, AiChatToolset toolset, List<AiChatOpenExtension> openedExtensions, string? arguments, string? note)
+        AiChatAnswerContext context, AiChatToolset toolset, AiChatToolsetChanges changes, string? arguments, string? note)
     {
         var (setup, run) = (context.Setup, context.Run);
         var extension = AiChatDataSourceTool.Find(setup.UsableExtensions, AiChatDataSourceTool.ReadSource(arguments));
@@ -187,28 +208,54 @@ internal sealed class AiChatAnswerLoop(
             return AiChatDataSourceTool.BuildFailure(
                 $"Bu kodda bağlı kaynak yok. Kaynaklar: {string.Join(", ", setup.UsableExtensions.Select(usable => usable.Code))}");
 
-        var openExtensions = toolset.OpenExtensions.Concat(openedExtensions).ToList();
+        var openExtensions = changes.Apply(toolset.OpenExtensions);
         if (openExtensions.Find(open => open.Info.ExtensionId == extension.ExtensionId) is { } alreadyOpen)
-            return AiChatDataSourceTool.BuildOpened(alreadyOpen);
+            return AiChatDataSourceTool.BuildOpened(alreadyOpen, toolsetBuilder.GetCatalog(setup, alreadyOpen));
         if (openExtensions.Count >= AiChatDataSourceTool.MaxOpenSources)
             return AiChatDataSourceTool.BuildFailure($"Bir soruda en çok {AiChatDataSourceTool.MaxOpenSources} kaynak açılır; açık kaynaklarla devam et.");
 
         var info = AiChatStepDescriber.DescribeOpening(extension);
         var stepId = run.Start(info.Kind, info.Title, note ?? info.FallbackDetail);
-        var (opened, error) = await LoadSourceAsync(setup, extension, run.Token);
+        var (opened, error) = await LoadSourceAsync(setup, extension, AiChatExtensionLoader.GetCalledToolNames(context.FileContext.History), run.Token);
         run.Finish(stepId, opened is not null, opened is null ? "Açılamadı" : null, opened is null ? null : AiChatStepDescriber.SourceOpenedDetail);
         if (opened is null)
             return AiChatDataSourceTool.BuildFailure(error ?? "Kaynak şu an açılamadı.");
 
-        openedExtensions.Add(opened);
-        return AiChatDataSourceTool.BuildOpened(opened);
+        changes.Opened.Add(opened);
+        return AiChatDataSourceTool.BuildOpened(opened, toolsetBuilder.GetCatalog(setup, opened));
     }
 
-    private async Task<AiChatExtensionLoadResult> LoadSourceAsync(AiChatTurnSetup setup, AiChatExtensionInfo extension, CancellationToken cancellationToken)
+    /// <summary>Katalogdaki araçları yükler: açık kaynakların ve sohbetin (rapor, mail) tanımı verilmemiş araçları.</summary>
+    private NebimToolExecutionResponse LoadTools(AiChatTurnSetup setup, AiChatToolset toolset, AiChatToolsetChanges changes, string? arguments)
+    {
+        // Bu turda açılan kaynağın araçları henüz katalogda değildir
+        var catalog = toolset.Catalog.Concat(changes.Opened.SelectMany(opened => toolsetBuilder.GetCatalog(setup, opened))).ToList();
+        var (loaded, alreadyLoaded, unknown) = (new List<string>(), new List<string>(), new List<string>());
+        foreach (var name in AiChatToolCatalog.ReadToolNames(arguments))
+        {
+            if (toolset.OfferedTools.ContainsKey(name))
+            {
+                alreadyLoaded.Add(name);
+            }
+            else if (catalog.Find(entry => entry.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } entry)
+            {
+                changes.Load(entry);
+                loaded.Add(entry.Name);
+            }
+            else
+            {
+                unknown.Add(name);
+            }
+        }
+        return AiChatToolCatalog.BuildLoaded(loaded, alreadyLoaded, unknown);
+    }
+
+    private async Task<AiChatExtensionLoadResult> LoadSourceAsync(
+        AiChatTurnSetup setup, AiChatExtensionInfo extension, IReadOnlyList<string> toolNamesToLoad, CancellationToken cancellationToken)
     {
         try
         {
-            return await extensionLoader.LoadAsync(setup.CompanyId, extension, setup.IsReadOnly, cancellationToken);
+            return await extensionLoader.LoadAsync(setup.CompanyId, extension, setup.IsReadOnly, toolNamesToLoad, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -244,11 +291,6 @@ internal sealed class AiChatAnswerLoop(
                 cancellationToken);
     }
 
-    /// <summary>Yeniden kurulan talimat; konuşma notları ilk istekteki gibi eklenir.</summary>
-    private string? BuildInstructions(string systemPrompt, List<ChatHistoryItem> history)
-        => openAiClientService.BuildOpenAiMessages(
-            systemPrompt, history.FindAll(item => item.ItemType == ChatHistoryItemType.ConversationNote), string.Empty).Instructions;
-
     private static Guid? FindOnlyExtensionId(AiChatToolset toolset) => toolset.OpenExtensions is [var onlyExtension] ? onlyExtension.Info.ExtensionId : null;
 
     private static void Report(IAiChatRun run, AiModelProgress progress)
@@ -269,6 +311,40 @@ internal sealed class AiChatAnswerLoop(
                 break;
         }
     }
+}
+
+/// <summary>Bir araç turunda açılan kaynaklar ve yüklenmesi istenen araçlar; tur bitince araç seti bunlarla yeniden kurulur.</summary>
+internal sealed class AiChatToolsetChanges
+{
+    private readonly Dictionary<Guid, HashSet<string>> _sourceTools = [];
+    private readonly HashSet<string> _sharedTools = new(StringComparer.OrdinalIgnoreCase);
+
+    public List<AiChatOpenExtension> Opened { get; } = [];
+
+    public bool HasAny => Opened.Count > 0 || _sourceTools.Count > 0 || _sharedTools.Count > 0;
+
+    public void Load(AiChatCatalogEntry entry)
+    {
+        if (entry.ExtensionId is not { } extensionId)
+        {
+            _sharedTools.Add(entry.Name);
+            return;
+        }
+
+        if (!_sourceTools.TryGetValue(extensionId, out var names))
+            _sourceTools[extensionId] = names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        names.Add(entry.Name);
+    }
+
+    /// <summary>Açık kaynaklar, bu turda açılanlar sona eklenmiş ve istenen araçları yüklenmiş hâlde.</summary>
+    public List<AiChatOpenExtension> Apply(IReadOnlyList<AiChatOpenExtension> openExtensions)
+        => openExtensions
+            .Concat(Opened)
+            .Select(extension => _sourceTools.TryGetValue(extension.Info.ExtensionId, out var names) ? extension.WithLoaded(names) : extension)
+            .ToList();
+
+    public IReadOnlySet<string> ApplyShared(IReadOnlySet<string> loadedSharedTools)
+        => _sharedTools.Count == 0 ? loadedSharedTools : new HashSet<string>(loadedSharedTools.Concat(_sharedTools), StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>Sohbetin modelle konuşma kayıtları (AiMessages).</summary>
