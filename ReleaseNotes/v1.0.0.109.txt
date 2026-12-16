@@ -1,0 +1,5 @@
+Sürüm 1.0.0.109 - 16.12.2026 14:12
+
+AI Sohbet
+- "bunu /ad olarak kaydet" dediğinizde AI artık kısayolu kaydediyor. Daha önce bazı sohbetlerde "kaydedemem" diyor ya da
+  yalnız sorguyu kaydedip kısayolu açmıyordu.

@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Ai.Application.DTOs.Report;
 using Ai.Application.Services;
+using Ai.Persistance.Concretes.Services.AiChatServices;
 using Ai.Persistance.Concretes.Services.AiChatServices.Export;
 using Domain.Exceptions;
 using Extension.Application.DTOs.Marketplace;
@@ -36,7 +37,19 @@ internal sealed class AiReportChatTool(
 
     private const string ShortcutHint = "Kullanıcı bir cevabı ya da aramayı kısayol olarak kaydetmek isterse (\"bunu /trendyolkontrol olarak kaydet\") shortcut ile çağır: "
         + "o cevapta çağırdığın araçları aynı sırayla kaynak yaz, tarihleri period yap, sonuca nasıl vardığını links / filters ile kur ve emptyMessage / resultMessage yaz. "
-        + "Kısayol sonra AI çalışmadan bu tarifle çalışır; tarifte olmayan bir hesap kısayolda da olmaz. ";
+        + "Kısayol sonra AI çalışmadan bu tarifle çalışır; tarifte olmayan bir hesap kısayolda da olmaz. "
+        + "Kaydedilmemiş ERP sorgusu (" + NebimCustomQueryTools.RunOnce + ") kısayolda kaynak olamaz: önce " + NebimCustomQueryTools.Save
+        + " ile kaydet, kaynağa " + NebimCustomQueryTools.Run + " yaz. ";
+
+    /// <summary>
+    /// Sohbetin sabit talimatı: "bunu /ad olarak kaydet" isteği. Araç katalogdayken model tanımındaki ipucunu görmez; talimat
+    /// olmadan isteği hafızaya ya da özel sorguya yazıyor, "kaydedemem" diyordu.
+    /// </summary>
+    internal const string ShortcutInstruction = "KISAYOL: Kullanıcı bir cevabı ya da aramayı \"/ad\" ile kaydetmeni isterse (ör. \"bunu /trendyolkontrol olarak kaydet\") "
+        + ToolName + "'u (katalogdaysa önce " + AiChatToolCatalog.ToolName + " ile yükleyip) shortcut = ad vererek çağır; kaynakları o cevapta çağırdığın araçlardan kur. "
+        + "Kısayol hafıza kaydı ya da özel sorgu değildir: hafızaya yazma, yalnız sorguyu kaydedip bırakma, \"kaydedemem\" deme. "
+        + "Cevap kaydedilmemiş ERP sorgusundan (" + NebimCustomQueryTools.RunOnce + ") geldiyse önce " + NebimCustomQueryTools.Save + " ile aynı adla kaydet, sonra kısayolda kaynak olarak "
+        + NebimCustomQueryTools.Run + " yaz; cevap kayıtlı sorgudan geldiyse doğrudan onu kaynak yap.";
 
     private const string ErpHint = "ERP verisinde toplamı ve sıralamayı sorgu yapabiliyorsa önce sorguyu kullan (sonucu ekranda kaydedilebilir); bu aracı hazır sorgunun "
         + "sonucunu gruplamak ya da ERP ile pazaryerini birleştirmek için kullan. ERP sorgularının kolonları sorguya göre değişir; bilmiyorsan kolonsuz dene, hata mesajı kolonları yazar. ";
@@ -69,6 +82,11 @@ internal sealed class AiReportChatTool(
         try
         {
             var request = AiReportDefinitionReader.Read(argumentsJson);
+            // AI'ın yazdığı sorgu kısayolda saklanırsa Özel Sorgular ekranında görünmez, oradan kapatılamaz.
+            if (request.Shortcut is not null && request.Definition.Sources.Any(source => NebimCustomQueryTools.IsRunOnce(source.ToolName)))
+                return AiReportChatResponse.Failure(ToolName, $"Kaydedilmemiş sorgu ({NebimCustomQueryTools.RunOnce}) kısayolda kaynak olamaz. Önce {NebimCustomQueryTools.Save} ile "
+                    + $"kaydet, sonra kaynak olarak {NebimCustomQueryTools.Run} yazıp (Name = kaydettiğin ad) yeniden çağır.");
+
             await EnsureQueriesOpenAsync(companyId, request.Definition, cancellationToken);
             var definition = await ResolvePeriodAsync(companyId, request.Definition, cancellationToken);
             var run = await reportRunner.RunAsync(companyId, definition, new AiReportRunOptions(IsStrict: true), cancellationToken);
@@ -127,7 +145,9 @@ internal sealed class AiReportChatTool(
 
     private static OpenAiTool BuildTool(List<string> otherSources, bool isErp)
     {
-        var description = "Özel rapor hazırlar: bir ya da birkaç liste aracının bütün kayıtlarını okur, süzer, gruplar, toplar ve tablo olarak ekranda gösterir. "
+        // İlk cümle araç kataloğundaki özettir (AiChatToolCatalog.Summarize): model aracı yalnız ona bakarak yükler.
+        var description = "Özel rapor hazırlar ya da bir cevabı \"/ad\" kısayolu olarak kaydeder (AI'sız, kredisiz çalışır). "
+            + "Bir ya da birkaç liste aracının bütün kayıtlarını okur, süzer, gruplar, toplar ve tablo olarak ekranda gösterir. "
             + "Kullanıcı rapor, döküm, özet tablo, \"en çok / en az\", \"X'e göre dağılım\", günlük / haftalık / aylık karşılaştırma istediğinde kullan; toplamı önizleme satırlarından kendin hesaplama. "
             + "Kaynak olarak bu konuşmada sana sunulan listeleme araçları kullanılabilir"
             + (otherSources.Count > 0 ? $"; ayrıca şirketin diğer eklentilerinden: {string.Join(", ", otherSources)}. " : ". ")

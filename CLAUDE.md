@@ -2513,6 +2513,9 @@ Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core
     kullanıcının raporları arasında tekildir, `/reply` olamaz. Aynı ad önce kullanıcının kendi raporunda, yoksa şirkette
     paylaşılan en yeni raporda aranır. Uçlar: `GET shortcuts` ("/" listesi), `POST command/{id}` (boş değer kaldırır). Kolon
     `Migrations/Ai/2026-12-16/AddAiReportCommand.sql` (`AiCostSchemaInstaller` API açılırken kurar).
+    `create_report` araç kataloğunda durduğu için ilk cümlesi (katalogdaki özeti) kısayolu anar ve sohbetin sabit talimatında
+    `AiReportChatTool.ShortcutInstruction` vardır; ikisi yokken model isteği hafızaya ya da özel sorguya yazıyor, "kaydedemem"
+    diyordu. Kaydedilmemiş ERP sorgusu (`run_query`) kısayolda kaynak olamaz: önce `save_custom_query`, kaynak `run_custom_query`.
   - Sohbetten gönderme (`send_report_mail`, `AiReportMailChatTool`): "bu raporu yarın 9'da Ayşe'ye gönder". Adı söylenen kayıtlı
     rapor, yoksa sohbetteki son rapor / liste gider (kaydedilmemişse kaydedilir, `SaveFromChatAsync`; aynı tarif daha önce
     kaydedildiyse o kullanılır). Rapor aynı yanıtta hazırlanmış olabilir ("Trendyol'da gecikenleri bana mail at"). Yalnız

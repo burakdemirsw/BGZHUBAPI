@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using Ai.Application.Services;
+using Ai.Persistance.Concretes.Services.Reports;
 using Extension.Application.DTOs.Nebim;
 using Extension.Application.Services.Nebim;
 using Microsoft.Extensions.Logging;
@@ -24,7 +25,9 @@ internal sealed class NebimCustomQueryChatTool(
         "Özel sorguyu adıyla kaydeder: Özel Sorgular ekranında görünür ve sonraki sohbetlerde adıyla çalışır. Yalnız kullanıcı kaydetmeni "
         + "(\"bunu kaydet\") ya da kayıtlı sorguyu güncellemeni isterse çağır; kendiliğinden kaydetme. Kullanıcının istemesi yeterlidir, ayrıca "
         + "onay isteme. KAYITLI SORGULAR listesinde aynı bilgileri gösteren bir sorgu varsa kaydetmeden önce kullanıcıya hangisini istediğini sor: "
-        + "\"Benzeri var, onu mu güncelleyeyim, yeni mi kaydedeyim?\"";
+        + "\"Benzeri var, onu mu güncelleyeyim, yeni mi kaydedeyim?\" "
+        + "Kullanıcı \"/ad olarak kaydet\" dediyse istenen kısayoldur: sorguyu kaydettikten sonra " + AiReportChatTool.ToolName
+        + " ile shortcut = ad vererek kısayolu da kaydet (kaynak " + NebimCustomQueryTools.Run + ").";
 
     private const string ReadDescription =
         "Özel sorgunun SQL metnini getirir. Kullanıcı gördüğü ERP sonucunun değişmesini isterse (\"raporu güncelle\", \"bunu listeden çıkar\", "

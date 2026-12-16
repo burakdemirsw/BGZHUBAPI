@@ -225,6 +225,8 @@ internal sealed class AiChatToolsetBuilder(
                     toolset.HasReportTool,
                     toolset.OfferedTools.ContainsKey(AiReportChatTool.ToolName)),
                 AiChatToolCatalog.BuildInstruction(toolset.Catalog, openExtensions),
+                // Kaynak listesi soru boyunca aynıdır; ERP'li firmada rapor aracı ERP açılınca gelir
+                !setup.IsReadOnly && setup.UserId is not null && setup.UsableExtensions.Count > 0 ? AiReportChatTool.ShortcutInstruction : null,
                 .. openExtensions.Select(BuildClosedToolsInstruction),
                 AiChatStepNote.Instruction,
                 setup.Files.Count > 0 ? AiChatFileTool.Instruction : null,
