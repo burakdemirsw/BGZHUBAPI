@@ -8,11 +8,45 @@ namespace Ai.Persistance.Concretes.Services.AiChatServices;
 
 /// <summary>
 /// Modele verilecek sohbet geçmişini seçer ve sıralar. Geçmiş soruyla sayılır: soru ve cevap metinleri kısadır ve hep
-/// kalır, uzun olan araç kayıtları yalnız son sorudan gelir. Kayıt adediyle sayılsaydı tek sorunun araç çağrıları sınırı
-/// doldurur, AI birkaç soru öncesini unuturdu.
+/// kalır, uzun olan araç kayıtları yalnız son sorudan gelir; önceki soruların araç sonuçları cevaplarına kısa özet olarak
+/// eklenir. Kayıt adediyle sayılsaydı tek sorunun araç çağrıları sınırı doldurur, AI birkaç soru öncesini unuturdu.
 /// </summary>
 internal static class ChatHistoryComposer
 {
+    /// <summary>
+    /// Araç sonucu özetlerini ait oldukları cevabın sonuna ekler. Araç kayıtları cevaptan sonra yazıldığı için özet, zamanı
+    /// kendinden önceki son cevaba aittir.
+    /// </summary>
+    /// <param name="messages">Eskiden yeniye mesajlar.</param>
+    /// <param name="summaries">Eskiden yeniye özet satırları (<see cref="ChatHistoryToolSummary.Summarize"/>).</param>
+    internal static List<ChatHistoryItem> AttachToolSummaries(
+        IReadOnlyList<ChatHistoryItem> messages, IReadOnlyList<ChatHistoryToolSummary.Line> summaries)
+    {
+        var result = messages.ToList();
+        if (summaries.Count == 0)
+            return result;
+
+        var linesByAnswer = new Dictionary<int, List<string>>();
+        foreach (var summary in summaries)
+        {
+            var answerIndex = result.FindLastIndex(item => IsAnswer(item) && item.CreatedDate <= summary.CreatedDate);
+            if (answerIndex < 0)
+                continue;
+
+            if (!linesByAnswer.TryGetValue(answerIndex, out var lines))
+                linesByAnswer[answerIndex] = lines = [];
+            lines.Add(summary.Text);
+        }
+
+        foreach (var (answerIndex, lines) in linesByAnswer)
+        {
+            var answer = result[answerIndex];
+            result[answerIndex] = answer with { MessageText = $"{answer.MessageText}\n\n{ChatHistoryToolSummary.Format(lines)}" };
+        }
+
+        return result;
+    }
+
     /// <summary>
     /// Son <paramref name="maxQuestions"/> cevaplanmış soruyu cevaplarıyla ve henüz cevaplanmamış mesajları bırakır.
     /// Arka arkaya yazılan kullanıcı mesajları tek soru sayılır.

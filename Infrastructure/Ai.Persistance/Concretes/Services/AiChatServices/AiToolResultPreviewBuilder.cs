@@ -64,8 +64,11 @@ internal static class AiToolResultPreviewBuilder
         {
             using var document = JsonDocument.Parse(execution.ResponseJson);
             var isTruncated = false;
-            var (preview, previewText) = FitToLength(BuildPreviewValue(document.RootElement, depth: 0, limits, ref isTruncated), ref isTruncated);
-            var previewItemCount = preview is List<object?> list ? list.Count : (int?)null;
+            // Sayfa bilgisiyle sarılı listenin kayıtları en dıştaki liste gibi sayılır; iç içe liste sınırına (5) düşmez.
+            var listPropertyName = AiToolResultCollection.FindListPropertyName(document.RootElement);
+            var (preview, previewText) = FitToLength(
+                BuildPreviewValue(document.RootElement, depth: 0, limits, ref isTruncated, listPropertyName), listPropertyName, ref isTruncated);
+            var previewItemCount = CountPreviewRows(preview, listPropertyName);
 
             // Yalnız sayı sorulduysa ve toplam biliniyorsa sayfanın adedi verilmez; model onu toplam sanmasın.
             var rowCount = !execution.IsShownOnScreen && execution.TotalCount.HasValue ? null : execution.RowCount;
@@ -106,11 +109,21 @@ internal static class AiToolResultPreviewBuilder
         }
     }
 
+    /// <summary>Önizlemedeki kayıt sayısı: kök listenin ya da sarılı asıl listenin satırları; liste yoksa <c>null</c>.</summary>
+    private static int? CountPreviewRows(object? preview, string? listPropertyName)
+        => preview switch
+        {
+            List<object?> rows => rows.Count,
+            Dictionary<string, object?> wrapper when listPropertyName is not null
+                && wrapper.TryGetValue(listPropertyName, out var value) && value is List<object?> rows => rows.Count,
+            _ => null
+        };
+
     /// <summary>
-    /// Önizlemeyi uzunluk sınırına indirir: listede sığmayan son satırlar atılır. İlk satırı bile sığmayan liste ve uzun
-    /// nesne kesilmiş metin olarak döner.
+    /// Önizlemeyi uzunluk sınırına indirir: listede (sarılı listede de) sığmayan son satırlar atılır. İlk satırı bile
+    /// sığmayan liste ve uzun nesne kesilmiş metin olarak döner.
     /// </summary>
-    private static (object? Preview, string? Text) FitToLength(object? preview, ref bool isTruncated)
+    private static (object? Preview, string? Text) FitToLength(object? preview, string? listPropertyName, ref bool isTruncated)
     {
         var json = JsonSerializer.Serialize(preview);
         if (json.Length <= MaxPreviewCharacters)
@@ -120,21 +133,34 @@ internal static class AiToolResultPreviewBuilder
 
         if (preview is List<object?> rows)
         {
-            var fittingRowCount = CountFittingRows(rows);
+            var fittingRowCount = CountFittingRows(rows, MaxPreviewCharacters);
             if (fittingRowCount > 0)
                 return (rows.GetRange(0, fittingRowCount), null);
+        }
+
+        if (preview is Dictionary<string, object?> wrapper && listPropertyName is not null
+            && wrapper.TryGetValue(listPropertyName, out var value) && value is List<object?> wrappedRows)
+        {
+            var emptyWrapper = new Dictionary<string, object?>(wrapper, StringComparer.OrdinalIgnoreCase) { [listPropertyName] = new List<object?>() };
+            var fittingRowCount = CountFittingRows(wrappedRows, MaxPreviewCharacters - JsonSerializer.Serialize(emptyWrapper).Length);
+            if (fittingRowCount > 0)
+                return (new Dictionary<string, object?>(wrapper, StringComparer.OrdinalIgnoreCase)
+                {
+                    [listPropertyName] = wrappedRows.GetRange(0, fittingRowCount)
+                }, null);
         }
 
         return (null, json[..MaxPreviewCharacters] + "...");
     }
 
-    private static int CountFittingRows(List<object?> rows)
+    private static int CountFittingRows(List<object?> rows, int maxCharacters)
     {
         var length = 0;
         for (var index = 0; index < rows.Count; index++)
         {
-            length += JsonSerializer.Serialize(rows[index]).Length;
-            if (length > MaxPreviewCharacters)
+            // Satırlar arasındaki virgül de sayılır
+            length += JsonSerializer.Serialize(rows[index]).Length + 1;
+            if (length > maxCharacters)
                 return index;
         }
 
@@ -155,7 +181,8 @@ internal static class AiToolResultPreviewBuilder
         };
     }
 
-    private static object? BuildPreviewValue(JsonElement element, int depth, PreviewLimits limits, ref bool isTruncated)
+    /// <param name="listPropertyName">Kök nesnedeki asıl kayıt listesinin adı (<see cref="AiToolResultCollection"/>); yalnız kökte kullanılır.</param>
+    private static object? BuildPreviewValue(JsonElement element, int depth, PreviewLimits limits, ref bool isTruncated, string? listPropertyName = null)
     {
         if (depth >= MaxPreviewDepth)
         {
@@ -175,13 +202,15 @@ internal static class AiToolResultPreviewBuilder
                 var dictionary = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
                 foreach (var property in element.EnumerateObject())
                 {
-                    if (dictionary.Count >= MaxPreviewProperties)
+                    // Kökteki asıl liste kök dizisi gibi okunur (aynı satır sınırı ve derinlik) ve alan sınırına takılmaz.
+                    var isRecordList = depth == 0 && listPropertyName is not null && property.NameEquals(listPropertyName);
+                    if (dictionary.Count >= MaxPreviewProperties && !isRecordList)
                     {
                         isTruncated = true;
-                        break;
+                        continue;
                     }
 
-                    dictionary[property.Name] = BuildPreviewValue(property.Value, depth + 1, limits, ref isTruncated);
+                    dictionary[property.Name] = BuildPreviewValue(property.Value, isRecordList ? depth : depth + 1, limits, ref isTruncated);
                 }
 
                 return dictionary;

@@ -1,0 +1,11 @@
+Sürüm 1.0.0.124 - 16.12.2026 20:12
+
+AI Sohbet
+- Ticimax siparişinin detayı sorulduğunda siparişteki ürünler (ad, stok kodu, adet, KDV dahil fiyat, satırın durumu ve
+  iade nedeni) de okunur; "bu siparişte ne vardı" sorusu cevapsız kalmaz.
+- Ticimax'ta bir dönemin siparişlerindeki ürünler tek seferde toplanabilir: "son 7 günde iptal edilen siparişlerde ortak
+  ürün var mı", "en çok iade edilen ürün hangisi" gibi sorularda her ürünün kaç siparişte ve kaç adet geçtiği, hangi
+  siparişlerde olduğu söylenir.
+- Sipariş ve kayıt listelerinde AI daha çok satır görür (5 yerine 10) ve listenin tamamını görmediğinde bunu bilir.
+- Aynı sohbette sonraki sorularda AI, önceki cevaplarında hangi bilgiye dayandığını hatırlar; doğru verdiği bir sayıyı
+  sonradan geri almaz.

@@ -710,11 +710,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
                 return MarketplaceToolResult.Fail("ticimax", TicimaxGetOrderByOrderIdTool, "orderId zorunludur.");
 
             var order = await _ticimaxService.GetOrderByOrderIdAsync(companyId, query.OrderId.Value, cancellationToken);
-            return MarketplaceToolResult.Ok(
-                "ticimax",
-                TicimaxGetOrderByOrderIdTool,
-                JsonSerializer.Serialize(order),
-                order is null ? 0 : 1);
+            return ToTicimaxOrderResult(TicimaxGetOrderByOrderIdTool, order);
         }
 
         if (toolName.Equals(TicimaxGetOrderByOrderNumberTool, StringComparison.OrdinalIgnoreCase))
@@ -724,11 +720,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
                 return MarketplaceToolResult.Fail("ticimax", TicimaxGetOrderByOrderNumberTool, "orderNumber zorunludur.");
 
             var order = await _ticimaxService.GetOrderByOrderNumberAsync(companyId, query.OrderNumber, cancellationToken);
-            return MarketplaceToolResult.Ok(
-                "ticimax",
-                TicimaxGetOrderByOrderNumberTool,
-                JsonSerializer.Serialize(order),
-                order is null ? 0 : 1);
+            return ToTicimaxOrderResult(TicimaxGetOrderByOrderNumberTool, order);
         }
 
         if (toolName.Equals(TicimaxGetProductsTool, StringComparison.OrdinalIgnoreCase))

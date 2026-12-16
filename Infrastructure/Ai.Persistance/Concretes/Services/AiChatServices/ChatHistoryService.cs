@@ -19,6 +19,9 @@ public class ChatHistoryService : IChatHistoryService
     private const int MaxMessagesPerQuestion = 4;
     private const int MaxToolRecords = 40;
     private const int MaxToolRecordCharacters = 60_000;
+
+    // Önceki soruların özetlenen en çok araç kaydı (çağrı + sonuç)
+    private const int MaxSummarizedToolRecords = 120;
     private const int MaxNotes = 20;
 
     // Yalnız internetten araştırılan cevabın kaydında bulunur
@@ -44,9 +47,17 @@ public class ChatHistoryService : IChatHistoryService
         var messages = ChatHistoryComposer.KeepRecentQuestions(
             await GetMessagesAsync(conversationId, maxQuestions * MaxMessagesPerQuestion), maxQuestions);
 
-        var toolRecords = ChatHistoryComposer.FindToolRecordStart(messages) is { } toolRecordStart
-            ? ChatHistoryComposer.LimitToolRecords(await GetToolRecordsAsync(conversationId, toolRecordStart), MaxToolRecordCharacters)
+        var toolRecordStart = ChatHistoryComposer.FindToolRecordStart(messages);
+        var toolRecords = toolRecordStart is { } recordStart
+            ? ChatHistoryComposer.LimitToolRecords(await GetToolRecordsAsync(conversationId, recordStart), MaxToolRecordCharacters)
             : [];
+
+        // Önceki soruların araç kayıtları geçmişe girmez; cevaplarındaki sayıların dayanağı kısa özetle cevaba eklenir.
+        if (toolRecordStart is { } summaryEnd && messages.Count > 0 && messages[0].CreatedDate < summaryEnd)
+        {
+            var summaries = ChatHistoryToolSummary.Summarize(await GetEarlierToolRecordsAsync(conversationId, messages[0].CreatedDate, summaryEnd));
+            messages = ChatHistoryComposer.AttachToolSummaries(messages, summaries);
+        }
 
         var notes = await GetNotesAsync(conversationId);
 
@@ -137,6 +148,49 @@ public class ChatHistoryService : IChatHistoryService
                 null,
                 null,
                 a.Role,
+                a.ToolName,
+                a.ToolArgs))
+            .ToList();
+    }
+
+    /// <summary>
+    /// İki an arasındaki araç çağrıları ve sonuçları (eskiden yeniye), yalnız özet için: metinlerin yalnız başı okunur.
+    /// </summary>
+    private async Task<List<ChatHistoryItem>> GetEarlierToolRecordsAsync(Guid conversationId, DateTime startDate, DateTime endDate)
+    {
+        var fcSource = nameof(AiMessageSource.function_call);
+        var fcoSource = nameof(AiMessageSource.function_call_output);
+
+        var toolRecords = await _aiMessageRepository
+            .GetWhere(m => m.ConversationId == conversationId
+                && m.CreatedDate >= startDate
+                && m.CreatedDate < endDate
+                && (m.Source == fcSource || m.Source == fcoSource),
+                tracking: false)
+            .OrderByDescending(m => m.CreatedDate)
+            .Take(MaxSummarizedToolRecords)
+            .Select(m => new
+            {
+                m.Id,
+                m.CreatedDate,
+                m.Source,
+                m.ToolName,
+                ToolArgs = m.ToolArgs!.Substring(0, ChatHistoryToolSummary.ArgsHeadLength),
+                MessageText = m.MessageText!.Substring(0, ChatHistoryToolSummary.OutputHeadLength)
+            })
+            .ToListAsync();
+
+        return toolRecords
+            .OrderBy(a => a.CreatedDate)
+            .Select(a => new ChatHistoryItem(
+                a.Id,
+                a.CreatedDate,
+                a.Source == fcSource ? ChatHistoryItemType.FunctionCall : ChatHistoryItemType.FunctionCallOutput,
+                a.Source,
+                a.MessageText,
+                null,
+                null,
+                null,
                 a.ToolName,
                 a.ToolArgs))
             .ToList();

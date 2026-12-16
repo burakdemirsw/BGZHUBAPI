@@ -25,11 +25,6 @@ internal static class AiChatRenderPayloadBuilder
 
     private static readonly JsonSerializerOptions MarketplaceJsonOptions = new() { PropertyNameCaseInsensitive = true };
 
-    private static readonly HashSet<string> PreferredCollectionPropertyNames =
-    [
-        "items", "data", "rows", "results", "products", "records", "list"
-    ];
-
     private static readonly HashSet<string> ImagePropertyNames =
     [
         "image", "images", "imageurl", "image_url", "additionalimages", "thumbnail", "thumbnailurl",
@@ -273,27 +268,10 @@ internal static class AiChatRenderPayloadBuilder
             return true;
         }
 
-        if (rootElement.ValueKind == JsonValueKind.Object)
+        if (AiToolResultCollection.FindListPropertyName(rootElement) is { } listPropertyName)
         {
-            foreach (var propertyName in PreferredCollectionPropertyNames)
-            {
-                if (TryGetPropertyIgnoreCase(rootElement, propertyName, out var matchingProperty) && matchingProperty.ValueKind == JsonValueKind.Array)
-                {
-                    arrayElement = matchingProperty;
-                    return true;
-                }
-            }
-
-            var arrayProperties = rootElement
-                .EnumerateObject()
-                .Where(property => property.Value.ValueKind == JsonValueKind.Array)
-                .ToList();
-
-            if (arrayProperties.Count == 1)
-            {
-                arrayElement = arrayProperties[0].Value;
-                return true;
-            }
+            arrayElement = rootElement.GetProperty(listPropertyName);
+            return true;
         }
 
         arrayElement = default;
