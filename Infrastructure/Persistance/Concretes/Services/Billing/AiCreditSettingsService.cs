@@ -19,7 +19,6 @@ namespace Persistance.Concretes.Services.Billing
     public sealed class AiCreditSettingsService(
         AIMessageDbContext context,
         IExchangeRateService exchangeRates,
-        IHomeContentService homeContentService,
         IMemoryCache cache) : IAiCreditSettingsService
     {
         private const string CacheKey = "billing:ai-credit-settings";
@@ -97,7 +96,6 @@ namespace Persistance.Concretes.Services.Billing
             await context.SaveChangesAsync(cancellationToken);
 
             cache.Remove(CacheKey);
-            homeContentService.Invalidate(); // ana sayfadaki fiyat listesinde lisansın kredisi yazar
         }
 
         /// <inheritdoc />

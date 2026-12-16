@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Application.DTOs.Plan;
 
-/// <param name="ApproxAiAnswers">Aylık krediyle alınabilecek yaklaşık AI cevabı.</param>
+/// <summary>Satılan lisans. Lisansla AI kredisi gelmez (deneme dahil), kredi ayrı satılır.</summary>
 /// <param name="Code">Ürün kodu (ör. LIS-SMS).</param>
 public record PlanResponse(
     Guid Id,
@@ -12,8 +12,6 @@ public record PlanResponse(
     decimal PriceMonthly,
     decimal PriceYearly,
     string CurrencyCode,
-    decimal MonthlyAiCredits,
-    int ApproxAiAnswers,
     int MaxConnectedWebsites,
     int MaxUserCount,
     int MaxConnectedSocialMediaAccountCount,
@@ -25,10 +23,11 @@ public record PlanResponse(
     bool IsTrial,
     int TrialDays,
     bool IsCustomPrice,
-    bool IsAiCreditUnlimited,
     string? Code);
 
-/// <summary>Limitlerde 0 = sınırsız; aylık AI kredisinde 0 = yok. AppCodes lisansın açtığı uygulamaların kodlarıdır.</summary>
+/// <summary>
+/// Limitlerde 0 = sınırsız. AppCodes lisansın açtığı uygulamaların kodlarıdır. Lisansla AI kredisi gelmez (deneme dahil).
+/// </summary>
 /// <param name="Code">Ürün kodu; boş (null) gelirse sıradaki LIS-001 biçimli kod verilir.</param>
 public record CreatePlanRequest(
     string Name,
@@ -36,7 +35,6 @@ public record CreatePlanRequest(
     decimal PriceMonthly,
     decimal PriceYearly,
     string CurrencyCode,
-    decimal MonthlyAiCredits,
     int MaxConnectedWebsites,
     int MaxUserCount,
     int MaxConnectedSocialMediaAccountCount,
@@ -45,7 +43,6 @@ public record CreatePlanRequest(
     bool IsTrial = false,
     int TrialDays = 0,
     bool IsCustomPrice = false,
-    bool IsAiCreditUnlimited = false,
     string? Code = null);
 
 /// <summary>Limitlerde 0 = sınırsız. AppCodes ya da Code boş (null) gelirse lisansın uygulamaları / kodu değişmez.</summary>
@@ -55,7 +52,6 @@ public record UpdatePlanRequest(
     decimal PriceMonthly,
     decimal PriceYearly,
     string CurrencyCode,
-    decimal MonthlyAiCredits,
     int MaxConnectedWebsites,
     int MaxUserCount,
     int MaxConnectedSocialMediaAccountCount,
@@ -65,5 +61,4 @@ public record UpdatePlanRequest(
     bool IsTrial = false,
     int TrialDays = 0,
     bool IsCustomPrice = false,
-    bool IsAiCreditUnlimited = false,
     string? Code = null);

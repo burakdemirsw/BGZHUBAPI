@@ -17,13 +17,16 @@ namespace Domain.Entities
         public decimal PriceMonthly { get; set; }
         public decimal PriceYearly { get; set; }
         public string CurrencyCode { get; set; } = "USD";
-        /// <summary>Artık kullanılmaz (yerine MonthlyAiCreditUsd); kolon zorunlu olduğu için durur.</summary>
+        /// <summary>Artık kullanılmaz; kolon zorunlu olduğu için durur.</summary>
         public int MaxMessageCount { get; set; }
 
-        /// <summary>Her ay hediye verilen AI kredisi, USD maliyet olarak (bkz. AiCreditWallet); 0 = yok.</summary>
+        /// <summary>
+        /// Artık kullanılmaz, 0 tutulur: lisansla AI kredisi gelmez, deneme de kredisiz başlar; kredi ayrı satılır (kullanıcı
+        /// kararı, 2026-12-16). Kolon zorunlu olduğu için durur.
+        /// </summary>
         public decimal MonthlyAiCreditUsd { get; set; }
 
-        /// <summary>AI kullanımı krediden düşmez (özel anlaşma); MonthlyAiCreditUsd'ye bakılmaz.</summary>
+        /// <summary>Artık kullanılmaz (lisansla kredi gelmez, sınırsız AI de yok); kolon zorunlu olduğu için durur.</summary>
         public bool IsAiCreditUnlimited { get; set; }
         public int MaxConnectedWebsites { get; set; }
         public int MaxUserCount { get; set; }

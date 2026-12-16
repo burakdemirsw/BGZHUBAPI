@@ -48,8 +48,7 @@ namespace Persistance.Concretes.Services.Subscription
                 .Take(request.PageSize)
                 .ToListAsync();
 
-            var setting = await creditSettings.GetAsync();
-            return PagedResult<PlanResponse>.Create(items.Select(p => MapToResponse(p, setting)).ToList(), request.PageNumber, request.PageSize, totalCount);
+            return PagedResult<PlanResponse>.Create(items.Select(MapToResponse).ToList(), request.PageNumber, request.PageSize, totalCount);
         }
 
         public async Task<List<PlanResponse>> GetActivePlansAsync()
@@ -60,20 +59,18 @@ namespace Persistance.Concretes.Services.Subscription
                 .OrderBy(p => p.SortOrder)
                 .ToListAsync();
 
-            var setting = await creditSettings.GetAsync();
-            return plans.Select(p => MapToResponse(p, setting)).ToList();
+            return plans.Select(MapToResponse).ToList();
         }
 
         public async Task<PlanResponse> GetByIdAsync(Guid id) =>
             MapToResponse(await context.Plans.AsNoTracking().Include(p => p.PlanApps).FirstOrDefaultAsync(p => p.Id == id)
-                ?? throw AppErrors.PlanNotFound, await creditSettings.GetAsync());
+                ?? throw AppErrors.PlanNotFound);
 
         public async Task<PlanResponse> CreateAsync(CreatePlanRequest request)
         {
             var now = DateTime.Now;
             var entity = new Plan { Id = Guid.NewGuid(), IsActive = true, CreatedDate = now };
-            var setting = await creditSettings.GetAsync();
-            Apply(entity, request, setting);
+            Apply(entity, request);
             SyncApps(entity, request.AppCodes);
             entity.Code = request.Code is null ? await NextCodeAsync() : await ResolveCodeAsync(entity.Id, request.Code);
 
@@ -81,7 +78,7 @@ namespace Persistance.Concretes.Services.Subscription
             await context.SaveChangesAsync();
             homeContentService.Invalidate();
 
-            return MapToResponse(entity, setting);
+            return MapToResponse(entity);
         }
 
         public async Task UpdateAsync(Guid id, UpdatePlanRequest request)
@@ -90,9 +87,9 @@ namespace Persistance.Concretes.Services.Subscription
                 ?? throw AppErrors.PlanNotFound;
 
             Apply(entity, new CreatePlanRequest(
-                request.Name, request.Description, request.PriceMonthly, request.PriceYearly, request.CurrencyCode, request.MonthlyAiCredits,
+                request.Name, request.Description, request.PriceMonthly, request.PriceYearly, request.CurrencyCode,
                 request.MaxConnectedWebsites, request.MaxUserCount, request.MaxConnectedSocialMediaAccountCount, request.SortOrder,
-                request.AppCodes, request.IsTrial, request.TrialDays, request.IsCustomPrice, request.IsAiCreditUnlimited), await creditSettings.GetAsync());
+                request.AppCodes, request.IsTrial, request.TrialDays, request.IsCustomPrice));
             SyncApps(entity, request.AppCodes);
             if (request.Code is not null)
                 entity.Code = await ResolveCodeAsync(id, request.Code);
@@ -114,10 +111,10 @@ namespace Persistance.Concretes.Services.Subscription
             homeContentService.Invalidate();
         }
 
-        private static void Apply(Plan entity, CreatePlanRequest request, AiCreditSetting setting)
+        private static void Apply(Plan entity, CreatePlanRequest request)
         {
             var name = (request.Name ?? string.Empty).Trim();
-            if (name.Length is 0 or > MaxNameLength || request.PriceMonthly < 0 || request.PriceYearly < 0 || request.MonthlyAiCredits < 0
+            if (name.Length is 0 or > MaxNameLength || request.PriceMonthly < 0 || request.PriceYearly < 0
                 || request.MaxConnectedWebsites < 0 || request.MaxUserCount < 0 || request.MaxConnectedSocialMediaAccountCount < 0
                 || request.TrialDays < 0)
                 throw AppErrors.PlanInvalid;
@@ -127,7 +124,7 @@ namespace Persistance.Concretes.Services.Subscription
             entity.PriceMonthly = request.PriceMonthly;
             entity.PriceYearly = request.PriceYearly;
             entity.CurrencyCode = BillingCurrencies.Normalize(request.CurrencyCode);
-            entity.MonthlyAiCreditUsd = AiCreditCalculator.ToUsd(request.MonthlyAiCredits, setting);
+            entity.MonthlyAiCreditUsd = 0; // lisansla kredi gelmez (deneme dahil), kredi ayrı satılır
             entity.MaxConnectedWebsites = request.MaxConnectedWebsites;
             entity.MaxUserCount = request.MaxUserCount;
             entity.MaxConnectedSocialMediaAccountCount = request.MaxConnectedSocialMediaAccountCount;
@@ -135,7 +132,7 @@ namespace Persistance.Concretes.Services.Subscription
             entity.IsTrial = request.IsTrial;
             entity.TrialDays = request.IsTrial ? request.TrialDays : 0;
             entity.IsCustomPrice = request.IsCustomPrice;
-            entity.IsAiCreditUnlimited = request.IsAiCreditUnlimited;
+            entity.IsAiCreditUnlimited = false;
             entity.UpdatedDate = DateTime.Now;
         }
 
@@ -171,15 +168,13 @@ namespace Persistance.Concretes.Services.Subscription
                 context.PlanApps.Add(new PlanApp { Id = Guid.NewGuid(), PlanId = entity.Id, AppCode = code, CreatedDate = now, UpdatedDate = now });
         }
 
-        private static PlanResponse MapToResponse(Plan entity, AiCreditSetting setting) => new(
+        private static PlanResponse MapToResponse(Plan entity) => new(
             entity.Id,
             entity.Name,
             entity.Description,
             entity.PriceMonthly,
             entity.PriceYearly,
             entity.CurrencyCode,
-            AiCreditCalculator.ToCredits(entity.MonthlyAiCreditUsd, setting),
-            AiCreditCalculator.ApproxAnswers(entity.MonthlyAiCreditUsd, setting),
             entity.MaxConnectedWebsites,
             entity.MaxUserCount,
             entity.MaxConnectedSocialMediaAccountCount,
@@ -191,7 +186,6 @@ namespace Persistance.Concretes.Services.Subscription
             entity.IsTrial,
             entity.TrialDays,
             entity.IsCustomPrice,
-            entity.IsAiCreditUnlimited,
             entity.Code);
     }
 }

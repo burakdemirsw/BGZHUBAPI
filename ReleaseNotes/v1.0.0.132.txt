@@ -1,0 +1,6 @@
+Sürüm 1.0.0.132 - 17.12.2026 00:13
+
+AI Kredisi
+- AI kredisi artık uygulama lisanslarına dahil değil, ayrıca satılır: lisanslarda aylık ya da sınırsız AI kredisi yoktur,
+  deneme lisansı da kredisiz başlar. O ay lisansla gelen krediden harcanmayan kısım yüklenen krediye eklendi; ana
+  sayfadaki fiyat listesinde lisansın kredisi yazmaz.

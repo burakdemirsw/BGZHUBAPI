@@ -41,7 +41,10 @@ public record HomeIntegrationResponse(string Name, string? LogoUrl, string Categ
 /// <summary>Ana sayfada görünen referans firma.</summary>
 public record HomeReferenceResponse(string Name, string? SiteUrl, string? LogoUrl, bool IsLogoLight);
 
-/// <summary>Ana sayfadaki fiyat listesinde görünen lisans; limitlerde 0 = sınırsız, fiyat KDV hariçtir.</summary>
+/// <summary>
+/// Ana sayfadaki fiyat listesinde görünen lisans; limitlerde 0 = sınırsız, fiyat KDV hariçtir. Lisansla AI kredisi gelmez,
+/// kredi ayrı satılır.
+/// </summary>
 /// <param name="IsCustomPrice">Fiyat yerine "Teklif alın" yazılır.</param>
 public record HomePlanResponse(
     string Name,
@@ -49,13 +52,10 @@ public record HomePlanResponse(
     decimal PriceMonthly,
     decimal PriceYearly,
     string CurrencyCode,
-    decimal MonthlyAiCredits,
-    int ApproxAiAnswers,
     int MaxUserCount,
     int MaxConnectedWebsites,
     bool IsCustomPrice,
-    IReadOnlyList<string> AppCodes,
-    bool IsAiCreditUnlimited);
+    IReadOnlyList<string> AppCodes);
 
 /// <summary>Ana sayfanın veritabanından gelen bölümleri (giriş istemez).</summary>
 public record HomeContentResponse(

@@ -28,10 +28,6 @@ namespace Persistance.Concretes.Services.Billing
             return (anchor.AddMonths(month), anchor.AddMonths(month + 1));
         }
 
-        /// <summary>Lisansların dönemlik kredilerinin toplamı; biri sınırsızsa null (cüzdanda null = sınırsız).</summary>
-        public static decimal? AllowanceOf(IReadOnlyCollection<Plan> plans) =>
-            plans.Any(p => p.IsAiCreditUnlimited) ? null : plans.Sum(p => p.MonthlyAiCreditUsd);
-
         public static AiCreditStatus StatusOf(AiCreditWallet wallet, AiCreditSetting setting)
         {
             var isUnlimited = wallet.PeriodAllowanceUsd is null;

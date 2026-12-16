@@ -19,7 +19,7 @@ using SubscriptionEntity = Domain.Entities.Subscription;
 namespace Persistance.Concretes.Services.Billing
 {
     /// <summary>
-    /// Cüzdanın dönemi ve aylık kredisi (geçerli lisansların toplamı) her okumada lisanslarla karşılaştırılır; lisans verme,
+    /// Cüzdanın dönemi her okumada geçerli lisanslarla karşılaştırılır (lisansla kredi gelmez, yalnız dönem izlenir); lisans verme,
     /// uzatma ve iptal cüzdana ayrıca haber vermez. Aynı anda gelen istekler bakiyeyi bozmasın diye yazmalar tek UPDATE ile yapılır.
     /// </summary>
     public sealed class AiCreditService(
@@ -34,9 +34,15 @@ namespace Persistance.Concretes.Services.Billing
 
         /// <summary>
         /// Şirketin geçerli kredi dönemi. Dönem gününü bir lisans belirler (SubscriptionId); yanına lisans alınınca dönem
-        /// değişmez, yalnız aylık kredi artar.
+        /// değişmez.
         /// </summary>
-        private sealed record CreditPeriod(Guid SubscriptionId, DateTime Start, DateTime End, decimal? AllowanceUsd);
+        private sealed record CreditPeriod(Guid SubscriptionId, DateTime Start, DateTime End);
+
+        /// <summary>
+        /// Lisansla AI kredisi gelmez, deneme de kredisiz başlar; kredi ayrı satılır (kullanıcı kararı, 2026-12-16). Dönem, eski
+        /// kayıtta kalan dönem kredisini biriken krediye aktarmak ve dönemin harcamasını saymak için izlenir.
+        /// </summary>
+        private const decimal LicenceAllowanceUsd = 0m;
 
         /// <inheritdoc />
         public async Task<bool> HasCreditAsync(Guid companyId, string appCode, CancellationToken cancellationToken = default) =>
@@ -192,7 +198,6 @@ namespace Persistance.Concretes.Services.Billing
         /// <summary>Geçerli abonelikler, en eski başlayan önce. Bitenler ek süre boyunca sayılır: kalan kredi hemen kesilmez.</summary>
         private IQueryable<SubscriptionEntity> CurrentSubscriptions(DateTime now) =>
             context.Subscriptions.AsNoTracking()
-                .Include(s => s.Plan)
                 .WhereCurrent(now, billingOptions.Value.GraceDays)
                 .OrderBy(s => s.StartDate).ThenBy(s => s.Id);
 
@@ -202,22 +207,20 @@ namespace Persistance.Concretes.Services.Billing
                 return null;
             var anchor = subscriptions.FirstOrDefault(s => s.Id == wallet?.PeriodSubscriptionId) ?? subscriptions.First();
             var (start, end) = AiCreditCalculator.PeriodOf(anchor, now);
-            return new CreditPeriod(anchor.Id, start, end, AiCreditCalculator.AllowanceOf(subscriptions.Select(s => s.Plan!).ToList()));
+            return new CreditPeriod(anchor.Id, start, end);
         }
 
         private static bool IsSamePeriod(AiCreditWallet wallet, CreditPeriod? period) =>
             wallet.PeriodSubscriptionId == period?.SubscriptionId && wallet.PeriodStart == period?.Start;
 
         private static bool IsCurrent(AiCreditWallet? wallet, CreditPeriod? period) =>
-            wallet is not null && IsSamePeriod(wallet, period) && wallet.PeriodAllowanceUsd == AllowanceOf(period);
-
-        private static decimal? AllowanceOf(CreditPeriod? period) => period is null ? 0 : period.AllowanceUsd;
+            wallet is not null && IsSamePeriod(wallet, period) && wallet.PeriodAllowanceUsd == LicenceAllowanceUsd;
 
         private async Task<AiCreditWallet?> SyncPeriodAsync(
             Guid companyId, AiCreditWallet? wallet, CreditPeriod? period, DateTime now, CancellationToken cancellationToken)
         {
             if (wallet is not null && IsSamePeriod(wallet, period))
-                await ChangeAllowanceAsync(wallet, AllowanceOf(period), now, cancellationToken);
+                await ChangeAllowanceAsync(wallet, LicenceAllowanceUsd, now, cancellationToken);
             else
                 await StartPeriodAsync(companyId, period, now, cancellationToken);
             return await FindWalletAsync(companyId, cancellationToken);
@@ -236,7 +239,7 @@ namespace Persistance.Concretes.Services.Billing
             var subscriptionId = period?.SubscriptionId;
             var periodStart = period?.Start;
             var periodEnd = period?.End;
-            var allowance = AllowanceOf(period);
+            decimal? allowance = LicenceAllowanceUsd;
             await context.AiCreditWallets
                 .Where(w => w.CompanyId == companyId && (w.PeriodSubscriptionId != subscriptionId || w.PeriodStart != periodStart))
                 .ExecuteUpdateAsync(s => s
@@ -254,10 +257,9 @@ namespace Persistance.Concretes.Services.Billing
         }
 
         /// <summary>
-        /// Dönem içinde lisans eklenince / bitince aylık kredi değişir, harcanan korunur. Eski krediyi aşan harcama biriken
-        /// krediden düşülmüştü; yeni krediden yeniden düşülmesin diye eski kredide kesilir. Sınırsızdan dönüşte sıfırdan başlar.
-        /// Kredi azalınca (lisans bitti) eski kredinin harcanmamış ama yeni krediye sığmayan kısmı biriken krediye geçer:
-        /// kalan kredi lisans bitince silinmez.
+        /// Lisansla kredi gelmez; bu yalnız eski kayıtta kalan dönem kredisini (ya da sınırsızı) 0'a indirir, harcanan korunur.
+        /// Eski krediyi aşan harcama biriken krediden düşülmüştü; yeniden düşülmesin diye eski kredide kesilir. Harcanmamış
+        /// kısım biriken krediye geçer, silinmez; sınırsızdan dönüşte sıfırdan başlar.
         /// </summary>
         private async Task ChangeAllowanceAsync(AiCreditWallet wallet, decimal? allowance, DateTime now, CancellationToken cancellationToken)
         {
