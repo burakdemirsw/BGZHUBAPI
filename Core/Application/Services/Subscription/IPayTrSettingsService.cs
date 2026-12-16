@@ -19,5 +19,8 @@ namespace Application.Services
         /// <summary>Kartla ödeme açılıyorsa bilgiler önce PayTR'de denenir; kabul edilmezse hiçbir şey kaydedilmez.</summary>
         Task<PayTrSettingsResponse> SaveAsync(
             SavePayTrSettingsRequest request, Guid userId, string? clientIp, string returnUrl, CancellationToken cancellationToken = default);
+
+        /// <summary>Deneme ortamını açar / kapatır; PayTR bilgilerine dokunmaz, PayTR'de denenmez.</summary>
+        Task<PayTrSettingsResponse> SaveSimulationAsync(SavePaymentSimulationRequest request, Guid userId, CancellationToken cancellationToken = default);
     }
 }

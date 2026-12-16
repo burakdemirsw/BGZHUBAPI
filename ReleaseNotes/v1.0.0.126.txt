@@ -1,0 +1,8 @@
+Sürüm 1.0.0.126 - 16.12.2026 22:17
+
+Kartla Ödeme
+- Deneme ortamı: lisans satın alma ve kredi yükleme PayTR olmadan denenebilir. Lisanslar → Kartla Ödeme'de açılır ve yalnız
+  orada yazılan e-postalarla giriş yapan kullanıcılara uygulanır. Ödemenin sonucu (başarılı / kart reddedildi) ekranda seçilir;
+  başarılı ödemede lisans ya da kredi gerçek ödemedeki gibi tanımlanır ve mailler gider, karttan para alınmaz.
+- Deneme ortamındaki kullanıcı AI kredisini harcayabilir (uyarı sınırının altına ya da tamamını): "kredi azaldı" ve
+  "kredi bitti" haberleri gerçek kullanımdaki gibi gider, kredi bitince yapay zekâ cevap vermez.

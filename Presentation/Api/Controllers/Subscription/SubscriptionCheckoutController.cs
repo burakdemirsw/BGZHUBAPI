@@ -36,6 +36,21 @@ public class SubscriptionCheckoutController(ISubscriptionCheckoutService service
         Ok(ApiResponse<CheckoutStatusResponse>.Success(await service.GetStatusAsync(CurrentUserId, paymentId, cancellationToken)));
 
     /// <summary>
+    /// Deneme ortamı: ödemenin sonucunu PayTR bildiriminin yerine verir (başarılıysa lisans / kredi tanımlanır). Yalnız
+    /// Lisanslar &gt; Kartla Ödeme'deki deneme listesinde e-postası olan kullanıcı.
+    /// </summary>
+    [HttpPost("simulate/{paymentId:guid}")]
+    public async Task<ActionResult<ApiResponse<CheckoutStatusResponse>>> SimulateResult(
+        Guid paymentId, [FromBody] SimulatePaymentRequest request, CancellationToken cancellationToken) =>
+        Ok(ApiResponse<CheckoutStatusResponse>.Success(await service.SimulateResultAsync(CurrentUserId, paymentId, request, cancellationToken)));
+
+    /// <summary>Deneme ortamı: şirketin AI kredisini harcar (LOW: uyarı sınırının altına, ALL: hepsini).</summary>
+    [HttpPost("simulate/credit-usage")]
+    public async Task<ActionResult<ApiResponse<AiCreditStatus?>>> SimulateCreditUsage(
+        [FromBody] SimulateCreditUsageRequest request, CancellationToken cancellationToken) =>
+        Ok(ApiResponse<AiCreditStatus?>.Success(await service.SimulateCreditUsageAsync(CurrentUserId, request, cancellationToken)));
+
+    /// <summary>
     /// PayTR Bildirim URL'si (Mağaza Paneli &gt; Destek &amp; Kurulum &gt; Ayarlar). Giriş istemez, imzayla doğrulanır. PayTR
     /// düz "OK" yanıtı bekler; başka yanıtta bildirimi yeniden gönderir.
     /// </summary>

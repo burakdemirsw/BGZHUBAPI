@@ -447,6 +447,9 @@ namespace Domain.Exceptions
         public static AppException PayTrFieldInvalid(string field, int maxLength) => new("BILLING_010", $"{field} boş olamaz ve en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
         public static AppException PayTrRejected(string reason) => new("BILLING_011", $"PayTR bilgileri kabul etmedi, kartla ödeme açılmadı: {reason}", (int)HttpStatusCode.BadRequest);
         public static AppException PayTrUnreachable => new("BILLING_012", "PayTR'ye ulaşılamadığı için bilgiler doğrulanamadı ve kaydedilmedi; biraz sonra tekrar deneyin.", (int)HttpStatusCode.BadGateway);
+        public static AppException PaymentSimulationClosed => new("BILLING_013", "Deneme ortamı kapalı ya da bu kullanıcıya açık değil.", (int)HttpStatusCode.Forbidden);
+        public static AppException PaymentSimulationEmailsInvalid(string message) => new("BILLING_014", message, (int)HttpStatusCode.BadRequest);
+        public static AppException PaymentSimulationLevelInvalid => new("BILLING_015", "Kredi harcama seçeneği LOW ya da ALL olmalıdır.", (int)HttpStatusCode.BadRequest);
 
         // ── Subscription ──
         public static AppException SubscriptionNotFound => new("SUBSCRIPTION_001", "Abonelik bulunamadı.", (int)HttpStatusCode.NotFound);

@@ -27,4 +27,9 @@ public class PayTrSettingsController(IPayTrSettingsService service, IClientAppUr
     public async Task<ActionResult<ApiResponse<PayTrSettingsResponse>>> Save([FromBody] SavePayTrSettingsRequest request, CancellationToken cancellationToken) =>
         Ok(ApiResponse<PayTrSettingsResponse>.Success(await service.SaveAsync(
             request, CurrentUserId, ClientIp.Get(HttpContext)?.ToString(), clientAppUrlResolver.BuildUrl("/subscription"), cancellationToken)));
+
+    /// <summary>Deneme ortamını (PayTR olmadan ödeme) açar / kapatır; yalnız listedeki e-postalar kullanır.</summary>
+    [HttpPost("simulation")]
+    public async Task<ActionResult<ApiResponse<PayTrSettingsResponse>>> SaveSimulation([FromBody] SavePaymentSimulationRequest request, CancellationToken cancellationToken) =>
+        Ok(ApiResponse<PayTrSettingsResponse>.Success(await service.SaveSimulationAsync(request, CurrentUserId, cancellationToken)));
 }

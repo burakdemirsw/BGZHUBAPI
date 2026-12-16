@@ -52,6 +52,8 @@ namespace Persistance.Concretes.Services.Billing
             var isSystemAdmin = await roleUserService.IsInRoleAsync(userId, RoleNames.SystemAdmin, cancellationToken);
             var canPurchase = isSystemAdmin || await roleUserService.IsInRoleAsync(userId, RoleNames.CompanyAdmin, cancellationToken);
             var payTr = await payTrSettings.GetAsync(cancellationToken);
+            var email = await context.Users.Where(u => u.Id == userId).Select(u => u.Email).FirstOrDefaultAsync(cancellationToken);
+            var isSimulation = payTr.IsSimulationFor(email);
 
             return new SubscriptionOverviewResponse(
                 StateOf(SummaryRows(subscriptions, now), now),
@@ -66,10 +68,11 @@ namespace Persistance.Concretes.Services.Billing
                 WidestLimit(running.Select(s => s.Plan!.MaxConnectedWebsites)),
                 websiteCount,
                 canPurchase,
-                payTr.IsOpenFor(isSystemAdmin),
+                isSimulation || payTr.IsOpenFor(isSystemAdmin),
                 _billing.VatRate,
                 company.Phone,
-                company.Address);
+                company.Address,
+                isSimulation);
         }
 
         /// <inheritdoc />

@@ -2872,6 +2872,8 @@ namespace Persistance.Context
                 entity.Property(e => e.MerchantId).IsRequired().HasMaxLength(50);
                 entity.Property(e => e.MerchantKey).IsRequired().HasMaxLength(100);
                 entity.Property(e => e.MerchantSalt).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.SimulationEmails).HasMaxLength(1000);
+                entity.Ignore(e => e.SimulationEmailList);
             });
 
             modelBuilder.Entity<AiCreditSetting>(entity =>

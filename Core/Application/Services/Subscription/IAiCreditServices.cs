@@ -36,6 +36,12 @@ namespace Application.Services
 
         /// <summary>Krediyi cüzdana ekler ve hareket kaydı yazar; çağıranın transaction'ı içinde çalışır.</summary>
         Task AddAsync(AiCreditEntry entry, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Deneme ortamı: kalan krediyi <see cref="ChargeAsync"/> ile harcar (keepLowBalance'ta uyarı sınırının yarısı kalır).
+        /// AI isteği kaydı yazılmaz. Sınırsız kredide bir şey yapmaz; cüzdan yoksa null.
+        /// </summary>
+        Task<AiCreditStatus?> SpendForTestAsync(Guid companyId, bool keepLowBalance, CancellationToken cancellationToken = default);
     }
 
     /// <summary>Kredi kuralları: kâr payı, kredi / dolar oranı, yükleme sınırları.</summary>

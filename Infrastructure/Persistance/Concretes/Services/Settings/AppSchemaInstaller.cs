@@ -63,6 +63,7 @@ namespace Persistance.Concretes.Services.Settings
             "StorefrontReportSettings.Tables.sql",
             "StorefrontAttributedOrders.Tables.sql",
             "UserSessions.Tables.sql",
+            "PayTrSimulation.Fields.sql",
             "MarketplaceQuestionAlwaysSend.Fields.sql",
             "MarketplaceQuestionAnswerFooter.Fields.sql",
         ];

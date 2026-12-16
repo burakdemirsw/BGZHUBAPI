@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace Domain.Entities
 {
@@ -25,7 +27,24 @@ namespace Domain.Entities
         public Guid? UpdatedUserId { get; set; }
         public DateTime UpdatedDate { get; set; }
 
-        /// <summary>Bu kullanıcı kartla ödeyebilir mi.</summary>
+        /// <summary>
+        /// Deneme ortamı: PayTR'ye gidilmez, ödemenin sonucu ekranda seçilir (başarılı / reddedildi); lisans ve kredi gerçek
+        /// ödemedeki gibi tanımlanır. Para alınmadığı için yalnız <see cref="SimulationEmails"/>'teki kullanıcılar kullanır;
+        /// Sistem Yöneticisi de listede değilse gerçek PayTR'ye gider (şirketi gerçek müşteri olabilir).
+        /// </summary>
+        public bool IsSimulationMode { get; set; }
+
+        /// <summary>Deneme ortamını kullanacak kullanıcıların e-postaları, küçük harfle ve virgülle ayrılmış.</summary>
+        public string? SimulationEmails { get; set; }
+
+        /// <summary>Bu kullanıcı kartla ödeyebilir mi (gerçek PayTR).</summary>
         public bool IsOpenFor(bool isSystemAdmin) => IsActive && (!IsTestMode || isSystemAdmin);
+
+        /// <summary>Bu kullanıcının ödemesi deneme ortamında mı alınır.</summary>
+        public bool IsSimulationFor(string? email) =>
+            IsSimulationMode && !string.IsNullOrWhiteSpace(email) && SimulationEmailList.Contains(email.Trim(), StringComparer.OrdinalIgnoreCase);
+
+        public IReadOnlyList<string> SimulationEmailList =>
+            (SimulationEmails ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
     }
 }

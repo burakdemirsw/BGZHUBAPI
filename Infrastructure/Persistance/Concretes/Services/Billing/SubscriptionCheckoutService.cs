@@ -21,7 +21,8 @@ namespace Persistance.Concretes.Services.Billing
 {
     /// <summary>
     /// Kartla ödeme. Tutarı her zaman sunucu hesaplar; abonelik müşterinin dönüş sayfasında değil, yalnız PayTR'nin imzalı
-    /// bildirimi gelince başlar.
+    /// bildirimi gelince başlar. Deneme ortamındaki kullanıcıda PayTR'ye gidilmez, sonucu kullanıcı seçer (SimulateResultAsync);
+    /// lisans ve kredi yine aynı yoldan (CompleteAsync) tanımlanır.
     /// </summary>
     public sealed class SubscriptionCheckoutService(
         AIMessageDbContext context,
@@ -39,6 +40,9 @@ namespace Persistance.Concretes.Services.Billing
     {
         private const string LocalCurrency = "TRY";
         private const string PaymentMethod = "Kredi Kartı (PayTR)";
+        /// <summary>Deneme ortamında açılan ödemenin yöntemi; sonucu yalnız bu ödemelere verilebilir.</summary>
+        private const string SimulatedPaymentMethod = "Deneme ödemesi (para alınmadı)";
+        private const string SimulatedFailureReason = "Kart reddedildi (deneme ödemesi).";
         private const int MinPhoneDigits = 10;
         private const int MinAddressLength = 10;
         private const int MaxErrorLength = 500;
@@ -59,7 +63,10 @@ namespace Persistance.Concretes.Services.Billing
         {
             var isSystemAdmin = await roleUserService.IsInRoleAsync(userId, RoleNames.SystemAdmin, cancellationToken);
             var payTr = await payTrSettings.GetAsync(cancellationToken);
-            if (!payTr.IsOpenFor(isSystemAdmin))
+            var user = await context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, cancellationToken)
+                ?? throw AppErrors.UserNotFound;
+            var isSimulation = payTr.IsSimulationFor(user.Email);
+            if (!isSimulation && !payTr.IsOpenFor(isSystemAdmin))
                 throw AppErrors.CardPaymentNotConfigured;
 
             var phone = (request.Phone ?? string.Empty).Trim();
@@ -67,8 +74,6 @@ namespace Persistance.Concretes.Services.Billing
             if (phone.Count(char.IsDigit) < MinPhoneDigits || address.Length < MinAddressLength)
                 throw AppErrors.BillingContactRequired;
 
-            var user = await context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, cancellationToken)
-                ?? throw AppErrors.UserNotFound;
             if (user.CompanyId is not { } companyId || companyId == Guid.Empty)
                 throw AppErrors.CompanyNotFound;
             if (!isSystemAdmin && !await roleUserService.IsInRoleAsync(userId, RoleNames.CompanyAdmin, cancellationToken))
@@ -98,7 +103,7 @@ namespace Persistance.Concretes.Services.Billing
                 NetAmount = quote.NetAmount,
                 Amount = quote.TotalAmount,
                 Currency = LocalCurrency,
-                PaymentMethod = PaymentMethod,
+                PaymentMethod = isSimulation ? SimulatedPaymentMethod : PaymentMethod,
                 PaymentDate = now,
                 Status = SubscriptionPaymentStatuses.Pending,
                 CreatedDate = now,
@@ -107,6 +112,8 @@ namespace Persistance.Concretes.Services.Billing
             context.SubscriptionPayments.Add(payment);
             context.SubscriptionPaymentItems.AddRange(item.Plans.Select(p => SubscriptionLifecycleService.BuildItem(payment, p, item.BillingPeriod!)));
             await context.SaveChangesAsync(cancellationToken);
+            if (isSimulation)
+                return new StartCheckoutResponse(payment.Id, string.Empty, quote, IsSimulation: true);
 
             try
             {
@@ -183,6 +190,55 @@ namespace Persistance.Concretes.Services.Billing
             else
                 await RejectAsync(payment.Id, rejection, cancellationToken);
             return true;
+        }
+
+        /// <inheritdoc />
+        public async Task<CheckoutStatusResponse> SimulateResultAsync(
+            Guid userId, Guid paymentId, SimulatePaymentRequest request, CancellationToken cancellationToken = default)
+        {
+            var companyId = await RequireSimulationCompanyAsync(userId, cancellationToken);
+            var payment = await context.SubscriptionPayments.AsNoTracking()
+                .FirstOrDefaultAsync(p => p.Id == paymentId && p.CompanyId == companyId && p.PaymentMethod == SimulatedPaymentMethod, cancellationToken)
+                ?? throw AppErrors.SubscriptionPaymentNotFound;
+
+            // Sonuçlanmış ödeme yeniden sonuçlanmaz (PayTR bildiriminin tekrarındaki gibi)
+            if (payment.Status == SubscriptionPaymentStatuses.Pending)
+            {
+                if (request.IsSuccess)
+                    await CompleteAsync(payment, cancellationToken);
+                else
+                    await RejectAsync(payment.Id, FailureText(request.FailureReason), cancellationToken);
+            }
+            return await GetStatusAsync(userId, paymentId, cancellationToken);
+        }
+
+        /// <inheritdoc />
+        public async Task<AiCreditStatus?> SimulateCreditUsageAsync(
+            Guid userId, SimulateCreditUsageRequest request, CancellationToken cancellationToken = default)
+        {
+            if (!SimulatedCreditUsageLevels.IsValid(request.Level))
+                throw AppErrors.PaymentSimulationLevelInvalid;
+            var companyId = await RequireSimulationCompanyAsync(userId, cancellationToken);
+            return await creditService.SpendForTestAsync(companyId, request.Level == SimulatedCreditUsageLevels.Low, cancellationToken);
+        }
+
+        /// <summary>Deneme ortamındaki kullanıcının şirketi; ortam kapalıysa ya da kullanıcı listede değilse hata.</summary>
+        private async Task<Guid> RequireSimulationCompanyAsync(Guid userId, CancellationToken cancellationToken)
+        {
+            var user = await context.Users.AsNoTracking()
+                .Where(u => u.Id == userId)
+                .Select(u => new { u.Email, u.CompanyId })
+                .FirstOrDefaultAsync(cancellationToken)
+                ?? throw AppErrors.UserNotFound;
+            if (!(await payTrSettings.GetAsync(cancellationToken)).IsSimulationFor(user.Email))
+                throw AppErrors.PaymentSimulationClosed;
+            return user.CompanyId is { } companyId && companyId != Guid.Empty ? companyId : throw AppErrors.CompanyNotFound;
+        }
+
+        private static string FailureText(string? reason)
+        {
+            var text = string.IsNullOrWhiteSpace(reason) ? SimulatedFailureReason : reason.Trim();
+            return text.Length > MaxErrorLength ? text[..MaxErrorLength] : text;
         }
 
         private async Task CompleteAsync(SubscriptionPayment payment, CancellationToken cancellationToken)

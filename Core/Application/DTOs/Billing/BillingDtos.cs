@@ -49,6 +49,7 @@ public record SubscriptionLicenceResponse(
 /// <param name="AppCodes">Süren lisansların açtığı uygulamalar.</param>
 /// <param name="AiCredit">AI kredisi; AI kullanan lisansı ve yüklenmiş kredisi yoksa boş.</param>
 /// <param name="CreditLoad">Kredi yükleme alanı; AI kullanan geçerli lisans yoksa ya da döviz kuru okunamadıysa boş.</param>
+/// <param name="IsPaymentSimulation">Kullanıcı deneme ortamında: ödemeler PayTR'ye gitmez, kredi harcama araçları görünür.</param>
 public record SubscriptionOverviewResponse(
     string State,
     string? CompanyName,
@@ -64,7 +65,8 @@ public record SubscriptionOverviewResponse(
     bool IsCardPaymentEnabled,
     decimal VatRate,
     string? BillingPhone,
-    string? BillingAddress);
+    string? BillingAddress,
+    bool IsPaymentSimulation = false);
 
 /// <summary>Yan menüdeki lisans / kalan kredi ve Uygulamalar ekranı için kısa durum.</summary>
 /// <param name="PlanName">Tek lisansta adı, birden çoğunda "3 lisans".</param>
@@ -104,7 +106,23 @@ public record CheckoutQuoteResponse(
 
 public record StartCheckoutRequest(List<Guid>? PlanIds, string? BillingPeriod, decimal? CreditAmount, string Phone, string Address);
 
-public record StartCheckoutResponse(Guid PaymentId, string IframeUrl, CheckoutQuoteResponse Quote);
+/// <param name="IsSimulation">Deneme ortamı: form açılmaz (IframeUrl boş), sonuç SubscriptionCheckout/simulate ile verilir.</param>
+public record StartCheckoutResponse(Guid PaymentId, string IframeUrl, CheckoutQuoteResponse Quote, bool IsSimulation = false);
+
+/// <summary>Deneme ortamında ödemenin sonucu; FailureReason reddedilen ödemede müşteriye gösterilen neden.</summary>
+public record SimulatePaymentRequest(bool IsSuccess, string? FailureReason);
+
+/// <summary>Deneme ortamında AI kredisinin harcanması: LOW uyarı sınırının altına indirir, ALL bitirir.</summary>
+public record SimulateCreditUsageRequest(string Level);
+
+/// <summary>SimulateCreditUsageRequest.Level</summary>
+public static class SimulatedCreditUsageLevels
+{
+    public const string Low = "LOW";
+    public const string All = "ALL";
+
+    public static bool IsValid(string? level) => level is Low or All;
+}
 
 public record CheckoutStatusResponse(string Status, string? Description, string? ErrorMessage);
 

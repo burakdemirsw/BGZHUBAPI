@@ -56,6 +56,15 @@ namespace Application.Services
 
         /// <summary>İmzası doğruysa bildirimi işler ve true döner; imza yanlışsa false. Aynı bildirim ikinci kez işlenmez.</summary>
         Task<bool> HandleCallbackAsync(PayTrCallback callback, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Deneme ortamında ödemenin sonucu (PayTR bildiriminin yerine): başarılıysa lisans / kredi gerçek ödemedeki gibi
+        /// tanımlanır ve mailler gider. Yalnız deneme ortamındaki kullanıcı, yalnız deneme ortamında açılmış ödeme için.
+        /// </summary>
+        Task<CheckoutStatusResponse> SimulateResultAsync(Guid userId, Guid paymentId, SimulatePaymentRequest request, CancellationToken cancellationToken = default);
+
+        /// <summary>Deneme ortamında şirketin AI kredisini gerçek kullanım gibi harcar; azaldı / bitti haberleri gerçekteki gibi gider.</summary>
+        Task<AiCreditStatus?> SimulateCreditUsageAsync(Guid userId, SimulateCreditUsageRequest request, CancellationToken cancellationToken = default);
     }
 
     /// <summary>PayTR iFrame API. Hesabı çağıran verir: aboneliklerin hesabı ya da mağazanın kendi hesabı.</summary>

@@ -150,6 +150,25 @@ namespace Persistance.Concretes.Services.Billing
             await context.SaveChangesAsync(cancellationToken);
         }
 
+        /// <inheritdoc />
+        public async Task<AiCreditStatus?> SpendForTestAsync(Guid companyId, bool keepLowBalance, CancellationToken cancellationToken = default)
+        {
+            var wallet = await GetCurrentWalletAsync(companyId, createAlways: false, cancellationToken);
+            if (wallet is null)
+                return null;
+
+            var setting = await settingsService.GetAsync(cancellationToken);
+            if (wallet.PeriodAllowanceUsd is { } allowance)
+            {
+                var remaining = Math.Max(0, allowance - wallet.PeriodUsedUsd) + wallet.LoadedUsd;
+                // Uyarı sınırının yarısı bırakılır: "azaldı" haberi gider, AI çalışmaya devam eder
+                var keep = keepLowBalance ? Math.Round(Math.Max(allowance, wallet.LastLoadUsd) * setting.LowCreditPercent / 100 / 2, 8) : 0;
+                if (remaining - keep > 0)
+                    await ChargeAsync(companyId, remaining - keep, cancellationToken);
+            }
+            return await GetStatusAsync(companyId, cancellationToken);
+        }
+
         /// <summary>
         /// Geçerli dönemdeki cüzdan. Hiç aboneliği olmamış ve kredi yüklenmemiş şirketin cüzdanı yoktur (null); createAlways
         /// kredi yüklenirken cüzdanı yine de açar.

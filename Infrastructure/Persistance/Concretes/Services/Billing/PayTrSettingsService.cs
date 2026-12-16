@@ -1,6 +1,9 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net.Mail;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.Billing;
@@ -17,6 +20,8 @@ namespace Persistance.Concretes.Services.Billing
     {
         private const int MaxMerchantIdLength = 50;
         private const int MaxSecretLength = 100;
+        private const int MaxSimulationEmails = 20;
+        private const int MaxSimulationEmailsLength = 1000;
 
         /// <inheritdoc />
         public async Task<PayTrSetting> GetAsync(CancellationToken cancellationToken = default) =>
@@ -58,6 +63,46 @@ namespace Persistance.Concretes.Services.Billing
             return ToResponse(setting);
         }
 
+        /// <inheritdoc />
+        public async Task<PayTrSettingsResponse> SaveSimulationAsync(
+            SavePaymentSimulationRequest request, Guid userId, CancellationToken cancellationToken = default)
+        {
+            var emails = NormalizeEmails(request.Emails);
+            if (request.IsEnabled && emails.Count == 0)
+                throw AppErrors.PaymentSimulationEmailsInvalid("Deneme ortamını kullanacak en az bir e-posta yazın.");
+
+            var setting = await context.PayTrSettings.FirstOrDefaultAsync(s => s.Id == PayTrSetting.SingleId, cancellationToken);
+            if (setting is null)
+            {
+                // PayTR bilgileri henüz girilmemişken de deneme ortamı açılabilir; kartla ödeme kapalı kalır
+                setting = new PayTrSetting { IsActive = false };
+                context.PayTrSettings.Add(setting);
+            }
+
+            setting.IsSimulationMode = request.IsEnabled;
+            setting.SimulationEmails = emails.Count == 0 ? null : string.Join(',', emails);
+            setting.UpdatedUserId = userId;
+            setting.UpdatedDate = DateTime.Now;
+            await context.SaveChangesAsync(cancellationToken);
+            return ToResponse(setting);
+        }
+
+        /// <summary>Küçük harfe çevrilir, tekrarlar atılır; biçimi bozuk adres ya da sınır aşımı hata verir.</summary>
+        private static List<string> NormalizeEmails(IReadOnlyList<string>? emails)
+        {
+            var result = (emails ?? [])
+                .Select(e => (e ?? string.Empty).Trim().ToLowerInvariant())
+                .Where(e => e.Length > 0)
+                .Distinct()
+                .ToList();
+            var invalid = result.FirstOrDefault(e => e.Contains(',') || !MailAddress.TryCreate(e, out var address) || address.Address != e);
+            if (invalid is not null)
+                throw AppErrors.PaymentSimulationEmailsInvalid($"Geçerli bir e-posta değil: {invalid}");
+            if (result.Count > MaxSimulationEmails || string.Join(',', result).Length > MaxSimulationEmailsLength)
+                throw AppErrors.PaymentSimulationEmailsInvalid($"En fazla {MaxSimulationEmails} e-posta yazılabilir.");
+            return result;
+        }
+
         /// <summary>1 TL'lik deneme formu açtırılır, kimseye gösterilmez: yanlış bilgi müşteri öderken değil burada anlaşılır.</summary>
         private async Task VerifyAsync(PayTrAccount account, string? clientIp, string returnUrl, CancellationToken cancellationToken)
         {
@@ -88,6 +133,8 @@ namespace Persistance.Concretes.Services.Billing
             setting.MerchantKey.Length > 0 && setting.MerchantSalt.Length > 0,
             setting.IsTestMode,
             setting.IsActive,
-            setting.UpdatedDate == default ? null : setting.UpdatedDate);
+            setting.UpdatedDate == default ? null : setting.UpdatedDate,
+            setting.IsSimulationMode,
+            setting.SimulationEmailList);
     }
 }
