@@ -68,13 +68,13 @@ public class SmartAlertsController(
     }
 
     /// <summary>Otomasyon kurarken seçilebilen konular, olaylar ve olayların koşulları.</summary>
-    [AiAction("smart_alerts.get_catalog", AiAppActionKind.Read, "Otomasyon kurarken seçilebilen konular (Ürün, Sipariş, Müşteri), olaylar (triggerCode) ve olayların sınırları (values anahtarları, varsayılan / en az / en çok).", MenuUrl = MenuUrls.SmartAlertSettings)]
+    [AiAction("smart_alerts.get_catalog", AiAppActionKind.Read, "Otomasyon kurarken seçilebilen konular (Ürün, Sipariş, Müşteri), olaylar (triggerCode) ve olayların sınırları (values anahtarları, varsayılan / en az / en çok).", MenuUrl = MenuUrls.SmartAlerts)]
     [HttpGet("automations/catalog")]
     public ActionResult<ApiResponse<SmartAlertCatalogResponse>> GetCatalog()
         => Ok(ApiResponse<SmartAlertCatalogResponse>.Success(automationService.GetCatalog()));
 
     /// <summary>Şirketin otomasyonları, kurulma sırasıyla.</summary>
-    [AiAction("smart_alerts.list_automations", AiAppActionKind.Read, "Şirketin kurduğu otomasyonlar: olay, açık / kapalı, sınırlar, seçili ürünler ve müşteri listesi, süren uyarı sayısı.", MenuUrl = MenuUrls.SmartAlertSettings)]
+    [AiAction("smart_alerts.list_automations", AiAppActionKind.Read, "Şirketin kurduğu otomasyonlar: olay, açık / kapalı, sınırlar, seçili ürünler ve müşteri listesi, süren uyarı sayısı.", MenuUrl = MenuUrls.SmartAlerts)]
     [HttpGet("automations")]
     public async Task<ActionResult<ApiResponse<List<SmartAlertAutomationResponse>>>> GetAutomationsAsync(CancellationToken cancellationToken)
     {
@@ -85,7 +85,7 @@ public class SmartAlertsController(
     /// <summary>Otomasyonu kurar ya da düzenler (kimlik varsa); düzenlemede olay değişmez.</summary>
     [AiAction("smart_alerts.save_automation", AiAppActionKind.Change, "Otomasyon kurar (id boş) ya da düzenler (id dolu; olay değişmez). Olay kodunu ve sınırları önce smart_alerts.get_catalog ile oku; ürün seçilecekse ürün kimliklerini smart_alerts.list_products ile, ürün grubu (ör. Çok Satanlar) seçilecekse grup kimliklerini (productGroupIds) smart_alerts.list_product_groups ile bul. Düzenlemede ürün, grup ve müşteri listesinin tamamı gönderilir.", CurrentValueAction = "smart_alerts.list_automations")]
     [HttpPost("automations/save")]
-    [MenuAccessRequired(MenuUrls.SmartAlertSettings)]
+    [MenuAccessRequired(MenuUrls.SmartAlerts)]
     public async Task<ActionResult<ApiResponse<SmartAlertAutomationResponse>>> SaveAutomationAsync(
         [FromBody] SaveSmartAlertAutomationRequest request,
         CancellationToken cancellationToken)
@@ -97,7 +97,7 @@ public class SmartAlertsController(
     /// <summary>Otomasyonu açar / kapatır; kapanınca süren uyarıları da kapanır.</summary>
     [AiAction("smart_alerts.set_automation_enabled", AiAppActionKind.Change, "Otomasyonu açar / kapatır; kapanan otomasyonun süren uyarıları sona erer.", CurrentValueAction = "smart_alerts.list_automations")]
     [HttpPost("automations/set-enabled")]
-    [MenuAccessRequired(MenuUrls.SmartAlertSettings)]
+    [MenuAccessRequired(MenuUrls.SmartAlerts)]
     public async Task<ActionResult<ApiResponse<SmartAlertAutomationResponse>>> SetAutomationEnabledAsync(
         [FromBody] SetSmartAlertAutomationEnabledRequest request,
         CancellationToken cancellationToken)
@@ -108,7 +108,7 @@ public class SmartAlertsController(
 
     /// <summary>Otomasyonu siler; geçmiş uyarılar listede kalır.</summary>
     [HttpPost("automations/delete")]
-    [MenuAccessRequired(MenuUrls.SmartAlertSettings)]
+    [MenuAccessRequired(MenuUrls.SmartAlerts)]
     public async Task<ActionResult<ApiResponse<object>>> DeleteAutomationAsync(
         [FromBody] DeleteSmartAlertAutomationRequest request,
         CancellationToken cancellationToken)
@@ -120,7 +120,7 @@ public class SmartAlertsController(
     /// <summary>İzlenen sitelerin ürünleri; otomasyonda elle seçilir. Ürünler sitenin ilk okumasından sonra gelir.</summary>
     [AiAction("smart_alerts.list_products", AiAppActionKind.Read, "İzlenen sitelerin ürünleri, ada / stok koduna göre aranır (searchTerm); otomasyonda elle seçilecek ürünün kimliği buradan alınır.")]
     [HttpPost("products/paged")]
-    [MenuAccessRequired(MenuUrls.SmartAlertSettings)]
+    [MenuAccessRequired(MenuUrls.SmartAlerts)]
     public async Task<ActionResult<ApiResponse<PagedResult<SmartAlertProductResponse>>>> GetProductsAsync(
         [FromBody] SmartAlertProductPagedRequest request,
         CancellationToken cancellationToken)

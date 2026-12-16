@@ -9,10 +9,10 @@ public static class MenuUrls
     /// <summary>Sipariş Takip &amp; İade → Ayarlar.</summary>
     public const string OrderTrackingSettings = "/otp/settings";
 
-    /// <summary>Akıllı Uyarılar → Uyarı Ayarları.</summary>
+    /// <summary>Akıllı Uyarılar → Ayarlar (uygulamayı açma, izlenen siteler, ürün listesi).</summary>
     public const string SmartAlertSettings = "/smart-alerts/settings";
 
-    /// <summary>Akıllı Uyarılar → Uyarılar (gerçekleşen uyarıların listesi).</summary>
+    /// <summary>Akıllı Uyarılar → Otomasyonlar (otomasyonlar ve yakaladıkları olaylar, yani gerçekleşen uyarılar).</summary>
     public const string SmartAlerts = "/smart-alerts";
 
     /// <summary>E-Ticaret SMS → Ayarlar.</summary>
