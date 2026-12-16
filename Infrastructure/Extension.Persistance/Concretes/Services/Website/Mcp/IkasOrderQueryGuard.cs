@@ -9,43 +9,37 @@ using Domain.Exceptions;
 namespace Extension.Persistance.Concretes.Services.Website.Mcp;
 
 /// <summary>
-/// Modelin yazdığı GraphQL sorgusundaki sipariş listelerinin (<c>listOrder</c>) tarih aralığını gönderilmeden denetler; kural
-/// hazır araçlarla aynıdır (<see cref="IkasOrderRange"/>). Aynı sorguya takma adla yazılan listelerin aralıkları toplanır.
+/// Modelin yazdığı GraphQL sorgusundaki sipariş listelerinin (<c>listOrder</c>) tarih süzgecini gönderilmeden denetler: süzgeçsiz
+/// liste büyük mağazada zaman aşımına düşer. Aralığın uzunluğuna sınır yoktur (<see cref="IkasOrderRange"/>).
 /// </summary>
 internal static partial class IkasOrderQueryGuard
 {
-    private static readonly string[] StartNames = ["gte", "gt"];
-    private static readonly string[] EndNames = ["lte", "lt"];
+    private static readonly string[] StartNames = ["gte", "gt", "eq"];
 
+    /// <param name="document">Modelin yazdığı GraphQL sorgusu.</param>
     /// <param name="variables">Tarihleri milisaniyeye çevrilmiş değişkenler (<see cref="GraphQlTimestamps.ToRequest"/>).</param>
-    internal static void Validate(string document, JsonObject? variables, DateTimeOffset now)
+    internal static void Validate(string document, JsonObject? variables)
     {
-        var total = TimeSpan.Zero;
-
         // Metin ve yorumların içindeki parantez ve alan adları sorgunun parçası değildir.
         foreach (Match list in OrderListPattern().Matches(LiteralPattern().Replace(document, "\"\"")))
         {
             var arguments = list.Groups["arguments"].Value;
-            if (!IsTargeted(arguments, variables))
-                total += FindRange(arguments, variables, now) ?? throw AppErrors.IkasOrderRangeRequired(IkasOrderRange.MaxDays);
+            if (!IsTargeted(arguments, variables) && !HasRange(arguments, variables))
+                throw AppErrors.IkasOrderRangeRequired;
         }
-
-        if (total > IkasOrderRange.MaxLength)
-            throw AppErrors.IkasOrderRangeTooLong(IkasOrderRange.MaxDays);
     }
 
     /// <summary>Belirli sipariş ya da müşteri aranıyor; gönderilmeyen değişken süzgeç sayılmaz.</summary>
     private static bool IsTargeted(string arguments, JsonObject? variables)
         => TargetPattern().Matches(arguments).Any(target => !target.Groups["variable"].Success || ReadVariable(target, variables) is not null);
 
-    /// <summary>Listenin tarih süzgeçlerinin en kısası; başlangıcı yazılı süzgeç yoksa null.</summary>
-    private static TimeSpan? FindRange(string arguments, JsonObject? variables, DateTimeOffset now)
+    /// <summary>Listenin başlangıcı yazılı bir tarih süzgeci var.</summary>
+    private static bool HasRange(string arguments, JsonObject? variables)
         => DateFilterPattern().Matches(arguments)
             .Select(filter => filter.Groups["variable"].Success
                 ? ReadBounds(ReadVariable(filter, variables) as JsonObject)
                 : ReadBounds(filter.Groups["bounds"].Value, variables))
-            .Select(bounds => ReadLength(bounds, now))
-            .Min();
+            .Any(bounds => StartNames.Any(bounds.ContainsKey));
 
     private static Dictionary<string, long> ReadBounds(string bounds, JsonObject? variables)
         => ToBounds(BoundPattern().Matches(bounds).Select(bound => (
@@ -59,20 +53,6 @@ internal static partial class IkasOrderQueryGuard
         => bounds.Where(bound => bound.Value is not null)
             .GroupBy(bound => bound.Name, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.First().Value!.Value, StringComparer.Ordinal);
-
-    private static TimeSpan? ReadLength(Dictionary<string, long> bounds, DateTimeOffset now)
-    {
-        if (bounds.ContainsKey("eq"))
-            return TimeSpan.Zero;
-        if (Find(bounds, StartNames) is not { } start)
-            return null;
-
-        var length = TimeSpan.FromMilliseconds((Find(bounds, EndNames) ?? now.ToUnixTimeMilliseconds()) - start);
-        return length > TimeSpan.Zero ? length : TimeSpan.Zero;
-    }
-
-    private static long? Find(Dictionary<string, long> bounds, string[] names)
-        => names.Where(bounds.ContainsKey).Select(name => (long?)bounds[name]).FirstOrDefault();
 
     private static JsonNode? ReadVariable(Match match, JsonObject? variables) => variables?[match.Groups["variable"].Value];
 

@@ -538,9 +538,7 @@ namespace Domain.Exceptions
         public static AppException IkasMcpInvalidVariables => new("IKAS_031", "variables geçerli bir JSON nesnesi olmalıdır.", (int)HttpStatusCode.BadRequest);
         public static AppException IkasMcpResultTooLong(int length, int maxLength) => new("IKAS_032", $"Sonuç çok uzun ({length} karakter, en fazla {maxLength}); daha az alan isteyin ya da sayfadaki kayıt sayısını (limit) düşürün.", (int)HttpStatusCode.BadRequest);
         public static AppException IkasMcpStoreMismatch => new("IKAS_033", "MCP anahtarı başka bir İkas mağazasına ait. Anahtarı bu mağazanın panelinden alın ya da alanı boş bırakın.", (int)HttpStatusCode.BadRequest);
-        public static AppException IkasOrderRangeRequired(int maxDays) => new("IKAS_034", $"Sipariş listesi için tarih aralığı zorunludur (en fazla {maxDays} gün): orderedAt filtresini variables'ta başlangıç (gte) ve bitişle (lte) verin, ör. {{\"tarih\":{{\"gte\":\"date:2026-12-01\",\"lte\":\"date:2026-12-14 23:59\"}}}}.", (int)HttpStatusCode.BadRequest);
-        public static AppException IkasOrderRangeTooLong(int maxDays) => new("IKAS_035", $"İkas siparişleri tek sorguda en fazla {maxDays} gün okunur; daha kısa bir tarih aralığı seçin.", (int)HttpStatusCode.BadRequest);
-        public static AppException IkasSummaryTooManyOrders(int orderCount, int maxOrders, int suggestedDays) => new("IKAS_036", $"Bu aralıkta {orderCount} sipariş var; özet tek çağrıda en fazla {maxOrders} sipariş okur. Aralığı {suggestedDays} günlük parçalara bölün.", (int)HttpStatusCode.BadRequest);
+        public static AppException IkasOrderRangeRequired => new("IKAS_034", "Sipariş listesi için tarih aralığı zorunludur (uzunluğu serbest): orderedAt filtresini variables'ta başlangıç (gte) ve bitişle (lte) verin, ör. {\"tarih\":{\"gte\":\"date:2026-12-01\",\"lte\":\"date:2026-12-14 23:59\"}}.", (int)HttpStatusCode.BadRequest);
 
         // ── Shopify ──
         /// <summary>

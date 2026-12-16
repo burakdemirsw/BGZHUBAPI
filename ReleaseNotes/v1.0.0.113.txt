@@ -1,0 +1,6 @@
+Sürüm 1.0.0.113 - 16.12.2026 16:14
+
+AI Sohbet
+- İkas siparişlerinde 7 günlük sınır kalktı: istediğiniz dönemi (örn. bu yıl) sorabilirsiniz. Uzun dönemde siparişler
+  İkas'ın izin verdiği hızda sırayla okunduğu için cevap birkaç dakika sürebilir; satış özeti artık dönemin bütün
+  siparişlerinden hesaplanır, eksik kalmaz.

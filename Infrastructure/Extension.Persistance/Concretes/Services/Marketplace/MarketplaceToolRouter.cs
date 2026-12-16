@@ -1909,7 +1909,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
             Type = "function",
             Name = IkasGetOrdersTool,
             Description = "İkas siparişlerini çeker (select); sipariş, gönderim ve ödeme durumuna göre süzülebilir. Dönem toplamı için ikas_get_sales_summary kullan. "
-                + $"Tarih aralığı en fazla {IkasOrderRange.MaxDays} gün olabilir (sipariş numarası ya da müşteri e-postasıyla aramada sınır yok); tarih verilmezse son {IkasOrderRange.MaxDays} gün gelir, cevapta bunu belirt. "
+                + $"Tarih verilmezse son {IkasOrderRange.DefaultDays} gün gelir, cevapta bunu belirt. Dönem toplamı, adet ya da en çok satanlar için siparişleri sayfa sayfa okuma, {IkasGetSalesSummaryTool} kullan. "
                 + $"{IkasLongPeriodRule} {IkasCredentialHint}",
             Parameters = new OpenAiFunctionParameters
             {

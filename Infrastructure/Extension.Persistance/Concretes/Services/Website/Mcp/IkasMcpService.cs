@@ -69,7 +69,7 @@ public sealed partial class IkasMcpService(
         if (IsChange(request))
             throw AppErrors.IkasMcpQueryOnly;
 
-        IkasOrderQueryGuard.Validate(request.Query ?? string.Empty, ReadVariables(request.Variables), DateTimeOffset.UtcNow);
+        IkasOrderQueryGuard.Validate(request.Query ?? string.Empty, ReadVariables(request.Variables));
         return RunAsync(companyId, QueryTool, request, cancellationToken);
     }
 

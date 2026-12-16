@@ -27,13 +27,11 @@ public partial class MarketplaceToolRouter
     private const string IkasUpdatePackageStatusTool = "ikas_update_package_status";
 
     private const int IkasSummaryPageSize = 200;
-    private const int IkasSummaryMaxPages = 10;
-    private const int IkasSummaryMaxOrders = IkasSummaryPageSize * IkasSummaryMaxPages;
 
-    /// <summary>Sipariş okuyan araçların ortak kuralı: uzun dönem istek sınırını tüketir (<see cref="IkasOrderRange"/>).</summary>
+    /// <summary>Sipariş okuyan araçların ortak kuralı: dönemin uzunluğuna sınır yok, istekler sırasını bekler (<see cref="IkasOrderRange"/>).</summary>
     private const string IkasLongPeriodRule =
-        "Daha uzun dönem istenirse onu parçalara bölüp art arda çağırma: İkas'ın istek sınırı olduğunu, dönemi kısaltabileceğini ya da ERP'si "
-        + "bağlıysa aynı soruyu ona (ör. @nebim) sorabileceğini söyle; istersen son günlerin sonucunu ver ve hangi günler olduğunu yaz.";
+        "Dönemin uzunluğuna sınır yok; uzun dönemi (ör. bir yıl) parçalara bölmeden iste. İstekler İkas'ın istek sınırına uyularak sırayla "
+        + "gider, uzun dönemde birkaç dakika sürebilir; kullanıcıya dönemi kısaltmasını önerme.";
 
     /// <summary>
     /// listOrder'ın orderPackageStatus filtresinde kullanılabilen kodlar (ikas Admin API).
@@ -70,9 +68,8 @@ public partial class MarketplaceToolRouter
             BuildTool(IkasGetSalesSummaryTool,
                 "İkas'ta verilen tarih aralığının satış özeti: sipariş adedi, brüt ciro, iptal / iade hariç net ciro, ortalama sepet; sipariş, "
                 + "gönderim ve ödeme durumuna, satış kanalına göre dağılım; en çok satan 10 ürün (adet). \"Bu ay ne kadar sattık\", "
-                + $"\"en çok satan ürünler\" gibi sorularda kullan. Tarih aralığı en fazla {IkasOrderRange.MaxDays} gün olabilir. Aralıkta {IkasSummaryMaxOrders} "
-                + "siparişten çok varsa özet çıkmaz, sipariş sayısı ve uygun parça uzunluğu döner; yalnız bu durumda o uzunlukta parçalarla yeniden çağır. isTruncated=true "
-                + $"ise sonuç eksiktir, bunu söyle. {IkasLongPeriodRule}",
+                + "\"en çok satan ürünler\" gibi sorularda kullan. Dönemin bütün siparişleri okunur, sonuç eksik kalmaz; dönemi tek çağrıda iste. "
+                + IkasLongPeriodRule,
                 IkasCredentialHint,
                 new()
                 {
@@ -265,79 +262,131 @@ public partial class MarketplaceToolRouter
 
         var start = args.StartDate.Value;
         var end = ExtraInclusiveEnd(args.EndDate)!.Value;
-        var query = IkasOrderRange.Apply(new IkasOrderQuery(StartDate: start, EndDate: end, Limit: IkasSummaryPageSize), DateTime.Now);
-        var orders = new List<IkasOrder>();
-        var isTruncated = false;
+        if (start > end)
+            throw AppErrors.IkasInvalidDateRange;
 
-        for (var page = 1; ; page++)
+        var totals = new IkasSalesTotals();
+
+        // Dönemin uzunluğuna sınır yok: parçalar ve sayfalar sırayla okunur, her istek mağazanın istek sınırında sırasını bekler.
+        foreach (var (partStart, partEnd) in IkasOrderRange.Split(start, end))
         {
-            var batch = await _ikasService.GetOrdersAsync(companyId, query with { Page = page }, cancellationToken);
-
-            // Sığmayacağı ilk sayfadan bellidir: kalan sayfalar eksik bir özet için okunmaz.
-            if (page == 1 && FindIkasSummaryDays(end - start, batch.TotalCount) is { } days)
-                throw AppErrors.IkasSummaryTooManyOrders(batch.TotalCount, IkasSummaryMaxOrders, days);
-
-            orders.AddRange(batch.Orders);
-
-            if (!batch.HasNext)
-                break;
-            if (page == IkasSummaryMaxPages)
+            var query = new IkasOrderQuery(StartDate: partStart, EndDate: partEnd, Limit: IkasSummaryPageSize);
+            for (var page = 1; ; page++)
             {
-                isTruncated = true;
-                break;
+                var batch = await _ikasService.GetOrdersAsync(companyId, query with { Page = page }, cancellationToken);
+                totals.Add(batch.Orders);
+
+                if (!batch.HasNext || batch.Orders.Count == 0)
+                    break;
             }
         }
 
-        static decimal Total(IkasOrder order) => order.TotalFinalPrice ?? order.TotalPrice ?? 0m;
-        static bool IsRevenue(IkasOrder order) =>
-            !IkasNonRevenueStatuses.Contains(order.Status) && order.OrderPaymentStatus != OrderPaymentStatusEnum.FAILED;
-        static List<IkasSummaryGroup> GroupBy(IEnumerable<IkasOrder> source, Func<IkasOrder, string?> key) => source
-            .GroupBy(order => NullIfBlank(key(order)) ?? "Belirtilmemiş")
-            .Select(group => new IkasSummaryGroup(group.Key, group.Count(), group.Sum(Total)))
-            .OrderByDescending(group => group.Count)
-            .ToList();
-
-        var revenueOrders = orders.Where(IsRevenue).ToList();
-        var netTotal = revenueOrders.Sum(Total);
-
-        var topProducts = revenueOrders
-            .SelectMany(order => order.OrderLineItems
-                .Where(line => line.Status is not (OrderLineItemStatusEnum.CANCELLED or OrderLineItemStatusEnum.REFUNDED))
-                .Select(line => (OrderId: order.Id, Line: line)))
-            .GroupBy(x => NullIfBlank(x.Line.Variant?.Sku) ?? x.Line.Variant?.Name ?? string.Empty)
-            .Select(group => new IkasTopProduct(
-                group.First().Line.Variant?.Name,
-                NullIfBlank(group.First().Line.Variant?.Sku),
-                group.Sum(x => x.Line.Quantity),
-                group.Select(x => x.OrderId).Distinct().Count()))
-            .OrderByDescending(product => product.Quantity)
-            .Take(10)
-            .ToList();
-
-        return new IkasSalesSummary(
-            start,
-            end,
-            orders.Count,
-            isTruncated,
-            orders.Sum(Total),
-            revenueOrders.Count,
-            netTotal,
-            revenueOrders.Count == 0 ? 0m : Math.Round(netTotal / revenueOrders.Count, 2, MidpointRounding.AwayFromZero),
-            orders.Select(order => order.CurrencyCode).Where(code => !string.IsNullOrWhiteSpace(code)).Distinct().ToList(),
-            GroupBy(orders, order => order.Status.ToString()),
-            GroupBy(orders, order => order.OrderPackageStatus),
-            GroupBy(orders, order => order.OrderPaymentStatus?.ToString()),
-            GroupBy(orders, order => order.SalesChannel?.Name),
-            topProducts,
-            "Tutarlar siparişin genel toplamıdır. Net ciroya taslak, iptal ve tamamı iade edilmiş siparişler ile ödemesi başarısız "
-            + "olanlar sayılmaz; kısmi iadeler düşülmemiştir. Birden çok para birimi varsa toplamlar karışıktır, bunu belirt.");
+        return totals.ToSummary(start, end);
     }
 
-    /// <summary>Siparişler tek özete sığmıyorsa sığacağı gün sayısı; sığıyorsa ya da aralık zaten bir günse null.</summary>
-    private static int? FindIkasSummaryDays(TimeSpan range, int orderCount)
-        => orderCount > IkasSummaryMaxOrders && range > TimeSpan.FromDays(1)
-            ? Math.Max(1, (int)(range.TotalDays * IkasSummaryMaxOrders / orderCount))
-            : null;
+    /// <summary>
+    /// Satış özetinin sayaçları: siparişler sayfa sayfa eklenir, bellekte tutulmaz. Okuma sürerken gelen yeni sipariş sayfaları
+    /// kaydırabilir; iki sayfada görünen sipariş bir kez sayılır.
+    /// </summary>
+    private sealed class IkasSalesTotals
+    {
+        private const string Unspecified = "Belirtilmemiş";
+
+        private readonly HashSet<string> _orderIds = new(StringComparer.Ordinal);
+        private readonly List<string> _currencies = [];
+        private readonly Dictionary<string, IkasGroupTotal> _byStatus = [];
+        private readonly Dictionary<string, IkasGroupTotal> _byPackageStatus = [];
+        private readonly Dictionary<string, IkasGroupTotal> _byPaymentStatus = [];
+        private readonly Dictionary<string, IkasGroupTotal> _bySalesChannel = [];
+        private readonly Dictionary<string, IkasProductTotal> _products = [];
+        private int _orderCount;
+        private decimal _grossTotal;
+        private int _netOrderCount;
+        private decimal _netTotal;
+
+        public void Add(IEnumerable<IkasOrder> orders)
+        {
+            foreach (var order in orders)
+            {
+                if (!string.IsNullOrEmpty(order.Id) && !_orderIds.Add(order.Id))
+                    continue;
+
+                var total = order.TotalFinalPrice ?? order.TotalPrice ?? 0m;
+                _orderCount++;
+                _grossTotal += total;
+                if (NullIfBlank(order.CurrencyCode) is { } currency && !_currencies.Contains(currency))
+                    _currencies.Add(currency);
+
+                AddToGroup(_byStatus, order.Status.ToString(), total);
+                AddToGroup(_byPackageStatus, order.OrderPackageStatus, total);
+                AddToGroup(_byPaymentStatus, order.OrderPaymentStatus?.ToString(), total);
+                AddToGroup(_bySalesChannel, order.SalesChannel?.Name, total);
+
+                if (IkasNonRevenueStatuses.Contains(order.Status) || order.OrderPaymentStatus == OrderPaymentStatusEnum.FAILED)
+                    continue;
+
+                _netOrderCount++;
+                _netTotal += total;
+                AddProducts(order);
+            }
+        }
+
+        public IkasSalesSummary ToSummary(DateTime start, DateTime end) => new(
+            start,
+            end,
+            _orderCount,
+            _grossTotal,
+            _netOrderCount,
+            _netTotal,
+            _netOrderCount == 0 ? 0m : Math.Round(_netTotal / _netOrderCount, 2, MidpointRounding.AwayFromZero),
+            [.. _currencies],
+            ToGroups(_byStatus),
+            ToGroups(_byPackageStatus),
+            ToGroups(_byPaymentStatus),
+            ToGroups(_bySalesChannel),
+            [.. _products.Values
+                .OrderByDescending(product => product.Quantity)
+                .Take(10)
+                .Select(product => new IkasTopProduct(product.Name, product.Sku, product.Quantity, product.OrderCount))],
+            "Tutarlar siparişin genel toplamıdır. Net ciroya taslak, iptal ve tamamı iade edilmiş siparişler ile ödemesi başarısız "
+            + "olanlar sayılmaz; kısmi iadeler düşülmemiştir. Birden çok para birimi varsa toplamlar karışıktır, bunu belirt.");
+
+        private void AddProducts(IkasOrder order)
+        {
+            var countedInOrder = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var line in order.OrderLineItems.Where(line => line.Status is not (OrderLineItemStatusEnum.CANCELLED or OrderLineItemStatusEnum.REFUNDED)))
+            {
+                var sku = NullIfBlank(line.Variant?.Sku);
+                var key = sku ?? line.Variant?.Name ?? string.Empty;
+                if (!_products.TryGetValue(key, out var product))
+                    _products[key] = product = new IkasProductTotal(line.Variant?.Name, sku);
+
+                product.Quantity += line.Quantity;
+                if (countedInOrder.Add(key))
+                    product.OrderCount++;
+            }
+        }
+
+        private static void AddToGroup(Dictionary<string, IkasGroupTotal> groups, string? name, decimal total)
+        {
+            var key = NullIfBlank(name) ?? Unspecified;
+            groups.TryGetValue(key, out var group);
+            groups[key] = new IkasGroupTotal(group.Count + 1, group.Total + total);
+        }
+
+        private static List<IkasSummaryGroup> ToGroups(Dictionary<string, IkasGroupTotal> groups)
+            => [.. groups.Select(group => new IkasSummaryGroup(group.Key, group.Value.Count, group.Value.Total)).OrderByDescending(group => group.Count)];
+    }
+
+    private readonly record struct IkasGroupTotal(int Count, decimal Total);
+
+    private sealed class IkasProductTotal(string? name, string? sku)
+    {
+        public string? Name { get; } = name;
+        public string? Sku { get; } = sku;
+        public int Quantity { get; set; }
+        public int OrderCount { get; set; }
+    }
 
     private async Task<IkasCustomerListResult> GetIkasCustomerListAsync(Guid companyId, IkasCustomerQuery query, CancellationToken cancellationToken)
     {
@@ -388,7 +437,6 @@ public partial class MarketplaceToolRouter
         DateTime StartDate,
         DateTime EndDate,
         int OrderCount,
-        bool IsTruncated,
         decimal GrossTotal,
         int NetOrderCount,
         decimal NetTotal,
