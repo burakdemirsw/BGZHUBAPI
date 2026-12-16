@@ -2460,6 +2460,9 @@ Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core
     okuyabilir, değiştirmez, hatayı metin döner): `ikas_run_api_change`, `trendyol_send_invoice_link`. Tool'un tanımına
     `MarketplaceChangeApproval.ChangeIdArgument` parametresi eklenir.
   - Tool eklenince "Neler yapabilirim?" listesine (`dbo.ExtensionChatFeatures`) idempotent scriptle özellik de eklenir.
+  - Açılıştaki eşitleme (`ExtensionFunctionToolSyncHostedService`) bütün araçları tek kayıtla yazar: bir araç tabloya sığmazsa
+    (açıklama en çok 4000 karakter) hiçbiri yazılmaz, yeni araç izin satırı almadığı için sohbete çıkmaz. Hata yalnız uyarı
+    olarak loglanır; yeni araç yayından sonra tabloda (`dbo.ExtensionFunctionTools`) görülerek denetlenir.
   - **Sipariş listeleyen tool `OrderListTools`'a eklenir** (`MarketplaceToolRouter.ResultView.cs`): zorunlu `resultView`
     (`list` / `count`) parametresi ve toplam (`MarketplaceToolResult.TotalCount`) oradan gelir, tanıma elle yazılmaz.
     Kullanıcı sayı sorduysa `IsShownOnScreen = false` olur ve ekrana kart çizilmez. Yanıtında toplam farklı adla ya da

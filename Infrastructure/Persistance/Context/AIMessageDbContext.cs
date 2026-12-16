@@ -1292,7 +1292,7 @@ namespace Persistance.Context
                 entity.Property(e => e.ExtensionId).IsRequired();
                 entity.Property(e => e.CompanyId);
                 entity.Property(e => e.ToolName).IsRequired().HasMaxLength(100);
-                entity.Property(e => e.ToolDescription).IsRequired().HasMaxLength(1000);
+                entity.Property(e => e.ToolDescription).IsRequired().HasMaxLength(4000); // Migrations/Extension/2026-12-16/WidenExtensionToolDescription.sql
                 entity.Property(e => e.ParametersJson).HasMaxLength(int.MaxValue);
                 entity.Property(e => e.SchemaJson).HasMaxLength(int.MaxValue);
                 entity.Property(e => e.ExamplePrompt).HasMaxLength(500);
