@@ -14,7 +14,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Api.Controllers.Subscription
 {
     [ApiController]
-    [AiActionApp("Aboneliğim")]
+    [AiActionApp("Abonelik ve Kredi")]
     [Route("api/[controller]")]
     [Authorize]
     public class SubscriptionsController : ControllerBase
@@ -35,7 +35,7 @@ namespace Api.Controllers.Subscription
 
         private Guid CurrentUserId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
-        /// <summary>Oturumdaki kullanıcının şirketinin lisansları, kalan süreleri ve kullanımı (Aboneliğim).</summary>
+        /// <summary>Oturumdaki kullanıcının şirketinin lisansları, kalan süreleri ve kullanımı (Abonelik ve Kredi).</summary>
         [AiAction("subscription.get_mine", AiAppActionKind.Read, "Şirketin lisansları, bitiş tarihleri, AI kredisi, kullanıcı ve web sitesi sayıları.", MenuUrl = MenuUrls.Subscription, HiddenFields = new[] { "creditLoad", "canPurchase", "isCardPaymentEnabled", "vatRate", "billingPhone", "billingAddress" })]
         [HttpGet("my")]
         public async Task<ActionResult<ApiResponse<SubscriptionOverviewResponse>>> GetMine(CancellationToken cancellationToken)

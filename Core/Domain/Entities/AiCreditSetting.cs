@@ -19,7 +19,7 @@ namespace Domain.Entities
         public decimal MinLoadAmount { get; set; } = 250;
         public decimal MaxLoadAmount { get; set; } = 50_000;
 
-        /// <summary>Aboneliğim'deki hazır tutarlar, virgülle (ör. "500,1000,2500").</summary>
+        /// <summary>Abonelik ve Kredi'deki hazır tutarlar, virgülle (ör. "500,1000,2500").</summary>
         public string PresetAmounts { get; set; } = "500,1000,2500,5000";
 
         /// <summary>Kredinin bu yüzdesi kalınca "azalıyor" uyarısı gider.</summary>

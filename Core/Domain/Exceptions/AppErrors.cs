@@ -419,9 +419,9 @@ namespace Domain.Exceptions
         public static AppException PlanInvalid => new("PLAN_008", "Lisans adı zorunludur; fiyat ve limitler negatif olamaz.", (int)HttpStatusCode.BadRequest);
         public static AppException PlanInUse => new("PLAN_009", "Bu lisansı kullanan abonelik ya da ödeme var; silmek yerine pasif yapın.", (int)HttpStatusCode.Conflict);
         public static AppException PlanNotPurchasable => new("PLAN_010", "Bu lisans kartla satın alınamaz; bizimle iletişime geçin.", (int)HttpStatusCode.BadRequest);
-        public static AppException AppNotInPlan => new("PLAN_011", "Bu uygulamanın lisansı yok ya da süresi doldu. Aboneliğim ekranından lisans alabilirsiniz.", (int)HttpStatusCode.Forbidden);
+        public static AppException AppNotInPlan => new("PLAN_011", "Bu uygulamanın lisansı yok ya da süresi doldu. Abonelik ve Kredi ekranından lisans alabilirsiniz.", (int)HttpStatusCode.Forbidden);
 
-        public static AppException SubscriptionEnded => new("PLAN_012", "E-Ticaret SMS lisansınızın süresi dolduğu için SMS gönderimi durdu. Aboneliğim ekranından yenileyince yeniden başlar.", (int)HttpStatusCode.PaymentRequired);
+        public static AppException SubscriptionEnded => new("PLAN_012", "E-Ticaret SMS lisansınızın süresi dolduğu için SMS gönderimi durdu. Abonelik ve Kredi ekranından yenileyince yeniden başlar.", (int)HttpStatusCode.PaymentRequired);
         public static AppException PlanAppsRequired => new("PLAN_013", "Lisansın açtığı en az bir uygulama seçin.", (int)HttpStatusCode.BadRequest);
         public static AppException LicenceRequired => new("PLAN_014", "Alınacak en az bir lisans seçin.", (int)HttpStatusCode.BadRequest);
         public static AppException LicenceAlreadyCovered(string licenceName, string coveringName) => new("PLAN_015", $"{licenceName} zaten {coveringName} lisansının içinde; ayrıca almanız gerekmez.", (int)HttpStatusCode.Conflict);
@@ -429,7 +429,7 @@ namespace Domain.Exceptions
         public static AppException LicenceCurrencyMismatch => new("PLAN_016", "Farklı para birimindeki lisanslar birlikte alınamaz; ayrı ayrı alın.", (int)HttpStatusCode.BadRequest);
 
         // ── AiCredit (AI kredisi) ──
-        public static AppException AiCreditExhausted => new("AI_CREDIT_001", "AI krediniz bitti. Aboneliğim ekranından kredi yükleyince yapay zekâ yeniden çalışır.", (int)HttpStatusCode.PaymentRequired);
+        public static AppException AiCreditExhausted => new("AI_CREDIT_001", "AI krediniz bitti. Abonelik ve Kredi ekranından kredi yükleyince yapay zekâ yeniden çalışır.", (int)HttpStatusCode.PaymentRequired);
         public static AppException AiCreditSettingsInvalid => new("AI_CREDIT_002", "Kredi ayarları geçersiz: oranlar ve tutarlar sıfırdan büyük, hazır tutarlar en az / en çok yükleme arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
         public static AppException AiCreditEntryInvalid => new("AI_CREDIT_003", "Ya alınan tutarı ya da eklenecek krediyi girin.", (int)HttpStatusCode.BadRequest);
         public static AppException AiCreditAmountInvalid(decimal min, decimal max) => new("AI_CREDIT_004", $"Yüklenecek tutar {min:0.##} - {max:0.##} TL arasında olmalıdır.", (int)HttpStatusCode.BadRequest);

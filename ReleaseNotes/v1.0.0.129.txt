@@ -1,0 +1,5 @@
+Sürüm 1.0.0.129 - 16.12.2026 22:52
+
+AI Kredisi
+- Kredi azaldı / bitti maili ve bildirimi artık doğrudan kredi yükleme bölümünü açar. Mesajlarda ekranın yeni adı
+  "Abonelik ve Kredi" yazar.

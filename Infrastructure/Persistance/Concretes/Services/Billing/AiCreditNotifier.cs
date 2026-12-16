@@ -11,15 +11,17 @@ using Microsoft.Extensions.Logging;
 
 namespace Persistance.Concretes.Services.Billing
 {
-    /// <summary>Aboneliğim'in telefon bildirimi tipleri.</summary>
+    /// <summary>Abonelik ve Kredi'nin telefon bildirimi tipleri.</summary>
     public static class BillingPushTypes
     {
         public const string AppCode = "BILLING";
         public const string MenuUrl = "/subscription";
+        /// <summary>Bildirime basınca açılan bölüm (AI Kredisi).</summary>
+        public const string CreditUrl = MenuUrl + "?section=credit";
         public const string AiCredit = "BL_AI_CREDIT";
     }
 
-    /// <summary>Kredi bildirimini Aboneliğim menüsüne yetkili kullanıcılar alır.</summary>
+    /// <summary>Kredi bildirimini Abonelik ve Kredi menüsüne yetkili kullanıcılar alır.</summary>
     public sealed class BillingPushNotificationTypeProvider : IPushNotificationTypeProvider
     {
         public string AppCode => BillingPushTypes.AppCode;
@@ -32,7 +34,7 @@ namespace Persistance.Concretes.Services.Billing
         [
             new(BillingPushTypes.AiCredit,
                 "AI krediniz azaldı / bitti",
-                "AI krediniz azaldığında ve bittiğinde birer kez gelir. Kredi bitince yapay zekâ cevap vermez; Aboneliğim'den kredi yükleyince yeniden çalışır.",
+                "AI krediniz azaldığında ve bittiğinde birer kez gelir. Kredi bitince yapay zekâ cevap vermez; Abonelik ve Kredi ekranından kredi yükleyince yeniden çalışır.",
                 BillingPushTypes.MenuUrl,
                 IsDefaultEnabled: true,
                 SortOrder: 1)
@@ -57,7 +59,7 @@ namespace Persistance.Concretes.Services.Billing
             try
             {
                 await pushPublisher.PublishAsync(new PushNotificationMessage(
-                    companyId, BillingPushTypes.AiCredit, title, body, BillingPushTypes.MenuUrl, "bl-ai-credit"), cancellationToken);
+                    companyId, BillingPushTypes.AiCredit, title, body, BillingPushTypes.CreditUrl, "bl-ai-credit"), cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

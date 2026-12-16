@@ -41,7 +41,7 @@ public record AiCreditStatus(
     bool IsLow,
     bool IsExhausted);
 
-/// <summary>Aboneliğim'deki kredi yükleme alanı; tutarlar KDV hariç TL.</summary>
+/// <summary>Abonelik ve Kredi'deki kredi yükleme alanı; tutarlar KDV hariç TL.</summary>
 /// <param name="CreditsPerTry">1 TL'ye verilen kredi (güncel kurla); ekran tutar yazılırken krediyi bununla gösterir.</param>
 public record AiCreditLoadOptions(
     decimal MinAmount,

@@ -72,7 +72,7 @@ public static class MenuUrls
     /// <summary>Bütün uygulamaların bildirim ayarları (gizli menü).</summary>
     public const string NotificationSettings = "/settings/notifications";
 
-    /// <summary>Aboneliğim.</summary>
+    /// <summary>Abonelik ve Kredi.</summary>
     public const string Subscription = "/subscription";
 
     /// <summary>AI Kullanımı.</summary>

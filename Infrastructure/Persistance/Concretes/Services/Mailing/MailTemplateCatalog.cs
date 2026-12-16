@@ -21,6 +21,7 @@ namespace Persistance.Concretes.Services.Mailing
     internal static class MailTemplateCatalog
     {
         private const string SubscriptionUrl = "/subscription";
+        private const string CreditUrl = "/subscription?section=credit";
         private const string PaymentsUrl = "/subscription/payments";
         private const string AppsUrl = "/apps";
 
@@ -170,7 +171,7 @@ namespace Persistance.Concretes.Services.Mailing
 
                 Kesinti yaşamamak için şimdiden kredi yükleyebilirsiniz. Krediniz ay sonunda silinmez, kullanmadığınız kredi sonraki aya geçer.
                 """,
-                "Kredi Yükle", SubscriptionUrl, MailVariables.RemainingCredits),
+                "Kredi Yükle", CreditUrl, MailVariables.RemainingCredits),
 
             Account(MailTemplateCodes.AiCreditExhausted, "AI kredisi bitti", "AI kredisi bitince.",
                 "AI krediniz bitti", "AI krediniz bitti",
@@ -179,7 +180,7 @@ namespace Persistance.Concretes.Services.Mailing
 
                 {{CompanyName}} hesabındaki AI kredisi bitti; yapay zekâ şu an cevap vermiyor. Kredi yükleyince hemen yeniden çalışır.
                 """,
-                "Kredi Yükle", SubscriptionUrl),
+                "Kredi Yükle", CreditUrl),
 
             Campaign(MailTemplateCodes.NewFeature, "Yeni özellik duyurusu", MailCategories.Announcement,
                 "BGZHUB'da yeni: [özelliğin adı]", "[Özelliğin adı] kullanıma açıldı",

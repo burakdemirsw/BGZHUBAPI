@@ -45,7 +45,7 @@ public record SubscriptionLicenceResponse(
     int DaysRemaining,
     List<string> AppCodes);
 
-/// <summary>Aboneliğim ekranı: lisanslar, süreleri, kullanım ve ödeme için gereken bilgiler. Limitlerde 0 = sınırsız.</summary>
+/// <summary>Abonelik ve Kredi ekranı: lisanslar, süreleri, kullanım ve ödeme için gereken bilgiler. Limitlerde 0 = sınırsız.</summary>
 /// <param name="AppCodes">Süren lisansların açtığı uygulamalar.</param>
 /// <param name="AiCredit">AI kredisi; AI kullanan lisansı ve yüklenmiş kredisi yoksa boş.</param>
 /// <param name="CreditLoad">Kredi yükleme alanı; AI kullanan geçerli lisans yoksa ya da döviz kuru okunamadıysa boş.</param>

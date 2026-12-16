@@ -31,7 +31,7 @@ namespace Api.Controllers.Subscription
             return Ok(ApiResponse<PagedResult<PlanResponse>>.Success(data));
         }
 
-        /// <summary>Satıştaki lisanslar; Aboneliğim ekranı için bütün oturumlu kullanıcılara açıktır.</summary>
+        /// <summary>Satıştaki lisanslar; Abonelik ve Kredi ekranı için bütün oturumlu kullanıcılara açıktır.</summary>
         [HttpGet("active")]
         public async Task<ActionResult<ApiResponse<List<PlanResponse>>>> GetActivePlans(CancellationToken cancellationToken)
         {
