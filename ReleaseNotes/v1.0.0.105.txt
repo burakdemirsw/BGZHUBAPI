@@ -1,0 +1,7 @@
+Sürüm 1.0.0.105 - 16.12.2026 03:12
+
+AI Sohbet
+- Sesli sohbet: konuşarak sorulan soru yazıya dökülür ve her zamanki gibi cevaplanır. Yazıya dökme AI kredisinden düşer;
+  AI Kullanımı ekranında "AI Sohbet · Sesli sohbet" olarak görünür.
+- Sesli sohbette sorulan soruya cevap konuşur gibi başlar: sonuç ilk cümlelerde söylenir, basit soruda cevap kısa tutulur;
+  tablo ya da rapor gerekiyorsa önce sonuç bir cümleyle söylenir.

@@ -11,6 +11,9 @@ public static class AiRequestSources
     /// <summary>AI Sohbet ekranı (Conversations reply / reply-async).</summary>
     public const string AiChat = "ai-chat";
 
+    /// <summary>AI Sohbet'te sesli sohbet: konuşulan soruyu yazıya dökme.</summary>
+    public const string AiChatVoice = "ai-chat-voice";
+
     /// <summary>Soru &amp; Cevap Merkezi: kullanıcının istediği AI taslak cevabı.</summary>
     public const string MarketplaceQuestionDraft = "mq-draft";
 
@@ -47,7 +50,7 @@ public static class AiRequestSources
     /// </summary>
     public static string AppCodeOf(string? source) => source switch
     {
-        AiChat => KnowledgeBaseApps.AiChat,
+        AiChat or AiChatVoice => KnowledgeBaseApps.AiChat,
         MarketplaceQuestionDraft or MarketplaceQuestionAutoAnswer or MarketplaceQuestionTest or MarketplaceQuestionKnowledge
             => KnowledgeBaseApps.MarketplaceQuestions,
         StorefrontChat or StorefrontKnowledge or StorefrontSiteKnowledge or StorefrontVoice or StorefrontTryOn => KnowledgeBaseApps.StorefrontAssistant,

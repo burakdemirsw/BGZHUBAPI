@@ -536,18 +536,21 @@ public class ConversationsController : ControllerBase
             File: request.File,
             FileType: request.FileType,
             Effort: request.Effort,
-            AttachmentIds: request.AttachmentIds);
+            AttachmentIds: request.AttachmentIds,
+            IsVoice: request.IsVoice);
     }
 }
 
 /// <param name="Effort">Düşünme düzeyi (low, medium, high, xhigh, max); boşsa şirketin AI Ayarları'ndaki geçerlidir.</param>
 /// <param name="AttachmentIds">Soruya eklenen dosyalar (AiChatAttachments/upload ile yüklenmiş).</param>
+/// <param name="IsVoice">Soru sesli sohbetten geldi; cevap kısa ve konuşur gibi başlar, sesli okunur.</param>
 public record ConversationReplyRequest(
     string Message,
     string? File = null,
     string? FileType = null,
     string? Effort = null,
-    List<Guid>? AttachmentIds = null);
+    List<Guid>? AttachmentIds = null,
+    bool IsVoice = false);
 
 /// <param name="IsStopped">Cevap durduruldu.</param>
 public record ConversationStopResponse(bool IsStopped);

@@ -112,7 +112,7 @@ internal sealed class AiChatService(
         var userMessage = await CreateUserMessageAsync(request with { Message = resolution.EffectiveMessage }, cancellationToken);
 
         await queueService.EnqueueAsync(
-            new AiChatJob(request.ConversationId, request.CompanyId, request.UserId, userMessage.Id, DateTime.Now, request.Effort),
+            new AiChatJob(request.ConversationId, request.CompanyId, request.UserId, userMessage.Id, DateTime.Now, request.Effort, request.IsVoice),
             cancellationToken);
 
         return new AiChatEnqueueResponse(request.ConversationId, userMessage.Id, DateTime.Now);
@@ -190,7 +190,7 @@ internal sealed class AiChatService(
         var context = new AiChatAnswerContext(
             request,
             run,
-            new AiChatTurnSetup(request.CompanyId, request.UserId, usableExtensions, resolution.Selected, files.Files, sourceInstruction, rules, webSearch, memories),
+            new AiChatTurnSetup(request.CompanyId, request.UserId, usableExtensions, resolution.Selected, files.Files, sourceInstruction, rules, webSearch, memories, request.IsVoice),
             openExtensions,
             files,
             question,

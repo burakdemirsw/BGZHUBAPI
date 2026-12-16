@@ -29,6 +29,14 @@ internal static class AiChatInstructionBuilder
         "Kısa cevabı düz yaz; uzun cevabı başlık ve listelerle böl, karşılaştırmayı tabloyla ver. Araçtan gelen liste cevabın altında ayrıca " +
         "gösterilir, aynı kayıtları tabloyla yeniden yazma. HTML ve resim yazma.";
 
+    /// <summary>Sesli sohbetin yeteneği: soru konuşularak soruldu, cevabı tarayıcı sesli okur (tablo, liste ve rapor okunmaz, ekranda gösterilir).</summary>
+    internal const string VoiceInstruction =
+        "SESLİ SOHBET: Kullanıcı bu soruyu konuşarak sordu, cevabın sesli okunacak. Konuşur gibi yaz: ilk bir iki cümle soruyu tek başına cevaplasın, " +
+        "sayıyı ve sonucu hemen söyle. Basit soruda iki üç cümleyi geçme, giriş ve tekrar yazma. Tablo, liste ve rapor okunmaz, ekranda gösterilir; " +
+        "gerekiyorsa yine göster ama önce sonucunu bir cümleyle söyle. Derin araştırmada da rapordan önce iki üç cümlelik özet yaz. " +
+        "Kısaltma, simge ve adres yazma; tutarı \"1.250 TL\" gibi okunur yaz. Soru yazıya dökülürken yanlış anlaşılmış olabilir: " +
+        "anlamı belirsizse en olası anlamıyla cevapla ve kısaca belirt, gerçekten anlaşılmıyorsa kısa bir soruyla netleştir.";
+
     /// <summary>İnternette arama açıkken geçerli kurallar.</summary>
     internal static string BuildWebSearchInstruction(AiWebSearchLimits limits)
     {

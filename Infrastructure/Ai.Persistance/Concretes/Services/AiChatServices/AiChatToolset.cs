@@ -22,6 +22,7 @@ namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <param name="SourceInstruction">Müşteri kaydına bağlı sohbetin talimatı; diğer sohbetlerde null.</param>
 /// <param name="WebSearch">Bu soruda internette arama sınırları; aranmıyorsa null.</param>
 /// <param name="Memories">Firmanın ve soranın hafızası (soru başında bir kez okunur).</param>
+/// <param name="IsVoice">Soru sesli sohbetten geldi; cevap sesli okunacak.</param>
 internal sealed record AiChatTurnSetup(
     Guid CompanyId,
     Guid? UserId,
@@ -31,7 +32,8 @@ internal sealed record AiChatTurnSetup(
     string? SourceInstruction,
     AiAnswerRules Rules,
     AiWebSearchLimits? WebSearch,
-    IReadOnlyList<AiMemoryPromptEntry>? Memories = null)
+    IReadOnlyList<AiMemoryPromptEntry>? Memories = null,
+    bool IsVoice = false)
 {
     /// <summary>Müşteri kaydına bağlı sohbet yalnız okur.</summary>
     public bool IsReadOnly => SourceInstruction is not null;
@@ -158,6 +160,7 @@ internal sealed class AiChatToolsetBuilder(
                 setup.IsReadOnly ? null : AiChatInstructionBuilder.FormatInstruction,
                 setup.WebSearch is null ? null : AiChatInstructionBuilder.BuildWebSearchInstruction(setup.WebSearch),
                 !setup.IsReadOnly && setup.Rules.Effort.IsDeepResearch ? AiChatInstructionBuilder.BuildDeepResearchInstruction(setup.WebSearch is not null) : null,
+                !setup.IsReadOnly && setup.IsVoice ? AiChatInstructionBuilder.VoiceInstruction : null,
                 AiChatChartBuilder.Instruction,
                 AiChatInstructionBuilder.ExcelInstruction,
                 erp is null ? null : await BuildSavedQueriesInstructionAsync(setup, erp, cancellationToken),

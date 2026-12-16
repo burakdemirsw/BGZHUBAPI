@@ -8,11 +8,13 @@ namespace Ai.Application.DTOs.Ai;
 /// Kullanıcı mesajı kuyruğa yazılmadan önce DB'ye kaydedilmiş olmalıdır;
 /// işleme sırasında yanıtlanmamış tüm kullanıcı mesajları geçmişten okunur.
 /// </summary>
+/// <param name="IsVoice">Son soru sesli sohbetten geldi (cevap sesli okunacak).</param>
 public record AiChatJob(
     Guid ConversationId,
     Guid CompanyId,
     Guid? UserId,
     Guid UserMessageId,
     DateTime EnqueuedAt,
-    string? Effort = null
+    string? Effort = null,
+    bool IsVoice = false
 );

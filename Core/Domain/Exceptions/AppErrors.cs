@@ -224,6 +224,11 @@ namespace Domain.Exceptions
         public static AppException AiChatAttachmentStoreFailed => new("AI_055", "Dosya şu an yüklenemedi. Birkaç dakika sonra yeniden deneyin.", (int)HttpStatusCode.BadGateway);
         public static AppException AiAnswerSettingDenied => new("AI_052", "Bu ayarı yalnız Şirket Yöneticisi değiştirebilir.", (int)HttpStatusCode.Forbidden);
 
+        // ── AI Sohbet'te sesli sohbet (konuşulan soru yazıya dökülür) ──
+        public static AppException AiChatVoiceInvalid => new("AI_056", "Ses kaydı okunamadı; yeniden konuşun.", (int)HttpStatusCode.BadRequest);
+        public static AppException AiChatVoiceTooLong(int maxSeconds) => new("AI_057", $"Kayıt çok uzun; en fazla {maxSeconds} saniye konuşun.", (int)HttpStatusCode.BadRequest);
+        public static AppException AiChatVoiceUnavailable => new("AI_058", "Sesli sohbet şu an kullanılamıyor: konuşmayı yazıya dökecek yapay zekâ tanımlı değil.", (int)HttpStatusCode.ServiceUnavailable);
+
         // ── AI Sohbet listesinin Excel'e aktarılması ──
         public static AppException AiChatExportNotFound => new("AI_029", "Bu yanıtta Excel'e aktarılacak bir liste yok.", (int)HttpStatusCode.NotFound);
         public static AppException AiChatExportToolUnavailable => new("AI_030", "Bu listeye artık erişilemiyor: eklenti kapatılmış ya da izni kaldırılmış.", (int)HttpStatusCode.BadRequest);

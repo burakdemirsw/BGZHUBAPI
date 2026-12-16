@@ -1,7 +1,5 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Ai.Application.Services;
@@ -28,14 +26,6 @@ public sealed class StorefrontVoiceService(
     /// <summary>Yazıya dökülen metnin saklanan en fazla uzunluğu (mesaj metninin sınırına sığar).</summary>
     private const int MaxTranscriptLength = 3000;
 
-    /// <summary>Tarayıcıların kaydettiği biçimler; tür dosyanın ilk baytlarından anlaşılır.</summary>
-    private static readonly IReadOnlyList<(string Extension, string ContentType, Func<byte[], bool> Matches)> Formats =
-    [
-        (".webm", "audio/webm", a => StartsWith(a, 0, 0x1A, 0x45, 0xDF, 0xA3)),
-        (".m4a", "audio/mp4", a => StartsWith(a, 4, (byte)'f', (byte)'t', (byte)'y', (byte)'p')),
-        (".oga", "audio/ogg", a => StartsWith(a, 0, (byte)'O', (byte)'g', (byte)'g', (byte)'S')),
-    ];
-
     private readonly StorefrontChatOptions _options = options.Value;
 
     /// <inheritdoc />
@@ -51,10 +41,9 @@ public sealed class StorefrontVoiceService(
         if (isTooLarge || duration > _options.MaxVoiceSeconds + 5)
             throw StorefrontErrors.VoiceTooLarge(_options.MaxVoiceSeconds);
 
-        var format = audio is null ? default : Formats.FirstOrDefault(f => f.Matches(audio));
-        return audio is null || format.Extension is null
-            ? throw StorefrontErrors.VoiceInvalid
-            : new StorefrontVoiceRecording(audio, format.Extension, format.ContentType, duration);
+        return audio is not null && AudioClipFormats.Detect(audio) is { } format
+            ? new StorefrontVoiceRecording(audio, format.Extension, format.ContentType, duration)
+            : throw StorefrontErrors.VoiceInvalid;
     }
 
     /// <inheritdoc />
@@ -96,7 +85,4 @@ public sealed class StorefrontVoiceService(
             cancellationToken);
         return text is { Length: > MaxTranscriptLength } ? text[..MaxTranscriptLength] : text;
     }
-
-    private static bool StartsWith(byte[] audio, int offset, params byte[] signature)
-        => audio.Length >= offset + signature.Length && audio.AsSpan(offset, signature.Length).SequenceEqual(signature);
 }

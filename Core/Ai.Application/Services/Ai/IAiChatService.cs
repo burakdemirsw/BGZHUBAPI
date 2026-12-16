@@ -46,6 +46,7 @@ namespace Ai.Application.Services
     /// </summary>
     /// <param name="Effort">Kullanıcının seçtiği düşünme düzeyi (AiAnswerEfforts); boşsa şirketin AI Ayarları'ndaki.</param>
     /// <param name="AttachmentIds">Soruya eklenen, önceden yüklenmiş dosyalar; mesaj kaydedilince ona bağlanır.</param>
+    /// <param name="IsVoice">Soru sesli sohbetten geldi; cevap sesli okunacağı için konuşur gibi ve kısa başlar.</param>
     public record AiChatRequest(
         Guid ConversationId,
         Guid CompanyId,
@@ -55,7 +56,8 @@ namespace Ai.Application.Services
         string? FileType = null,
         Guid? UserMessageId = null,
         string? Effort = null,
-        IReadOnlyList<Guid>? AttachmentIds = null
+        IReadOnlyList<Guid>? AttachmentIds = null,
+        bool IsVoice = false
     )
     {
         /// <summary>
