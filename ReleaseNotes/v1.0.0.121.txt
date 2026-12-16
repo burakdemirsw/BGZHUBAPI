@@ -1,0 +1,4 @@
+Sürüm 1.0.0.121 - 16.12.2026 19:29
+
+AI Sohbet
+- Sesli sohbet açılmıyordu ("Sesli sohbet başlatılamadı" uyarısı veriyordu); düzeltildi.

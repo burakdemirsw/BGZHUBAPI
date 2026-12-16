@@ -75,9 +75,12 @@ public sealed class AiChatVoiceService(
         if (!live.IsEnabled)
             throw AppErrors.AiChatLiveVoiceUnavailable;
 
-        var sdp = request.Sdp?.Trim();
-        if (string.IsNullOrEmpty(sdp) || sdp.Length > MaxSdpLength || !sdp.StartsWith("v=0", StringComparison.Ordinal))
+        // SDP kırpılmaz: OpenAI son satırın satır sonuyla bitmesini ister ("failed to unmarshal SDP: EOF")
+        var sdp = request.Sdp?.TrimStart();
+        if (string.IsNullOrWhiteSpace(sdp) || sdp.Length > MaxSdpLength || !sdp.StartsWith("v=0", StringComparison.Ordinal))
             throw AppErrors.AiChatLiveVoiceFailed;
+        if (!sdp.EndsWith('\n'))
+            sdp += "\r\n";
         if (!await aiCreditService.HasCreditAsync(companyId, AppCodes.AiChat, cancellationToken))
             throw AppErrors.AiCreditExhausted;
 
@@ -87,7 +90,7 @@ public sealed class AiChatVoiceService(
         var voice = live.GetVoices().FirstOrDefault(v => string.Equals(v.Id, request.Voice, StringComparison.OrdinalIgnoreCase))?.Id
             ?? live.DefaultVoice;
         var session = AiChatLiveVoiceSession.Build(live.Model, voice, live.TurnDetection);
-        var call = await realtimeClient.CreateCallAsync(companyId, sdp, session, cancellationToken)
+        var call = await realtimeClient.CreateCallAsync(companyId, userId, live.Model, sdp, session, cancellationToken)
             ?? throw AppErrors.AiChatLiveVoiceUnavailable;
 
         var maxMinutes = MaxMinutes(live);

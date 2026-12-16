@@ -8,6 +8,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Ai.Application.DTOs.AiRequestLog;
 using Ai.Application.Services;
 using Domain.Exceptions;
 using Microsoft.Extensions.Logging;
@@ -26,6 +27,7 @@ public sealed class OpenAiRealtimeClient(
     IHttpClientFactory httpClientFactory,
     IAiChatContextService contextService,
     ICompanyAiKeyRouter companyAiKeyRouter,
+    IAiRequestLogService aiRequestLogService,
     ILogger<OpenAiRealtimeClient> logger)
 {
     private const string DefaultRoot = "https://api.openai.com/v1";
@@ -34,8 +36,12 @@ public sealed class OpenAiRealtimeClient(
     public async Task<bool> IsAvailableAsync(CancellationToken cancellationToken = default)
         => !string.IsNullOrWhiteSpace((await GetSettingsAsync(cancellationToken)).ApiKey);
 
-    /// <summary>Görüşmeyi açar; OpenAI sağlayıcısı tanımlı değilse null, OpenAI kabul etmezse AI_063 fırlatır.</summary>
-    public async Task<OpenAiRealtimeCall?> CreateCallAsync(Guid companyId, string sdp, string sessionJson, CancellationToken cancellationToken)
+    /// <summary>
+    /// Görüşmeyi açar; OpenAI sağlayıcısı tanımlı değilse null, OpenAI kabul etmezse AI_063 fırlatır. Açılamayan görüşme
+    /// OpenAI'ın cevabıyla AI istek loguna yazılır (nedeni oradan okunur).
+    /// </summary>
+    public async Task<OpenAiRealtimeCall?> CreateCallAsync(
+        Guid companyId, Guid userId, string model, string sdp, string sessionJson, CancellationToken cancellationToken)
     {
         var settings = await GetSettingsAsync(cancellationToken);
         if (string.IsNullOrWhiteSpace(settings.ApiKey))
@@ -43,38 +49,80 @@ public sealed class OpenAiRealtimeClient(
 
         var root = ResolveRoot(settings.ApiUrl);
         var url = root + "/realtime/calls";
-        string? location = null;
-        var usedKey = settings.ApiKey;
 
-        var response = await companyAiKeyRouter.SendAsync(companyId, url, settings.ApiKey, async apiKey =>
+        CallAttempt? attempt = null;
+        await companyAiKeyRouter.SendAsync(companyId, url, settings.ApiKey, async apiKey =>
         {
-            using var client = httpClientFactory.CreateClient(LlmHttpTransport.HttpClientName);
-            using var request = new HttpRequestMessage(HttpMethod.Post, url);
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
-            request.Content = new MultipartFormDataContent
-            {
-                { new StringContent(sdp, Encoding.UTF8, "application/sdp"), "sdp" },
-                { new StringContent(sessionJson, Encoding.UTF8, "application/json"), "session" },
-            };
-
-            var stopwatch = Stopwatch.StartNew();
-            using var httpResponse = await client.SendAsync(request, cancellationToken);
-            var body = await httpResponse.Content.ReadAsStringAsync(cancellationToken);
-            location = httpResponse.Headers.Location?.OriginalString;
-            usedKey = apiKey;
-            return new LlmHttpResult(httpResponse.StatusCode, body, stopwatch.ElapsedMilliseconds);
+            attempt = await SendCallAsync(url, apiKey, sdp, sessionJson, cancellationToken);
+            return attempt.Result;
         }, cancellationToken);
 
-        var callId = location?.TrimEnd('/').Split('/').LastOrDefault();
-        if (!response.IsSuccess || string.IsNullOrWhiteSpace(callId) || string.IsNullOrWhiteSpace(response.Body))
+        if (attempt is not { IsOpened: true, CallId: { } callId })
         {
-            logger.LogWarning("Canlı sesli görüşme açılamadı. Status={Status} Body={Body}", (int)response.StatusCode, Truncate(response.Body));
+            await LogFailureAsync(companyId, userId, model, url, attempt?.Result);
             throw AppErrors.AiChatLiveVoiceFailed;
         }
 
         var callUrl = $"{url}/{Uri.EscapeDataString(callId)}";
         var sidebandUrl = $"{ToWebSocket(root)}/realtime?call_id={Uri.EscapeDataString(callId)}";
-        return new OpenAiRealtimeCall(callId, response.Body, usedKey, callUrl + "/hangup", sidebandUrl);
+        return new OpenAiRealtimeCall(callId, attempt.Result.Body, attempt.ApiKey, callUrl + "/hangup", sidebandUrl);
+    }
+
+    /// <summary>Tek deneme: SDP ve oturum ayarı çok parçalı gövdeyle gider, cevap SDP'dir, görüşmenin kimliği Location'dadır.</summary>
+    private async Task<CallAttempt> SendCallAsync(string url, string apiKey, string sdp, string sessionJson, CancellationToken cancellationToken)
+    {
+        using var client = httpClientFactory.CreateClient(LlmHttpTransport.HttpClientName);
+        using var request = new HttpRequestMessage(HttpMethod.Post, url);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+        request.Content = new MultipartFormDataContent
+        {
+            { new StringContent(sdp, Encoding.UTF8, "application/sdp"), "sdp" },
+            { new StringContent(sessionJson, Encoding.UTF8, "application/json"), "session" },
+        };
+
+        var stopwatch = Stopwatch.StartNew();
+        using var response = await client.SendAsync(request, cancellationToken);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        var callId = response.Headers.Location?.OriginalString.TrimEnd('/').Split('/').LastOrDefault();
+        return new CallAttempt(new LlmHttpResult(response.StatusCode, body, stopwatch.ElapsedMilliseconds), apiKey, callId);
+    }
+
+    /// <summary>Log yazılamazsa hata yine kullanıcıya döner; anahtar ve SDP loga yazılmaz, yalnız OpenAI'ın cevabı.</summary>
+    private async Task LogFailureAsync(Guid companyId, Guid userId, string model, string url, LlmHttpResult? response)
+    {
+        const string error = "Canlı sesli görüşme açılamadı.";
+        logger.LogWarning("{Error} CompanyId={CompanyId} Status={Status} Body={Body}",
+            error, companyId, (int?)response?.StatusCode, Truncate(response?.Body));
+        try
+        {
+            await aiRequestLogService.CreateAsync(new CreateAiRequestLogRequest(
+                CompanyId: companyId,
+                UserId: userId,
+                ConversationId: null,
+                AssistantId: null,
+                Endpoint: url,
+                Model: model,
+                RequestBody: null,
+                ResponseBody: Truncate(response?.Body),
+                StatusCode: (int?)response?.StatusCode,
+                IsSuccess: false,
+                ErrorMessage: error,
+                InputTokens: null,
+                OutputTokens: null,
+                TotalTokens: null,
+                CostUsd: null,
+                DurationMs: response?.DurationMs,
+                Source: AiRequestSources.AiChatVoice));
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "AI request log kaydedilemedi: {Error}", ex.Message);
+        }
+    }
+
+    private sealed record CallAttempt(LlmHttpResult Result, string ApiKey, string? CallId)
+    {
+        public bool IsOpened => Result.IsSuccess && !string.IsNullOrWhiteSpace(CallId) && !string.IsNullOrWhiteSpace(Result.Body);
     }
 
     private async Task<AiChatProviderSettings> GetSettingsAsync(CancellationToken cancellationToken)
