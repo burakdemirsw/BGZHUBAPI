@@ -1,0 +1,7 @@
+Sürüm 1.0.0.127 - 16.12.2026 22:25
+
+AI Kredisi
+- Kredi artık süresiz: harcanmayan kredi (deneme kredisi dahil) silinmez, biriken krediye geçer. Lisansın süresi dolunca
+  ya da lisans iptal edilince de kalan kredi silinmez; lisansı biten uygulamanın yapay zekâsı durur, lisans yenilenince
+  kredi kaldığı yerden harcanır. Değişiklikten önce biten aylarda harcanmayan kredi geri gelmez.
+- Lisans süresi doldu, lisans iptal edildi ve kredi azalıyor maillerinde kredinin silinmediği yazar.

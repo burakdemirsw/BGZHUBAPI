@@ -128,7 +128,7 @@ namespace Persistance.Concretes.Services.Mailing
 
                 {{CompanyName}} için {{PlanName}} lisansının süresi {{EndDate}} tarihinde doldu. Kullanmaya devam etmek için lisansınızı yenileyin.
 
-                Yenilenmezse kısa bir ek sürenin sonunda bu lisanstaki uygulamaların yapay zekâsı, SMS gönderimi ve otomatik işleri durur. Diğer lisanslarınız etkilenmez.
+                Yenilenmezse kısa bir ek sürenin sonunda bu lisanstaki uygulamaların yapay zekâsı, SMS gönderimi ve otomatik işleri durur. Diğer lisanslarınız etkilenmez. AI krediniz silinmez; lisansı yenileyince kaldığı yerden kullanırsınız.
                 """,
                 "Lisansı Yenile", SubscriptionUrl, MailVariables.PlanName, MailVariables.EndDate),
 
@@ -137,7 +137,7 @@ namespace Persistance.Concretes.Services.Mailing
                 """
                 Merhaba {{UserName}},
 
-                {{CompanyName}} için {{PlanName}} lisansı {{CancelDate}} tarihinde iptal edildi. Yüklediğiniz AI kredisi silinmez.
+                {{CompanyName}} için {{PlanName}} lisansı {{CancelDate}} tarihinde iptal edildi. AI krediniz silinmez.
 
                 Yeniden başlamak isterseniz lisansınızı istediğiniz zaman alabilirsiniz.
                 """,
@@ -167,7 +167,7 @@ namespace Persistance.Concretes.Services.Mailing
 
                 {{CompanyName}} hesabında **{{RemainingCredits}} kredi** kaldı. Kredi bitince yapay zekâ cevap vermeyi durdurur.
 
-                Kesinti yaşamamak için şimdiden kredi yükleyebilirsiniz. Yüklediğiniz kredi ay sonunda silinmez.
+                Kesinti yaşamamak için şimdiden kredi yükleyebilirsiniz. Krediniz ay sonunda silinmez, kullanmadığınız kredi sonraki aya geçer.
                 """,
                 "Kredi Yükle", SubscriptionUrl, MailVariables.RemainingCredits),
 

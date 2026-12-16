@@ -106,7 +106,7 @@ namespace Persistance.Concretes.Services.Billing
             if (costUsd <= 0)
                 return;
 
-            // Yüklenen krediden yalnız bu isteğin aylık krediyi aşan kısmı düşer; sağ taraftaki değerler UPDATE öncesinindir
+            // Biriken krediden yalnız bu isteğin aylık krediyi aşan kısmı düşer; sağ taraftaki değerler UPDATE öncesinindir
             var changed = await context.AiCreditWallets
                 .Where(w => w.CompanyId == companyId)
                 .ExecuteUpdateAsync(s => s
@@ -231,7 +231,8 @@ namespace Persistance.Concretes.Services.Billing
                 WHERE NOT EXISTS (SELECT 1 FROM dbo.AiCreditWallets WITH (UPDLOCK, HOLDLOCK) WHERE CompanyId = {companyId})
                 """, cancellationToken);
 
-            // Aynı anda iki istek dönemi yenilemeye çalışırsa ikincisi koşula uymaz; arada harcanan tutar sıfırlanmaz
+            // Aynı anda iki istek dönemi yenilemeye çalışırsa ikincisi koşula uymaz; arada harcanan tutar sıfırlanmaz.
+            // Biten dönemin harcanmayan kredisi silinmez, biriken krediye geçer (lisans bitince de); sağ taraf UPDATE öncesinindir.
             var subscriptionId = period?.SubscriptionId;
             var periodStart = period?.Start;
             var periodEnd = period?.End;
@@ -239,6 +240,10 @@ namespace Persistance.Concretes.Services.Billing
             await context.AiCreditWallets
                 .Where(w => w.CompanyId == companyId && (w.PeriodSubscriptionId != subscriptionId || w.PeriodStart != periodStart))
                 .ExecuteUpdateAsync(s => s
+                    .SetProperty(w => w.LoadedUsd, w =>
+                        w.PeriodAllowanceUsd != null && w.PeriodUsedUsd < w.PeriodAllowanceUsd
+                            ? w.LoadedUsd + (w.PeriodAllowanceUsd.Value - w.PeriodUsedUsd)
+                            : w.LoadedUsd)
                     .SetProperty(w => w.PeriodSubscriptionId, subscriptionId)
                     .SetProperty(w => w.PeriodStart, periodStart)
                     .SetProperty(w => w.PeriodEnd, periodEnd)
@@ -249,15 +254,23 @@ namespace Persistance.Concretes.Services.Billing
         }
 
         /// <summary>
-        /// Dönem içinde lisans eklenince / bitince aylık kredi değişir, harcanan korunur. Eski krediyi aşan harcama yüklenen
+        /// Dönem içinde lisans eklenince / bitince aylık kredi değişir, harcanan korunur. Eski krediyi aşan harcama biriken
         /// krediden düşülmüştü; yeni krediden yeniden düşülmesin diye eski kredide kesilir. Sınırsızdan dönüşte sıfırdan başlar.
+        /// Kredi azalınca (lisans bitti) eski kredinin harcanmamış ama yeni krediye sığmayan kısmı biriken krediye geçer:
+        /// kalan kredi lisans bitince silinmez.
         /// </summary>
         private async Task ChangeAllowanceAsync(AiCreditWallet wallet, decimal? allowance, DateTime now, CancellationToken cancellationToken)
         {
             var oldAllowance = wallet.PeriodAllowanceUsd;
+            // Sınırsıza geçişte bütün kalan aktarılır; sağ taraftaki değerler UPDATE öncesinindir
+            var floor = allowance ?? 0m;
             await context.AiCreditWallets
                 .Where(w => w.CompanyId == wallet.CompanyId && w.PeriodStart == wallet.PeriodStart && w.PeriodAllowanceUsd == oldAllowance)
                 .ExecuteUpdateAsync(s => s
+                    .SetProperty(w => w.LoadedUsd, w =>
+                        w.PeriodAllowanceUsd == null || w.PeriodUsedUsd >= w.PeriodAllowanceUsd || floor >= w.PeriodAllowanceUsd ? w.LoadedUsd
+                        : w.PeriodUsedUsd > floor ? w.LoadedUsd + (w.PeriodAllowanceUsd.Value - w.PeriodUsedUsd)
+                        : w.LoadedUsd + (w.PeriodAllowanceUsd.Value - floor))
                     .SetProperty(w => w.PeriodAllowanceUsd, allowance)
                     .SetProperty(w => w.PeriodUsedUsd, w =>
                         w.PeriodAllowanceUsd == null ? 0m

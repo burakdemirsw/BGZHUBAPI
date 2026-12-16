@@ -4,13 +4,16 @@ namespace Domain.Entities
 {
     /// <summary>
     /// Şirketin AI kredisi (dbo.AiCreditWallets). Tutarlar USD'dir (AiRequestLogs.CostUsd ile aynı birim); krediye ekranda
-    /// çevrilir. Önce dönemin paket kredisi, bitince yüklenen kredi harcanır.
+    /// çevrilir. Önce dönemin lisans kredisi, bitince biriken kredi harcanır.
     /// </summary>
     public class AiCreditWallet
     {
         public Guid CompanyId { get; set; }
 
-        /// <summary>Yüklenen krediden kalan; ay sonunda silinmez. Son cevap krediyi aşarsa biraz eksiye düşebilir.</summary>
+        /// <summary>
+        /// Biriken kredi: yüklenen kredi + önceki dönemlerden harcanmadan kalan lisans kredisi. Ay sonunda da lisans bitince de
+        /// silinmez. Son cevap krediyi aşarsa biraz eksiye düşebilir.
+        /// </summary>
         public decimal LoadedUsd { get; set; }
 
         /// <summary>Son yüklemenin büyüklüğü; "azalıyor" uyarısı buna göre hesaplanır.</summary>
