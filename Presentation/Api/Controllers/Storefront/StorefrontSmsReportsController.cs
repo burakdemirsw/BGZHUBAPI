@@ -1,3 +1,4 @@
+using Ai.Application.Services;
 using System;
 using System.Security.Claims;
 using System.Threading;
@@ -18,6 +19,7 @@ namespace Api.Controllers.Storefront;
 [Authorize(AuthenticationSchemes = "Admin")]
 [AppAccessRequired("STOREFRONT_ASSISTANT")]
 [ApiController]
+[AiActionApp("E-Ticaret AI Asistanı")]
 [Route("api/[controller]")]
 public class StorefrontSmsReportsController(IStorefrontSmsReportService reportService) : ControllerBase
 {
@@ -27,6 +29,7 @@ public class StorefrontSmsReportsController(IStorefrontSmsReportService reportSe
             : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
 
     /// <summary>Dönemin özeti: toplamlar, günlük seyir, SMS türü, gönderilememe nedenleri, SMS sağlayıcısı.</summary>
+    [AiAction("storefront.get_sms_report", AiAppActionKind.Read, "Asistanın gönderdiği SMS’lerin özeti (doğrulama kodu, bildirim): sayılar ve sonuçları.")]
     [HttpPost("summary")]
     public async Task<ActionResult<ApiResponse<StorefrontSmsReportResponse>>> GetReportAsync(
         [FromBody] StorefrontSmsReportRequest request,

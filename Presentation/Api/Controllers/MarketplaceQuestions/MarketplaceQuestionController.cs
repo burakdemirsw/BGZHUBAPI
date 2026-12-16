@@ -1,3 +1,4 @@
+using Ai.Application.Services;
 using System.Security.Claims;
 using Application.DTOs.Common;
 using Extension.Application.DTOs.MarketplaceQuestions;
@@ -16,6 +17,7 @@ namespace Api.Controllers.MarketplaceQuestions;
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [AppAccessRequired("MARKETPLACE_QUESTIONS")]
+[AiActionApp("Soru & Cevap Merkezi")]
 [ApiController]
 [Route("api/marketplace-questions")]
 public class MarketplaceQuestionController : ControllerBase
@@ -59,6 +61,7 @@ public class MarketplaceQuestionController : ControllerBase
     /// Platform paneli: şirketin soru aktarılan pazaryerleri, her birinin açık (cevap bekleyen) ve toplam soru sayısı,
     /// ayrıca tüm platformların toplamı.
     /// </summary>
+    [AiAction("marketplace_questions.get_platforms", AiAppActionKind.Read, "Soruların geldiği pazaryeri hesapları ve her birindeki soru sayıları.", MenuUrl = MenuUrls.MarketplaceQuestions)]
     [HttpGet("by-company/{companyId:guid}/platforms")]
     public async Task<ActionResult<ApiResponse<MarketplaceQuestionPlatformSummaryResponse>>> GetPlatformsAsync(Guid companyId, CancellationToken cancellationToken)
     {
@@ -71,6 +74,7 @@ public class MarketplaceQuestionController : ControllerBase
     /// sekmeler <c>IsOpen</c> (Bekleyen) / <c>StatusCode</c> (ANSWERED, CLOSED …) ile, arama <c>SearchTerm</c> ile süzülür;
     /// en yeni soru başa gelir.
     /// </summary>
+    [AiAction("marketplace_questions.list_questions", AiAppActionKind.Read, "Pazaryeri soruları, sayfa sayfa: metin, pazaryeri, durum, açık / acil, tarih ve ürün koduna göre süzülür.", MenuUrl = MenuUrls.MarketplaceQuestions, Guidance = "Cevap bekleyenler için isOpen: true; süresi dolmak üzere olanlar için isUrgent: true. Soruyu açıp cevap yazmak Sohbetler işleriyledir (conversations.*).")]
     [HttpPost("paged")]
     public async Task<ActionResult<ApiResponse<PagedResult<MarketplaceQuestionListItemResponse>>>> GetPagedAsync([FromBody] MarketplaceQuestionListRequest request, CancellationToken cancellationToken)
     {
@@ -102,6 +106,7 @@ public class MarketplaceQuestionController : ControllerBase
     /// Soru &amp; Cevap raporu (kullanıcının şirketi): aralıktaki soruların cevap süresi, cevap kaynakları, AI konuları,
     /// günlük seyir, en çok soru alan ürünler ve ret nedenleri. Tarih boşsa son 30 gün.
     /// </summary>
+    [AiAction("marketplace_questions.get_report", AiAppActionKind.Read, "Bir tarih aralığında soruların cevaplanma raporu: cevap süreleri, AI / kullanıcı cevapları, konular, günlük seyir, en çok soru alan ürünler.", MenuUrl = MenuUrls.MarketplaceQuestionReports)]
     [HttpPost("report")]
     public async Task<ActionResult<ApiResponse<MarketplaceQuestionReportResponse>>> GetReportAsync([FromBody] MarketplaceQuestionReportRequest request, CancellationToken cancellationToken)
     {
@@ -139,6 +144,7 @@ public class MarketplaceQuestionController : ControllerBase
     /// Sorunun AI Geçmişi: her AI denemesinde AI'ın gördükleri, cevabı, gerekçesi ve kararı (gönderildi / bekletildi /
     /// hata). AI'a giden tam metin ve ham cevap yalnız Sistem Yöneticisi'ne döner. Yalnız kullanıcının şirketinin sorusu.
     /// </summary>
+    [AiAction("marketplace_questions.get_ai_history", AiAppActionKind.Read, "Bir sorunun AI geçmişi: hazırlanan taslaklar, sorunun konusu, otomatik cevabın neden gönderilmediği.", MenuUrl = MenuUrls.MarketplaceQuestions)]
     [HttpGet("{id:guid}/ai-history")]
     public async Task<ActionResult<ApiResponse<MarketplaceQuestionAiHistoryResponse>>> GetAiHistoryAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -176,6 +182,7 @@ public class MarketplaceQuestionController : ControllerBase
     // ══════════════════════════════════════
 
     /// <summary>Kullanıcının şirketinin Soru &amp; Cevap AI ayarı; kayıt yoksa varsayılanlar (otomatik cevaplama kapalı).</summary>
+    [AiAction("marketplace_questions.get_answer_settings", AiAppActionKind.Read, "AI cevaplama ayarları: ton, uzunluk, cevabın altına eklenen yazı, pazaryerine göre otomatik cevaplama, otomatik gönderilecek konular, test modu.", MenuUrl = MenuUrls.MarketplaceQuestionSettings)]
     [HttpGet("ai-settings")]
     public async Task<ActionResult<ApiResponse<MarketplaceQuestionAiSettingsResponse>>> GetAiSettingsAsync(CancellationToken cancellationToken)
     {
@@ -184,6 +191,7 @@ public class MarketplaceQuestionController : ControllerBase
     }
 
     /// <summary>Kullanıcının şirketinin Soru &amp; Cevap AI ayarını kaydeder (ton, uzunluk, pazaryerine göre otomatik cevaplama).</summary>
+    [AiAction("marketplace_questions.save_answer_settings", AiAppActionKind.Change, "AI cevaplama ayarlarını kaydeder (ton, uzunluk, pazaryerine göre otomatik cevaplama ve konuları).", MenuUrl = MenuUrls.MarketplaceQuestionSettings, CurrentValueAction = "marketplace_questions.get_answer_settings", Guidance = "Bugünkü ayarın tamamını gönder, yalnız istenen alanı değiştir. Otomatik cevaplama açıkken seçilen konulardaki cevaplar onay beklemeden pazaryerine gönderilir ve herkese açık yayınlanır; açmadan önce bunu kullanıcıya söyle. Test modunda cevap hazırlanır ama gönderilmez.")]
     [HttpPost("ai-settings")]
     public async Task<ActionResult<ApiResponse<MarketplaceQuestionAiSettingsResponse>>> SaveAiSettingsAsync([FromBody] SaveMarketplaceQuestionAiSettingsRequest request, CancellationToken cancellationToken)
     {
@@ -309,6 +317,7 @@ public class MarketplaceQuestionController : ControllerBase
     /// Şirketin (isteğe bağlı tek pazaryerinin) sorularını sağlayıcıdan çekip kendi tablolarımıza yazar. Tarih verilmezse
     /// kaldığı yerden devam eder; verilirse o aralık (en fazla 7 gün, EndDate boşsa şimdiye kadar) taranır ve kaldığı yer değişmez.
     /// </summary>
+    [AiAction("marketplace_questions.sync", AiAppActionKind.Change, "Pazaryerlerinden yeni soruları hemen çeker (isteğe bağlı tek pazaryeri ya da en çok 7 günlük tarih aralığı).", MenuUrl = MenuUrls.MarketplaceQuestions, Guidance = "Otomatik cevaplama açıksa çekilen sorular cevaplanıp pazaryerine gönderilebilir.")]
     [HttpPost("sync")]
     public async Task<ActionResult<ApiResponse<List<MarketplaceQuestionSyncResult>>>> SyncAsync([FromBody] MarketplaceQuestionSyncRequest request, CancellationToken cancellationToken)
     {

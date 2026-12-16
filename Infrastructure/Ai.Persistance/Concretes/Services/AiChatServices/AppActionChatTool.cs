@@ -25,6 +25,7 @@ internal sealed class AppActionChatTool(IAiAppActionGateway gateway, AiChatActio
 
     private const string RouteType = "app_action";
     private const string ActionArgument = "action";
+    private const string AppArgument = "app";
     private const string ArgumentsArgument = "arguments";
     private const string ReferenceProperty = "reference";
 
@@ -37,14 +38,26 @@ internal sealed class AppActionChatTool(IAiAppActionGateway gateway, AiChatActio
         + " şemasından al; istek almayan işte boş bırak. Şirket alanı yazma, sunucu doldurur.";
 
     private const string ListDescription =
-        "BGZHUB'daki uygulamaların (ör. Akıllı Uyarılar, E-Ticaret SMS, Sipariş Takip & İade) bu kullanıcının sohbetten yapabileceği "
-        + "işlerini listeler: ayarları ve kayıtları okuma, ayar değiştirme, otomasyon kurma. Kullanıcı bu uygulamaların ayarlarını, "
-        + "otomasyonlarını, uyarılarını ya da kayıtlarını sorduğunda ya da değiştirmek istediğinde önce bunu çağır. Listede olmayan iş "
-        + "sohbetten yapılamaz: kullanıcıya ilgili ekranı söyle, iş uydurma.";
+        "BGZHUB'daki uygulamaların (ör. Akıllı Uyarılar, E-Ticaret SMS, Sipariş Takip & İade, Soru & Cevap Merkezi, Sohbetler, "
+        + "E-Ticaret AI Asistanı, Hazır Cevaplar, Bilgi Bankası, Bildirimler, Eklentiler, RAFTAKİP (WMS), abonelik ve AI kullanımı) "
+        + "bu kullanıcının sohbetten yapabileceği işlerini listeler: ayarları ve kayıtları okuma, ayar ve kayıt değiştirme, otomasyon "
+        + "kurma. Kullanıcı bu uygulamaların ayarlarını, kayıtlarını, raporlarını ya da sayılarını sorduğunda ya da bir şeyi "
+        + "değiştirmek istediğinde önce bunu çağır. Listede olmayan iş sohbetten yapılamaz: kullanıcıya ilgili ekranı söyle, iş uydurma.";
+
+    private const string AppDescription =
+        "İsteğe bağlı: yalnız bu uygulamanın işleri açıklamalarıyla, ör. Akıllı Uyarılar. Boşsa uygulamalar yalnız iş adlarıyla listelenir.";
+
+    private const string NamesOnlyHint =
+        "Uygulamalar ve iş adları. Bir işin ne yaptığını görmek için app ile yeniden çağır ya da işi " + DescribeToolName + " ile aç.";
 
     private const string DescribeDescription =
         "Bir uygulama işinin istek alanlarını (JSON şeması) ve değişecek ayarın bugünkü hâlini getirir. " + ReadToolName + " ya da "
-        + ChangeToolName + "'ı ilk kez çağırmadan önce çağır; alan adı, kod ve kimlik uydurma.";
+        + ChangeToolName + "'ı ilk kez çağırmadan önce çağır; alan adı, kod ve kimlik uydurma. Kaydın kimliği (id) gibi alanlar "
+        + "önceki okuma işinin sonucundan alınır.";
+
+    private const string CurrentValueHint =
+        "Değişecek kaydın bugünkü hâli kaydın kimliğiyle okunur: önce currentValueAction işini " + ReadToolName + " ile o kaydın "
+        + "kimliğini vererek oku, sonra değişikliği hazırla.";
 
     private const string ReadDescription =
         "Uygulamanın okuma işini (türü okuma) çalıştırır; hiçbir kaydı değiştirmez. Sonucu kullanıcıya kendi cümlelerinle anlat; teknik "
@@ -99,7 +112,13 @@ internal sealed class AppActionChatTool(IAiAppActionGateway gateway, AiChatActio
         {
             Name = ListToolName,
             Description = ListDescription,
-            Parameters = new OpenAiFunctionParameters { Properties = new Dictionary<string, OpenAiPropertyDefinition>() }
+            Parameters = new OpenAiFunctionParameters
+            {
+                Properties = new Dictionary<string, OpenAiPropertyDefinition>
+                {
+                    [AppArgument] = new() { Type = "string", Description = AppDescription }
+                }
+            }
         },
         new()
         {
@@ -165,22 +184,42 @@ internal sealed class AppActionChatTool(IAiAppActionGateway gateway, AiChatActio
 
         return name switch
         {
-            ListToolName => await ListAsync(userId, cancellationToken),
+            ListToolName => await ListAsync(userId, ReadText(arguments, AppArgument), cancellationToken),
             DescribeToolName => await DescribeAsync(context, userId, ReadText(arguments, ActionArgument), cancellationToken),
             ReadToolName => await ReadAsync(context, userId, arguments, cancellationToken),
             _ => await ChangeAsync(context, userId, arguments, cancellationToken)
         };
     }
 
-    private async Task<NebimToolExecutionResponse> ListAsync(Guid userId, CancellationToken cancellationToken)
+    private async Task<NebimToolExecutionResponse> ListAsync(Guid userId, string? appName, CancellationToken cancellationToken)
     {
         var actions = await gateway.GetActionsAsync(userId, cancellationToken);
+        var filtered = appName is null
+            ? []
+            : actions.Where(action => action.AppName.Contains(appName, StringComparison.CurrentCultureIgnoreCase)).ToList();
+
+        if (filtered.Count > 0)
+            return Success(ListToolName, new Dictionary<string, object?>
+            {
+                ["success"] = true,
+                ["apps"] = filtered
+                    .GroupBy(action => action.AppName)
+                    .Select(group => new
+                    {
+                        app = group.Key,
+                        actions = group.Select(action => new { name = action.Name, kind = KindText(action.Kind), description = action.Description }).ToList()
+                    })
+                    .ToList()
+            });
+
+        // Uygulama verilmediyse (ya da bilinmiyorsa) yalnız adlar: liste uygulama sayısıyla büyümesin, model adı listeden seçer
         var apps = actions
             .GroupBy(action => action.AppName)
             .Select(group => new
             {
                 app = group.Key,
-                actions = group.Select(action => new { name = action.Name, kind = KindText(action.Kind), description = action.Description }).ToList()
+                read = group.Where(action => action.Kind == AiAppActionKind.Read).Select(action => action.Name).ToList(),
+                change = group.Where(action => action.Kind == AiAppActionKind.Change).Select(action => action.Name).ToList()
             })
             .ToList();
 
@@ -188,7 +227,7 @@ internal sealed class AppActionChatTool(IAiAppActionGateway gateway, AiChatActio
         {
             ["success"] = true,
             ["apps"] = apps,
-            ["hint"] = apps.Count == 0 ? NoActionsHint : null
+            ["hint"] = apps.Count == 0 ? NoActionsHint : NamesOnlyHint
         });
     }
 
@@ -206,11 +245,19 @@ internal sealed class AppActionChatTool(IAiAppActionGateway gateway, AiChatActio
             ["app"] = action.AppName,
             ["kind"] = KindText(action.Kind),
             ["description"] = action.Description,
+            ["guidance"] = action.Guidance,
             ["argumentsSchema"] = ParseNode(action.ArgumentsSchemaJson)
         };
 
-        // Değişiklikten önce bugünkü hâl: model eski ve yeni değeri birlikte gösterir, kaydederken diğer alanları korur
-        if (action.CurrentValueAction is { } currentValueAction)
+        // Değişiklikten önce bugünkü hâl: model eski ve yeni değeri birlikte gösterir, kaydederken diğer alanları korur.
+        // Kaydın kimliğini isteyen okumayı model kendisi yapar (kimlik önceki okumadan gelir).
+        var currentValueInfo = actions.FirstOrDefault(item => item.Name.Equals(action.CurrentValueAction, StringComparison.OrdinalIgnoreCase));
+        if (currentValueInfo is { RequiresArguments: true })
+        {
+            result["currentValueAction"] = currentValueInfo.Name;
+            result["hint"] = CurrentValueHint;
+        }
+        else if (action.CurrentValueAction is { } currentValueAction)
         {
             var current = await gateway.ExecuteAsync(
                 userId, context.CompanyId, currentValueAction, AiAppActionKind.Read, null, cancellationToken);

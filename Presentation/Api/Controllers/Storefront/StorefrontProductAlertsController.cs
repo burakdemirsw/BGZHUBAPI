@@ -1,3 +1,4 @@
+using Ai.Application.Services;
 using System;
 using System.Security.Claims;
 using System.Threading;
@@ -18,6 +19,7 @@ namespace Api.Controllers.Storefront;
 [Authorize(AuthenticationSchemes = "Admin")]
 [AppAccessRequired("STOREFRONT_ASSISTANT")]
 [ApiController]
+[AiActionApp("E-Ticaret AI Asistanı")]
 [Route("api/[controller]")]
 public class StorefrontProductAlertsController(IStorefrontProductAlertPanelService alertService) : ControllerBase
 {
@@ -27,6 +29,7 @@ public class StorefrontProductAlertsController(IStorefrontProductAlertPanelServi
             : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
 
     /// <summary>İstekler (yeniden eskiye) ve durum sayıları: bekliyor, SMS gitti, gönderilemedi, süresi doldu.</summary>
+    [AiAction("storefront.list_product_alerts", AiAppActionKind.Read, "Ürün stoğa girince haber verilmesini isteyen müşteriler.", MenuUrl = MenuUrls.StorefrontOrders)]
     [HttpPost("list")]
     public async Task<ActionResult<ApiResponse<StorefrontProductAlertListResponse>>> GetListAsync(
         [FromBody] StorefrontProductAlertListRequest request,
@@ -37,6 +40,7 @@ public class StorefrontProductAlertsController(IStorefrontProductAlertPanelServi
     }
 
     /// <summary>Haber beklenen ürünler ve her birini bekleyen kişi sayısı, en çok beklenen önce.</summary>
+    [AiAction("storefront.list_awaited_products", AiAppActionKind.Read, "Haber beklenen ürünler ve her birini bekleyen kişi sayısı.", MenuUrl = MenuUrls.StorefrontOrders)]
     [HttpPost("products")]
     public async Task<ActionResult<ApiResponse<StorefrontProductAlertProductListResponse>>> GetProductsAsync(
         [FromBody] StorefrontProductAlertProductListRequest request,

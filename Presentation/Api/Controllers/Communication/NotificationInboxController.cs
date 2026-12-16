@@ -1,3 +1,5 @@
+using Api.Common;
+using Ai.Application.Services;
 using System.Security.Claims;
 using Api.Common.Models;
 using Application.DTOs.NotificationInbox;
@@ -13,6 +15,7 @@ namespace Api.Controllers;
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [ApiController]
+[AiActionApp("Bildirimler")]
 [Route("api/[controller]")]
 public class NotificationInboxController : ControllerBase
 {
@@ -29,6 +32,7 @@ public class NotificationInboxController : ControllerBase
             : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
 
     /// <summary>En yeni bildirimler ve okunmamış sayısı.</summary>
+    [AiAction("notifications.list", AiAppActionKind.Read, "Kullanıcının son bildirimleri ve okunmamış sayısı.")]
     [HttpPost("list")]
     public async Task<ActionResult<ApiResponse<NotificationInboxResponse>>> GetListAsync(CancellationToken cancellationToken)
     {
@@ -45,6 +49,7 @@ public class NotificationInboxController : ControllerBase
     }
 
     /// <summary>Bütün bildirimleri okundu yapar.</summary>
+    [AiAction("notifications.mark_all_read", AiAppActionKind.Change, "Kullanıcının bütün bildirimlerini okundu yapar.")]
     [HttpPost("mark-all-read")]
     public async Task<ActionResult<ApiResponse<object>>> MarkAllReadAsync(CancellationToken cancellationToken)
     {

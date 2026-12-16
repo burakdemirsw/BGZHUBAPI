@@ -8,8 +8,9 @@ namespace Api.Common;
 /// …) aynen uygulanır. Okuma onaysızdır; <see cref="AiAppActionKind.Change"/> kullanıcı sohbette onaylamadan çalışmaz.
 /// <para>
 /// İşaretlenmez: silme, ödeme, şifre / anahtar / bağlantı bilgisi, kullanıcı / rol / yetki ve müşteriye ya da pazaryerine giden
-/// işler (ayrı onay kuralı gelene kadar). Rotasında parametre olan uç açılmaz (istek gövdede gelir). Sınıfa
-/// <see cref="AiActionAppAttribute"/> konur.
+/// işler (ayrı onay kuralı gelene kadar); şirket denetimi yapmayan uç (başka şirketin kimliğiyle kayıt okunabiliyorsa) da açılmaz.
+/// Alanlar gövdeden, rotadan (<c>{id}</c>) ve sorgudan gelir; şirket alanı (<c>companyId</c>) modele gösterilmez, sohbetin
+/// şirketi yazılır. Sınıfa <see cref="AiActionAppAttribute"/> konur.
 /// </para>
 /// </summary>
 /// <param name="name">Değişmeyen ad, uygulama önekli, ör. <c>smart_alerts.save_automation</c>; sohbet kayıtlarında geçer.</param>
@@ -30,8 +31,20 @@ public sealed class AiActionAttribute(string name, AiAppActionKind kind, string 
     /// </summary>
     public string? MenuUrl { get; set; }
 
-    /// <summary>Değişecek kaydın bugünkü hâlini okuyan işin adı (istek almayan okuma işi); model değiştirmeden önce görür.</summary>
+    /// <summary>Değişecek kaydın bugünkü hâlini okuyan işin adı; model değiştirmeden önce görür.</summary>
     public string? CurrentValueAction { get; set; }
+
+    /// <summary>
+    /// Modele yalnız işin ayrıntısında (alanlarıyla birlikte) gösterilen uyarı: alanların anlamı, dikkat edilecek yan etki. Liste
+    /// kısa kalsın diye <see cref="Description"/>'a yazılmaz.
+    /// </summary>
+    public string? Guidance { get; set; }
+
+    /// <summary>
+    /// Yanıtta modele gösterilmeyen alanlar (JSON adı, her derinlikte): IBAN, takip bağlantısının adresi, site anahtarı gibi
+    /// şifre yerine geçen ya da sohbete girmemesi gereken değerler.
+    /// </summary>
+    public string[]? HiddenFields { get; set; }
 }
 
 /// <summary>Sınıftaki <see cref="AiActionAttribute"/> işlerinin ait olduğu uygulamanın ekrandaki adı.</summary>

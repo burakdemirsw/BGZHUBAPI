@@ -1,3 +1,5 @@
+using Api.Common;
+using Ai.Application.Services;
 using System.Security.Claims;
 using Api.Common.Models;
 using Application.DTOs.PushNotification;
@@ -13,6 +15,7 @@ namespace Api.Controllers;
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [ApiController]
+[AiActionApp("Bildirimler")]
 [Route("api/[controller]")]
 public class PushNotificationSettingsController : ControllerBase
 {
@@ -29,6 +32,7 @@ public class PushNotificationSettingsController : ControllerBase
             : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
 
     /// <summary>Şirketin bildirim tipleri ve ayarları, uygulamalara göre gruplu (uygulama verilirse yalnız o uygulama).</summary>
+    [AiAction("notifications.get_settings", AiAppActionKind.Read, "Telefon bildirimlerinin ayarları: hangi uygulamada hangi bildirim açık (isteğe bağlı tek uygulama).", MenuUrl = MenuUrls.NotificationSettings)]
     [HttpPost("list")]
     public async Task<ActionResult<ApiResponse<PushNotificationSettingsResponse>>> GetAsync([FromBody] PushNotificationSettingsRequest request, CancellationToken cancellationToken)
     {
@@ -37,6 +41,7 @@ public class PushNotificationSettingsController : ControllerBase
     }
 
     /// <summary>Verilen tiplerin ayarını kaydeder; dönen yanıt şirketin bütün ayarlarıdır.</summary>
+    [AiAction("notifications.save_settings", AiAppActionKind.Change, "Verilen bildirim tiplerini açar ya da kapatır; şirketin bütün kullanıcılarına uygulanır.", MenuUrl = MenuUrls.NotificationSettings, CurrentValueAction = "notifications.get_settings")]
     [HttpPost("save")]
     public async Task<ActionResult<ApiResponse<PushNotificationSettingsResponse>>> SaveAsync([FromBody] SavePushNotificationSettingsRequest request, CancellationToken cancellationToken)
     {

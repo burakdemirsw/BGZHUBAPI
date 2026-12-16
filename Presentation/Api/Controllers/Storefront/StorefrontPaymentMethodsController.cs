@@ -1,3 +1,4 @@
+using Ai.Application.Services;
 using System;
 using System.Collections.Generic;
 using System.Security.Claims;
@@ -20,6 +21,7 @@ namespace Api.Controllers.Storefront;
 [Authorize(AuthenticationSchemes = "Admin")]
 [AppAccessRequired("STOREFRONT_ASSISTANT")]
 [ApiController]
+[AiActionApp("E-Ticaret AI Asistanı")]
 [Route("api/[controller]")]
 public class StorefrontPaymentMethodsController(IStorefrontPaymentSettingsService paymentSettingsService) : ControllerBase
 {
@@ -29,6 +31,7 @@ public class StorefrontPaymentMethodsController(IStorefrontPaymentSettingsServic
             : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
 
     /// <summary>Ödeme yöntemleri ve şirketin eşlemeleri.</summary>
+    [AiAction("storefront.get_payment_methods", AiAppActionKind.Read, "Sohbetten alınan siparişte sunulan ödeme yöntemleri ve kuralları (kapıda ödeme ücreti, üst sınır vb.).", MenuUrl = MenuUrls.StorefrontSettings)]
     [HttpGet]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<StorefrontPaymentMappingResponse>>>> GetAllAsync(CancellationToken cancellationToken)
     {
@@ -37,6 +40,7 @@ public class StorefrontPaymentMethodsController(IStorefrontPaymentSettingsServic
     }
 
     /// <summary>Eşlemeleri kaydeder ve güncel listeyi döner.</summary>
+    [AiAction("storefront.save_payment_methods", AiAppActionKind.Change, "Sohbetten alınan siparişin ödeme yöntemlerini ve kurallarını kaydeder.", MenuUrl = MenuUrls.StorefrontSettings, CurrentValueAction = "storefront.get_payment_methods", Guidance = "Bugünkü ayarın tamamını gönder, yalnız istenen alanı değiştir.")]
     [HttpPost("save")]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<StorefrontPaymentMappingResponse>>>> SaveAsync(
         [FromBody] SaveStorefrontPaymentMappingsRequest request,

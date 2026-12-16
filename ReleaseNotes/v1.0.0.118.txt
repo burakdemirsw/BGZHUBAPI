@@ -1,0 +1,11 @@
+Sürüm 1.0.0.118 - 16.12.2026 18:52
+
+AI Sohbet
+- AI Sohbet'e yazarak artık daha çok uygulamanın kaydına bakılır ve ayarı değiştirilir: Sipariş Takip & İade'de iade talepleri,
+  iade raporu ve oranı, sipariş bağlantıları ve kargo gönderileri; Soru & Cevap Merkezi'nde sorular, rapor ve AI cevaplama
+  ayarları; Sohbetler'de konuşmaları listeleme, atama, arşivleme, sabitleme, okunmadı yapma ve cevap taslağı hazırlatma;
+  E-Ticaret AI Asistanı'nda siparişler, taslaklar, iptaller, haber bekleyenler, müşteriler, ürünler, ayarlar, ödeme yöntemleri,
+  engelli numaralar ve sohbet etiketleri; ayrıca Hazır Cevaplar, Bilgi Bankası, bildirim ayarları, Aboneliğim, AI Kullanımı,
+  eklentilerin bağlantı testi ve depo yönetimindeki (RAFTAKİP) müşteri, ürün, sipariş ve depolar. Her iş sizin ekrandaki
+  yetkinizle yapılır; değişiklikten önce ne değişeceği gösterilir ve onayınız istenir. Müşteriye ya da pazaryerine bir şey
+  gönderen işler (cevap gönderme, iade onayı, SMS) ve silme sohbetten yapılmaz.

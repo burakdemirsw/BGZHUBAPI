@@ -1,4 +1,5 @@
-﻿using Api.Common.Models;
+﻿using Ai.Application.Services;
+using Api.Common.Models;
 using Api.Common;
 using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
@@ -14,6 +15,7 @@ namespace Api.Controllers.Wms.Views;
 /// </summary>
 [WmsRecordAccessRequired(typeof(WmsOrder))]
 [Route("api/wms/orders")]
+[AiActionApp("RAFTAKİP (WMS)")]
 public class WmsOrderViewsController : WmsControllerBase
 {
     private readonly IWmsOrderService _orderService;
@@ -27,6 +29,7 @@ public class WmsOrderViewsController : WmsControllerBase
     /// Sipariş listesini sayfalar. Durum, kaynak, süreç, depo, müşteri, ürün, iptal ve tarih filtreleri
     /// birlikte kullanılabilir; SearchTerm sipariş/belge/kaynak numarası, müşteri, alıcı, telefon ve kargo takip numarasında arar.
     /// </summary>
+    [AiAction("wms.list_orders", AiAppActionKind.Read, "Depo yönetimindeki siparişler: durum, kaynak, depo, müşteri, ürün ve tarihe göre süzülür; arama sipariş / belge numarası, müşteri, telefon ve kargo takip numarasında.", MenuUrl = MenuUrls.WmsOrders)]
     [HttpPost("list")]
     public async Task<ActionResult<ApiResponse<PagedResult<WmsOrderListItem>>>> GetListAsync([FromBody] WmsOrderListRequest request, CancellationToken cancellationToken)
     {
@@ -38,6 +41,7 @@ public class WmsOrderViewsController : WmsControllerBase
     /// Siparişin başlık, müşteri, teslimat/fatura adresi, satır (döviz kırılımlı), toplam, ödeme, kargo,
     /// fatura ve iade bilgilerini tek yanıtta getirir.
     /// </summary>
+    [AiAction("wms.get_order", AiAppActionKind.Read, "Tek siparişin bütün ayrıntısı: müşteri, adresler, satırlar, ödeme, kargo, fatura ve iade.", MenuUrl = MenuUrls.WmsOrders)]
     [HttpGet("{id:guid}/details")]
     public async Task<ActionResult<ApiResponse<WmsOrderDetailResponse>>> GetDetailAsync(Guid id, CancellationToken cancellationToken)
     {

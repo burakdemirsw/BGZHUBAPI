@@ -1,4 +1,5 @@
-﻿using Api.Common.Models;
+﻿using Ai.Application.Services;
+using Api.Common.Models;
 using Api.Common;
 using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
@@ -14,6 +15,7 @@ namespace Api.Controllers.Wms.Views;
 /// </summary>
 [WmsRecordAccessRequired(typeof(WmsItem))]
 [Route("api/wms/items")]
+[AiActionApp("RAFTAKİP (WMS)")]
 public class WmsItemViewsController : WmsControllerBase
 {
     private readonly IWmsItemService _itemService;
@@ -27,6 +29,7 @@ public class WmsItemViewsController : WmsControllerBase
     /// Ürün listesini sayfalar. Tip, aktiflik, renk ve beden filtreleri birlikte kullanılabilir;
     /// SearchTerm ürün kodu, açıklama ve barkodda arar.
     /// </summary>
+    [AiAction("wms.list_items", AiAppActionKind.Read, "Depo yönetimindeki ürünler (arama ve filtrelerle).", MenuUrl = MenuUrls.WmsItems)]
     [HttpPost("list")]
     public async Task<ActionResult<ApiResponse<PagedResult<WmsItemListItem>>>> GetListAsync([FromBody] WmsItemListRequest request, CancellationToken cancellationToken)
     {
@@ -38,6 +41,7 @@ public class WmsItemViewsController : WmsControllerBase
     /// Ürünün kart, açıklama, varyant, barkod, fiyat, öznitelik, not, depo/raf stoğu, sipariş istatistiği ve
     /// son 10 siparişini tek yanıtta getirir. Tüm siparişler için <c>POST api/wms/orders/list</c> ItemCode filtresiyle çağrılır.
     /// </summary>
+    [AiAction("wms.get_item", AiAppActionKind.Read, "Tek ürünün bütün ayrıntısı (varyantlar, barkodlar, fiyatlar).", MenuUrl = MenuUrls.WmsItems)]
     [HttpGet("{id:guid}/details")]
     public async Task<ActionResult<ApiResponse<WmsItemDetailResponse>>> GetDetailAsync(Guid id, CancellationToken cancellationToken)
     {

@@ -1,3 +1,5 @@
+using Api.Common;
+using Ai.Application.Services;
 using System;
 using System.Collections.Generic;
 using System.Security.Claims;
@@ -19,6 +21,7 @@ namespace Api.Controllers.Inbox;
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [ApiController]
+[AiActionApp("Sohbetler")]
 [Route("api/[controller]")]
 public class InboxController(IInboxService inboxService) : ControllerBase
 {
@@ -31,17 +34,20 @@ public class InboxController(IInboxService inboxService) : ControllerBase
             : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
 
     /// <summary>Firmanın mesaj aldığı hesaplar: yapılabilen işlemler, cevap bekleyen ve okunmamış sayıları.</summary>
+    [AiAction("conversations.list_channels", AiAppActionKind.Read, "Mesajların geldiği hesaplar (pazaryeri, web sitesi, sosyal medya) ve bekleyen / okunmamış sayıları.", MenuUrl = MenuUrls.Conversations)]
     [HttpGet("channels")]
     public async Task<ActionResult<ApiResponse<List<InboxChannelResponse>>>> GetChannelsAsync(CancellationToken cancellationToken)
         => Ok(ApiResponse<List<InboxChannelResponse>>.Success(await inboxService.GetChannelsAsync(CurrentUserId, cancellationToken)));
 
     /// <summary>Konuşma listesi ve görünüm sayıları.</summary>
+    [AiAction("conversations.list", AiAppActionKind.Read, "Sohbetler ekranındaki konuşmalar (pazaryeri soruları, site sohbetleri, sosyal medya mesajları), en yeniden eskiye.", MenuUrl = MenuUrls.Conversations, Guidance = "view: all, waiting (firmanın cevabını bekleyen), urgent (cevap süresi dolmak üzere), unread, mine (bana atanan), archived. channelId conversations.list_channels sonucundan gelir.")]
     [HttpPost("list")]
     public async Task<ActionResult<ApiResponse<InboxConversationListResponse>>> GetListAsync(
         [FromBody] InboxConversationListRequest request, CancellationToken cancellationToken)
         => Ok(ApiResponse<InboxConversationListResponse>.Success(await inboxService.GetListAsync(CurrentUserId, request, cancellationToken)));
 
     /// <summary>Konuşmanın mesajları, yan bilgisi ve kişinin başka konuşmaları.</summary>
+    [AiAction("conversations.get_detail", AiAppActionKind.Read, "Bir konuşmanın mesajları ile müşteri, ürün ve sipariş bilgisi.", MenuUrl = MenuUrls.Conversations)]
     [HttpPost("detail")]
     public async Task<ActionResult<ApiResponse<InboxConversationDetailResponse>>> GetDetailAsync(
         [FromBody] InboxConversationIdRequest request, CancellationToken cancellationToken)
@@ -81,6 +87,7 @@ public class InboxController(IInboxService inboxService) : ControllerBase
         => Ok(ApiResponse<InboxConversationDetailResponse>.Success(await inboxService.DeleteMessageAsync(CurrentUserId, request, cancellationToken)));
 
     /// <summary>AI ile cevap taslağı hazırlar; göndermez.</summary>
+    [AiAction("conversations.create_draft", AiAppActionKind.Change, "Pazaryeri sorusuna AI cevap taslağı hazırlar; taslak gönderilmez, kullanıcı ekranda düzenleyip gönderir. AI kredisi düşer.", MenuUrl = MenuUrls.Conversations)]
     [HttpPost("draft")]
     public async Task<ActionResult<ApiResponse<InboxDraftResponse>>> CreateDraftAsync(
         [FromBody] InboxConversationIdRequest request, CancellationToken cancellationToken)
@@ -102,35 +109,41 @@ public class InboxController(IInboxService inboxService) : ControllerBase
     }
 
     /// <summary>Konuşmanın atanabileceği kullanıcılar.</summary>
+    [AiAction("conversations.list_assignees", AiAppActionKind.Read, "Konuşmanın atanabileceği kullanıcılar.", MenuUrl = MenuUrls.Conversations)]
     [HttpGet("assignees")]
     public async Task<ActionResult<ApiResponse<List<InboxAssigneeResponse>>>> GetAssigneesAsync(CancellationToken cancellationToken)
         => Ok(ApiResponse<List<InboxAssigneeResponse>>.Success(await inboxService.GetAssigneesAsync(CurrentUserId, cancellationToken)));
 
     /// <summary>Okundu (isUnread: false) ya da okunmadı işaretler.</summary>
+    [AiAction("conversations.set_unread", AiAppActionKind.Change, "Konuşmayı okunmadı (isUnread: true) ya da okundu yapar.", MenuUrl = MenuUrls.Conversations)]
     [HttpPost("read")]
     public Task<ActionResult<ApiResponse<InboxConversationListItemResponse>>> SetUnreadAsync(
         [FromBody] SetInboxUnreadRequest request, CancellationToken cancellationToken)
         => ChangeStateAsync(request.Id, new InboxStateChange(request.IsUnread ? InboxStateChangeKind.Unread : InboxStateChangeKind.Read), cancellationToken);
 
     /// <summary>Konuşmada AI'yı durdurur ya da yeniden açar (destekleyen kanalda).</summary>
+    [AiAction("conversations.set_ai_paused", AiAppActionKind.Change, "Site sohbetinde AI asistanı durdurur (temsilci devralır) ya da yeniden açar.", MenuUrl = MenuUrls.Conversations)]
     [HttpPost("ai")]
     public Task<ActionResult<ApiResponse<InboxConversationListItemResponse>>> SetAiPausedAsync(
         [FromBody] SetInboxAiPausedRequest request, CancellationToken cancellationToken)
         => ChangeStateAsync(request.Id, new InboxStateChange(InboxStateChangeKind.AiPause, request.IsAiPaused), cancellationToken);
 
     /// <summary>Kullanıcıya atar; assigneeId null ise atamayı kaldırır.</summary>
+    [AiAction("conversations.assign", AiAppActionKind.Change, "Konuşmayı bir kullanıcıya atar; assigneeId boşsa atamayı kaldırır.", MenuUrl = MenuUrls.Conversations, CurrentValueAction = "conversations.list_assignees")]
     [HttpPost("assign")]
     public Task<ActionResult<ApiResponse<InboxConversationListItemResponse>>> AssignAsync(
         [FromBody] AssignInboxConversationRequest request, CancellationToken cancellationToken)
         => ChangeStateAsync(request.Id, new InboxStateChange(InboxStateChangeKind.Assign, AssigneeId: request.AssigneeId), cancellationToken);
 
     /// <summary>Arşive kaldırır ya da arşivden çıkarır.</summary>
+    [AiAction("conversations.set_archived", AiAppActionKind.Change, "Konuşmayı arşivler ya da arşivden çıkarır.", MenuUrl = MenuUrls.Conversations)]
     [HttpPost("archive")]
     public Task<ActionResult<ApiResponse<InboxConversationListItemResponse>>> SetArchivedAsync(
         [FromBody] SetInboxArchivedRequest request, CancellationToken cancellationToken)
         => ChangeStateAsync(request.Id, new InboxStateChange(InboxStateChangeKind.Archive, request.IsArchived), cancellationToken);
 
     /// <summary>Listenin başına sabitler ya da sabitlemeyi kaldırır.</summary>
+    [AiAction("conversations.set_pinned", AiAppActionKind.Change, "Konuşmayı listenin üstüne sabitler ya da sabitlemeyi kaldırır.", MenuUrl = MenuUrls.Conversations)]
     [HttpPost("pin")]
     public Task<ActionResult<ApiResponse<InboxConversationListItemResponse>>> SetPinnedAsync(
         [FromBody] SetInboxPinnedRequest request, CancellationToken cancellationToken)

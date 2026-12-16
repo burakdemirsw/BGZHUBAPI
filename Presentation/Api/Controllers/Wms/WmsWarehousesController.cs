@@ -1,4 +1,5 @@
-﻿using Api.Common.Models;
+﻿using Ai.Application.Services;
+using Api.Common.Models;
 using Api.Common;
 using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
@@ -10,6 +11,7 @@ namespace Api.Controllers.Wms;
 
 [WmsRecordAccessRequired(typeof(WmsWarehouse))]
 [Route("api/wms/warehouses")]
+[AiActionApp("RAFTAKİP (WMS)")]
 public class WmsWarehousesController : WmsControllerBase
 {
     private readonly IWmsWarehouseService _warehouseService;
@@ -22,6 +24,7 @@ public class WmsWarehousesController : WmsControllerBase
     /// <summary>
     /// Şirketin depolarını sayfalayarak getirir (SearchTerm ile arama, SortBy/SortDescending ile sıralama).
     /// </summary>
+    [AiAction("wms.list_warehouses", AiAppActionKind.Read, "Depolar (arama ve sıralamayla).", MenuUrl = MenuUrls.WmsWarehouses)]
     [HttpPost("paged")]
     public async Task<ActionResult<ApiResponse<PagedResult<WarehouseResponse>>>> GetPagedAsync([FromBody] PaginationRequest request, CancellationToken cancellationToken)
     {

@@ -30,8 +30,9 @@ public class StorefrontReportsController(IStorefrontReportService reportService)
 
     /// <summary>Dönemin özeti; tarih verilmezse son 30 gün.</summary>
     [AiAction("storefront.get_report", AiAppActionKind.Read,
-        "Asistanın raporu: sohbetlerin yüzde kaçını AI tek başına çözdü, temsilci kaç sohbete girdi, ortalama yanıt süresi, mesai dışında cevaplanan mesajlar, saatlik / günlük trafik, kazanılan zaman, kaç çalışanlık iş, maliyet kazancı ve sohbetten gelen satış (sohbette ve sohbetten sonra sitede verilen siparişler, ciro). startDate / endDate yyyy-MM-dd (Türkiye günü, ikisi de dahil); boşsa son 30 gün. Kazanç Hesap Varsayımları'na göre tahmindir. sales.probable olası satıştır (siparişi veren üye son 30 günde sohbet etmişti), ciroya katılmaz; ayrı söyle.",
-        MenuUrl = MenuUrls.StorefrontReports)]
+        "Asistanın raporu: sohbetlerin yüzde kaçını AI tek başına çözdü, temsilci kaç sohbete girdi, ortalama yanıt süresi, mesai dışında cevaplanan mesajlar, saatlik / günlük trafik, kazanılan zaman, kaç çalışanlık iş, maliyet kazancı ve sohbetten gelen satış (sohbette ve sohbetten sonra sitede verilen siparişler, ciro).",
+        MenuUrl = MenuUrls.StorefrontReports,
+        Guidance = "startDate / endDate yyyy-MM-dd (Türkiye günü, ikisi de dahil); boşsa son 30 gün. Kazanç, Hesap Varsayımları'ndaki (storefront.get_report_settings) süre ve maliyete göre tahmindir; bunu söyle. sales.probable olası satıştır (siparişi veren üye son 30 günde sohbet etmişti), ciroya katılmaz; ayrı söyle.")]
     [HttpPost("summary")]
     public async Task<ActionResult<ApiResponse<StorefrontReportResponse>>> GetReportAsync(
         [FromBody] StorefrontReportRequest request,
@@ -54,9 +55,10 @@ public class StorefrontReportsController(IStorefrontReportService reportService)
 
     /// <summary>Kazanç hesabının varsayımlarını kaydeder; yalnız raporun hesabını değiştirir.</summary>
     [AiAction("storefront.save_report_settings", AiAppActionKind.Change,
-        "Raporun kazanç hesabının varsayımlarını kaydeder (bir cevabın dakikası, aylık çalışma saati, saatlik maliyet TL; boş ya da 0 maliyet kazancını kapatır). Üç alanı birlikte gönder; değişmeyeni bugünkü değeriyle yaz.",
+        "Raporun kazanç hesabının varsayımlarını kaydeder (bir cevabın dakikası, aylık çalışma saati, saatlik maliyet).",
         MenuUrl = MenuUrls.StorefrontReports,
-        CurrentValueAction = "storefront.get_report_settings")]
+        CurrentValueAction = "storefront.get_report_settings",
+        Guidance = "Üç alanı birlikte gönder; değişmeyeni bugünkü değeriyle yaz. hourlyCost TL'dir, boş ya da 0 maliyet kazancını kapatır.")]
     [MenuAccessRequired(MenuUrls.StorefrontReports)]
     [HttpPost("settings/save")]
     public async Task<ActionResult<ApiResponse<StorefrontReportSettingsResponse>>> SaveSettingsAsync(

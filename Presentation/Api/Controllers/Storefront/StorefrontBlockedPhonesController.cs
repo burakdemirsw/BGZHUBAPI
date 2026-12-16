@@ -1,3 +1,4 @@
+using Ai.Application.Services;
 using System;
 using System.Collections.Generic;
 using System.Security.Claims;
@@ -18,6 +19,7 @@ namespace Api.Controllers.Storefront;
 [Authorize(AuthenticationSchemes = "Admin")]
 [AppAccessRequired("STOREFRONT_ASSISTANT")]
 [ApiController]
+[AiActionApp("E-Ticaret AI Asistanı")]
 [Route("api/[controller]")]
 public class StorefrontBlockedPhonesController(IStorefrontBlockedPhoneService blockedPhoneService) : ControllerBase
 {
@@ -27,6 +29,7 @@ public class StorefrontBlockedPhonesController(IStorefrontBlockedPhoneService bl
             : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
 
     /// <summary>Şirketin engelli numaraları, son eklenen başta.</summary>
+    [AiAction("storefront.list_blocked_phones", AiAppActionKind.Read, "Asistanın engel listesindeki telefon numaraları.", MenuUrl = MenuUrls.StorefrontSettings)]
     [HttpGet]
     public async Task<ActionResult<ApiResponse<List<StorefrontBlockedPhoneResponse>>>> GetAsync(CancellationToken cancellationToken)
     {
@@ -35,6 +38,7 @@ public class StorefrontBlockedPhonesController(IStorefrontBlockedPhoneService bl
     }
 
     /// <summary>Numarayı engeller; numaranın açık sohbetleri de kapanır.</summary>
+    [AiAction("storefront.block_phone", AiAppActionKind.Change, "Telefon numarasını asistanın engel listesine ekler.", MenuUrl = MenuUrls.StorefrontSettings, CurrentValueAction = "storefront.list_blocked_phones")]
     [HttpPost("add")]
     public async Task<ActionResult<ApiResponse<StorefrontBlockedPhoneResponse>>> AddAsync(
         [FromBody] AddStorefrontBlockedPhoneRequest request,
@@ -45,6 +49,7 @@ public class StorefrontBlockedPhonesController(IStorefrontBlockedPhoneService bl
     }
 
     /// <summary>Numaranın engelini kaldırır; sohbetlerine yeniden yazabilir.</summary>
+    [AiAction("storefront.unblock_phone", AiAppActionKind.Change, "Telefon numarasını asistanın engel listesinden çıkarır.", MenuUrl = MenuUrls.StorefrontSettings, CurrentValueAction = "storefront.list_blocked_phones")]
     [HttpPost("remove")]
     public async Task<ActionResult<ApiResponse<bool>>> RemoveAsync(
         [FromBody] RemoveStorefrontBlockedPhoneRequest request,

@@ -1,3 +1,4 @@
+using Ai.Application.Services;
 using System;
 using System.Collections.Generic;
 using System.Security.Claims;
@@ -20,6 +21,7 @@ namespace Api.Controllers.Storefront;
 [Authorize(AuthenticationSchemes = "Admin")]
 [AppAccessRequired("STOREFRONT_ASSISTANT")]
 [ApiController]
+[AiActionApp("E-Ticaret AI Asistanı")]
 [Route("api/[controller]")]
 public class StorefrontConversationsController(
     IStorefrontConversationService conversationService,
@@ -187,6 +189,7 @@ public class StorefrontConversationsController(
     }
 
     /// <summary>Sohbeti sessize alır (isMuted: true) ya da açar: sessizde yeni mesaj bildirimi gitmez.</summary>
+    [AiAction("storefront.set_muted", AiAppActionKind.Change, "Site sohbetini sessize alır ya da açar; sessizdeyken yeni mesaj bildirimi gelmez.", MenuUrl = MenuUrls.StorefrontConversations, Guidance = "id, Sohbetler’deki (conversations.list) site sohbetinin kimliğidir.")]
     [HttpPost("mute")]
     public async Task<ActionResult<ApiResponse<StorefrontConversationStateResponse>>> SetMutedAsync(
         [FromBody] SetStorefrontConversationMutedRequest request,
@@ -197,6 +200,7 @@ public class StorefrontConversationsController(
     }
 
     /// <summary>Ziyaretçinin "yetkiliye bildir" isteğini sohbete yazmadan kapatır (ilgilenildi).</summary>
+    [AiAction("storefront.resolve_operator_request", AiAppActionKind.Change, "Ziyaretçinin yetkiliye bildir isteğini ilgilenildi olarak kapatır; sohbete bir şey yazılmaz.", MenuUrl = MenuUrls.StorefrontConversations, Guidance = "id, Sohbetler’deki (conversations.list) site sohbetinin kimliğidir.")]
     [HttpPost("resolve-operator-request")]
     public async Task<ActionResult<ApiResponse<StorefrontConversationStateResponse>>> ResolveOperatorRequestAsync(
         [FromBody] StorefrontConversationIdRequest request,
@@ -207,6 +211,7 @@ public class StorefrontConversationsController(
     }
 
     /// <summary>Ziyaretçiyi engeller (isBlocked: true) ya da engeli kaldırır; aynı telefonla açılan sohbetlere de uygulanır.</summary>
+    [AiAction("storefront.set_blocked", AiAppActionKind.Change, "Site ziyaretçisini engeller ya da engeli kaldırır; aynı telefonla açılan sohbetlere de uygulanır.", MenuUrl = MenuUrls.StorefrontConversations, Guidance = "id, Sohbetler’deki (conversations.list) site sohbetinin kimliğidir. Engellenen ziyaretçi asistanla yazışamaz; engellemeden önce kullanıcıya söyle.")]
     [HttpPost("block")]
     public async Task<ActionResult<ApiResponse<StorefrontConversationStateResponse>>> SetBlockedAsync(
         [FromBody] SetStorefrontConversationBlockedRequest request,
@@ -217,6 +222,7 @@ public class StorefrontConversationsController(
     }
 
     /// <summary>Sohbetin etiketlerini verilen listeyle değiştirir, yeni listeyi döner.</summary>
+    [AiAction("storefront.set_conversation_labels", AiAppActionKind.Change, "Site sohbetinin etiketlerini verilen listeyle değiştirir (listede olmayan etiket sohbetten kalkar).", MenuUrl = MenuUrls.StorefrontConversations, CurrentValueAction = "storefront.list_labels", Guidance = "id, Sohbetler’deki (conversations.list) site sohbetinin kimliğidir; labelIds storefront.list_labels sonucundan gelir.")]
     [HttpPost("set-labels")]
     public async Task<ActionResult<ApiResponse<List<Guid>>>> SetLabelsAsync(
         [FromBody] SetStorefrontConversationLabelsRequest request,
@@ -227,6 +233,7 @@ public class StorefrontConversationsController(
     }
 
     /// <summary>Şirketin sohbet etiketleri.</summary>
+    [AiAction("storefront.list_labels", AiAppActionKind.Read, "Site sohbetlerinde kullanılan etiketler.", MenuUrl = MenuUrls.StorefrontConversations)]
     [HttpGet("labels")]
     public async Task<ActionResult<ApiResponse<List<StorefrontChatLabelResponse>>>> GetLabelsAsync(CancellationToken cancellationToken)
     {
@@ -235,6 +242,7 @@ public class StorefrontConversationsController(
     }
 
     /// <summary>Kaydı ekler (id boş) ya da günceller.</summary>
+    [AiAction("storefront.save_label", AiAppActionKind.Change, "Sohbet etiketi ekler (id boş) ya da adını değiştirir; isList: Sohbetler ekranında ayrı görünüm olarak da gösterilsin mi.", MenuUrl = MenuUrls.StorefrontConversations, CurrentValueAction = "storefront.list_labels")]
     [HttpPost("labels/save")]
     public async Task<ActionResult<ApiResponse<StorefrontChatLabelResponse>>> SaveLabelsAsync(
         [FromBody] SaveStorefrontChatLabelRequest request,

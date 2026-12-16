@@ -1,3 +1,4 @@
+using Ai.Application.Services;
 using System;
 using System.Security.Claims;
 using System.Threading;
@@ -18,6 +19,7 @@ namespace Api.Controllers.Storefront;
 [Authorize(AuthenticationSchemes = "Admin")]
 [AppAccessRequired("STOREFRONT_ASSISTANT")]
 [ApiController]
+[AiActionApp("E-Ticaret AI Asistanı")]
 [Route("api/[controller]")]
 public class StorefrontOrderCancellationsController(IStorefrontOrderCancellationPanelService cancellationService) : ControllerBase
 {
@@ -27,6 +29,7 @@ public class StorefrontOrderCancellationsController(IStorefrontOrderCancellation
             : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
 
     /// <summary>İptaller ve iptal talepleri (en yeni önce), durum sayıları ve süzülenlerin toplam tutarı.</summary>
+    [AiAction("storefront.list_cancellations", AiAppActionKind.Read, "Müşterilerin sohbetten istediği sipariş iptalleri ve sonuçları.", MenuUrl = MenuUrls.StorefrontOrders)]
     [HttpPost("list")]
     public async Task<ActionResult<ApiResponse<StorefrontOrderCancellationListResponse>>> GetListAsync(
         [FromBody] StorefrontOrderCancellationListRequest request,

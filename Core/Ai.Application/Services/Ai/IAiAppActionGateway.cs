@@ -24,13 +24,17 @@ public enum AiAppActionKind
 /// <param name="Description">İşin müşterinin diliyle açıklaması.</param>
 /// <param name="ArgumentsSchemaJson">İsteğin JSON şeması; istek almayan işte null.</param>
 /// <param name="CurrentValueAction">Değişecek kaydın bugünkü hâlini okuyan iş; yoksa null.</param>
+/// <param name="RequiresArguments">İşin zorunlu alanı var mı (ör. kaydın kimliği); yoksa alansız çağrılabilir.</param>
+/// <param name="Guidance">İşin ayrıntısında gösterilen uyarı (alanların anlamı, yan etkisi); yoksa null.</param>
 public sealed record AiAppActionInfo(
     string Name,
     string AppName,
     AiAppActionKind Kind,
     string Description,
     string? ArgumentsSchemaJson,
-    string? CurrentValueAction);
+    string? CurrentValueAction,
+    bool RequiresArguments = false,
+    string? Guidance = null);
 
 /// <param name="Success">İş yapıldı mı.</param>
 /// <param name="DataJson">Ucun döndüğü veri (JSON); başarısızsa null.</param>

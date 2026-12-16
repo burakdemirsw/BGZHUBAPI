@@ -1,3 +1,4 @@
+using Ai.Application.Services;
 using System;
 using System.Security.Claims;
 using System.Threading;
@@ -18,6 +19,7 @@ namespace Api.Controllers.Storefront;
 [Authorize(AuthenticationSchemes = "Admin")]
 [AppAccessRequired("STOREFRONT_ASSISTANT")]
 [ApiController]
+[AiActionApp("E-Ticaret AI Asistanı")]
 [Route("api/[controller]")]
 public class StorefrontProductsController(IStorefrontProductPanelService productService) : ControllerBase
 {
@@ -27,6 +29,7 @@ public class StorefrontProductsController(IStorefrontProductPanelService product
             : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
 
     /// <summary>Ürün listesi, stok özeti, süzgeç seçenekleri ve ürün taramasının durumu.</summary>
+    [AiAction("storefront.list_products", AiAppActionKind.Read, "Asistanın bildiği ürünler (siteden alınan ürün dizini).", MenuUrl = MenuUrls.StorefrontProducts)]
     [HttpPost("list")]
     public async Task<ActionResult<ApiResponse<StorefrontProductListResponse>>> GetListAsync(
         [FromBody] StorefrontProductListRequest request,

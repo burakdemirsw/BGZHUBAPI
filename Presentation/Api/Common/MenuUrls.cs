@@ -24,6 +24,69 @@ public static class MenuUrls
     /// <summary>E-Ticaret SMS → Raporlar.</summary>
     public const string OrderSmsReports = "/order-sms/reports";
 
+    /// <summary>Sipariş Takip &amp; İade → İade Talepleri.</summary>
+    public const string OrderTrackingClaims = "/otp/claims";
+
+    /// <summary>Sipariş Takip &amp; İade → Raporlar.</summary>
+    public const string OrderTrackingReports = "/otp/reports";
+
+    /// <summary>Sipariş Takip &amp; İade → Sipariş Bağlantıları.</summary>
+    public const string OrderTrackingLinks = "/otp/order-links";
+
+    /// <summary>Sipariş Takip &amp; İade → Kargo Gönderileri.</summary>
+    public const string OrderTrackingShipments = "/otp/order-shipments";
+
+    /// <summary>Soru &amp; Cevap Merkezi'nin soruları (gizli menü; kanalı kimin göreceği bu menünün rol eşleşmesinden gelir).</summary>
+    public const string MarketplaceQuestions = "/marketplace-questions";
+
+    /// <summary>Soru &amp; Cevap Merkezi → Raporlar.</summary>
+    public const string MarketplaceQuestionReports = "/marketplace-questions/reports";
+
+    /// <summary>Soru &amp; Cevap Merkezi → Ayarlar.</summary>
+    public const string MarketplaceQuestionSettings = "/marketplace-questions/settings";
+
+    /// <summary>Sohbetler (bütün kanalların mesajları).</summary>
+    public const string Conversations = "/conversations";
+
+    /// <summary>E-Ticaret AI Asistanı'nın site sohbetleri (gizli menü; kanalı kimin göreceği bu menünün rol eşleşmesinden gelir).</summary>
+    public const string StorefrontConversations = "/storefront/conversations";
+
+    /// <summary>E-Ticaret AI Asistanı → Siparişler (taslaklar, iptaller ve haber bekleyenler sekmeleriyle).</summary>
+    public const string StorefrontOrders = "/storefront/orders";
+
+    /// <summary>E-Ticaret AI Asistanı → Müşteriler.</summary>
+    public const string StorefrontCustomers = "/storefront/customers";
+
+    /// <summary>E-Ticaret AI Asistanı → Ürünler.</summary>
+    public const string StorefrontProducts = "/storefront/products";
+
+    /// <summary>E-Ticaret AI Asistanı → Ayarlar.</summary>
+    public const string StorefrontSettings = "/storefront/settings";
+
     /// <summary>E-Ticaret AI Asistanı → Raporlar (AI / temsilci payı, yanıt süresi, mesai dışı, trafik, kazanç).</summary>
     public const string StorefrontReports = "/storefront/reports";
+
+    /// <summary>AI Sohbet → Ayarlar.</summary>
+    public const string AiChatSettings = "/ai-chat/settings";
+
+    /// <summary>Bütün uygulamaların bildirim ayarları (gizli menü).</summary>
+    public const string NotificationSettings = "/settings/notifications";
+
+    /// <summary>Aboneliğim.</summary>
+    public const string Subscription = "/subscription";
+
+    /// <summary>AI Kullanımı.</summary>
+    public const string AiUsage = "/ai-usage";
+
+    /// <summary>RAFTAKİP (WMS) → Müşteriler.</summary>
+    public const string WmsCustomers = "/wms/customers";
+
+    /// <summary>RAFTAKİP (WMS) → Ürünler.</summary>
+    public const string WmsItems = "/wms/items";
+
+    /// <summary>RAFTAKİP (WMS) → Siparişler.</summary>
+    public const string WmsOrders = "/wms/orders";
+
+    /// <summary>RAFTAKİP (WMS) → Depolar.</summary>
+    public const string WmsWarehouses = "/wms/warehouses";
 }

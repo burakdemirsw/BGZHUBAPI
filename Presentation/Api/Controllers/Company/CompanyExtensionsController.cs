@@ -1,4 +1,5 @@
-﻿using System;
+﻿using Ai.Application.Services;
+using System;
 using System.Collections.Generic;
 using System.Security.Claims;
 using System.Threading;
@@ -19,6 +20,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Api.Controllers.Company
 {
     [ApiController]
+    [AiActionApp("Eklentiler")]
     [Route("api/[controller]")]
     [Authorize]
     public class CompanyExtensionsController : ControllerBase
@@ -194,6 +196,7 @@ namespace Api.Controllers.Company
             return Ok(ApiResponse<object>.NoContent("Extension tanımı başarıyla silindi."));
         }
 
+        [AiAction("extensions.list", AiAppActionKind.Read, "Şirketin eklentileri (ERP, web sitesi, pazaryeri, kargo, SMS…): açık mı, bağlantı testi geçti mi, veri çekilebiliyor mu.")]
         [HttpGet("by-company/{companyId:guid}")]
         public async Task<ActionResult<ApiResponse<List<CompanyExtensionResponse>>>> GetByCompanyId(Guid companyId, CancellationToken cancellationToken)
         {
@@ -231,6 +234,7 @@ namespace Api.Controllers.Company
         /// Şirketin kayıtlı bağlantı bilgileriyle sağlayıcıya (ERP, web sitesi, pazaryeri) küçük bir okuma isteği atar ve
         /// sonucu kayda yazar. Testi geçmeyen eklentiden veri çekilmez. Bağlanılamaması da 200 döner (IsPassed false).
         /// </summary>
+        [AiAction("extensions.test_connection", AiAppActionKind.Change, "Eklentinin bağlantısını kayıtlı bilgilerle dener; sonuç kayda yazılır, testi geçmeyen eklentiden veri çekilmez.", Guidance = "extensionId, extensions.list sonucundaki extensionId alanıdır (kaydın id’si değil).")]
         [HttpPost("connection-test")]
         public async Task<ActionResult<ApiResponse<CompanyExtensionConnectionTestResponse>>> TestConnection([FromBody] TestCompanyExtensionConnectionRequest request, CancellationToken cancellationToken)
         {

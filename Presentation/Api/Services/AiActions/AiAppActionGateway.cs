@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Ai.Application.Services;
@@ -67,9 +68,9 @@ internal sealed class AiAppActionGateway(
         return result;
     }
 
-    private sealed record ActionRequest(AiAppActionDefinition Definition, string? BodyJson);
+    private sealed record ActionRequest(AiAppActionDefinition Definition, AiActionCall Call);
 
-    /// <summary>İşi bulur, türünü, yetkiyi ve isteği denetler; uca gidecek gövdeyi kurar.</summary>
+    /// <summary>İşi bulur, türünü, yetkiyi ve isteği denetler; uca gidecek gövdeyi ve adresi kurar.</summary>
     private async Task<(ActionRequest? Request, string? Error)> ResolveAsync(
         Guid userId, string actionName, AiAppActionKind kind, string? argumentsJson, Guid companyId, CancellationToken cancellationToken)
     {
@@ -82,39 +83,122 @@ internal sealed class AiAppActionGateway(
         if (await access.FindDenialAsync(definition) is { } denial)
             return (null, denial);
 
-        if (definition.BodyType is null)
-            return (new ActionRequest(definition, null), null);
-
-        if (BuildBody(definition, argumentsJson, companyId) is not { } body)
+        if (ParseArguments(argumentsJson) is not { } arguments)
             return (null, UnreadableArgumentsMessage);
 
-        // Biçimi bozuk istek uca gitmeden döner; alanların anlamını ucun kendisi doğrular
-        try
+        var routeValues = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var query = new List<KeyValuePair<string, string>>();
+        foreach (var parameter in definition.AddressParameters)
         {
-            JsonSerializer.Deserialize(body, definition.BodyType, catalog.SerializerOptions);
-        }
-        catch (Exception ex) when (ex is JsonException or NotSupportedException)
-        {
-            return (null, $"{UnreadableArgumentsMessage} ({ex.Message})");
+            if (parameter.IsCompanyId)
+            {
+                AddAddressValue(parameter, companyId.ToString(), routeValues, query);
+                continue;
+            }
+
+            var value = FindArgument(arguments, parameter.Argument);
+            if (value is null)
+            {
+                if (parameter.InRoute && definition.Route.GetParameter(parameter.Key) is { IsOptional: false, Default: null })
+                    return (null, $"{parameter.Argument} alanı gerekli.");
+                continue;
+            }
+
+            if (ReadAddressValues(value, parameter) is not { } texts)
+                return (null, $"{parameter.Argument} alanının değeri geçersiz.");
+            foreach (var text in texts)
+                AddAddressValue(parameter, text, routeValues, query);
         }
 
-        return (new ActionRequest(definition, body), null);
+        string? body = null;
+        if (definition.BodyType is not null)
+        {
+            if (BuildBody(definition, arguments, companyId) is not { } built)
+                return (null, UnreadableArgumentsMessage);
+            body = built;
+
+            // Biçimi bozuk istek uca gitmeden döner; alanların anlamını ucun kendisi doğrular
+            try
+            {
+                JsonSerializer.Deserialize(body, definition.BodyType, catalog.SerializerOptions);
+            }
+            catch (Exception ex) when (ex is JsonException or NotSupportedException)
+            {
+                return (null, $"{UnreadableArgumentsMessage} ({ex.Message})");
+            }
+        }
+
+        return (new ActionRequest(definition, new AiActionCall(body, routeValues, query)), null);
     }
 
-    /// <summary>Modelin istediği alanlar; şirket alanı varsa sohbetin şirketi yazılır (model başka şirket veremez).</summary>
-    private static string? BuildBody(AiAppActionDefinition definition, string? argumentsJson, Guid companyId)
+    private static JsonObject? ParseArguments(string? argumentsJson)
     {
-        JsonObject body;
+        if (string.IsNullOrWhiteSpace(argumentsJson))
+            return new JsonObject();
+
         try
         {
-            var node = string.IsNullOrWhiteSpace(argumentsJson) ? new JsonObject() : JsonNode.Parse(argumentsJson);
-            if (node is not JsonObject parsed)
-                return null;
-            body = parsed;
+            return JsonNode.Parse(argumentsJson) as JsonObject;
         }
         catch (JsonException)
         {
             return null;
+        }
+    }
+
+    private static JsonNode? FindArgument(JsonObject arguments, string name)
+        => arguments.FirstOrDefault(pair => pair.Key.Equals(name, StringComparison.OrdinalIgnoreCase)).Value;
+
+    private static void AddAddressValue(
+        AiActionAddressParameter parameter, string value, Dictionary<string, string> routeValues, List<KeyValuePair<string, string>> query)
+    {
+        if (parameter.InRoute)
+            routeValues[parameter.Key] = value;
+        else
+            query.Add(new KeyValuePair<string, string>(parameter.Key, value));
+    }
+
+    /// <summary>Adres alanının metin değerleri; alanın tipine çevrilemeyen değer varsa null.</summary>
+    private static List<string>? ReadAddressValues(JsonNode value, AiActionAddressParameter parameter)
+    {
+        var items = parameter.IsList && value is JsonArray array ? array.ToList() : [value];
+        var converter = TypeDescriptor.GetConverter(Nullable.GetUnderlyingType(parameter.Type) ?? parameter.Type);
+        var texts = new List<string>();
+        foreach (var item in items)
+        {
+            if (item is not JsonValue scalar)
+                return null;
+
+            var text = scalar.TryGetValue<string>(out var stringValue) ? stringValue : scalar.ToJsonString();
+            try
+            {
+                converter.ConvertFromInvariantString(text);
+            }
+            catch (Exception ex) when (ex is FormatException or NotSupportedException or ArgumentException or OverflowException)
+            {
+                return null;
+            }
+
+            texts.Add(text);
+        }
+
+        return texts;
+    }
+
+    /// <summary>
+    /// Uca gidecek gövde: modelin gönderdiği alanlar (yalnız adreste olanlar çıkarılır); gövde nesne değilse onu taşıyan alan.
+    /// Şirket alanı varsa sohbetin şirketi yazılır (model başka şirket veremez).
+    /// </summary>
+    private static string? BuildBody(AiAppActionDefinition definition, JsonObject arguments, Guid companyId)
+    {
+        if (definition.BodyProperty is { } bodyProperty)
+            return FindArgument(arguments, bodyProperty)?.ToJsonString();
+
+        var body = (JsonObject)arguments.DeepClone();
+        foreach (var parameter in definition.AddressParameters.Where(parameter => !definition.BodyProperties.Contains(parameter.Argument)))
+        {
+            foreach (var key in body.Select(pair => pair.Key).Where(key => key.Equals(parameter.Argument, StringComparison.OrdinalIgnoreCase)).ToList())
+                body.Remove(key);
         }
 
         if (definition.CompanyIdProperty is { } companyIdProperty)
@@ -131,8 +215,9 @@ internal sealed class AiAppActionGateway(
     {
         try
         {
-            var response = await invoker.InvokeAsync(request.Definition.Descriptor, userId, request.BodyJson, cancellationToken);
-            return ReadResponse(response);
+            var response = await invoker.InvokeAsync(
+                request.Definition.Descriptor, request.Definition.Route, userId, request.Call, cancellationToken);
+            return ReadResponse(response, request.Definition.HiddenFields);
         }
         catch (AppException ex)
         {
@@ -154,14 +239,37 @@ internal sealed class AiAppActionGateway(
         }
     }
 
-    /// <summary>Ucun yanıtı: başarılıysa <c>data</c>, değilse mesajı ya da doğrulama hataları.</summary>
-    private static AiAppActionResult ReadResponse(AiActionResponse response)
+    /// <summary>Ucun yanıtı: başarılıysa <c>data</c> (gizli alanları çıkarılmış), değilse mesajı ya da doğrulama hataları.</summary>
+    private static AiAppActionResult ReadResponse(AiActionResponse response, IReadOnlySet<string> hiddenFields)
     {
         var node = TryParse(response.Body);
         if (response.StatusCode is >= 200 and < 300)
-            return new AiAppActionResult(true, (node?["data"] ?? node)?.ToJsonString() ?? "null", null);
+        {
+            var data = node?["data"] ?? node;
+            if (hiddenFields.Count > 0)
+                RemoveFields(data, hiddenFields);
+            return new AiAppActionResult(true, data?.ToJsonString() ?? "null", null);
+        }
 
         return Failure(FindErrorMessage(node) ?? $"{FailedMessage} (durum {response.StatusCode})");
+    }
+
+    /// <summary>Gizli alanları her derinlikte çıkarır.</summary>
+    private static void RemoveFields(JsonNode? node, IReadOnlySet<string> fields)
+    {
+        switch (node)
+        {
+            case JsonObject item:
+                foreach (var key in item.Select(pair => pair.Key).Where(fields.Contains).ToList())
+                    item.Remove(key);
+                foreach (var (_, value) in item)
+                    RemoveFields(value, fields);
+                break;
+            case JsonArray items:
+                foreach (var value in items)
+                    RemoveFields(value, fields);
+                break;
+        }
     }
 
     private static string? FindErrorMessage(JsonNode? node)

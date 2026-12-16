@@ -1,3 +1,4 @@
+using Ai.Application.Services;
 using System.Threading;
 using System.Threading.Tasks;
 using Api.Common;
@@ -21,6 +22,7 @@ namespace Api.Controllers.OrderTracking;
 /// </summary>
 [AppAccessRequired("ORDER_TRACKING")]
 [CompanyAccessRequired]
+[AiActionApp("Sipariş Takip & İade")]
 [Route("order-tracking/order-shipments")]
 public class OrderShipmentController : WmsControllerBase
 {
@@ -32,6 +34,7 @@ public class OrderShipmentController : WmsControllerBase
     }
 
     /// <summary>Şirketin gönderileri, en yeniden eskiye (SearchTerm: sipariş / kargo / takip numarası).</summary>
+    [AiAction("order_tracking.list_shipments", AiAppActionKind.Read, "Siparişlerin kargo gönderileri, en yeniden eskiye (sipariş, kargo ya da takip numarasında arama): kargo firması, takip numarası, kapıda ödeme, durum.", MenuUrl = MenuUrls.OrderTrackingShipments)]
     [HttpPost("paged")]
     public async Task<ActionResult<ApiResponse<PagedResult<WmsOrderShipmentResponse>>>> GetPagedAsync(
         [FromBody] PaginationRequest request,

@@ -115,6 +115,7 @@ public class OrderReturnPolicyController : ControllerBase
     }
 
     /// <summary>Talebin fotoğrafları, yerine istenen ürünler, değişim siparişi ve hediye çeki. Yetki ister.</summary>
+    [AiAction("order_tracking.get_return_claim_resolution", AiAppActionKind.Read, "Tek iade talebinin sonucu: fotoğrafları, yerine istenen ürünler, açılan değişim siparişi ve hediye çeki (talep numarasıyla).", MenuUrl = MenuUrls.OrderTrackingClaims)]
     [HttpPost("return-claims/resolution")]
     public async Task<ActionResult<ApiResponse<WmsReturnClaimResolutionResponse>>> GetResolutionAsync(
         [FromBody] WmsReturnClaimResolutionRequest request,
@@ -125,6 +126,7 @@ public class OrderReturnPolicyController : ControllerBase
     }
 
     /// <summary>Onaylanmış ama değişim siparişi ya da hediye çeki henüz açılmamış talepler. Yetki ister.</summary>
+    [AiAction("order_tracking.list_pending_actions", AiAppActionKind.Read, "Onaylanmış ama değişim siparişi ya da hediye çeki henüz açılmamış iade talepleri.", MenuUrl = MenuUrls.OrderTrackingClaims)]
     [HttpPost("return-claims/pending-actions")]
     public async Task<ActionResult<ApiResponse<List<WmsReturnClaimPendingActionResponse>>>> GetPendingActionsAsync(
         [FromBody] WmsReturnClaimPendingActionRequest request,

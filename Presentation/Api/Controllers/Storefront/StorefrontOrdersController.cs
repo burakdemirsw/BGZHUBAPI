@@ -1,3 +1,4 @@
+using Ai.Application.Services;
 using System;
 using System.Security.Claims;
 using System.Threading;
@@ -18,6 +19,7 @@ namespace Api.Controllers.Storefront;
 [Authorize(AuthenticationSchemes = "Admin")]
 [AppAccessRequired("STOREFRONT_ASSISTANT")]
 [ApiController]
+[AiActionApp("E-Ticaret AI Asistanı")]
 [Route("api/[controller]")]
 public class StorefrontOrdersController(IStorefrontOrderPanelService orderService) : ControllerBase
 {
@@ -27,6 +29,7 @@ public class StorefrontOrdersController(IStorefrontOrderPanelService orderServic
             : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
 
     /// <summary>Sipariş listesi (en yeni önce) ve durum sayıları: iletilen, sonucu beklenen, oluşturulamayan.</summary>
+    [AiAction("storefront.list_orders", AiAppActionKind.Read, "Asistanın sohbetten aldığı siparişler.", MenuUrl = MenuUrls.StorefrontOrders)]
     [HttpPost("list")]
     public async Task<ActionResult<ApiResponse<StorefrontOrderListResponse>>> GetListAsync(
         [FromBody] StorefrontOrderListRequest request,
@@ -37,6 +40,7 @@ public class StorefrontOrdersController(IStorefrontOrderPanelService orderServic
     }
 
     /// <summary>Sipariş ayrıntısı: ürünler, müşteri, teslimat adresi, ödeme, not ve varsa hata.</summary>
+    [AiAction("storefront.get_order", AiAppActionKind.Read, "Sohbetten alınan tek siparişin ayrıntısı.", MenuUrl = MenuUrls.StorefrontOrders)]
     [HttpPost("detail")]
     public async Task<ActionResult<ApiResponse<StorefrontOrderDetailResponse>>> GetDetailAsync(
         [FromBody] StorefrontOrderIdRequest request,

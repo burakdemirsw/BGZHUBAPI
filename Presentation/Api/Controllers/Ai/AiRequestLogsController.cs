@@ -19,6 +19,7 @@ namespace Api.Controllers;
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [ApiController]
+[AiActionApp("AI Kullanımı")]
 [Route("api/[controller]")]
 public class AiRequestLogsController : ControllerBase
 {
@@ -172,6 +173,7 @@ public class AiRequestLogsController : ControllerBase
     /// Uygulama bazında AI kullanımı: toplam, uygulamalar (içindeki ekran / iş dökümüyle), günlük seyir. Sistem
     /// Yöneticisi'ne ayrıca şirket dökümü ve maliyet döner; diğer kullanıcılar yalnız kendi şirketini, maliyetsiz görür.
     /// </summary>
+    [AiAction("ai_usage.get_app_report", AiAppActionKind.Read, "Uygulamalara göre AI kullanımı (istek sayısı, kredi) ve günlük seyri; tarih aralığıyla.", MenuUrl = MenuUrls.AiUsage)]
     [HttpPost("reports/apps")]
     public async Task<ActionResult<ApiResponse<AiAppUsageReportResponse>>> GetAppUsageReportAsync([FromBody] AiAppUsageReportRequest request, CancellationToken cancellationToken)
     {

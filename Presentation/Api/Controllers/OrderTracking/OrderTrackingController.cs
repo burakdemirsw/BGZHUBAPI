@@ -325,6 +325,7 @@ public class OrderTrackingController : ControllerBase
     }
 
     /// <summary>Son günlerde sayfayı kaç kişinin açtığı, siparişini gördüğü ve iade talebi açtığı. Yetki ister.</summary>
+    [AiAction("order_tracking.get_usage_stats", AiAppActionKind.Read, "Müşteri sayfasının kullanımı: son günlerde sayfayı kaç kişi açtı, siparişini gördü, iade talebi açtı.", MenuUrl = MenuUrls.OrderTrackingReports)]
     [HttpPost("usage/stats")]
     public async Task<ActionResult<ApiResponse<OrderTrackingUsageStatsResponse>>> GetUsageStatsAsync(
         [FromBody] OrderTrackingUsageStatsRequest request,
@@ -371,6 +372,7 @@ public class OrderTrackingController : ControllerBase
     /// Aralıkta açılan iade taleplerinin özeti: sayılar, nedenler, en çok iade edilen ürünler ve bedenler, ortalama
     /// sonuçlanma süresi. Yetki ister; kullanıcı yalnız kendi şirketini okur.
     /// </summary>
+    [AiAction("order_tracking.get_return_report", AiAppActionKind.Read, "Bir tarih aralığında açılan iade taleplerinin özeti: sayılar, iade nedenleri, en çok iade edilen ürünler ve bedenler, ortalama sonuçlanma süresi.", MenuUrl = MenuUrls.OrderTrackingReports)]
     [HttpPost("return-claims/report")]
     public async Task<ActionResult<ApiResponse<WmsReturnClaimReportResponse>>> GetReturnClaimReportAsync(
         [FromBody] WmsReturnClaimReportRequest request,
@@ -383,6 +385,7 @@ public class OrderTrackingController : ControllerBase
     /// <summary>
     /// Aralığın iade oranı. Sipariş sayısı e-ticaret sitesinden okunduğu için rapordan ayrıdır (uzun sürebilir). Yetki ister.
     /// </summary>
+    [AiAction("order_tracking.get_return_rate", AiAppActionKind.Read, "Bir tarih aralığının iade oranı (iade talebi / sipariş). Sipariş sayısı siteden okunduğu için birkaç saniye sürebilir.", MenuUrl = MenuUrls.OrderTrackingReports)]
     [HttpPost("return-claims/report/rate")]
     public async Task<ActionResult<ApiResponse<WmsReturnClaimRateResponse>>> GetReturnClaimRateAsync(
         [FromBody] WmsReturnClaimReportRequest request,
@@ -415,6 +418,7 @@ public class OrderTrackingController : ControllerBase
     }
 
     /// <summary>Şirketin sipariş bağlantıları (en yeniden eskiye, sipariş numarasında arama). Yetki ister.</summary>
+    [AiAction("order_tracking.list_links", AiAppActionKind.Read, "Müşteriye gönderilen sipariş bağlantıları, en yeniden eskiye (sipariş numarasında arama): açık mı, süresi, kaç kez açıldı, SMS gitti mi.", MenuUrl = MenuUrls.OrderTrackingLinks, HiddenFields = new[] { "url", "token" })]
     [HttpPost("links/paged")]
     [CompanyAccessRequired]
     public async Task<ActionResult<ApiResponse<PagedResult<OrderTrackingLinkResponse>>>> GetLinksPagedAsync(
@@ -426,6 +430,7 @@ public class OrderTrackingController : ControllerBase
     }
 
     /// <summary>Bağlantıyı kullanıma kapatır ya da yeniden açar. Yetki ister.</summary>
+    [AiAction("order_tracking.set_link_status", AiAppActionKind.Change, "Sipariş bağlantısını kullanıma kapatır ya da yeniden açar (isActive).", MenuUrl = MenuUrls.OrderTrackingLinks, CurrentValueAction = "order_tracking.list_links")]
     [HttpPost("links/status")]
     [CompanyAccessRequired]
     public async Task<ActionResult<ApiResponse<OrderTrackingLinkResponse>>> SetLinkStatusAsync(
@@ -530,6 +535,7 @@ public class OrderTrackingController : ControllerBase
     /// taleplerini okur.
     /// </summary>
     [CompanyAccessRequired]
+    [AiAction("order_tracking.list_return_claims", AiAppActionKind.Read, "İade talepleri bütün ayrıntısıyla (ürünler, neden, durum, karar, kargo). Talep numarası verilirse yalnız o talep döner; verilmezse tarih aralığı gerekir.", MenuUrl = MenuUrls.OrderTrackingClaims, Guidance = "Tarihler talep tarihine uygulanır; aralığı kısa tut (en çok bir ay), uzun aralık çok veri döner. Tek talep soruluyorsa claimNumber ver.", HiddenFields = new[] { "iban", "ibanAccountDescription" })]
     [HttpPost("return-claims/by-company")]
     public async Task<ActionResult<ApiResponse<List<WmsReturnClaimDetailResponse>>>> GetCompanyReturnClaimsAsync(
         [FromBody] WmsCompanyReturnClaimRequest request,
@@ -609,6 +615,7 @@ public class OrderTrackingController : ControllerBase
     /// Personel ekranı: iade talebine açılmış (iptal edilmemiş) iade kargosunun hareketleri. Talep
     /// numarası şirket içinde tekil olduğu için sağlayıcı ve sipariş numarası istenmez. Yetki ister.
     /// </summary>
+    [AiAction("order_tracking.track_return_cargo", AiAppActionKind.Read, "İade talebinin iade kargosunun hareketleri (talep numarasıyla).", MenuUrl = MenuUrls.OrderTrackingClaims)]
     [HttpPost("return-claims/cargo-tracking")]
     [CompanyAccessRequired]
     public async Task<ActionResult<ApiResponse<List<OrderTrackingCargoTrackResponse>>>> GetReturnClaimCargoTrackingAsync(

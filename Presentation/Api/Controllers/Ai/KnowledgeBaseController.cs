@@ -1,3 +1,4 @@
+using Api.Common;
 using System.Security.Claims;
 using Ai.Application.DTOs.KnowledgeBase;
 using Ai.Application.Services;
@@ -14,6 +15,7 @@ namespace Api.Controllers;
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [ApiController]
+[AiActionApp("Bilgi Bankası")]
 [Route("api/[controller]")]
 public class KnowledgeBaseController : ControllerBase
 {
@@ -30,6 +32,7 @@ public class KnowledgeBaseController : ControllerBase
             : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
 
     /// <summary>Uygulamanın seçilebilecek tipleri, koşulları, eklentileri ve kullanıcının Sistem Yöneticisi olup olmadığı.</summary>
+    [AiAction("knowledge_base.get_options", AiAppActionKind.Read, "Bilgi Bankası’nda seçilebilecek kayıt tipleri, koşullar ve eklentiler.", Guidance = "appCode: AI_CHAT (AI Sohbet), MARKETPLACE_QUESTIONS (Soru & Cevap Merkezi) ya da STOREFRONT_ASSISTANT (E-Ticaret AI Asistanı).")]
     [HttpPost("meta")]
     public async Task<ActionResult<ApiResponse<KnowledgeBaseMetaResponse>>> GetMetaAsync([FromBody] KnowledgeBaseAppRequest request, CancellationToken cancellationToken)
     {
@@ -38,6 +41,7 @@ public class KnowledgeBaseController : ControllerBase
     }
 
     /// <summary>Uygulamanın genel kayıtları ve kullanıcının şirketinin kayıtları.</summary>
+    [AiAction("knowledge_base.list", AiAppActionKind.Read, "Bir uygulamanın Bilgi Bankası kayıtları: AI’nın cevap verirken kullandığı bilgi, talimat ve politikalar.", Guidance = "appCode: AI_CHAT, MARKETPLACE_QUESTIONS ya da STOREFRONT_ASSISTANT.")]
     [HttpPost("list")]
     public async Task<ActionResult<ApiResponse<List<KnowledgeBaseEntryResponse>>>> GetEntriesAsync([FromBody] KnowledgeBaseAppRequest request, CancellationToken cancellationToken)
     {
@@ -54,6 +58,7 @@ public class KnowledgeBaseController : ControllerBase
     }
 
     /// <summary>Kayıt ekler; genel kayıt ve talimat yalnız Sistem Yöneticisi.</summary>
+    [AiAction("knowledge_base.create", AiAppActionKind.Change, "Bilgi Bankası’na kayıt ekler; AI sonraki cevaplarda kullanır.", Guidance = "appCode: AI_CHAT, MARKETPLACE_QUESTIONS ya da STOREFRONT_ASSISTANT. Tip, koşul ve eklenti knowledge_base.get_options sonucundan seçilir. isGeneral (bütün şirketlerde geçen kayıt) yalnız Sistem Yöneticisi’ne açıktır; şirketin kaydı için false gönder.")]
     [HttpPost("create")]
     public async Task<ActionResult<ApiResponse<KnowledgeBaseEntryResponse>>> CreateAsync([FromBody] CreateKnowledgeBaseEntryRequest request, CancellationToken cancellationToken)
     {
@@ -62,6 +67,7 @@ public class KnowledgeBaseController : ControllerBase
     }
 
     /// <summary>Kaydı günceller; genel kayıt ve talimat yalnız Sistem Yöneticisi.</summary>
+    [AiAction("knowledge_base.update", AiAppActionKind.Change, "Bilgi Bankası kaydını değiştirir.", CurrentValueAction = "knowledge_base.list", Guidance = "Bugünkü kaydın bütün alanlarını gönder, yalnız istenen alanı değiştir. Genel kayıtları yalnız Sistem Yöneticisi değiştirir.")]
     [HttpPost("update")]
     public async Task<ActionResult<ApiResponse<KnowledgeBaseEntryResponse>>> UpdateAsync([FromBody] UpdateKnowledgeBaseEntryRequest request, CancellationToken cancellationToken)
     {

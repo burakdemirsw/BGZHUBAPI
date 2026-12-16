@@ -1,3 +1,4 @@
+using Ai.Application.Services;
 using System;
 using System.Collections.Generic;
 using System.Security.Claims;
@@ -19,6 +20,7 @@ namespace Api.Controllers.Storefront;
 [Authorize(AuthenticationSchemes = "Admin")]
 [AppAccessRequired("STOREFRONT_ASSISTANT")]
 [ApiController]
+[AiActionApp("E-Ticaret AI Asistanı")]
 [Route("api/[controller]")]
 public class StorefrontWidgetsController(
     IStorefrontWidgetService widgetService,
@@ -32,6 +34,7 @@ public class StorefrontWidgetsController(
             : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
 
     /// <summary>Kayıtlı widget (yoksa null) ve bağlanabilecek e-ticaret eklentileri.</summary>
+    [AiAction("storefront.get_settings", AiAppActionKind.Read, "Asistanın bütün ayarları: görünüm, karşılama, davranış, sipariş / iade / kargo kuralları, bağlı site; ürün dizininin durumu.", MenuUrl = MenuUrls.StorefrontSettings, HiddenFields = new[] { "publicKey" })]
     [HttpGet]
     public async Task<ActionResult<ApiResponse<StorefrontWidgetPageResponse>>> GetAsync(CancellationToken cancellationToken)
     {
@@ -40,6 +43,7 @@ public class StorefrontWidgetsController(
     }
 
     /// <summary>Widget'ı açar ya da günceller; ilk kayıtta genel anahtar üretilir.</summary>
+    [AiAction("storefront.save_settings", AiAppActionKind.Change, "Asistanın ayarlarını kaydeder; sitedeki asistana hemen yansır.", MenuUrl = MenuUrls.StorefrontSettings, CurrentValueAction = "storefront.get_settings", Guidance = "Bugünkü ayarların tamamını gönder (gönderilmeyen alan boşalır), yalnız istenen alanı değiştir. Ziyaretçinin gördüğü metinler ve kurallar değişir; değişikliği kullanıcıya açıkça söyle.", HiddenFields = new[] { "publicKey" })]
     [HttpPost("save")]
     public async Task<ActionResult<ApiResponse<StorefrontWidgetResponse>>> SaveAsync(
         [FromBody] SaveStorefrontWidgetRequest request,
@@ -84,6 +88,7 @@ public class StorefrontWidgetsController(
     }
 
     /// <summary>Son günlerde sohbet düğmesine, yönlendirmelere ve ürün düğmelerine kaç kişinin, kaç kez tıkladığı.</summary>
+    [AiAction("storefront.get_click_stats", AiAppActionKind.Read, "Son günlerde sohbet düğmesine, yönlendirmelere ve ürün düğmelerine kaç kişinin, kaç kez tıkladığı.")]
     [HttpPost("click-stats")]
     public async Task<ActionResult<ApiResponse<StorefrontClickStatsResponse>>> GetClickStatsAsync(
         [FromBody] StorefrontClickStatsRequest request,
@@ -97,6 +102,7 @@ public class StorefrontWidgetsController(
     /// Ürün dizinini senkron sırasına alır; arka plan görevi (STOREFRONT_CATALOG_SYNC) birkaç dakika içinde çalıştırır.
     /// Durum GET cevabındaki Catalog alanından izlenir.
     /// </summary>
+    [AiAction("storefront.request_catalog_sync", AiAppActionKind.Change, "Ürün dizinini siteden yeniden alma sırasına koyar; birkaç dakika içinde yenilenir.", MenuUrl = MenuUrls.StorefrontProducts)]
     [HttpPost("catalog-sync")]
     public async Task<ActionResult<ApiResponse<StorefrontCatalogStatusResponse>>> RequestCatalogSyncAsync(CancellationToken cancellationToken)
     {
