@@ -10,10 +10,12 @@ using Ai.Application.DTOs.Ai;
 using Ai.Application.DTOs.Chat;
 using Ai.Application.DTOs.KnowledgeBase;
 using Ai.Application.DTOs.Message;
+using Ai.Application.DTOs.Report;
 using Ai.Application.Repositories;
 using Ai.Application.Services;
 using Ai.Domain.Entities;
 using Ai.Persistance.Concretes.Services.AiChatServices.Files;
+using Ai.Persistance.Concretes.Services.Reports;
 using Application.DTOs.Billing;
 using Domain.Entities;
 using Domain.Enums;
@@ -53,6 +55,7 @@ internal sealed class AiChatService(
     AiChatFileContextBuilder fileContextBuilder,
     AiChatToolGapRecorder gapRecorder,
     AiChatAnswerLoop answerLoop,
+    IAiReportShortcutService shortcutService,
     ILogger<AiChatService> logger) : IAiChatService
 {
     private const int MaxHistoryQuestions = 10;
@@ -101,7 +104,9 @@ internal sealed class AiChatService(
         if (!conversationExists)
             throw AppErrors.ConversationNotFound;
 
-        await aiCreditService.EnsureCreditAsync(request.CompanyId, AppCodes.AiChat, cancellationToken);
+        // "/kısayol" AI çalıştırmaz, kredi bitmiş olsa da çalışır
+        if (!AiReportCommands.TryParseMessage(request.Message, out _))
+            await aiCreditService.EnsureCreditAsync(request.CompanyId, AppCodes.AiChat, cancellationToken);
 
         // Hatalı "/reply" komutu kuyruğa girmeden 400 alsın
         var extensions = await contextService.GetActiveExtensionsAsync(request.CompanyId, cancellationToken);
@@ -144,6 +149,10 @@ internal sealed class AiChatService(
         // Geçmiş, bu turun kullanıcı mesajı(ları) hariç tutularak modele verilir; mesaj ayrıca eklenir.
         var history = await chatHistoryService.GetChatHistoryAsync(request.ConversationId, MaxHistoryQuestions);
         var turn = ResolveUserTurn(request, history);
+
+        // Mesaj yalnız "/kısayol" ise kayıtlı rapor AI çalışmadan çalışır (model çağrılmaz, kredi düşmez)
+        if (request.UserId is { } shortcutUserId && AiReportCommands.TryParseMessage(turn.Message, out var command))
+            return await AnswerShortcutAsync(request, shortcutUserId, command, run, cancellationToken);
 
         var extensions = await contextService.GetActiveExtensionsAsync(request.CompanyId, cancellationToken);
         var resolution = AiChatExtensionResolver.Resolve(turn.Message, extensions);
@@ -211,6 +220,23 @@ internal sealed class AiChatService(
         }
 
         return await SaveAnswerAsync(request, userMessageId, question, outcome, new AiChatRunSummary(run.Close(), run.ElapsedMs, isStopped));
+    }
+
+    /// <summary>"/kısayol": kayıtlı raporun adımları AI'sız çalışır; cevap ve tablo her zamanki cevap gibi yazılır.</summary>
+    private async Task<AiChatResponse> AnswerShortcutAsync(AiChatRequest request, Guid userId, string command, IAiChatRun run, CancellationToken cancellationToken)
+    {
+        var userMessageId = request.UserMessageId ?? (await CreateUserMessageAsync(request, cancellationToken)).Id;
+
+        var stepId = run.Start(AiChatStepKinds.Tool, "Kayıtlı kısayol çalışıyor", $"/{command}");
+        var answer = await shortcutService.AnswerAsync(request.CompanyId, userId, command, cancellationToken);
+        run.Finish(stepId, answer.Execution is not null, answer.StepResult);
+
+        var outcome = new AiChatAnswerOutcome();
+        outcome.AcceptLocalAnswer(answer.Text);
+        if (answer.Execution is { } execution)
+            outcome.ToolExecutions.Add(execution);
+
+        return await SaveAnswerAsync(request, userMessageId, $"/{command}", outcome, new AiChatRunSummary(run.Close(), run.ElapsedMs, IsStopped: false));
     }
 
     /// <summary>Cevabı hazırlar.</summary>

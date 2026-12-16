@@ -96,6 +96,7 @@ namespace Ai.Persistance
             services.AddScoped<IAiReportRunner, AiReportRunner>();
             services.AddScoped<IAiReportChatTool, AiReportChatTool>();
             services.AddScoped<IAiSavedReportChatTool, AiSavedReportChatTool>();
+            services.AddScoped<IAiReportShortcutService, AiReportShortcutService>();
             services.AddScoped<AiReportAccess>();
             services.AddScoped<AiReportMessageReader>();
             services.AddScoped<AiReportPushNotifier>();

@@ -92,6 +92,82 @@ internal sealed class AiReportService(
     }
 
     /// <inheritdoc />
+    public async Task<AiReportShortcutSaveResult> SaveShortcutAsync(
+        Guid userId, Guid conversationId, string command, string name, AiReportDefinition definition, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+
+        var normalized = AiReportCommands.Normalize(command) ?? throw AppErrors.AiReportInvalidRequest(AiReportCommands.Rule);
+        var companyId = await conversationService.GetAccessibleConversationCompanyIdAsync(userId, conversationId);
+        var supportsPeriod = await reportRunner.SupportsPeriodAsync(companyId, definition, cancellationToken);
+        var fixedRange = await reportRunner.GetFixedRangeAsync(companyId, definition, cancellationToken);
+        var definitionJson = JsonSerializer.Serialize(definition with { Period = ValidatePeriod(definition.Period, supportsPeriod, fixedRange is not null) });
+        var validName = ValidateText(name, description: null).Name;
+
+        var existing = await reportRepository
+            .GetWhere(report => report.CompanyId == companyId && report.CreatedUserId == userId && report.Command == normalized)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (existing is not null)
+        {
+            existing.Name = validName;
+            existing.DefinitionJson = definitionJson;
+            existing.SupportsPeriod = supportsPeriod;
+            existing.FixedRange = fixedRange?.ToString();
+            existing.ConversationId = conversationId;
+            existing.UpdatedDate = DateTime.UtcNow;
+            await reportRepository.SaveChangesAsync();
+            return new AiReportShortcutSaveResult(existing.Id, IsUpdated: true);
+        }
+
+        var saved = await AddAsync(new AiReport
+        {
+            CompanyId = companyId,
+            CreatedUserId = userId,
+            Name = validName,
+            DefinitionJson = definitionJson,
+            SupportsPeriod = supportsPeriod,
+            FixedRange = fixedRange?.ToString(),
+            ConversationId = conversationId,
+            Command = normalized
+        }, cancellationToken);
+        return new AiReportShortcutSaveResult(saved.Id, IsUpdated: false);
+    }
+
+    /// <inheritdoc />
+    public async Task<List<AiReportShortcutResponse>> GetShortcutsAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var reports = await (await access.GetVisibleAsync(userId, cancellationToken))
+            .Where(report => report.Command != null)
+            .ToListAsync(cancellationToken);
+
+        return [.. AiReportShortcuts.SelectByCommand(reports, userId)
+            .OrderBy(report => report.Command, StringComparer.Ordinal)
+            .Select(report => new AiReportShortcutResponse(
+                report.Id, report.Command!, report.Name, report.Description, report.CreatedUserId == userId, AiReportMapper.FullName(report.CreatedUser)))];
+    }
+
+    /// <inheritdoc />
+    public async Task<AiReportResponse> SetCommandAsync(Guid userId, Guid reportId, SetAiReportCommandRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var report = await access.FindOwnAsync(userId, reportId, cancellationToken);
+        var command = string.IsNullOrWhiteSpace(request.Command)
+            ? null
+            : AiReportCommands.Normalize(request.Command) ?? throw AppErrors.AiReportInvalidRequest(AiReportCommands.Rule);
+
+        if (command is not null && await reportRepository
+                .GetWhere(other => other.CompanyId == report.CompanyId && other.CreatedUserId == userId && other.Command == command && other.Id != report.Id, tracking: false)
+                .AnyAsync(cancellationToken))
+            throw AppErrors.AiReportInvalidRequest($"/{command} kısayolu başka bir raporunuzda kullanılıyor; farklı bir ad yazın.");
+
+        report.Command = command;
+        report.UpdatedDate = DateTime.UtcNow;
+        await reportRepository.SaveChangesAsync();
+        return AiReportMapper.ToResponse(report, userId);
+    }
+
+    /// <inheritdoc />
     public async Task<List<AiReportResponse>> GetReportsAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         var reports = await (await access.GetVisibleAsync(userId, cancellationToken))

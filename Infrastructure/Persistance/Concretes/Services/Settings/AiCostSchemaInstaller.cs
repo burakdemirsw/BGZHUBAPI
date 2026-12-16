@@ -28,7 +28,8 @@ namespace Persistance.Concretes.Services
     /// cevap kuralları dbo.AiAppAnswerSettings (Migrations/Ai/2026-12-15/AddAiAppAnswerSettings.sql), sohbetin adı, sabitleme ve
     /// bölümler (Migrations/Ai/2026-12-15/AddConversationSections.sql), AI Sohbet'te soruya eklenen dosyalar dbo.AiChatAttachments
     /// (Migrations/Ai/2026-12-15/AddAiChatAttachments.sql), AI Sohbet'ten giden maillerin kaydı dbo.AiChatMails
-    /// (Migrations/Ai/2026-12-16/AddAiChatMails.sql). Önce uygulama kodu
+    /// (Migrations/Ai/2026-12-16/AddAiChatMails.sql), AI Sohbet kısayolları dbo.AiReports.Command
+    /// (Migrations/Ai/2026-12-16/AddAiReportCommand.sql). Önce uygulama kodu
     /// kolonlarının eski adı (ModuleCode) AppCode yapılır (Migrations/2026-12-12/RenameModuleCodeToAppCode.sql). Script'ler
     /// projeye gömülüdür ve idempotenttir; elle çalıştırmak da güvenlidir.
     /// </summary>
@@ -42,7 +43,7 @@ namespace Persistance.Concretes.Services
         // Sohbetin okudukları önce: onlar olmadan hiçbir AI sohbeti çalışmaz, öndeki bir script'in hatası onları engellememeli
         private static readonly string[] ScriptResources = { "ConversationSource.Tables.sql", "ConversationSections.Tables.sql", "AiChatAttachments.Tables.sql", "AiAppAnswerSettings.Tables.sql", "AiRequestLogSource.Tables.sql", "AiLocalCost.Tables.sql", "AppCode.Rename.sql",
             "KnowledgeBase.Tables.sql", "KnowledgeBase.AppMove.sql", "AiAppModelSettings.Tables.sql", "AiReports.Tables.sql", "NebimCustomQueries.OrderBy.sql",
-            "CompanyAiKeys.Tables.sql", "CompanyClaudeWorkspaces.Tables.sql", "AiChatMails.Tables.sql" };
+            "CompanyAiKeys.Tables.sql", "CompanyClaudeWorkspaces.Tables.sql", "AiChatMails.Tables.sql", "AiReports.Command.sql" };
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
 
         public async Task StartAsync(CancellationToken cancellationToken)
@@ -67,7 +68,7 @@ namespace Persistance.Concretes.Services
             }
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
-                logger.LogError(ex, "AI tabloları / kolonları kurulamadı (Conversations.Source, ConversationSections, AiChatAttachments, AiAppAnswerSettings, AiRequestLogs, ExchangeRates, KnowledgeBase, AiAppModelSettings, AiReports, NebimCustomQueries.OrderBy, CompanyAiKeys, CompanyClaudeWorkspaces, AiChatMails). Script'ler elle çalıştırılmalı.");
+                logger.LogError(ex, "AI tabloları / kolonları kurulamadı (Conversations.Source, ConversationSections, AiChatAttachments, AiAppAnswerSettings, AiRequestLogs, ExchangeRates, KnowledgeBase, AiAppModelSettings, AiReports, NebimCustomQueries.OrderBy, CompanyAiKeys, CompanyClaudeWorkspaces, AiChatMails, AiReports.Command). Script'ler elle çalıştırılmalı.");
             }
         }
 

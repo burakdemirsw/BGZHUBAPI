@@ -44,6 +44,16 @@ public class AiReportsController(IAiReportService reportService, IAiReportMailSe
     public async Task<ActionResult<ApiResponse<List<AiReportResponse>>>> GetReportsAsync(CancellationToken cancellationToken)
         => Ok(ApiResponse<List<AiReportResponse>>.Success(await reportService.GetReportsAsync(CurrentUserId, cancellationToken)));
 
+    /// <summary>AI Sohbet'te "/" yazınca listelenen kısayollar: kullanıcının kendileri ve şirketinde paylaşılanlar.</summary>
+    [HttpGet("shortcuts")]
+    public async Task<ActionResult<ApiResponse<List<AiReportShortcutResponse>>>> GetShortcutsAsync(CancellationToken cancellationToken)
+        => Ok(ApiResponse<List<AiReportShortcutResponse>>.Success(await reportService.GetShortcutsAsync(CurrentUserId, cancellationToken)));
+
+    /// <summary>Raporun AI Sohbet kısayolunu değiştirir; boş değer kaldırır. Yalnız raporu yazan.</summary>
+    [HttpPost("command/{id:guid}")]
+    public async Task<ActionResult<ApiResponse<AiReportResponse>>> SetCommandAsync(Guid id, [FromBody] SetAiReportCommandRequest request, CancellationToken cancellationToken)
+        => Ok(ApiResponse<AiReportResponse>.Success(await reportService.SetCommandAsync(CurrentUserId, id, request, cancellationToken)));
+
     [HttpGet("get/{id:guid}")]
     public async Task<ActionResult<ApiResponse<AiReportResponse>>> GetReportAsync(Guid id, CancellationToken cancellationToken)
         => Ok(ApiResponse<AiReportResponse>.Success(await reportService.GetReportAsync(CurrentUserId, id, cancellationToken)));

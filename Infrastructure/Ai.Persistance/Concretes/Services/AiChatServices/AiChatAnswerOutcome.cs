@@ -45,6 +45,9 @@ internal sealed class AiChatAnswerOutcome
     public List<CreateAiMessageRequest> PendingAiMessages { get; } = [];
     public AiChatResponse? Failure { get; private set; }
 
+    /// <summary>Model çağrılmadan sunucunun yazdığı cevap (ör. "/kısayol"); kullanım ve maliyet yoktur.</summary>
+    public void AcceptLocalAnswer(string response) => FinalResponse = response;
+
     public void Accept(OpenAiCallResult result)
     {
         ArgumentNullException.ThrowIfNull(result);

@@ -9,7 +9,11 @@ namespace Ai.Persistance.Concretes.Services.Reports;
 
 /// <summary>Raporun kaynaklarından biri: listenin adı ve tabloya çevrilmiş kayıtları.</summary>
 /// <param name="KnownHeaders">Listenin türünde bulunabilecek kolonlar; dönemde hiç dolmayan kolon tabloda yer almaz.</param>
-internal sealed record ReportSourceSheet(string Title, ExportSheet Sheet, IReadOnlyCollection<string> KnownHeaders);
+internal sealed record ReportSourceSheet(string Title, ExportSheet Sheet, IReadOnlyCollection<string> KnownHeaders)
+{
+    /// <summary>Tarifteki kaynağın kısa adı (<see cref="AiReportSource.Key"/>); verilmediyse null.</summary>
+    public string? Key { get; init; }
+}
 
 /// <param name="Totals">Genel toplam (kolonlarla aynı sırada); gruplama ve toplama yoksa null.</param>
 internal sealed record ReportTable(ExportSheet Sheet, object?[]? Totals);
@@ -23,6 +27,7 @@ internal static class ReportTableBuilder
     private const int MaxListedValues = 25;
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
     private static readonly StringComparer HeaderComparer = StringComparer.Create(Turkish, ignoreCase: true);
+    private static readonly StringComparer KeyComparer = StringComparer.OrdinalIgnoreCase;
     private static readonly string[] DateFormats = ["yyyy-MM-dd", "dd.MM.yyyy", "yyyy-MM-ddTHH:mm:ss", "yyyy-MM-dd HH:mm", "dd.MM.yyyy HH:mm"];
 
     private sealed record Field(string Header, ExportValueKind Kind, Func<object?[], object?> Read);
@@ -34,8 +39,20 @@ internal static class ReportTableBuilder
     /// <exception cref="ReportDefinitionException">Tarif bu tabloya uygulanamıyor.</exception>
     internal static ReportTable Build(IReadOnlyList<ReportSourceSheet> sources, AiReportDefinition definition, bool isStrict)
     {
-        var source = Merge(sources);
-        var resolver = new FieldResolver(source, sources.SelectMany(item => item.KnownHeaders), isStrict);
+        // Bağlantıda anılan kaynak ana tabloya girmez; ana tabloyu süzer ya da ona kolon ekler.
+        var linked = definition.Links.Select(link => link.Source).ToHashSet(KeyComparer);
+        var mainSources = sources.Where(item => item.Key is null || !linked.Contains(item.Key)).ToList();
+
+        var source = Merge(mainSources);
+        var knownHeaders = mainSources.SelectMany(item => item.KnownHeaders).ToList();
+        foreach (var link in definition.Links)
+        {
+            var side = sources.FirstOrDefault(item => KeyComparer.Equals(item.Key, link.Source))
+                ?? throw new ReportDefinitionException($"links.source bir kaynağın key'i olmalı: \"{link.Source}\" yok.");
+            source = ApplyLink(source, knownHeaders, side, link, isStrict);
+        }
+
+        var resolver = new FieldResolver(source, knownHeaders, isStrict);
 
         if (isStrict)
             EnsureFilterValuesExist(resolver, source.Rows, definition.Filters);
@@ -85,6 +102,95 @@ internal static class ReportTableBuilder
         return new ExportSheet(columns, rows, sources.Sum(source => source.Sheet.RecordCount));
     }
 
+    // ── Kaynaklar arası bağlantı ──
+
+    /// <summary>
+    /// Ana tablonun satırlarını kaynaktaki kayıtlarla eşleştirir (değerler boşluk ve büyük / küçük harf farkı gözetilmeden aynı).
+    /// Eklenen kolonlar <paramref name="knownHeaders"/>'a da yazılır; sonraki bağlantı ve süzgeç onları kullanabilir.
+    /// </summary>
+    private static ExportSheet ApplyLink(ExportSheet main, List<string> knownHeaders, ReportSourceSheet side, AiReportLink link, bool isStrict)
+    {
+        var mainField = new FieldResolver(main, knownHeaders, isStrict).Find(link.Column);
+        var sideResolver = new FieldResolver(side.Sheet, side.KnownHeaders, isStrict, side.Key);
+        var sideField = sideResolver.Find(link.SourceColumn ?? link.Column);
+
+        var matches = new Dictionary<string, object?[]>(HeaderComparer);
+        foreach (var row in side.Sheet.Rows)
+        {
+            if (MatchKey(sideField.Read(row)) is { } key)
+                matches.TryAdd(key, row);
+        }
+
+        var added = (link.Columns ?? []).ConvertAll(column => sideResolver.Find(column));
+        var columns = main.Columns
+            .Concat(added.Select(field => new ExportSheetColumn($"{side.Key} {field.Header}", field.Kind)))
+            .ToList();
+
+        var rows = new List<object?[]>();
+        foreach (var row in main.Rows)
+        {
+            var match = MatchKey(mainField.Read(row)) is { } key ? matches.GetValueOrDefault(key) : null;
+            var isKept = link.Keep switch
+            {
+                AiReportLinkKeeps.Unmatched => match is null,
+                AiReportLinkKeeps.Matched => match is not null,
+                _ => true
+            };
+
+            if (isKept)
+                rows.Add(added.Count == 0 ? row : [.. row, .. added.Select(field => match is null ? null : field.Read(match))]);
+        }
+
+        knownHeaders.AddRange(columns.Skip(main.Columns.Count).Select(column => column.Header));
+        return new ExportSheet(columns, rows, main.RecordCount);
+    }
+
+    private static string? MatchKey(object? value) => ToText(value)?.Trim() is { Length: > 0 } text ? text : null;
+
+    /// <summary>Kolonun dolu değerleri, ilk geçtiği sırayla ve bir kez ("her değer için" adımı).</summary>
+    internal static List<string> ReadValues(ReportSourceSheet source, string column, bool isStrict)
+    {
+        var field = new FieldResolver(source.Sheet, source.KnownHeaders, isStrict, source.Key).Find(column);
+        return source.Sheet.Rows.Select(row => MatchKey(field.Read(row))).OfType<string>().Distinct(HeaderComparer).ToList();
+    }
+
+    /// <summary>Aynı aracın değer başına sonuçlarını tek tabloda toplar; ilk kolon aranan değerdir. Sonuç yoksa yalnız o kolon.</summary>
+    internal static ExportSheet Stack(IReadOnlyList<(string Value, ExportSheet Sheet)> parts, string valueHeader)
+    {
+        var columns = new List<ExportSheetColumn> { new(valueHeader, ExportValueKind.Text) };
+        foreach (var column in parts.SelectMany(part => part.Sheet.Columns))
+        {
+            var index = columns.FindIndex(existing => HeaderComparer.Equals(existing.Header, column.Header));
+            if (index < 0)
+                columns.Add(column);
+            else if (index > 0 && columns[index].Kind != column.Kind)
+                columns[index] = columns[index] with { Kind = MergeKind(columns[index].Kind, column.Kind) };
+        }
+
+        var rows = new List<object?[]>();
+        foreach (var (value, sheet) in parts)
+        {
+            var targets = sheet.Columns
+                .Select(column => columns.FindIndex(1, existing => HeaderComparer.Equals(existing.Header, column.Header)))
+                .ToArray();
+
+            foreach (var row in sheet.Rows)
+            {
+                var stacked = new object?[columns.Count];
+                stacked[0] = value;
+                for (var index = 0; index < targets.Length; index++)
+                {
+                    if (targets[index] > 0)
+                        stacked[targets[index]] ??= columns[targets[index]].Kind == ExportValueKind.Text ? ToText(row[index]) : row[index];
+                }
+
+                rows.Add(stacked);
+            }
+        }
+
+        return new ExportSheet(columns, rows, parts.Sum(part => part.Sheet.RecordCount));
+    }
+
     /// <summary>Adet ile tutar birleşince tutar; başka karışımlar (ör. sayı ile metin) metin olur.</summary>
     private static ExportValueKind MergeKind(ExportValueKind first, ExportValueKind second)
         => IsNumeric(first) && IsNumeric(second) ? ExportValueKind.Money : ExportValueKind.Text;
@@ -112,6 +218,9 @@ internal static class ReportTableBuilder
     private static Predicate<object?[]> BuildFilter(FieldResolver resolver, AiReportFilter filter)
     {
         var field = resolver.Find(filter.Column);
+        if (filter.ValueColumn is { } valueColumn)
+            return BuildColumnFilter(field, resolver.Find(valueColumn), filter.Operator);
+
         switch (filter.Operator)
         {
             case AiReportOperators.Empty:
@@ -145,6 +254,35 @@ internal static class ReportTableBuilder
             };
         };
     }
+
+    /// <summary>Satırın iki kolonunu karşılaştırır (ör. Trendyol stoğu, Ticimax stoğundan farklı); iki boş değer eşittir.</summary>
+    private static Predicate<object?[]> BuildColumnFilter(Field field, Field other, string @operator)
+        => row =>
+        {
+            var (value, expected) = (field.Read(row), other.Read(row));
+            if (value is null || expected is null)
+            {
+                var isEqual = value is null && expected is null;
+                return @operator switch
+                {
+                    AiReportOperators.Equal => isEqual,
+                    AiReportOperators.NotEqual => !isEqual,
+                    _ => false
+                };
+            }
+
+            var order = Compare(value, expected);
+            return @operator switch
+            {
+                AiReportOperators.Equal => order == 0,
+                AiReportOperators.NotEqual => order != 0,
+                AiReportOperators.Greater => order > 0,
+                AiReportOperators.GreaterOrEqual => order >= 0,
+                AiReportOperators.Less => order < 0,
+                AiReportOperators.LessOrEqual => order <= 0,
+                _ => throw new ReportDefinitionException($"Kolon karşılaştırmasında işlem kullanılamaz: {@operator}")
+            };
+        };
 
     private static object ParseValue(Field field, string? value)
     {
@@ -319,7 +457,8 @@ internal static class ReportTableBuilder
     private static int Compare(object? first, object? second) => ValueComparer.Instance.Compare(first, second);
 
     /// <summary>Kolonu başlığından bulur (büyük / küçük harf fark etmez).</summary>
-    private sealed class FieldResolver(ExportSheet sheet, IEnumerable<string> knownHeaders, bool isStrict)
+    /// <param name="sourceName">Bağlantıdaki kaynağın adı; bulunamayan kolonun hata mesajında yazar.</param>
+    private sealed class FieldResolver(ExportSheet sheet, IEnumerable<string> knownHeaders, bool isStrict, string? sourceName = null)
     {
         private readonly HashSet<string> _knownHeaders = new(knownHeaders, HeaderComparer);
 
@@ -336,7 +475,8 @@ internal static class ReportTableBuilder
             }
 
             if (isStrict && !_knownHeaders.Contains(name))
-                throw new ReportDefinitionException($"Kolon yok: \"{name}\". Kullanılabilen kolonlar: {string.Join(", ", sheet.Columns.Select(column => column.Header))}");
+                throw new ReportDefinitionException($"Kolon yok: \"{name}\"{(sourceName is null ? string.Empty : $" ({sourceName} kaynağında)")}. "
+                    + $"Kullanılabilen kolonlar: {string.Join(", ", sheet.Columns.Select(column => column.Header))}");
 
             return new Field(name, isMeasure ? ExportValueKind.Number : ExportValueKind.Text, _ => null);
         }

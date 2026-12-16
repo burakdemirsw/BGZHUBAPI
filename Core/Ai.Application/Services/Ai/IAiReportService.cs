@@ -27,6 +27,19 @@ public interface IAiReportService
     /// </summary>
     Task<AiReportResponse> SaveFromChatAsync(Guid userId, Guid conversationId, string name, AiReportDefinition definition, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Sohbette hazırlanan raporu AI Sohbet kısayolu olarak kaydeder ("/ad" yazılınca AI'sız çalışır). Kullanıcının aynı adlı
+    /// kısayolu varsa onun adı ve tarifi değişir, zamanlamaları kalır.
+    /// </summary>
+    Task<AiReportShortcutSaveResult> SaveShortcutAsync(
+        Guid userId, Guid conversationId, string command, string name, AiReportDefinition definition, CancellationToken cancellationToken = default);
+
+    /// <summary>Kullanıcının kısayolları ve şirketinde paylaşılan kısayollu raporlar; aynı ad bir kez, kullanıcının kendisininki.</summary>
+    Task<List<AiReportShortcutResponse>> GetShortcutsAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>Raporun kısayolunu değiştirir ya da kaldırır; yalnız raporu yazan.</summary>
+    Task<AiReportResponse> SetCommandAsync(Guid userId, Guid reportId, SetAiReportCommandRequest request, CancellationToken cancellationToken = default);
+
     Task<List<AiReportResponse>> GetReportsAsync(Guid userId, CancellationToken cancellationToken = default);
 
     Task<AiReportResponse> GetReportAsync(Guid userId, Guid reportId, CancellationToken cancellationToken = default);

@@ -32,6 +32,12 @@ namespace Ai.Domain.Entities
         /// <summary>Raporun hazırlandığı sohbet; silinmiş olabilir (FK yoktur).</summary>
         public Guid? ConversationId { get; set; }
 
+        /// <summary>
+        /// AI Sohbet'te raporu AI'sız çalıştıran kısayol, başında "/" olmadan (ör. trendyolticimaxkontrol); yoksa null.
+        /// Kullanıcının kendi kısayolları arasında tekildir.
+        /// </summary>
+        public string? Command { get; set; }
+
         public DateTime? LastRunDate { get; set; }
         public int? LastRowCount { get; set; }
 

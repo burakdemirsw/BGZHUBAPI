@@ -33,7 +33,8 @@ internal static class AiReportMapper
             report.LastRowCount,
             report.CreatedDate,
             // Alıcılar başkasının adresleridir; yalnız raporu yazan görür.
-            report.CreatedUserId == userId ? ToResponses(report.Schedules) : []);
+            report.CreatedUserId == userId ? ToResponses(report.Schedules) : [],
+            report.Command);
     }
 
     private static List<AiReportScheduleResponse> ToResponses(IEnumerable<AiReportSchedule> schedules)

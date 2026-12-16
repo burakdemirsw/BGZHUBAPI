@@ -40,7 +40,19 @@ public sealed record AiReportResponse(
     DateTime? LastRunDate,
     int? LastRowCount,
     DateTime CreatedDate,
-    List<AiReportScheduleResponse> Schedules);
+    List<AiReportScheduleResponse> Schedules,
+    string? Command = null);
+
+/// <summary>Raporun AI Sohbet kısayolu; boş değer kısayolu kaldırır.</summary>
+public sealed record SetAiReportCommandRequest(string? Command);
+
+/// <summary>AI Sohbet'te "/" yazınca listelenen kısayol.</summary>
+/// <param name="Command">Başında "/" olmadan.</param>
+/// <param name="IsOwner">Kullanıcının kendi kısayolu; değilse şirketinde paylaşılan bir rapordur.</param>
+public sealed record AiReportShortcutResponse(Guid ReportId, string Command, string Name, string? Description, bool IsOwner, string OwnerName);
+
+/// <param name="IsUpdated">Kullanıcının aynı adlı kısayolu vardı; tarifi değişti.</param>
+public sealed record AiReportShortcutSaveResult(Guid ReportId, bool IsUpdated);
 
 /// <param name="Period">Kayıtlı dönemin yerine geçer; boşsa raporun kendi dönemi.</param>
 /// <param name="Refresh">Az önce hesaplanan sonuç yerine kaynaklar yeniden okunur.</param>

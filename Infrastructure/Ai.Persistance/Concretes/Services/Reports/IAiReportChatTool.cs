@@ -20,6 +20,13 @@ public interface IAiReportChatTool
 
     bool IsReportTool(string toolName);
 
-    /// <summary>Raporu hesaplar. Tarif hatası modele başarısız sonuç olarak döner; model düzeltip yeniden dener.</summary>
-    Task<NebimToolExecutionResponse> ExecuteAsync(Guid companyId, string argumentsJson, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Raporu hesaplar; istendiyse kısayol olarak kaydeder. Tarif hatası modele başarısız sonuç olarak döner; model düzeltip
+    /// yeniden dener.
+    /// </summary>
+    Task<NebimToolExecutionResponse> ExecuteAsync(AiReportChatContext context, string argumentsJson, CancellationToken cancellationToken = default);
 }
+
+/// <summary>Raporun hazırlandığı sohbet.</summary>
+/// <param name="UserId">Soran kullanıcı; rapor kısayol olarak onun adına kaydedilir. Bilinmiyorsa kısayol kaydedilmez.</param>
+public sealed record AiReportChatContext(Guid CompanyId, Guid? UserId, Guid ConversationId);

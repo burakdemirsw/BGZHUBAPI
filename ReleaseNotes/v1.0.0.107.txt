@@ -1,0 +1,7 @@
+Sürüm 1.0.0.107 - 16.12.2026 04:04
+
+AI Sohbet
+- Kısayollar: bir cevabın ardından "bunu /ad olarak kaydet" yazınca yapay zekâ aramanın adımlarını bir kez kaydeder; sonra
+  sohbete yalnız /ad yazınca aynı arama güncel verinizle, yapay zekâ çalışmadan ve kredi düşmeden yapılır. Kayıtlı aramada
+  birden çok eklenti kullanılabilir; bir listedeki kayıtların öteki eklentide olup olmadığı (örn. Trendyol siparişinin
+  Ticimax'te olup olmadığı) ve her kayıt için ayrı arama da yapılabilir.

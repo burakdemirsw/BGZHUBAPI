@@ -83,7 +83,7 @@ internal sealed class AiChatToolExecutor(
             return await fileTool.ExecuteAsync(context.Files, arguments, cancellationToken);
 
         if (reportChatTool.IsReportTool(toolName))
-            return await reportChatTool.ExecuteAsync(request.CompanyId, arguments, cancellationToken);
+            return await reportChatTool.ExecuteAsync(new AiReportChatContext(request.CompanyId, request.UserId, request.ConversationId), arguments, cancellationToken);
 
         if (savedReportChatTool.IsSavedReportTool(toolName))
             return await savedReportChatTool.ExecuteAsync(request.CompanyId, request.UserId, arguments, cancellationToken);

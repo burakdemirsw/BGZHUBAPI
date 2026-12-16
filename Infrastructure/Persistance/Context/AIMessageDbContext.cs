@@ -1643,6 +1643,7 @@ namespace Persistance.Context
                 entity.Property(e => e.Description).HasMaxLength(500);
                 entity.Property(e => e.DefinitionJson).IsRequired();
                 entity.Property(e => e.FixedRange).HasMaxLength(50);
+                entity.Property(e => e.Command).HasMaxLength(50);
 
                 entity.HasOne(e => e.Company)
                     .WithMany()
