@@ -204,7 +204,7 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
             .Select(s => new { s.Id, Target = new CompanyExtensionTarget(s.CompanyExtensionId, s.CompanyId, s.CompanyExtension.ExtensionId) })
             .ToListAsync(cancellationToken);
 
-        // Yalnızca şirket ayarında otomatik çekimi açık olanlar taranır (Otomasyon → question_sync_enabled).
+        // Yalnızca otomatik çekimi açık olanlar taranır (IsCompanySyncEnabled).
         var autoSync = await ResolveCompanyAutoSyncAsync(due.Select(d => d.Target).ToList(), cancellationToken);
         return due
             .Where(d => autoSync[d.Target.CompanyExtensionId])

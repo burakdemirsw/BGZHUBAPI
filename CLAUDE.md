@@ -503,9 +503,10 @@ ayrı üç projede yaşar. Yeni bir sağlayıcı eklemek çekirdek Domain/Applic
 - Arka plan işinin şirket bazında açılıp kapanması: iş parametresi (`BackgroundJobSettingDefinitions`) extension ayar tanımına
   `dbo.BackgroundJobExtensionSettings` çapraz tablosuyla **Id üzerinden** bağlanır (kodda ayar anahtarı aranmaz). Şirketin değeri:
   bağlı ayarın `CompanyExtensionSettings` değeri → ayar tanımının varsayılanı → iş parametresi → appsettings
-  (`IBackgroundJobExtensionSettingService.ResolveCompanyValuesAsync`). Örnek: `MARKETPLACE_QUESTION_SYNC.IsCompanySyncEnabled`
-  ↔ trendyol/hepsiburada `question_sync_enabled` (Otomasyon, varsayılan false); arka plan işi yalnızca açık şirketleri tarar,
-  elle `sync` bu ayardan bağımsızdır. Bağ yönetimi: `api/background-jobs/{code}/setting-definitions/{key}/extension-settings`.
+  (`IBackgroundJobExtensionSettingService.ResolveCompanyValuesAsync`). `MARKETPLACE_QUESTION_SYNC.IsCompanySyncEnabled`'ın bağı
+  yoktur: eklentideki `question_sync_enabled` ayarı 2026-12-16'da kaldırıldı, geri eklenmez. Değeri true'dur: Soru & Cevap
+  lisansı süren bütün şirketlerin soruları çekilir, otomatik cevaplama kapalı olsa da; açık olan şirkette otomatik cevaplama
+  işi ayrıca cevaplamadan önce çeker (`SyncBeforeAnswer`). Bağ yönetimi: `api/background-jobs/{code}/setting-definitions/{key}/extension-settings`.
 - `ExtensionDefinition.Mention` alanının okunma biçimi `Extension.Application/ExtensionMentionAliases.cs`
   içindedir; hem AI chat (`AiChatExtensionResolver`) hem de `ExtensionFunctionToolService` aynı
   çözümlemeyi kullandığı için sözleşme katmanında tutulur.

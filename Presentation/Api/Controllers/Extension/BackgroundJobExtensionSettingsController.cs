@@ -9,8 +9,7 @@ namespace Api.Controllers.Extension;
 
 /// <summary>
 /// Arka plan işi parametresi ↔ extension ayar tanımı bağları (dbo.BackgroundJobExtensionSettings). Bağlı parametrenin
-/// değeri şirket bazında, o extension'daki ayarın şirket değeriyle ezilir (ör. MARKETPLACE_QUESTION_SYNC.IsCompanySyncEnabled
-/// ↔ trendyol.question_sync_enabled).
+/// değeri şirket bazında, o extension'daki ayarın şirket değeriyle ezilir.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [ApiController]

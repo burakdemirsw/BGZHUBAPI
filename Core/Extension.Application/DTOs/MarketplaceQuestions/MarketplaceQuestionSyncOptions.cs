@@ -39,9 +39,9 @@ public sealed class MarketplaceQuestionSyncOptions
     public int LockMinutes { get; set; } = 10;
 
     /// <summary>
-    /// Şirketin soruları arka plan işiyle otomatik çekilsin mi. İş parametresi dbo.BackgroundJobExtensionSettings ile
-    /// extension ayarına (ör. trendyol → question_sync_enabled, Otomasyon kategorisi) bağlıdır; şirketin o ayardaki
-    /// değeri bu değeri ezer. Elle tetiklenen senkron (sync ucu) bu ayardan bağımsızdır.
+    /// Şirketlerin soruları, otomatik cevaplama kapalıyken de senkron işiyle çekilsin mi. Otomatik cevaplaması açık
+    /// şirketin sorularını otomatik cevaplama işi ayrıca çeker (SyncBeforeAnswer). Elle tetiklenen senkron (sync ucu) bu
+    /// ayardan bağımsızdır.
     /// </summary>
-    public bool IsCompanySyncEnabled { get; set; }
+    public bool IsCompanySyncEnabled { get; set; } = true;
 }

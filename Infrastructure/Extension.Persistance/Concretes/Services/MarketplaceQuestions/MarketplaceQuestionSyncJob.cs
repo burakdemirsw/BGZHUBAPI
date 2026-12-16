@@ -41,7 +41,7 @@ public sealed class MarketplaceQuestionSyncJob(
             BackgroundJobSettingSeed.Int(nameof(MarketplaceQuestionSyncOptions.MaxQuestionsPerRun), "Tarama başına soru", "Tek hedef taramasında işlenen en fazla soru; aşılırsa kaldığı yerden devam eder.", _defaults.MaxQuestionsPerRun, 1, 100000),
             BackgroundJobSettingSeed.Int(nameof(MarketplaceQuestionSyncOptions.LockMinutes), "Hedef kilit süresi (dk)", "Şirket hedefinin kilidi bu süre sonunda düşer.", _defaults.LockMinutes, 1, 1440),
             BackgroundJobSettingSeed.Bool(nameof(MarketplaceQuestionSyncOptions.IsCompanySyncEnabled), "Şirket sorularını otomatik çek",
-                "Şirket bazında ezilir: bağlı extension ayarının (Otomasyon → question_sync_enabled) şirket değeri geçerlidir; bu değer, bağı olmayan extension'lar içindir.",
+                "Açıksa bütün şirketlerin pazaryeri soruları düzenli çekilir. Kapatılırsa yalnız otomatik cevaplaması açık şirketlerin soruları çekilir.",
                 _defaults.IsCompanySyncEnabled)
         ]);
 

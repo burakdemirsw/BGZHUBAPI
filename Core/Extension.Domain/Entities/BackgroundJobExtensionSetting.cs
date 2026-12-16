@@ -7,7 +7,7 @@ namespace Extension.Domain.Entities
     /// <summary>
     /// Arka plan işi parametresi ile extension ayar tanımı arasındaki bağ (çapraz tablo). Bağlı parametrenin değeri
     /// şirket bazında, o extension'daki ayarın şirket değeriyle ezilir. Bağ Id ile kurulur; kod ayar anahtarını
-    /// metin olarak aramaz. Örnek: MARKETPLACE_QUESTION_SYNC.IsCompanySyncEnabled ↔ trendyol.question_sync_enabled.
+    /// metin olarak aramaz.
     /// </summary>
     public class BackgroundJobExtensionSetting : BaseEntity
     {
