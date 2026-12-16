@@ -8,6 +8,7 @@ using Application.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Storefront.Application.DTOs.Attribution;
 using Storefront.Application.DTOs.Chat;
 using Storefront.Application.DTOs.Conversation;
 using Storefront.Application.DTOs.Order;
@@ -52,6 +53,7 @@ public class StorefrontChatService(
     IStorefrontGeographyService geographyService,
     IStorefrontShortcutService shortcutService,
     IStorefrontClickService clickService,
+    IStorefrontAttributionService attributionService,
     IStorefrontChatNotifier notifier,
     StorefrontAssistantMessageWriter messageWriter,
     IStorefrontTypingTracker typingTracker,
@@ -857,6 +859,13 @@ public class StorefrontChatService(
     {
         var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
         await clickService.RecordAsync(widget, request, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task RecordSiteOrderAsync(StorefrontSiteOrderRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
+    {
+        var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
+        await attributionService.RecordSiteOrderAsync(widget, request, cancellationToken);
     }
 
     private static StorefrontChatRatingResponse? ToRating(StorefrontChatSession session)

@@ -23,4 +23,7 @@ public static class MenuUrls
 
     /// <summary>E-Ticaret SMS → Raporlar.</summary>
     public const string OrderSmsReports = "/order-sms/reports";
+
+    /// <summary>E-Ticaret AI Asistanı → Raporlar (AI / temsilci payı, yanıt süresi, mesai dışı, trafik, kazanç).</summary>
+    public const string StorefrontReports = "/storefront/reports";
 }

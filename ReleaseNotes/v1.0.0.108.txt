@@ -1,0 +1,10 @@
+Sürüm 1.0.0.108 - 16.12.2026 14:05
+
+E-Ticaret AI Asistanı
+- Yeni Raporlar ekranının hesapları eklendi: sohbetlerin ne kadarını AI'ın tek başına çözdüğü, yanıt süreleri, mesai dışında
+  cevaplanan mesajlar, saatlik ve günlük trafik, kazanılan zaman. Aynı rapor AI Sohbet'e "asistanın bu ayki raporu" diye
+  yazılarak da sorulabilir; kazanç hesabının varsayımları da sohbetten değiştirilebilir (onayınızla).
+- Sohbetten gelen satış ölçülür: müşteri sohbete yazdıktan sonraki 30 gün içinde aynı tarayıcıdan sitenizde kendisi sipariş
+  verirse sipariş sohbete sayılır (sitenizin sipariş onay sayfasındaki Google Analytics satın alma ölçümünden okunur);
+  tutarı ve iptal / iade durumu sitenizin sipariş bildiriminden güncellenir. Son 30 günde sohbet etmiş bir üyenizin
+  siparişi "olası satış" olarak ayrıca sayılır, ciroya katılmaz.

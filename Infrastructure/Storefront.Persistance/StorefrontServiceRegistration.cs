@@ -11,6 +11,7 @@ using Storefront.Application.Repositories;
 using Storefront.Application.Services;
 using Storefront.Persistance.Concretes.Repositories;
 using Storefront.Persistance.Concretes.Services;
+using Storefront.Persistance.Concretes.Services.Attribution;
 using Storefront.Persistance.Concretes.Services.Catalog;
 using Storefront.Persistance.Concretes.Services.Catalog.Webhook;
 using Storefront.Persistance.Concretes.Services.Chat;
@@ -34,6 +35,7 @@ using Storefront.Persistance.Concretes.Services.ProductAlert;
 using Storefront.Persistance.Concretes.Services.TransferFollowUp;
 using Storefront.Persistance.Concretes.Services.CartReminder;
 using Storefront.Persistance.Concretes.Services.ProductPair;
+using Storefront.Persistance.Concretes.Services.Report;
 using Storefront.Persistance.Concretes.Services.TryOn;
 using Storefront.Persistance.Context;
 
@@ -120,6 +122,11 @@ public static class StorefrontServiceRegistration
         // SMS: asistanın bütün SMS'leri tek yerden gider ve kaydedilir; panelde SMS Raporu bu kayıtları okur.
         services.AddScoped<StorefrontSmsSender>();
         services.AddScoped<IStorefrontSmsReportService, StorefrontSmsReportService>();
+        // Panel: Raporlar ekranı (sohbet mesajlarından özet + şirketin kazanç varsayımları).
+        services.AddScoped<IStorefrontReportService, StorefrontReportService>();
+        // Sohbetten gelen satış: widget sitedeki siparişi bildirir, Ticimax'in sipariş bildirimi tutarı doğrular / üyeyi eşler.
+        services.AddScoped<IStorefrontAttributionService, StorefrontAttributionService>();
+        services.AddScoped<IExtensionWebhookHandler, TicimaxStorefrontAttributionWebhookHandler>();
 
         // Ürün okuma: platform başına bir uyarlayıcı; eklentinin koduyla seçilir.
         services.AddScoped<IStorefrontCatalogProvider, TicimaxStorefrontCatalogProvider>();

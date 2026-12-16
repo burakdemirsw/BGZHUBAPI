@@ -116,6 +116,8 @@
     <EmbeddedResource Include="Migrations\Storefront\2026-12-15\AddStorefrontTeaserShortcuts.sql" LogicalName="StorefrontTeaserShortcuts.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-15\AddStorefrontPoweredBy.sql" LogicalName="StorefrontPoweredBy.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-15\AddStorefrontTryOn.sql" LogicalName="StorefrontTryOn.Tables.sql" />
+    <EmbeddedResource Include="Migrations\Storefront\2026-12-16\AddStorefrontReportSettings.sql" LogicalName="StorefrontReportSettings.Tables.sql" />
+    <EmbeddedResource Include="Migrations\Storefront\2026-12-16\AddStorefrontAttributedOrders.sql" LogicalName="StorefrontAttributedOrders.Tables.sql" />
     <EmbeddedResource Include="Migrations\2026-12-15\AddUserSessions.sql" LogicalName="UserSessions.Tables.sql" />
     <EmbeddedResource Include="Migrations\Extension\2026-12-15\AddMarketplaceQuestionAlwaysSendCategories.sql" LogicalName="MarketplaceQuestionAlwaysSend.Fields.sql" />
   </ItemGroup>

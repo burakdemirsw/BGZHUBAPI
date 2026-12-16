@@ -1,5 +1,6 @@
 using System.Threading;
 using System.Threading.Tasks;
+using Storefront.Application.DTOs.Attribution;
 using Storefront.Application.DTOs.Chat;
 using Storefront.Application.DTOs.Widget;
 
@@ -58,6 +59,9 @@ public interface IStorefrontChatService
 
     /// <summary>Sohbet düğmesine, yönlendirmeye ya da ürün düğmesine yapılan tıklamayı kaydeder; sohbet oturumu gerekmez.</summary>
     Task RecordClickAsync(StorefrontClickRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
+
+    /// <summary>Sohbet eden ziyaretçinin sitede verdiği siparişi sohbete bağlar (Raporlar → Sohbetten gelen satış).</summary>
+    Task RecordSiteOrderAsync(StorefrontSiteOrderRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
 
     /// <summary>Kart düğmesinin işlemini (sepete ekle, sepeti göster, adet değiştir, çıkar) çalıştırır; sonucu asistan mesajı olarak döner.</summary>
     Task<SendStorefrontChatMessageResponse> ExecuteActionAsync(StorefrontChatActionRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);

@@ -57,6 +57,8 @@ namespace Persistance.Concretes.Services.Settings
             "StorefrontTeaserShortcuts.Fields.sql",
             "StorefrontPoweredBy.Fields.sql",
             "StorefrontTryOn.Tables.sql",
+            "StorefrontReportSettings.Tables.sql",
+            "StorefrontAttributedOrders.Tables.sql",
             "UserSessions.Tables.sql",
             "MarketplaceQuestionAlwaysSend.Fields.sql",
         ];

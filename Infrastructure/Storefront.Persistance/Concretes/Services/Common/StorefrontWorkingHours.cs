@@ -23,6 +23,8 @@ internal sealed class StorefrontWorkingHours
     private const string TurkeyTimeZoneId = "Europe/Istanbul";
     private const int DaysInWeek = 7;
     private static readonly TimeOnly EndOfDay = new(23, 59);
+    private static readonly TimeOnly DefaultReportOpen = new(9, 0);
+    private static readonly TimeOnly DefaultReportClose = new(18, 0);
     private const string DefaultOutOfHoursMessage =
         "Şu anda mesai saatleri dışındayız. Mesajınızı aldık; müşteri temsilcimiz mesai başladığında size buradan yanıt verecek.";
 
@@ -47,6 +49,34 @@ internal sealed class StorefrontWorkingHours
         var days = ToSchedule(ReadDays(widget.WorkingHoursJson));
         return days.Count == 0 ? null : new StorefrontWorkingHours(days, widget.OutOfHoursMessage);
     }
+
+    /// <summary>
+    /// Raporun mesai hesabı: mesai bildirimi kapalı olsa da girilen saatler. Hiç gün girilmemişse hafta içi 09:00–18:00
+    /// sayılır (IsDefault).
+    /// </summary>
+    public static (StorefrontWorkingHours Hours, bool IsDefault) ForReport(string? workingHoursJson)
+    {
+        var days = ToSchedule(ReadDays(workingHoursJson));
+        if (days.Count > 0)
+            return (new StorefrontWorkingHours(days, null), false);
+
+        var weekdays = new SortedDictionary<int, (TimeOnly Open, TimeOnly Close)>();
+        for (var day = 1; day <= 5; day++)
+            weekdays[day] = (DefaultReportOpen, DefaultReportClose);
+        return (new StorefrontWorkingHours(weekdays, null), true);
+    }
+
+    /// <summary>Türkiye saatiyle verilen an mesai içinde mi; 23:59'da biten gün gece yarısına kadar sayılır.</summary>
+    public bool IsWorkingTime(DateTime turkeyTime)
+    {
+        if (!_days.TryGetValue(DayNumber(turkeyTime), out var hours))
+            return false;
+        var time = TimeOnly.FromDateTime(turkeyTime);
+        return time >= hours.Open && (hours.Close == EndOfDay || time < hours.Close);
+    }
+
+    /// <summary>"Pazartesi–Cuma 09:00–18:00, Cumartesi 10:00–14:00".</summary>
+    public string ScheduleText => Summary();
 
     public static StorefrontWorkingHoursSettings ToSettings(StorefrontWidget widget)
         => new(widget.IsWorkingHoursEnabled, ReadDays(widget.WorkingHoursJson), widget.OutOfHoursMessage);

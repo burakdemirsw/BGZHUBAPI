@@ -1506,6 +1506,33 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   isteğinde verilmezse kayıtlı değer korunur. `config` cevabı `IsVisible` + `VisibilityChangesInSeconds` döner, widget
   düğmeyi sayfa yenilenmeden gösterir / gizler. Yalnız görünümdür: uçlar saat dışında da çalışır, sohbeti o sekmede açmış
   ziyaretçide ve panelin önizlemesinde düğme gizlenmez.
+- **Raporlar** (`StorefrontReportsController`, `api/StorefrontReports`; menü `/storefront/reports`,
+  `Migrations/Storefront/2026-12-16/AddStorefrontReportsMenu.sql` client yayınından sonra): `POST summary`
+  `{startDate, endDate}` (Türkiye günü, varsayılan 30, en fazla 366 gün, `STOREFRONT_230`). `StorefrontReportService` dönemin
+  mesajlarını (oturum, rol, zaman) tek sorguyla okur, sayıları bellekte çıkarır. Sohbet = dönemde ziyaretçinin yazdığı oturum;
+  kimin çözdüğü: temsilci yazdıysa temsilci, yazmadı ama yetkili isteği açıksa bekliyor, yalnız asistan yazdıysa AI, hiç cevap
+  yoksa cevapsız. Yanıt süresi ziyaretçinin cevapsız ilk mesajından ilk cevaba kadardır, cevabı yazanın sayısına girer
+  (ortalama + medyan). Mesai dışı: sitenin `WorkingHoursJson`'u bildirim kapalı olsa da kullanılır, saat yoksa hafta içi
+  09:00–18:00 (`StorefrontWorkingHours.ForReport`, yanıtta `IsDefaultSchedule`). Kazanç: asistan cevabı × dakika = kazanılan
+  saat; aylık çalışma saatine göre eşdeğer çalışan, saatlik maliyet girildiyse TL. Varsayımlar şirket başına
+  `dbo.StorefrontReportSettings`'tedir (`Migrations/Storefront/2026-12-16/AddStorefrontReportSettings.sql`, gömülü; kayıt
+  yoksa 2 dk, 195 saat, maliyet yok): `GET settings`, `POST settings/save` (menü yetkisi ister, `STOREFRONT_231`–`233`).
+  AI kredisi kazançtan düşülmez (müşteri ekranında maliyet gösterilmez). AI Sohbet'e açık: `storefront.get_report`,
+  `get_report_settings`, `save_report_settings`.
+  - **Sohbetten gelen satış** (yanıtta `sales`; `StorefrontAttributionService`, tablo `dbo.StorefrontAttributedOrders`,
+    `Migrations/Storefront/2026-12-16/AddStorefrontAttributedOrders.sql`, gömülü). Pencere 30 gündür
+    (`StorefrontAttributionCodes.WindowDays`): siparişten önceki son ziyaretçi mesajı 30 günü geçmemeli. Üç sayı:
+    sohbette verilen (`StorefrontOrders`, gönderildi), **sitede** (`site`, kesin) ve **olası** (`member`; ciroya katılmaz).
+    - Site: widget ziyaretçi yazınca sohbet token'ını 30 gün `localStorage`'da tutar; sonraki sayfalarda `dataLayer`'daki
+      satın alma olayını (GA4 `purchase`, gtag, UA `ecommerce.purchase`) 30 sn arar, bulunca `POST storefront-chat/site-order`
+      (`AllowAnonymous`, publicKey + origin) bildirir. Oturum başına en çok 10 site siparişi; tutar tarayıcınındır,
+      doğrulanana kadar `IsAmountConfirmed = false`.
+    - Ticimax `order` / `order-created` bildirimi (`TicimaxStorefrontAttributionWebhookHandler`, `IExtensionWebhookHandler`):
+      kaydın tutarını doğrular, durumunu yazar, iç numarayı `SiparisNo`'ya çevirir. Yalnız `order-created`'da, üye numarası
+      (`UyeID`) `StorefrontCustomerSources`'ta sohbetteki müşteriye bağlıysa ve üye son 30 günde yazdıysa `member` kaydı
+      açılır. Bildirimde telefon / e-posta yoktur, eşleşme yalnız üye numarasıyladır. Sonra tarayıcı bildirirse kayıt `site`'a döner.
+    - Durumu 0 / 8 / 9 / 10 (ön sipariş, iptal, iade, silindi) olan sayılmaz (`ExcludedTicimaxStatuses`, yanıtta `cancelled`).
+      Sohbette verilen sipariş iki kez sayılmaz. ikas / Shopify bildirimi bağlı değil (yalnız tarayıcı yolu çalışır).
 - **Sohbet başına harcama sınırı** (`Migrations/Storefront/2026-12-13/AddStorefrontMaxAiCostPerChat.sql`): widget ayarı
   `StorefrontWidgets.MaxAiCostPerChat` (TL; boş = sınırsız, 0,01–10.000, yoksa `STOREFRONT_030`). Her AI cevabından önce
   oturumun harcaması `AiRequestLogs`'tan okunur (`IAiRequestLogService.GetRecordLocalCostAsync`); sınır dolduysa AI

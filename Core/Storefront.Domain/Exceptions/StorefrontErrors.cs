@@ -198,6 +198,12 @@ public static class StorefrontErrors
     // ── SMS Raporu (panel) ──
     public static AppException SmsReportRangeInvalid(int maxDays) => new("STOREFRONT_076", $"Başlangıç tarihi bitişten sonra olamaz; rapor en fazla {maxDays} günlük olabilir.", (int)HttpStatusCode.BadRequest);
 
+    // ── Raporlar (panel) ──
+    public static AppException ReportRangeInvalid(int maxDays) => new("STOREFRONT_230", $"Başlangıç tarihi bitişten sonra olamaz; rapor en fazla {maxDays} günlük olabilir.", (int)HttpStatusCode.BadRequest);
+    public static AppException ReportMinutesPerReplyInvalid(decimal min, decimal max) => new("STOREFRONT_231", $"Bir cevabın süresi {min:0.#} ile {max:0.#} dakika arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
+    public static AppException ReportMonthlyWorkHoursInvalid(int min, int max) => new("STOREFRONT_232", $"Aylık çalışma saati {min} ile {max} arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
+    public static AppException ReportHourlyCostInvalid(decimal max) => new("STOREFRONT_233", $"Saatlik maliyet 0 ile {max:N0} TL arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
+
     // ── Havale takibi (panel) ──
     public static AppException CartReminderHoursInvalid(int min, int max) => new("STOREFRONT_170", $"Sepet hatırlatması {min} ile {max} saat arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
     public static AppException PageTeaserInvalid => new("STOREFRONT_172", "Balonun gösterileceği sayfa tanınmadı.", (int)HttpStatusCode.BadRequest);

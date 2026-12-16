@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Storefront.Application.DTOs.Attribution;
 using Storefront.Application.DTOs.Chat;
 using Storefront.Application.DTOs.Widget;
 using Storefront.Application.Services;
@@ -184,6 +185,21 @@ public class StorefrontChatController(IStorefrontChatService chatService) : Cont
         CancellationToken cancellationToken)
     {
         await chatService.RecordClickAsync(request, GetClientContext(), cancellationToken);
+        return Ok(ApiResponse<bool>.Success(true));
+    }
+
+    /// <summary>
+    /// Sohbet eden ziyaretçi sitede sipariş verdi (widget sipariş sonu sayfasında bildirir; Raporlar → Sohbetten gelen satış).
+    /// Eşleşmeyen bildirim de başarılı döner; widget cevabı beklemez.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("site-order")]
+    [EnableRateLimiting(BackgroundRateLimitPolicyName)]
+    public async Task<ActionResult<ApiResponse<bool>>> RecordSiteOrderAsync(
+        [FromBody] StorefrontSiteOrderRequest request,
+        CancellationToken cancellationToken)
+    {
+        await chatService.RecordSiteOrderAsync(request, GetClientContext(), cancellationToken);
         return Ok(ApiResponse<bool>.Success(true));
     }
 
