@@ -164,6 +164,10 @@ namespace Persistance.Context
         public DbSet<MarketplaceQuestionAiAttempt> MarketplaceQuestionAiAttempts { get; set; }
         public DbSet<MarketplaceQuestionAiModelMapping> MarketplaceQuestionAiModelMappings { get; set; }
 
+        // Instagram doğrudan mesajları (Sohbetler'e Mesaj Merkezi adaptörüyle gelir)
+        public DbSet<InstagramConversation> InstagramConversations { get; set; }
+        public DbSet<InstagramMessage> InstagramMessages { get; set; }
+
         // Feed Sync Jobs
 
         // Register Invitations
@@ -2584,6 +2588,54 @@ namespace Persistance.Context
 
                 entity.HasIndex(e => new { e.CompanyExtensionId, e.StatusCode })
                     .HasDatabaseName("IX_MarketplaceQuestions_CompanyExtension_Status");
+            });
+
+            modelBuilder.Entity<InstagramConversation>(entity =>
+            {
+                entity.ToTable("InstagramConversations");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.AccountExternalId).IsRequired().HasMaxLength(64);
+                entity.Property(e => e.CustomerExternalId).IsRequired().HasMaxLength(64);
+                entity.Property(e => e.CustomerUsername).HasMaxLength(100);
+                entity.Property(e => e.CustomerName).HasMaxLength(200);
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.CompanyExtension)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyExtensionId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => new { e.CompanyExtensionId, e.CustomerExternalId })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_InstagramConversations_CompanyExtension_Customer");
+
+                entity.HasIndex(e => e.UpdatedDate)
+                    .HasDatabaseName("IX_InstagramConversations_UpdatedDate");
+            });
+
+            modelBuilder.Entity<InstagramMessage>(entity =>
+            {
+                entity.ToTable("InstagramMessages");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.ExternalMessageId).IsRequired().HasMaxLength(200);
+                entity.Property(e => e.Text).IsRequired();
+                entity.Property(e => e.AttachmentType).HasMaxLength(50);
+                entity.Property(e => e.AttachmentUrl).HasMaxLength(2000);
+
+                entity.HasOne(e => e.Conversation)
+                    .WithMany(c => c.Messages)
+                    .HasForeignKey(e => e.ConversationId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => new { e.ConversationId, e.ExternalMessageId })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_InstagramMessages_Conversation_ExternalId");
             });
 
             modelBuilder.Entity<MarketplaceQuestionAnswer>(entity =>

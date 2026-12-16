@@ -1,0 +1,5 @@
+Sürüm 1.0.0.103 - 16.12.2026 02:59
+
+Eklenti Ayarları
+- Instagram eklentisi eklendi: Erişim Anahtarı'nı girip bağlantıyı test edince hesap bağlanır, hesaba gelen mesajlar
+  Sohbetler'de görünür. Instagram'ın kendi uygulamasından yazılan cevaplar da yazışmaya eklenir.

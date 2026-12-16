@@ -11,6 +11,7 @@ public static class InboxCodes
     {
         public const string MarketplaceQuestion = "marketplace_question";
         public const string StorefrontChat = "storefront_chat";
+        public const string InstagramDirect = "instagram_direct";
     }
 
     /// <summary>dbo.InboxConversations.TypeCode</summary>
@@ -20,8 +21,18 @@ public static class InboxCodes
         public const byte Question = 1;
         /// <summary>Karşılıklı yazışma (site sohbeti).</summary>
         public const byte Chat = 2;
+        /// <summary>
+        /// Sosyal medya / mesajlaşma uygulamasındaki doğrudan mesaj (Instagram DM). Karşılıklı yazışmadır ama site sohbetinin
+        /// çevrimiçi, sepet, AI gibi bilgileri yoktur; ekran onu Mesaj Merkezi uçlarıyla okur ve yazar.
+        /// </summary>
+        public const byte Direct = 3;
 
-        public static string NameOf(byte code) => code == Question ? "question" : "chat";
+        public static string NameOf(byte code) => code switch
+        {
+            Question => "question",
+            Direct => "direct",
+            _ => "chat",
+        };
     }
 
     /// <summary>dbo.InboxConversations.StatusCode</summary>

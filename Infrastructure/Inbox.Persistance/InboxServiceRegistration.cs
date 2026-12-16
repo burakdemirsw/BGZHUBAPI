@@ -1,5 +1,6 @@
 using System;
 using Application.Services.BackgroundJobs;
+using Extension.Application.Services.Instagram;
 using Extension.Application.Services.MarketplaceQuestions;
 using Inbox.Application.DTOs;
 using Inbox.Application.Repositories;
@@ -35,6 +36,7 @@ public static class InboxServiceRegistration
         // Kanallar: her kaynak bir adaptör. Yeni kanal eklemek buraya bir satır eklemektir.
         services.AddScoped<IInboxChannelAdapter, MarketplaceQuestionInboxAdapter>();
         services.AddScoped<IInboxChannelAdapter, StorefrontChatInboxAdapter>();
+        services.AddScoped<IInboxChannelAdapter, InstagramDirectInboxAdapter>();
 
         services.AddScoped<InboxAccessService>();
         services.AddScoped<IInboxService, InboxService>();
@@ -45,6 +47,7 @@ public static class InboxServiceRegistration
         services.AddScoped<IInboxProjector, InboxProjector>();
         services.AddSingleton<IInboxProjectionQueue, InboxProjectionQueue>();
         services.AddSingleton<IMarketplaceQuestionChangeListener, MarketplaceQuestionInboxListener>();
+        services.AddSingleton<IInstagramConversationChangeListener, InstagramInboxListener>();
         services.AddHostedService<InboxProjectionWorker>();
         services.AddScoped<IScheduledJob, InboxSyncJob>();
     }

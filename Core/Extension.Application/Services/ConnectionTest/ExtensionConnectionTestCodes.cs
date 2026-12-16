@@ -29,11 +29,15 @@ public static class ExtensionConnectionTestCodes
     public const string Idefix = "idefix";
     public const string Modanisa = "modanisa";
 
+    // Sosyal medya: test hesabı da bağlar (hesap kimliği + mesaj bildirimi aboneliği)
+    public const string Instagram = "instagram";
+
     private static readonly HashSet<string> Testable = new(StringComparer.Ordinal)
     {
         Nebim,
         Ticimax, Ikas, Shopify, Ideasoft,
         Trendyol, Hepsiburada, N11, CicekSepeti, Boyner, Beymen, Idefix, Modanisa,
+        Instagram,
     };
 
     /// <summary>Eklenti kodunu ("İkas", "Çiçek Sepeti") test koduna çevirir; testi olmayan eklentide null döner.</summary>

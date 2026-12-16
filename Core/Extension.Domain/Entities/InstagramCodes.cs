@@ -1,0 +1,60 @@
+using System;
+using System.Collections.Generic;
+
+namespace Extension.Domain.Entities;
+
+/// <summary>Instagram doğrudan mesaj (DM) sabitleri.</summary>
+public static class InstagramCodes
+{
+    /// <summary>Ekin ekranda görünen adı (InstagramMessage.AttachmentType); listede olmayan tür "Ek" yazılır.</summary>
+    private static readonly IReadOnlyDictionary<string, string> AttachmentLabels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["image"] = "Fotoğraf",
+        ["video"] = "Video",
+        ["audio"] = "Sesli mesaj",
+        ["file"] = "Dosya",
+        ["share"] = "Gönderi paylaştı",
+        ["ig_reel"] = "Reels paylaştı",
+        ["reel"] = "Reels paylaştı",
+        ["story_mention"] = "Hikâyesinde sizden bahsetti",
+        ["animated_image"] = "GIF",
+        ["sticker"] = "Çıkartma",
+    };
+
+    public static string AttachmentLabel(string attachmentType)
+        => AttachmentLabels.TryGetValue(attachmentType, out var label) ? label : "Ek";
+
+    /// <summary>dbo.ExtensionDefinitions.Code</summary>
+    public const string ProviderCode = "instagram";
+
+    /// <summary>Instagram, kişinin son mesajından sonra bu kadar saat cevap yazdırır.</summary>
+    public const int ReplyWindowHours = 24;
+
+    /// <summary>Instagram'ın kabul ettiği en uzun mesaj.</summary>
+    public const int MaxMessageLength = 1000;
+
+    /// <summary>dbo.CompanyExtensionSettings.Key</summary>
+    public static class SettingKeys
+    {
+        /// <summary>Firmanın girdiği Instagram erişim anahtarı (Meta panelinde oluşturulur).</summary>
+        public const string AccessToken = "access_token";
+
+        /// <summary>Bağlantı testinde Instagram'dan okunur; gelen mesajın hangi firmaya ait olduğu bununla bulunur.</summary>
+        public const string AccountId = "instagram_account_id";
+
+        /// <summary>Bağlantı testinde Instagram'dan okunur; Sohbetler'de hesabın adı olarak görünür.</summary>
+        public const string Username = "instagram_username";
+    }
+
+    /// <summary>dbo.InstagramMessages.RoleCode</summary>
+    public static class MessageRoles
+    {
+        public const byte Customer = 1;
+
+        /// <summary>Panelden (Sohbetler) yazılan cevap.</summary>
+        public const byte Agent = 2;
+
+        /// <summary>Instagram uygulamasından yazılan cevap.</summary>
+        public const byte External = 3;
+    }
+}
