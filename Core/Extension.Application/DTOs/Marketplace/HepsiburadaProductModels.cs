@@ -52,6 +52,10 @@ public sealed class HepsiburadaCatalogProduct
     [JsonPropertyName("categoryName")]
     public string? CategoryName { get; set; }
 
+    /// <summary>Ürün açıklaması (HTML); aynı metin <c>UrunAciklamasi</c> özelliğinde de gelir.</summary>
+    [JsonPropertyName("description")]
+    public string? Description { get; set; }
+
     /// <summary>Hepsiburada fiyatı ve KDV'yi bazı ürünlerde metin olarak döndürür ("20", "%20"); ikisi de esnek okunur.</summary>
     [JsonPropertyName("price")]
     [JsonConverter(typeof(FlexibleDecimalJsonConverter))]
@@ -140,6 +144,10 @@ public sealed class HepsiburadaListing
 
     [JsonPropertyName("merchantSku")]
     public string? MerchantSku { get; set; }
+
+    /// <summary>Hepsiburada ürün numarası (HBC…); aynı ürün sayfasındaki seçeneklerde (bedenler) ortaktır.</summary>
+    [JsonPropertyName("productId")]
+    public string? ProductId { get; set; }
 
     [JsonPropertyName("price")]
     public decimal? Price { get; set; }

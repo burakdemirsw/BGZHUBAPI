@@ -9,7 +9,11 @@ namespace Extension.Application.Services.MarketplaceQuestions;
 /// <param name="Text">AI'a verilecek düz metin özet (başlık, açıklama, özellikler, renk / beden stok durumu).</param>
 /// <param name="SizeProduct">Beden hesabının okuduğu ürün: açıklamanın tamamı ve satıştaki seçenekler.</param>
 /// <param name="Gender">Pazaryerindeki cinsiyet özelliği ("Kadın", "Erkek", "Unisex"); yoksa boş.</param>
-public sealed record MarketplaceQuestionProductContext(string Text, SizeAdviceProduct SizeProduct, string? Gender);
+/// <param name="IsVariantInfoComplete">
+/// Ürünün bütün renk / beden seçenekleri ve stok durumları okunabildi. False ise bilgi eksiktir (ör. yalnız sorulan
+/// seçenek bilinir); stok ve beden cevabı konuda "Otomatik gönder" seçili olsa da onay bekler.
+/// </param>
+public sealed record MarketplaceQuestionProductContext(string Text, SizeAdviceProduct SizeProduct, string? Gender, bool IsVariantInfoComplete = true);
 
 /// <summary>
 /// Sorunun ürününü pazaryerinden okuyan adaptör: AI'a verilecek özet ve beden hesabının ürünü. Sağlayıcısı için kayıt

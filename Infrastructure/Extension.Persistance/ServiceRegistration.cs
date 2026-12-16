@@ -194,6 +194,7 @@ namespace Extension.Persistance
             services.AddScoped<IMarketplaceQuestionAnswerSender, TrendyolQuestionAnswerSender>();
             services.AddScoped<IMarketplaceQuestionAnswerSender, HepsiburadaQuestionAnswerSender>();
             services.AddScoped<IMarketplaceQuestionProductContextProvider, TrendyolQuestionProductContextProvider>();
+            services.AddScoped<IMarketplaceQuestionProductContextProvider, HepsiburadaQuestionProductContextProvider>();
             services.AddScoped<IMarketplaceQuestionSizeAdviceService, MarketplaceQuestionSizeAdviceService>();
             services.AddScoped<IMarketplaceQuestionAnswerService, MarketplaceQuestionAnswerService>();
 

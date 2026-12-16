@@ -1,0 +1,8 @@
+Sürüm 1.0.0.110 - 16.12.2026 14:50
+
+Soru & Cevap Merkezi
+- Hepsiburada sorularında yapay zekâ artık ürünü soru geldiği anda Hepsiburada'dan okur: ad, özellikler, açıklama
+  (kumaş, ürün boyu, manken ölçüleri, kalıp) ve her bedenin stokta / tükendi durumu. Beden önerisi de Trendyol'daki gibi
+  hesaplanır. Önceden Hepsiburada'da beden, ölçü, stok ve ürün bilgisi sorularının cevabı her zaman onayınızı
+  bekliyordu; artık bu konularda seçtiğiniz otomatik cevaplama ayarı geçerlidir. Ürünün bütün bedenleri okunamazsa
+  (stok kodlarınız sayı değilse ya da bedenlerin kodları art arda değilse) stok ve beden cevabı yine onayınızı bekler.

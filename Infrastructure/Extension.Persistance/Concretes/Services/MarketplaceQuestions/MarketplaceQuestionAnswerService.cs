@@ -85,6 +85,13 @@ public sealed class MarketplaceQuestionAnswerService(
         MarketplaceQuestionAiCategories.ProductInfo
     };
 
+    // Ürünün bütün renk / beden seçenekleri ve stok durumu bilinmeden cevaplanamayan konular.
+    private static readonly HashSet<string> VariantDependentCategories = new(StringComparer.OrdinalIgnoreCase)
+    {
+        MarketplaceQuestionAiCategories.SizeRecommendation,
+        MarketplaceQuestionAiCategories.Stock
+    };
+
     /// <inheritdoc />
     public async Task<MarketplaceQuestionAiDraftResponse> CreateAiDraftAsync(MarketplaceQuestionAiDraftRequest request, Guid userId, CancellationToken cancellationToken = default)
     {
@@ -762,6 +769,8 @@ public sealed class MarketplaceQuestionAnswerService(
         var mandatoryReasons = new List<string>();
         if (productContext is null && ProductDependentCategories.Contains(draft.Category))
             mandatoryReasons.Add("Ürün bilgisi pazaryerinden alınamadı; ölçü / stok bilgisini kontrol edin.");
+        else if (product is { IsVariantInfoComplete: false } && VariantDependentCategories.Contains(draft.Category))
+            mandatoryReasons.Add("Ürünün bütün beden / renkleri ya da stok durumu pazaryerinden alınamadı; stok / beden bilgisini kontrol edin.");
         if (MarketplaceQuestionAiPromptBuilder.FindRuleViolation(draft.Answer, MinAnswerLength, maxLength) is { } violation)
             mandatoryReasons.Add(violation);
         if (knowledge.Count == 0)

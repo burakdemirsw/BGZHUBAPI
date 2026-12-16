@@ -2,9 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Net;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.Helpers.SizeAdvice;
@@ -20,7 +18,7 @@ namespace Extension.Persistance.Concretes.Services.MarketplaceQuestions.Adapters
 /// Beden hesabı için aynı ürünü yapılandırılmış olarak da döner.
 /// Stok adedi verilmez; yalnızca stokta / tükendi bilgisi geçer.
 /// </summary>
-public sealed partial class TrendyolQuestionProductContextProvider(ITrendyolService trendyolService) : IMarketplaceQuestionProductContextProvider
+public sealed class TrendyolQuestionProductContextProvider(ITrendyolService trendyolService) : IMarketplaceQuestionProductContextProvider
 {
     // Uzun açıklamalar modelin bağlamını doldurmasın; ölçü tablosu genelde ilk paragraflardadır.
     private const int MaxDescriptionLength = 3000;
@@ -172,29 +170,5 @@ public sealed partial class TrendyolQuestionProductContextProvider(ITrendyolServ
     private static bool IsColorAttribute(string? name) =>
         name is not null && (name.Contains("renk", StringComparison.OrdinalIgnoreCase) || name.Contains("color", StringComparison.OrdinalIgnoreCase));
 
-    private static string ToPlainText(string? html, int maxLength)
-    {
-        if (string.IsNullOrWhiteSpace(html))
-            return string.Empty;
-
-        var text = BlockTagRegex().Replace(html, "\n");
-        text = TagRegex().Replace(text, " ");
-        text = WebUtility.HtmlDecode(text);
-        text = SpaceRegex().Replace(text, " ");
-        text = NewLineRegex().Replace(text, "\n").Trim();
-
-        return text.Length <= maxLength ? text : text[..maxLength] + "…";
-    }
-
-    [GeneratedRegex(@"<\s*(br|/p|/li|/div|/h\d|/tr)\s*/?\s*>", RegexOptions.IgnoreCase)]
-    private static partial Regex BlockTagRegex();
-
-    [GeneratedRegex("<[^>]+>")]
-    private static partial Regex TagRegex();
-
-    [GeneratedRegex(@"[ \t\r\f\v]+")]
-    private static partial Regex SpaceRegex();
-
-    [GeneratedRegex(@"\s*\n\s*")]
-    private static partial Regex NewLineRegex();
+    private static string ToPlainText(string? html, int maxLength) => MarketplaceProductText.ToPlainText(html, maxLength);
 }
