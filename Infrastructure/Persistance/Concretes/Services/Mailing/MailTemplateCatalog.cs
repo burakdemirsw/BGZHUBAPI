@@ -21,6 +21,7 @@ namespace Persistance.Concretes.Services.Mailing
     internal static class MailTemplateCatalog
     {
         private const string SubscriptionUrl = "/subscription";
+        private const string PaymentsUrl = "/subscription/payments";
         private const string AppsUrl = "/apps";
 
         /// <summary>Her mailde kullanılabilen alanlar; toplu mailde yalnız bunlar vardır.</summary>
@@ -157,7 +158,7 @@ namespace Persistance.Concretes.Services.Mailing
 
                 Bu e-posta fatura yerine geçmez.
                 """,
-                "Ödemelerimi Gör", SubscriptionUrl,
+                "Ödemelerimi Gör", PaymentsUrl,
                 MailVariables.PaymentDescription, MailVariables.PaymentAmount, MailVariables.PaymentMethod, MailVariables.PaymentDate),
 
             Account(MailTemplateCodes.AiCreditLow, "AI kredisi azalıyor", "AI kredisi, Kredi Ayarları'ndaki uyarı yüzdesine inince.",
