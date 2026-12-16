@@ -145,6 +145,7 @@ public static class StorefrontErrors
     public static AppException LauncherStyleInvalid => new("STOREFRONT_068", "Seçilen sohbet düğmesi biçimi geçersiz.", (int)HttpStatusCode.BadRequest);
     public static AppException LogoUrlInvalid(int maxLength) => new("STOREFRONT_183", $"Logonun adresi geçersiz; https:// ile başlayan, en fazla {maxLength} karakterlik bir adres girin.", (int)HttpStatusCode.BadRequest);
     public static AppException PoweredByUrlInvalid(int maxLength) => new("STOREFRONT_200", $"\"Powered by\" bağlantısının adresi geçersiz; https:// ile başlayan, en fazla {maxLength} karakterlik bir adres girin.", (int)HttpStatusCode.BadRequest);
+    public static AppException MessageFooterTooLong(int maxLength) => new("STOREFRONT_207", $"Mesajların sonuna eklenecek metin en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
     public static AppException LauncherDelayInvalid(int min, int max) => new("STOREFRONT_184", $"Karşılama balonunun süresi {min} ile {max} saniye arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
 
     // ── KVKK aydınlatma metni (panel) ──

@@ -18,8 +18,8 @@ using Microsoft.Extensions.Options;
 namespace Extension.Persistance.Concretes.Services.MarketplaceQuestions;
 
 /// <summary>
-/// Şirketin Soru &amp; Cevap AI ayarı: varsayılan ton ve uzunluk (dbo.MarketplaceQuestionAiSettings, şirket başına tek
-/// satır) ve pazaryerine göre otomatik cevaplama (dbo.MarketplaceQuestionAiChannelSettings). Model uygulamanın AI
+/// Şirketin Soru &amp; Cevap AI ayarı: varsayılan ton, uzunluk ve cevap sonu metni (dbo.MarketplaceQuestionAiSettings,
+/// şirket başına tek satır) ve pazaryerine göre otomatik cevaplama (dbo.MarketplaceQuestionAiChannelSettings). Model uygulamanın AI
 /// Ayarları'ndadır (dbo.AiAppModelSettings); pazaryerine eşleştirilen model (dbo.MarketplaceQuestionAiModelMappings)
 /// istisna olarak onun yerine geçer. İkisi de yoksa otomatik cevaplama açılamaz. Şirket her zaman istek yapan
 /// kullanıcının şirketidir.
@@ -58,6 +58,10 @@ public sealed class MarketplaceQuestionAiSettingService(
         if (!string.IsNullOrWhiteSpace(request.DefaultLength) && !MarketplaceQuestionAiPromptBuilder.IsKnownLength(request.DefaultLength.Trim()))
             throw AppErrors.MarketplaceQuestionInvalidRequest($"'{request.DefaultLength}' geçerli bir cevap uzunluğu değil.");
 
+        var footer = MarketplaceQuestionAiPromptBuilder.NormalizeAnswerFooter(request.AnswerFooter);
+        if (footer is not null && MarketplaceQuestionAiPromptBuilder.FindAnswerFooterViolation(footer) is { } footerViolation)
+            throw AppErrors.MarketplaceQuestionInvalidRequest(footerViolation);
+
         // Pazaryeri ayarları önce doğrulanır; biri hatalıysa hiçbir şey kaydedilmez.
         var channels = (await GetCompanyChannelsAsync(companyId, cancellationToken)).ToDictionary(c => c.CompanyExtensionId);
         var channelRequests = request.Channels ?? [];
@@ -89,6 +93,11 @@ public sealed class MarketplaceQuestionAiSettingService(
         // Uzunluk gönderilmediyse (eski ekran) kayıtlı değer korunur.
         (setting.DefaultTone, setting.DefaultLength) = MarketplaceQuestionAiPromptBuilder.ResolveStyle(
             request.DefaultTone, request.DefaultLength, null, setting.DefaultLength);
+        // Gönderilmediyse (eski ekran) kayıtlı metin korunur; boş metin kaldırır.
+        if (request.AnswerFooter is not null)
+            setting.AnswerFooter = footer;
+        if (request.AddFooterToManualAnswers is { } addToManual)
+            setting.AddFooterToManualAnswers = addToManual;
         setting.UpdatedDate = now;
 
         var ids = validated.Select(v => v.Request.CompanyExtensionId).ToList();
@@ -215,6 +224,7 @@ public sealed class MarketplaceQuestionAiSettingService(
         var intervalMinutes = Math.Max(1, (job?.IntervalSeconds ?? defaults.PollSeconds) / 60);
 
         var (tone, length) = MarketplaceQuestionAiPromptBuilder.ResolveStyle(null, null, setting?.DefaultTone, setting?.DefaultLength);
+        var footer = MarketplaceQuestionAiPromptBuilder.NormalizeAnswerFooter(setting?.AnswerFooter);
         return new MarketplaceQuestionAiSettingsResponse(
             setting is not null,
             tone,
@@ -222,7 +232,13 @@ public sealed class MarketplaceQuestionAiSettingService(
             channels,
             intervalMinutes,
             job?.IsEnabled ?? defaults.Enabled,
-            MarketplaceQuestionAiPromptBuilder.BuildFixedInstructions(tone, length));
+            MarketplaceQuestionAiPromptBuilder.BuildFixedInstructions(
+                tone, length,
+                MarketplaceQuestionAiPromptBuilder.AiMaxAnswerLength(MarketplaceQuestionAiPromptBuilder.DefaultMaxAnswerLength, footer),
+                footer),
+            footer,
+            MarketplaceQuestionAiPromptBuilder.MaxAnswerFooterLength,
+            setting?.AddFooterToManualAnswers ?? false);
     }
 
     private sealed record CompanyChannel(Guid CompanyExtensionId, string ProviderCode, string ProviderName, string? ProviderPhotoUrl, bool IsCompanyEnabled, bool CanSendAnswer, bool HasAiModel);

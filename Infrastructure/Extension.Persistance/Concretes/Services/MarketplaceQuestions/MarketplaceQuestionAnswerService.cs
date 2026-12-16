@@ -140,6 +140,11 @@ public sealed class MarketplaceQuestionAnswerService(
         var sender = FindSender(extension.Code)
             ?? throw AppErrors.MarketplaceQuestionNotAnswerable($"{extension.Name} sorularına panelden cevap gönderilemiyor.");
 
+        // Şirket isterse cevap sonu metni elle yazılan cevaba da eklenir; AI taslağında zaten varsa ikinci kez eklenmez.
+        var setting = await GetSettingAsync(question.CompanyId, cancellationToken);
+        if (setting is { AddFooterToManualAnswers: true })
+            text = MarketplaceQuestionAiPromptBuilder.AppendAnswerFooter(text, MarketplaceQuestionAiPromptBuilder.NormalizeAnswerFooter(setting.AnswerFooter));
+
         if (text.Length < MinAnswerLength || text.Length > sender.MaxAnswerLength)
             throw AppErrors.MarketplaceQuestionInvalidRequest($"Cevap {MinAnswerLength}-{sender.MaxAnswerLength} karakter olmalıdır.");
 
@@ -726,10 +731,13 @@ public sealed class MarketplaceQuestionAnswerService(
             sizeAdvice);
 
         var maxLength = FindSender(source.ProviderCode)?.MaxAnswerLength ?? DefaultMaxAnswerLength;
+        // Şirketin cevap sonu metni AI'a yazdırılmaz, cevaba sonradan eklenir; AI'ın sınırından onun yeri düşülür.
+        var footer = MarketplaceQuestionAiPromptBuilder.NormalizeAnswerFooter(setting?.AnswerFooter);
         var style = MarketplaceQuestionAiPromptBuilder.ResolveStyle(tone, length, setting?.DefaultTone, setting?.DefaultLength);
         var instructionSections = await knowledgeService.GetActiveInstructionsAsync(source.CompanyId, cancellationToken);
         var policies = await knowledgeService.GetActivePoliciesAsync(cancellationToken);
-        var instructions = MarketplaceQuestionAiPromptBuilder.BuildInstructions(style.Tone, style.Length, instructionSections, maxLength, policies);
+        var instructions = MarketplaceQuestionAiPromptBuilder.BuildInstructions(
+            style.Tone, style.Length, instructionSections, MarketplaceQuestionAiPromptBuilder.AiMaxAnswerLength(maxLength, footer), policies, footer);
         var message = MarketplaceQuestionAiPromptBuilder.BuildQuestionMessage(input);
         var startedDate = DateTime.UtcNow;
         var stopwatch = Stopwatch.StartNew();
@@ -757,6 +765,7 @@ public sealed class MarketplaceQuestionAnswerService(
             return generation with { Error = result.Error ?? "model boş cevap döndü." };
 
         var draft = MarketplaceQuestionAiPromptBuilder.ParseDraft(result.Response);
+        var answer = MarketplaceQuestionAiPromptBuilder.AppendAnswerFooter(draft.Answer, footer);
 
         var reasons = new List<string>();
         if (draft.NeedsReview)
@@ -771,7 +780,7 @@ public sealed class MarketplaceQuestionAnswerService(
             mandatoryReasons.Add("Ürün bilgisi pazaryerinden alınamadı; ölçü / stok bilgisini kontrol edin.");
         else if (product is { IsVariantInfoComplete: false } && VariantDependentCategories.Contains(draft.Category))
             mandatoryReasons.Add("Ürünün bütün beden / renkleri ya da stok durumu pazaryerinden alınamadı; stok / beden bilgisini kontrol edin.");
-        if (MarketplaceQuestionAiPromptBuilder.FindRuleViolation(draft.Answer, MinAnswerLength, maxLength) is { } violation)
+        if (MarketplaceQuestionAiPromptBuilder.FindRuleViolation(answer, MinAnswerLength, maxLength) is { } violation)
             mandatoryReasons.Add(violation);
         if (knowledge.Count == 0)
             mandatoryReasons.Add("Aktif bilgi kaynağı yok; kargo / iade bilgisini kontrol edin.");
@@ -781,7 +790,7 @@ public sealed class MarketplaceQuestionAnswerService(
         {
             Reasoning = DescribeReasoning(sizeAdvice, draft.Reasoning),
             Draft = new MarketplaceQuestionAiDraftResponse(
-                draft.Answer,
+                answer,
                 draft.Category,
                 reasons.Count > 0,
                 reasons.Count > 0 ? string.Join(" ", reasons.Distinct()) : null,

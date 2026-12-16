@@ -154,7 +154,7 @@ public class StorefrontAssistantService(
             turn.Coupon = await couponService.GetStateAsync(widget, session, cancellationToken);
             turn.Links = await GetLinksAsync(widget, cancellationToken);
             var instructions = await BuildInstructionsAsync(turn, cancellationToken);
-            var input = await BuildHistoryAsync(session.Id, cancellationToken);
+            var input = await BuildHistoryAsync(session.Id, widget.MessageFooter, cancellationToken);
             await attachAsync(input);
             var tools = BuildTools(turn);
             var logContext = new AiRequestLogContext(widget.CompanyId, Source: AiRequestSources.StorefrontChat, SourceRecordId: session.Id);
@@ -447,8 +447,11 @@ public class StorefrontAssistantService(
             builder.Append(entry);
     }
 
-    /// <summary>Oturumun son mesajları (eskiden yeniye). Asistan mesajlarına gösterilen kartların, ziyaretçi mesajına yazarken baktığı ürünün kısa notu eklenir.</summary>
-    private async Task<List<OpenAiInputItem>> BuildHistoryAsync(Guid sessionId, CancellationToken cancellationToken)
+    /// <summary>
+    /// Oturumun son mesajları (eskiden yeniye). Asistan mesajlarına gösterilen kartların, ziyaretçi mesajına yazarken baktığı ürünün
+    /// kısa notu eklenir. Mağazanın mesaj sonu metni (footer) cevaplardan silinir; AI onu kendisi yazmaya başlamaz.
+    /// </summary>
+    private async Task<List<OpenAiInputItem>> BuildHistoryAsync(Guid sessionId, string? footer, CancellationToken cancellationToken)
     {
         var messages = await messageRepository
             .GetWhere(m => m.SessionId == sessionId, tracking: false)
@@ -466,7 +469,8 @@ public class StorefrontAssistantService(
                 continue;
             }
 
-            var text = message.Content + DescribeCards(message.CardsJson, message.Content.Length > 0);
+            var content = StorefrontMessageFooterRules.Strip(message.Content, footer);
+            var text = content + DescribeCards(message.CardsJson, content.Length > 0);
             if (text.Length > 0)
                 input.Add(new OpenAiInputItem { Role = "assistant", Content = new List<OpenAiContentPart> { new() { Type = "output_text", Text = text } } });
         }

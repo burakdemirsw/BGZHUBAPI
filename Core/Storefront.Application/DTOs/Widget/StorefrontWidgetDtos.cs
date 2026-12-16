@@ -66,7 +66,9 @@ public record StorefrontWidgetResponse(
     StorefrontShippingFeeSettings Shipping,
     bool IsTeaserShortcutsEnabled,
     bool IsPoweredByEnabled,
-    string? PoweredByUrl);
+    string? PoweredByUrl,
+    string? MessageFooter,
+    bool AddFooterToOperatorMessages);
 
 /// <summary>
 /// Widget'ın bağlanabileceği e-ticaret eklentisi. CanOrder: sohbetten sipariş alınabiliyor; değilse asistan ürün danışmanıdır
@@ -198,6 +200,9 @@ public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name
 /// IsPoweredByEnabled: sohbetin altında "Powered by" bağlantısı görünür. PoweredByUrl: bağlantının adresi (yalnız https, en fazla
 /// 500 karakter); boş metin hazır adrese (DefaultPoweredByUrl) döner. İkisi de verilmezse kayıtlı değer korunur (yeni widget'ta
 /// açık, hazır adres).
+/// MessageFooter: asistanın her cevabının sonuna olduğu gibi eklenen kelime, cümle ya da emoji (en fazla 200 karakter, tek
+/// satır). AddFooterToOperatorMessages: metin temsilcinin Sohbetler'den yazdığı mesajlara da eklenir. Verilmeyen korunur; boş
+/// metin kaldırır.
 /// </summary>
 public record SaveStorefrontWidgetRequest(
     Guid CompanyExtensionId,
@@ -252,4 +257,6 @@ public record SaveStorefrontWidgetRequest(
     StorefrontShippingFeeSettings? Shipping = null,
     bool? IsTeaserShortcutsEnabled = null,
     bool? IsPoweredByEnabled = null,
-    string? PoweredByUrl = null);
+    string? PoweredByUrl = null,
+    string? MessageFooter = null,
+    bool? AddFooterToOperatorMessages = null);

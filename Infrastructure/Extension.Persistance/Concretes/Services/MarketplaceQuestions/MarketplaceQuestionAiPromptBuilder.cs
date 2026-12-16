@@ -34,7 +34,7 @@ public sealed record MarketplaceQuestionAiParsedDraft(string Answer, string Cate
 /// uygunluğunu denetler. Saf fonksiyonlardır; veri erişimi MarketplaceQuestionAnswerService'tedir.
 /// Talimatın başında Bilgi Bankası'ndaki platform politikaları durur; gövde şirketin aktif talimat bölümlerinden sırayla
 /// kurulur (hiç yoksa <see cref="DefaultInstructions"/>). Ton, uzunluk ve JSON çıktı biçimi sabittir ve en sondadır: cevap
-/// bu biçimden okunur.
+/// bu biçimden okunur. Şirketin cevap sonu metni AI'a yazdırılmaz, cevaba sonradan eklenir (<see cref="AppendAnswerFooter"/>).
 /// </summary>
 public static partial class MarketplaceQuestionAiPromptBuilder
 {
@@ -45,6 +45,9 @@ public static partial class MarketplaceQuestionAiPromptBuilder
 
     /// <summary>Cevap gönderici sınır vermezse kullanılan üst sınır (Trendyol, Hepsiburada: 2000 karakter).</summary>
     public const int DefaultMaxAnswerLength = 2000;
+
+    /// <summary>Cevabın sonuna eklenen şirket metninin (imza, teşekkür) en fazla uzunluğu.</summary>
+    public const int MaxAnswerFooterLength = 300;
 
     /// <summary>Ayar yoksa kullanılan ton.</summary>
     public const string DefaultTone = "friendly";
@@ -153,25 +156,36 @@ public static partial class MarketplaceQuestionAiPromptBuilder
         - Verilmiş bir siparişle ilgili sorun ya da istek varsa category "order_issue" yaz.
         - Siyasi, dini ya da ayrımcı içerik varsa category "other" yaz.
 
-        ÇIKTI
+        {FOOTER}ÇIKTI
         Yalnızca şu JSON nesnesini döndür, başka hiçbir metin yazma:
         {"answer": "müşteriye gidecek cevap", "category": "size_recommendation | measurement | stock | product_info | shipping | order_issue | complaint | price | other", "needsReview": true, "reviewReason": "needsReview true ise kısa neden, değilse null", "reasoning": "mağaza için en fazla 2 cümle: cevabı hangi bilgiye (ürün bilgisi, bilgi kaynağı, onaylı cevap, müşterinin önceki sorusu) dayanarak verdin; müşteriye gitmez"}
         """;
 
+    // Şirket cevabın sonuna kendi metnini eklettiyse AI kapanış yazmaz; metin AI'dan sonra olduğu gibi eklenir. Sondaki iki
+    // boş satır, ardından gelen ÇIKTI bölümüyle arada bir boş satır bırakır.
+    private const string FooterInstructions = """
+        CEVAP SONU
+        Cevabın sonuna mağazanın şu metni ayrıca eklenecek: "{TEXT}"
+        - Bu metni ya da benzeri bir kapanış, teşekkür, iyi günler veya imza cümlesini cevaba yazma; cevabı sorunun cevabıyla bitir.
+
+
+        """;
+
     /// <summary>
     /// Talimat (system) metni: platform politikaları (varsa), şirketin talimatı (boşsa <see cref="DefaultInstructions"/>) ve
-    /// sabit bölüm (beden hesabı, ton, uzunluk, çıktı biçimi). Ton ve uzunluk <see cref="ResolveStyle"/> ile çözülmüş olmalıdır;
-    /// tanınmayanlar varsayılana düşer.
+    /// sabit bölüm (beden hesabı, ton, uzunluk, cevap sonu metni, çıktı biçimi). Ton ve uzunluk <see cref="ResolveStyle"/> ile
+    /// çözülmüş olmalıdır; tanınmayanlar varsayılana düşer. <paramref name="maxAnswerLength"/> AI'ın yazacağı bölümün sınırıdır
+    /// (<see cref="AiMaxAnswerLength"/>).
     /// </summary>
     public static string BuildInstructions(
         string? tone, string? length, IReadOnlyList<MarketplaceQuestionInstructionSection>? sections = null, int maxAnswerLength = DefaultMaxAnswerLength,
-        IReadOnlyList<MarketplaceQuestionInstructionSection>? policies = null)
+        IReadOnlyList<MarketplaceQuestionInstructionSection>? policies = null, string? answerFooter = null)
     {
         var body = sections is { Count: > 0 } ? ComposeInstructions(sections) : string.Empty;
         if (string.IsNullOrWhiteSpace(body))
             body = DefaultInstructions;
         var policyText = KnowledgeBasePolicyPrompt.Build((policies ?? []).Select(p => (p.Title, p.Content)));
-        return (policyText is null ? string.Empty : policyText + "\n\n") + body + "\n\n" + BuildFixedInstructions(tone, length, maxAnswerLength);
+        return (policyText is null ? string.Empty : policyText + "\n\n") + body + "\n\n" + BuildFixedInstructions(tone, length, maxAnswerLength, answerFooter);
     }
 
     /// <summary>Bölümleri talimat metnine çevirir: büyük harfli başlık, altında içerik; bölümler arasında boş satır.</summary>
@@ -185,8 +199,11 @@ public static partial class MarketplaceQuestionAiPromptBuilder
                 : s.Title.Trim().ToUpper(tr) + "\n" + s.Content.Trim().ReplaceLineEndings("\n")));
     }
 
-    /// <summary>Talimatın panelden değiştirilemeyen bölümü (beden hesabı, ton, uzunluk, JSON çıktı biçimi); ekranda salt okunur gösterilir.</summary>
-    public static string BuildFixedInstructions(string? tone, string? length, int maxAnswerLength = DefaultMaxAnswerLength)
+    /// <summary>
+    /// Talimatın panelden değiştirilemeyen bölümü (beden hesabı, ton, uzunluk, cevap sonu metni, JSON çıktı biçimi); ekranda
+    /// salt okunur gösterilir. Cevap sonu metni <see cref="NormalizeAnswerFooter"/> ile düzeltilmiş olmalıdır.
+    /// </summary>
+    public static string BuildFixedInstructions(string? tone, string? length, int maxAnswerLength = DefaultMaxAnswerLength, string? answerFooter = null)
     {
         var toneGuide = tone is not null && ToneGuides.TryGetValue(tone.Trim(), out var t) ? t : ToneGuides[DefaultTone];
         var lengthGuide = length is not null && LengthGuides.TryGetValue(length.Trim(), out var l) ? l : LengthGuides[DefaultLength];
@@ -194,7 +211,52 @@ public static partial class MarketplaceQuestionAiPromptBuilder
             .Replace("{TONE}", toneGuide, StringComparison.Ordinal)
             .Replace("{LENGTH}", lengthGuide, StringComparison.Ordinal)
             .Replace("{MIN}", MinAnswerLength.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
-            .Replace("{MAX}", maxAnswerLength.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+            .Replace("{MAX}", maxAnswerLength.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            .Replace("{FOOTER}", string.IsNullOrEmpty(answerFooter)
+                ? string.Empty
+                : FooterInstructions.Replace("{TEXT}", answerFooter, StringComparison.Ordinal), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Cevap sonu metnini saklanacak / eklenecek biçime getirir: baştaki ve sondaki boşluk silinir, satır sonu ve art arda
+    /// boşluk tek boşluk olur (cevaba tek satır olarak eklenir). Boşsa null.
+    /// </summary>
+    public static string? NormalizeAnswerFooter(string? footer)
+    {
+        if (string.IsNullOrWhiteSpace(footer))
+            return null;
+        return WhitespaceRegex().Replace(footer.Trim(), " ");
+    }
+
+    /// <summary>Cevap sonu metni kaydedilebilir mi: uzunluk ve pazaryerinin reddedeceği içerik; sorun yoksa null.</summary>
+    public static string? FindAnswerFooterViolation(string footer)
+    {
+        if (footer.Length > MaxAnswerFooterLength)
+            return $"Cevabın sonuna eklenecek metin en fazla {MaxAnswerFooterLength} karakter olabilir.";
+        if (LinkRegex().IsMatch(footer))
+            return "Cevabın sonuna eklenecek metinde bağlantı / web adresi olamaz; pazaryeri cevabı reddeder.";
+        if (EmailRegex().IsMatch(footer))
+            return "Cevabın sonuna eklenecek metinde e-posta adresi olamaz; pazaryeri cevabı reddeder.";
+        if (PhoneRegex().IsMatch(footer))
+            return "Cevabın sonuna eklenecek metinde telefon numarası olamaz; pazaryeri cevabı reddeder.";
+        return null;
+    }
+
+    /// <summary>AI'ın yazacağı bölümün sınırı: pazaryeri sınırından cevap sonu metni ve aradaki boşluk düşülür.</summary>
+    public static int AiMaxAnswerLength(int maxAnswerLength, string? answerFooter) =>
+        string.IsNullOrEmpty(answerFooter) ? maxAnswerLength : maxAnswerLength - answerFooter.Length - 1;
+
+    /// <summary>
+    /// Cevap sonu metnini cevabın sonuna bir boşlukla ekler. Cevap zaten metinle bitiyorsa (AI talimata rağmen yazdı, AI
+    /// taslağı gönderiliyor) ikinci kez eklenmez; karşılaştırma Türkçe büyük / küçük harf kuralıyladır (Sohbetler'deki
+    /// cevap alanı da aynı kuralla gösterir).
+    /// </summary>
+    public static string AppendAnswerFooter(string answer, string? answerFooter)
+    {
+        var text = answer.TrimEnd();
+        if (string.IsNullOrEmpty(answerFooter) || text.EndsWith(answerFooter, ignoreCase: true, CultureInfo.GetCultureInfo("tr-TR")))
+            return text;
+        return text.Length == 0 ? answerFooter : text + " " + answerFooter;
     }
 
     /// <summary>Ton kodu tanınıyor mu (eski "short" tonu dahil).</summary>
@@ -370,4 +432,7 @@ public static partial class MarketplaceQuestionAiPromptBuilder
 
     [GeneratedRegex(@"(\+?90[\s-]?)?0?5\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}")]
     private static partial Regex PhoneRegex();
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex WhitespaceRegex();
 }

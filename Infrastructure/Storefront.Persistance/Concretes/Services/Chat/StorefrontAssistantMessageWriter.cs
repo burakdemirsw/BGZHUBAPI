@@ -31,10 +31,12 @@ public class StorefrontAssistantMessageWriter(
     /// <summary>
     /// Asistan mesajını kartlarıyla kaydeder (bağlamdaki bekleyen değişikliklerle birlikte). isDelivered: mesaj ziyaretçiye bu
     /// isteğin yanıtıyla gidiyor; false ise widget onu yoklayarak alır. updatesSummary false ise sohbetin son mesajı ve arşivi
-    /// değişmez (temsilci bekleyen sohbet otomatik mesajla "Cevap Bekleyen"den düşmez).
+    /// değişmez (temsilci bekleyen sohbet otomatik mesajla "Cevap Bekleyen"den düşmez). footer: mağazanın mesaj sonu metni
+    /// (<see cref="StorefrontWidget.MessageFooter"/>); asistanın cevabında verilir, ziyaretçinin bastığı balonun yazısında verilmez.
     /// </summary>
     public async Task<StorefrontChatMessage> AddAsync(
-        StorefrontChatSession session, string text, IReadOnlyList<StorefrontChatCard> cards, bool isDelivered = true, bool updatesSummary = true)
+        StorefrontChatSession session, string text, IReadOnlyList<StorefrontChatCard> cards, bool isDelivered = true, bool updatesSummary = true,
+        string? footer = null)
     {
         var now = DateTime.UtcNow;
         var message = new StorefrontChatMessage
@@ -42,7 +44,7 @@ public class StorefrontAssistantMessageWriter(
             Id = Guid.NewGuid(),
             SessionId = session.Id,
             RoleCode = StorefrontCodes.MessageRoles.Assistant,
-            Content = text,
+            Content = StorefrontMessageFooterRules.Append(text, footer),
             CardsJson = SerializeCards(cards),
             DeliveredDate = isDelivered ? now : null,
             CreatedDate = now,

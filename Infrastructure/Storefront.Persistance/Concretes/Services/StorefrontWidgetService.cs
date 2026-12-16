@@ -145,6 +145,7 @@ public partial class StorefrontWidgetService(
         var privacyNoticeUrl = NormalizeHttpsUrl(request.PrivacyNoticeUrl, MaxPrivacyNoticeUrlLength, StorefrontErrors.PrivacyNoticeUrlInvalid);
         var logoUrl = NormalizeHttpsUrl(request.LogoUrl, MaxLogoUrlLength, StorefrontErrors.LogoUrlInvalid);
         var poweredByUrl = NormalizeHttpsUrl(request.PoweredByUrl, MaxPoweredByUrlLength, StorefrontErrors.PoweredByUrlInvalid);
+        var messageFooter = StorefrontMessageFooterRules.Normalize(request.MessageFooter);
         var orderSourceName = NormalizeOrderSourceName(request.OrderSourceName);
 
         var sources = await referenceRepository.GetSourceExtensionsAsync(companyId, StorefrontCodes.SourceProviders.Supported, cancellationToken);
@@ -218,6 +219,9 @@ public partial class StorefrontWidgetService(
         widget.IsPoweredByEnabled = request.IsPoweredByEnabled ?? widget.IsPoweredByEnabled;
         if (request.PoweredByUrl is not null)
             widget.PoweredByUrl = poweredByUrl;
+        if (request.MessageFooter is not null)
+            widget.MessageFooter = messageFooter;
+        widget.AddFooterToOperatorMessages = request.AddFooterToOperatorMessages ?? widget.AddFooterToOperatorMessages;
         if (request.ChatTools is { } chatTools)
             ApplyChatTools(widget, chatTools);
         widget.IsPhoneVerificationEnabled = request.IsPhoneVerificationEnabled;
@@ -450,7 +454,9 @@ public partial class StorefrontWidgetService(
         StorefrontShippingFeeRules.ToSettings(w),
         w.IsTeaserShortcutsEnabled,
         w.IsPoweredByEnabled,
-        w.PoweredByUrl);
+        w.PoweredByUrl,
+        w.MessageFooter,
+        w.AddFooterToOperatorMessages);
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexColorRegex();

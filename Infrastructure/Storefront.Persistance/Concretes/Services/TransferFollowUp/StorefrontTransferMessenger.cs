@@ -63,7 +63,7 @@ public class StorefrontTransferMessenger(
         var session = await sessionRepository.GetWhere(s => s.Id == order.SessionId).FirstAsync(cancellationToken);
         // Temsilci bekleyen ya da arşivlenmiş sohbetin panel listesindeki yeri otomatik mesajla değişmez.
         var updatesSummary = !session.IsArchived && session.LastMessageRoleCode != StorefrontCodes.MessageRoles.Visitor;
-        await messageWriter.AddAsync(session, chatText, [], isDelivered: false, updatesSummary);
+        await messageWriter.AddAsync(session, chatText, [], isDelivered: false, updatesSummary, footer: widget.MessageFooter);
 
         if (widget.IsTransferSmsEnabled)
             await SendSmsAsync(widget, order, smsType, smsText, cancellationToken);

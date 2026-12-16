@@ -223,7 +223,7 @@ public sealed class StorefrontTryOnService(
             Product: isReady && product is not null ? StorefrontProductCards.Create(product, widget.AllowedDomains) : null,
             UsesPhoto: job.PhotoUrl is not null);
         // Ziyaretçi mesajı yoklayarak alır; sayfadan ayrıldıysa sohbeti açınca görür.
-        await messageWriter.AddAsync(session, isReady ? ReadyText : FailedText, [card], isDelivered: false);
+        await messageWriter.AddAsync(session, isReady ? ReadyText : FailedText, [card], isDelivered: false, footer: widget.MessageFooter);
     }
 
     /// <summary>Görseli üretip saklar; adresini döner. Ürün okunamaz, görseli indirilemez ya da sağlayıcı üretemezse adres null.</summary>

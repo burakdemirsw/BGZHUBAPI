@@ -40,6 +40,13 @@ public class StorefrontWidget : BaseEntity
     public bool IsPoweredByEnabled { get; set; } = true;
     /// <summary>"Powered by" bağlantısının adresi (https); boşsa <see cref="StorefrontCodes.PoweredBy.DefaultUrl"/>.</summary>
     public string? PoweredByUrl { get; set; }
+    /// <summary>
+    /// Asistanın her cevabının sonuna olduğu gibi eklenen kelime, cümle ya da emoji; boşsa eklenmez. Temsilcinin mesajına yalnız
+    /// <see cref="AddFooterToOperatorMessages"/> açıksa eklenir.
+    /// </summary>
+    public string? MessageFooter { get; set; }
+    /// <summary>Açıksa <see cref="MessageFooter"/> temsilcinin Sohbetler'den yazdığı mesajların sonuna da eklenir (gönderilirken).</summary>
+    public bool AddFooterToOperatorMessages { get; set; }
     public string? AccentColor { get; set; }
     /// <summary>Sohbet penceresinin hazır görünümü (StorefrontCodes.WidgetThemes); renk <see cref="AccentColor"/>'dan gelir.</summary>
     public string ThemeCode { get; set; } = "classic";

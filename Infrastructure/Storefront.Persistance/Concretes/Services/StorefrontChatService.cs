@@ -169,7 +169,7 @@ public class StorefrontChatService(
         var result = await cartResumeService.ResumeAsync(widget, session, reminder, cancellationToken);
         session.MessageCount++;
         Touch(session, DateTime.UtcNow);
-        await messageWriter.AddAsync(session, result.Text, [result.Card]);
+        await messageWriter.AddAsync(session, result.Text, [result.Card], footer: widget.MessageFooter);
 
         var history = await GetRecentMessagesAsync(session.Id, cancellationToken);
         return new StorefrontChatSessionResponse(token, session.ExpireDate, isNew, history,
@@ -397,7 +397,7 @@ public class StorefrontChatService(
         }
 
         var reply = await assistantService.ReplyAsync(widget, session, photo, cancellationToken);
-        var answer = await messageWriter.AddAsync(session, reply.Text, reply.Cards);
+        var answer = await messageWriter.AddAsync(session, reply.Text, reply.Cards, footer: widget.MessageFooter);
 
         return ToSendResponse(widget, session, teaser, message, answer);
     }
@@ -457,7 +457,7 @@ public class StorefrontChatService(
         var coupon = await OfferCouponAsync(widget, session, result.Card, cancellationToken);
         var reply = await AnswerFoundOrderAsync(action, widget, session, request, result.Card, cancellationToken)
             ?? new StorefrontAssistantReply(result.Text, coupon is null ? [result.Card] : [result.Card, coupon]);
-        var answer = await messageWriter.AddAsync(session, reply.Text, reply.Cards);
+        var answer = await messageWriter.AddAsync(session, reply.Text, reply.Cards, footer: widget.MessageFooter);
 
         return ToSendResponse(widget, session, answer) with
         {

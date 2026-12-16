@@ -200,7 +200,8 @@ public record StorefrontConversationRatingResponse(
 
 /// <summary>
 /// Sohbet detayı. IsExpired: oturumun süresi doldu, ziyaretçi yeni mesajı göremez (cevap yazılamaz). VisitorReadDate:
-/// ziyaretçi bu tarihe kadarki cevapları gördü (null: bilinmiyor).
+/// ziyaretçi bu tarihe kadarki cevapları gördü (null: bilinmiyor). OperatorMessageFooter: temsilcinin mesajının sonuna
+/// gönderilirken eklenecek metin (mağazanın mesaj sonu ayarı); eklenmeyecekse null.
 /// </summary>
 public record StorefrontConversationDetailResponse(
     Guid Id,
@@ -216,7 +217,8 @@ public record StorefrontConversationDetailResponse(
     IReadOnlyList<StorefrontConversationOrderResponse> Orders,
     StorefrontConversationRatingResponse? Rating,
     IReadOnlyList<Guid> LabelIds,
-    IReadOnlyList<StorefrontConversationMessageResponse> Messages);
+    IReadOnlyList<StorefrontConversationMessageResponse> Messages,
+    string? OperatorMessageFooter = null);
 
 /// <summary>
 /// Temsilcinin panelden yazdığı mesaj; ilk temsilci mesajı sohbette AI'yı durdurur. ReplyToMessageId: alıntıladığı mesaj

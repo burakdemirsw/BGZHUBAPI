@@ -19,6 +19,18 @@ namespace Extension.Domain.Entities
         /// <summary>Varsayılan cevap uzunluğu: short, medium veya long.</summary>
         public string DefaultLength { get; set; } = "medium";
 
+        /// <summary>
+        /// AI'ın yazdığı her cevabın sonuna olduğu gibi eklenen metin (imza, teşekkür); boşsa eklenmez. Elle yazılan
+        /// cevaba yalnız <see cref="AddFooterToManualAnswers"/> açıksa eklenir.
+        /// </summary>
+        public string? AnswerFooter { get; set; }
+
+        /// <summary>
+        /// Açıksa <see cref="AnswerFooter"/> panelden gönderilen her cevabın sonuna da eklenir (gönderilirken; metin
+        /// zaten onunla bitiyorsa ikinci kez eklenmez).
+        /// </summary>
+        public bool AddFooterToManualAnswers { get; set; }
+
         public virtual Company Company { get; set; } = null!;
     }
 }

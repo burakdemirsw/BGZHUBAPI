@@ -1,0 +1,12 @@
+Sürüm 1.0.0.114 - 16.12.2026 18:23
+
+E-Ticaret AI Asistanı
+- Ayarlar → Görünüm → Mesaj sonu'na yazılan kelime, cümle ya da emoji asistanın her cevabının sonuna eklenir; tek satırlık
+  cevapta aynı satıra, birkaç satırlık cevapta alt satıra yazılır. Asistan bu metni kendisi yazmaya başlamaz. "Temsilcinin
+  mesajlarına da ekle" açıksa Sohbetler'den gönderilen mesajların sonuna da eklenir.
+
+Soru & Cevap Merkezi
+- Ayarlar → Cevaplama'da yazılan "Cevabın sonuna eklenecek metin", yapay zekânın hazırladığı her cevabın (AI ile Cevapla,
+  otomatik cevaplama, Test Alanı) sonuna eklenir; yapay zekâ bu durumda kendi kapanış cümlesini yazmaz. "Kendi yazdığım
+  cevaplara da ekle" açıksa Sohbetler'den gönderilen her cevabın sonuna da eklenir; cevap zaten bu metinle bitiyorsa ikinci
+  kez eklenmez.

@@ -59,7 +59,8 @@ public sealed class StorefrontOperatorWaitService(
         // Mesaj ve "yazıldı" bilgisi birlikte kaydedilir; aynı talep için ikinci kez yazılmaz.
         session.OperatorWaitMessageDate = null;
         // Müşteri hâlâ cevap bekliyor: otomatik mesaj sohbetin panel listesindeki yerini ve özetini değiştirmez.
-        await messageWriter.AddAsync(session, StorefrontOperatorWaitRules.GetMessage(widget), [], isDelivered: false, updatesSummary: false);
+        await messageWriter.AddAsync(session, StorefrontOperatorWaitRules.GetMessage(widget), [], isDelivered: false, updatesSummary: false,
+            footer: widget.MessageFooter);
         return true;
     }
 }

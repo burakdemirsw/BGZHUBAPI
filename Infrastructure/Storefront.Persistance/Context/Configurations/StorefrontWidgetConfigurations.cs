@@ -20,6 +20,7 @@ internal sealed class StorefrontWidgetConfiguration : IEntityTypeConfiguration<S
         entity.Property(e => e.LogoUrl).HasMaxLength(500);
         entity.Property(e => e.Subtitle).HasMaxLength(40);
         entity.Property(e => e.PoweredByUrl).HasMaxLength(500);
+        entity.Property(e => e.MessageFooter).HasMaxLength(200);
         entity.Property(e => e.AccentColor).HasMaxLength(7);
         entity.Property(e => e.ThemeCode).HasMaxLength(20).IsRequired();
         entity.Property(e => e.PrivacyNoticeUrl).HasMaxLength(500);

@@ -118,7 +118,10 @@ public static class MarketplaceQuestionAiCategories
 /// <param name="Channels">Şirkete bağlı, soru aktarımı desteklenen pazaryerleri ve ayarları.</param>
 /// <param name="AutoAnswerIntervalMinutes">Otomatik cevaplama işinin çalışma aralığı (dakika, iş tanımından).</param>
 /// <param name="IsAutoAnswerJobEnabled">Otomatik cevaplama işi sistemde açık mı (dbo.BackgroundJobs); kapalıysa pazaryeri ayarı açık olsa da çalışmaz.</param>
-/// <param name="FixedInstructions">Talimatın sonuna her zaman eklenen, değiştirilemeyen bölüm (kayıtlı ton ve uzunlukla; JSON çıktı biçimi).</param>
+/// <param name="FixedInstructions">Talimatın sonuna her zaman eklenen, değiştirilemeyen bölüm (kayıtlı ton, uzunluk ve cevap sonu metniyle; JSON çıktı biçimi).</param>
+/// <param name="AnswerFooter">AI'ın yazdığı her cevabın sonuna olduğu gibi eklenen metin (imza, teşekkür); boşsa eklenmez.</param>
+/// <param name="AnswerFooterMaxLength">Cevap sonu metninin en fazla uzunluğu.</param>
+/// <param name="AddFooterToManualAnswers">Cevap sonu metni panelden gönderilen her cevaba (elle yazılan dahil) da eklenir.</param>
 public sealed record MarketplaceQuestionAiSettingsResponse(
     bool IsConfigured,
     string DefaultTone,
@@ -126,7 +129,10 @@ public sealed record MarketplaceQuestionAiSettingsResponse(
     List<MarketplaceQuestionAiChannelSettingResponse> Channels,
     int AutoAnswerIntervalMinutes,
     bool IsAutoAnswerJobEnabled,
-    string FixedInstructions);
+    string FixedInstructions,
+    string? AnswerFooter = null,
+    int AnswerFooterMaxLength = 0,
+    bool AddFooterToManualAnswers = false);
 
 /// <summary>Bir pazaryerinin Soru &amp; Cevap AI ayarı.</summary>
 /// <param name="CompanyExtensionId">dbo.CompanyExtensions.Id (kaydetmede pazaryerini belirtir).</param>
@@ -176,10 +182,17 @@ public sealed record MarketplaceQuestionTestDraftSendResult(
 /// <param name="DefaultTone">friendly veya formal (eski short: samimi + kısa).</param>
 /// <param name="Channels">Pazaryeri ayarları; listede olmayan pazaryerinin ayarı değişmez.</param>
 /// <param name="DefaultLength">short, medium veya long; boşsa kayıtlı değer korunur (yoksa medium).</param>
+/// <param name="AnswerFooter">
+/// AI cevabının sonuna eklenecek metin; boş metin ("") kaldırır, gönderilmezse (null) kayıtlı değer korunur. Satır sonları
+/// tek boşluk olur; bağlantı, e-posta ve telefon kabul edilmez (pazaryeri reddeder).
+/// </param>
+/// <param name="AddFooterToManualAnswers">Metin elle yazılan cevaplara da eklensin mi; gönderilmezse kayıtlı değer korunur.</param>
 public sealed record SaveMarketplaceQuestionAiSettingsRequest(
     string? DefaultTone,
     List<SaveMarketplaceQuestionAiChannelSettingRequest>? Channels,
-    string? DefaultLength = null);
+    string? DefaultLength = null,
+    string? AnswerFooter = null,
+    bool? AddFooterToManualAnswers = null);
 
 /// <summary>Bir pazaryerinin ayarını kaydetme isteği.</summary>
 /// <param name="CompanyExtensionId">Kullanıcının şirketine ait pazaryeri kaydı.</param>

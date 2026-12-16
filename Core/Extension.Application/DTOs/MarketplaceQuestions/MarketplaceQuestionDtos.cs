@@ -199,6 +199,10 @@ public sealed record MarketplaceQuestionListItemResponse(
     string? AnsweredByName = null,
     bool HasTestDraft = false);
 
+/// <param name="ManualAnswerFooter">
+/// Panelden gönderilen cevabın sonuna gönderilirken eklenecek şirket metni (Ayarlar → Cevaplama, elle yazılan cevaplara da
+/// eklensin seçiliyse); yoksa boş. Cevap zaten bu metinle bitiyorsa eklenmez.
+/// </param>
 public sealed record MarketplaceQuestionDetailResponse(
     Guid Id,
     Guid CompanyId,
@@ -227,7 +231,8 @@ public sealed record MarketplaceQuestionDetailResponse(
     DateTime? SourceLastModifiedDate,
     DateTime LastSyncedDate,
     List<MarketplaceQuestionAnswerResponse> Answers,
-    MarketplaceQuestionAiDraftInfo? AiDraft = null);
+    MarketplaceQuestionAiDraftInfo? AiDraft = null,
+    string? ManualAnswerFooter = null);
 
 /// <param name="Source">Cevabın kaynağı (<see cref="MarketplaceQuestionAnswerSources"/>).</param>
 /// <param name="IsAiDraftUnchanged">ai_assisted cevapta AI taslağı değiştirilmeden gönderildi.</param>

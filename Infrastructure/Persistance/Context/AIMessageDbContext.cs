@@ -2711,6 +2711,9 @@ namespace Persistance.Context
 
                 entity.Property(e => e.DefaultTone).IsRequired().HasMaxLength(20);
                 entity.Property(e => e.DefaultLength).IsRequired().HasMaxLength(20);
+                // Migrations/Extension/2026-12-15/AddMarketplaceQuestionAnswerFooter.sql (API açılırken yoksa kurulur)
+                entity.Property(e => e.AnswerFooter).HasMaxLength(300);
+                entity.Property(e => e.AddFooterToManualAnswers).HasDefaultValue(false);
 
                 entity.HasOne(e => e.Company)
                     .WithMany()

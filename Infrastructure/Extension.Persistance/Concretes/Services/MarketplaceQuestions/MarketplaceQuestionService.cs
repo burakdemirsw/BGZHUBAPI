@@ -20,7 +20,8 @@ public sealed class MarketplaceQuestionService(
     IMarketplaceQuestionStatusRepository statusRepository,
     IMarketplaceQuestionSyncStateRepository syncStateRepository,
     ICompanyExtensionRepository companyExtensionRepository,
-    IMarketplaceQuestionAiDraftRepository aiDraftRepository) : IMarketplaceQuestionService
+    IMarketplaceQuestionAiDraftRepository aiDraftRepository,
+    IMarketplaceQuestionAiSettingRepository aiSettingRepository) : IMarketplaceQuestionService
 {
     private const int DefaultPageSize = 20;
     private const int MaxPageSize = 200;
@@ -201,6 +202,12 @@ public sealed class MarketplaceQuestionService(
                 d.Model, d.IsAutoSent, d.SentDate, d.ErrorMessage, d.CreatedDate, d.IsTestMode))
             .FirstOrDefaultAsync(cancellationToken);
 
+        // Cevap alanı gönderilirken eklenecek metni gösterir; ekleme MarketplaceQuestionAnswerService'tedir.
+        var manualFooter = await aiSettingRepository
+            .GetWhere(s => s.CompanyId == question.CompanyId && s.AddFooterToManualAnswers, tracking: false)
+            .Select(s => s.AnswerFooter)
+            .FirstOrDefaultAsync(cancellationToken);
+
         return new MarketplaceQuestionDetailResponse(
             question.Id,
             question.CompanyId,
@@ -235,7 +242,8 @@ public sealed class MarketplaceQuestionService(
                     a.Source, a.IsAiDraftUnchanged,
                     a.AnsweredByUser is null ? null : $"{a.AnsweredByUser.Name} {a.AnsweredByUser.LastName}".Trim()))
                 .ToList(),
-            aiDraft);
+            aiDraft,
+            MarketplaceQuestionAiPromptBuilder.NormalizeAnswerFooter(manualFooter));
     }
 
     /// <inheritdoc />

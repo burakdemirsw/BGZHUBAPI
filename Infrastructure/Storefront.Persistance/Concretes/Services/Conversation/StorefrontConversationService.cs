@@ -320,8 +320,16 @@ public partial class StorefrontConversationService(
                 ? new StorefrontConversationRatingResponse(score, session.RatingComment, session.RatedDate ?? session.UpdatedDate)
                 : null,
             [.. labelIds[session.Id]],
-            messages.Select(m => StorefrontConversationRules.ToMessageResponse(m, userNames, StorefrontMessageQuotes.Find(m, quotes))).ToList());
+            messages.Select(m => StorefrontConversationRules.ToMessageResponse(m, userNames, StorefrontMessageQuotes.Find(m, quotes))).ToList(),
+            OperatorMessageFooter: await GetOperatorFooterAsync(session.Id, cancellationToken));
     }
+
+    /// <summary>Temsilcinin mesajına gönderilirken eklenen mesaj sonu metni (StorefrontMessageFooterRules); mağaza açmadıysa null.</summary>
+    private Task<string?> GetOperatorFooterAsync(Guid sessionId, CancellationToken cancellationToken)
+        => sessionRepository
+            .GetWhere(s => s.Id == sessionId, tracking: false)
+            .Select(s => s.Widget!.AddFooterToOperatorMessages ? s.Widget.MessageFooter : null)
+            .FirstOrDefaultAsync(cancellationToken);
 
     /// <summary>
     /// Sohbetin müşterisi; sipariş bilgisi girilmediyse yalnız sohbet başında girilen ad soyad ve telefonla döner (yoksa null).
@@ -463,6 +471,8 @@ public partial class StorefrontConversationService(
             ? readyCards ?? []
             : [await attachmentService.StoreAsync(companyId, session.Id, file, cancellationToken)];
 
+        var footer = await GetOperatorFooterAsync(session.Id, cancellationToken);
+
         // Tarih dosya yüklendikten sonra alınır; widget yalnız son gördüğünden yeni tarihli mesajları ister.
         var now = DateTime.UtcNow;
         var message = new StorefrontChatMessage
@@ -470,7 +480,7 @@ public partial class StorefrontConversationService(
             Id = request.ClientMessageId is { } clientId && clientId != Guid.Empty ? clientId : Guid.NewGuid(),
             SessionId = session.Id,
             RoleCode = StorefrontCodes.MessageRoles.Operator,
-            Content = text,
+            Content = StorefrontMessageFooterRules.Append(text, footer),
             CardsJson = cards.Count == 0 ? null : JsonSerializer.Serialize(cards, CardJson),
             SenderUserId = userId,
             ReplyToMessageId = request.ReplyToMessageId,
