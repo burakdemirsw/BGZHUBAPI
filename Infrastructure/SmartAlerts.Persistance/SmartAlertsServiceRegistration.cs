@@ -44,6 +44,7 @@ public static class SmartAlertsServiceRegistration
         services.AddScoped<ISmartAlertSettingService, SmartAlertSettingService>();
         services.AddScoped<ISmartAlertAutomationService, SmartAlertAutomationService>();
         services.AddScoped<ISmartAlertProductService, SmartAlertProductService>();
+        services.AddScoped<ISmartAlertProductGroupService, SmartAlertProductGroupService>();
         services.AddScoped<ISmartAlertService, SmartAlertService>();
 
         // Ticimax'in sipariş ve ürün bildirimleri eklenti katmanından (api/integrations/ticimax/webhook/{order|product}/…)

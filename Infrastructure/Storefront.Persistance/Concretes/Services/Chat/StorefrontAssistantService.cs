@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Ai.Application.DTOs.KnowledgeBase;
 using Ai.Application.Services;
+using Application.Services;
 using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -21,6 +22,7 @@ using Storefront.Domain.Constants;
 using Storefront.Domain.Entities;
 using Storefront.Persistance.Concretes.Services.Checkout;
 using Storefront.Persistance.Concretes.Services.Common;
+using Storefront.Persistance.Concretes.Services.Complaint;
 using Storefront.Persistance.Concretes.Services.Coupon;
 using Storefront.Persistance.Concretes.Services.OperatorRequest;
 using Storefront.Persistance.Concretes.Services.OrderStatus;
@@ -59,6 +61,7 @@ public class StorefrontAssistantService(
     IStorefrontTryOnService tryOnService,
     IStorefrontOperatorRequestService operatorRequestService,
     IStorefrontCouponService couponService,
+    IConversationComplaintRecorder complaintRecorder,
     StorefrontOrderGatewayResolver gatewayResolver,
     StorefrontShownOrderReader shownOrders,
     IOptions<StorefrontChatOptions> options,
@@ -153,6 +156,7 @@ public class StorefrontAssistantService(
             turn.CanTryOn = await tryOnService.IsEnabledAsync(widget, cancellationToken);
             turn.Coupon = await couponService.GetStateAsync(widget, session, cancellationToken);
             turn.Links = await GetLinksAsync(widget, cancellationToken);
+            turn.ComplaintTypes = await GetComplaintTypesAsync(widget, cancellationToken);
             var instructions = await BuildInstructionsAsync(turn, cancellationToken);
             var input = await BuildHistoryAsync(session.Id, widget.MessageFooter, cancellationToken);
             await attachAsync(input);
@@ -305,6 +309,7 @@ public class StorefrontAssistantService(
         AppendLinks(builder, turn.Links);
         if (turn.CanNotifyOperator)
             StorefrontOperatorRequestTool.AppendRules(builder, session, DateTime.UtcNow);
+        StorefrontComplaintTool.AppendRules(builder);
         AppendWorkingHours(builder, widget, turn.CanOrder);
         StorefrontPageTrail.Append(builder, await GetPageCardsAsync(session.Id, cancellationToken));
 
@@ -711,6 +716,7 @@ public class StorefrontAssistantService(
             tools.Add(StorefrontTryOnTool.Definition);
         if (turn.CanNotifyOperator)
             tools.Add(StorefrontOperatorRequestTool.Definition);
+        tools.Add(StorefrontComplaintTool.Definition(turn.ComplaintTypes));
         if (turn.Coupon.CanOffer)
             tools.Add(StorefrontCouponTool.Definition);
         if (links.Count == 0)
@@ -879,6 +885,7 @@ public class StorefrontAssistantService(
                 StorefrontTryOnTool.Name when turn.CanTryOn => await ShowTryOnFormAsync(args, turn, cancellationToken),
                 StorefrontOperatorRequestTool.Name when turn.CanNotifyOperator => await NotifyOperatorAsync(
                     GetString(args, "reason"), IsTrue(args, "is_confirmed"), turn, cancellationToken),
+                StorefrontComplaintTool.Name => await RecordComplaintAsync(GetString(args, "type"), GetString(args, "description"), turn, cancellationToken),
                 StorefrontCouponTool.Name when turn.Coupon.CanOffer => await OfferCouponAsync(turn, cancellationToken),
                 ShowStockAlertTool when turn.CanAlertStock => await ShowStockAlertAsync(GetString(args, "product_id"), turn, cancellationToken),
                 ShowPriceAlertTool when turn.CanAlertPrice => await ShowPriceAlertAsync(GetString(args, "product_id"), turn, cancellationToken),
@@ -1135,6 +1142,31 @@ public class StorefrontAssistantService(
         });
     }
 
+    /// <summary>Şikâyet Sohbetler'in şikâyet listesine yazılır; ziyaretçiye kart gösterilmez.</summary>
+    private async Task<string> RecordComplaintAsync(string? type, string? description, AssistantTurn turn, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(description))
+            return Serialize(new { error = "description boş olamaz." });
+
+        var status = await complaintRecorder.RecordAsync(
+            new ConversationComplaintRecord(turn.Widget.CompanyId, turn.Session.Id, type, description), cancellationToken);
+        return Serialize(StorefrontComplaintTool.Describe(status));
+    }
+
+    /// <summary>Firmanın aktif şikâyet tipleri; okunamazsa şikâyet tipsiz kaydedilir, cevap bozulmaz.</summary>
+    private async Task<IReadOnlyList<string>> GetComplaintTypesAsync(StorefrontWidget widget, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await complaintRecorder.GetActiveTypeNamesAsync(widget.CompanyId, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Şikâyet tipleri okunamadı. Company={CompanyId}", widget.CompanyId);
+            return [];
+        }
+    }
+
     /// <summary>Aynı cevapta araç yeniden çağrılırsa yalnız son kart gösterilir.</summary>
     private static void SetOperatorRequestCard(AssistantTurn turn, StorefrontOperatorRequestCard card)
     {
@@ -1362,6 +1394,8 @@ public class StorefrontAssistantService(
         /// <summary>Sohbette verilen kupon ve kararsız ziyaretçiye verilip verilemeyeceği.</summary>
         public StorefrontCouponState Coupon { get; set; } = StorefrontCouponState.None;
         public List<StorefrontChatCard> Cards { get; } = [];
+        /// <summary>Şikâyet kaydında seçilebilecek tipler (firmanın aktif tipleri).</summary>
+        public IReadOnlyList<string> ComplaintTypes { get; set; } = [];
         /// <summary>Gösterilebilecek yönlendirme sayfaları (anahtar → sayfa).</summary>
         public IReadOnlyDictionary<string, StorefrontShortcutSetting> Links { get; set; } = new Dictionary<string, StorefrontShortcutSetting>();
         public Dictionary<string, StorefrontCatalogProductModel?> Products { get; } = new(StringComparer.Ordinal);

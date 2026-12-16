@@ -5,7 +5,7 @@ using SmartAlerts.Domain.Entities;
 namespace SmartAlerts.Persistance.Context.Configurations;
 
 // Kolon boyları Migrations/SmartAlerts script'leriyle (2026-12-14/AddSmartAlerts.sql, 2026-12-15/AddSmartAlertBlacklist.sql,
-// 2026-12-15/AddSmartAlertAutomations.sql) aynıdır; biri değişirse diğeri de değişir. Tablolarda eski okuma işinden kalan kolonlar
+// 2026-12-15/AddSmartAlertAutomations.sql, 2026-12-16/AddSmartAlertProductGroups.sql) aynıdır; biri değişirse diğeri de değişir. Tablolarda eski okuma işinden kalan kolonlar
 // (SmartAlertSources'ın sipariş okuma kolonları, SmartAlertOrders.ShipByDate / BlacklistCustomerId) boş geçilebilir ya da
 // varsayılanlıdır; eşlenmez.
 
@@ -23,6 +23,7 @@ internal static class SmartAlertColumnLengths
     public const int Detail = 500;
     public const int SubjectKey = 120;
     public const int AutomationName = 100;
+    public const int ProductGroupName = 100;
     public const int CustomerName = 200;
     public const int Phone = 30;
     public const int Email = 200;
@@ -62,6 +63,42 @@ internal sealed class SmartAlertAutomationProductConfiguration : IEntityTypeConf
         entity.HasOne<SmartAlertAutomation>().WithMany().HasForeignKey(e => e.AutomationId).OnDelete(DeleteBehavior.Cascade);
         entity.HasOne<SmartAlertProduct>().WithMany().HasForeignKey(e => e.ProductId).OnDelete(DeleteBehavior.Cascade);
         entity.HasIndex(e => new { e.AutomationId, e.ProductId }).IsUnique();
+    }
+}
+
+internal sealed class SmartAlertProductGroupConfiguration : IEntityTypeConfiguration<SmartAlertProductGroup>
+{
+    public void Configure(EntityTypeBuilder<SmartAlertProductGroup> entity)
+    {
+        entity.ToTable("SmartAlertProductGroups", "dbo");
+        entity.HasKey(e => e.Id);
+        entity.Property(e => e.Name).HasMaxLength(SmartAlertColumnLengths.ProductGroupName).IsRequired();
+        entity.HasIndex(e => new { e.CompanyId, e.Name }).IsUnique();
+    }
+}
+
+internal sealed class SmartAlertProductGroupItemConfiguration : IEntityTypeConfiguration<SmartAlertProductGroupItem>
+{
+    public void Configure(EntityTypeBuilder<SmartAlertProductGroupItem> entity)
+    {
+        entity.ToTable("SmartAlertProductGroupItems", "dbo");
+        entity.HasKey(e => e.Id);
+        entity.HasOne<SmartAlertProductGroup>().WithMany().HasForeignKey(e => e.GroupId).OnDelete(DeleteBehavior.Cascade);
+        entity.HasOne<SmartAlertProduct>().WithMany().HasForeignKey(e => e.ProductId).OnDelete(DeleteBehavior.Cascade);
+        entity.HasIndex(e => new { e.GroupId, e.ProductId }).IsUnique();
+    }
+}
+
+internal sealed class SmartAlertAutomationProductGroupConfiguration : IEntityTypeConfiguration<SmartAlertAutomationProductGroup>
+{
+    public void Configure(EntityTypeBuilder<SmartAlertAutomationProductGroup> entity)
+    {
+        entity.ToTable("SmartAlertAutomationProductGroups", "dbo");
+        entity.HasKey(e => e.Id);
+        entity.HasOne<SmartAlertAutomation>().WithMany().HasForeignKey(e => e.AutomationId).OnDelete(DeleteBehavior.Cascade);
+        // Otomasyonda kullanılan grup silinmez (servis engeller); veritabanı da engeller.
+        entity.HasOne<SmartAlertProductGroup>().WithMany().HasForeignKey(e => e.GroupId).OnDelete(DeleteBehavior.NoAction);
+        entity.HasIndex(e => new { e.AutomationId, e.GroupId }).IsUnique();
     }
 }
 

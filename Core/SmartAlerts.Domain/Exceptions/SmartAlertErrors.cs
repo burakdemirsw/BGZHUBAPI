@@ -19,7 +19,7 @@ public static class SmartAlertErrors
     public static AppException AlertNotOpen => new("SMARTALERT_008", "Bu uyarı zaten kapanmış.", (int)HttpStatusCode.Conflict);
     public static AppException NoSourceSelected => new("SMARTALERT_009", "Ürün listesini okumak için önce izlenecek siteyi seçin.", (int)HttpStatusCode.BadRequest);
     public static AppException ProductSelectionNotSupported(string triggerName) => new("SMARTALERT_010", $"\"{triggerName}\" olayında ürün seçilmez.", (int)HttpStatusCode.BadRequest);
-    public static AppException ProductRequired => new("SMARTALERT_011", "Bu otomasyon için en az bir ürün seçin.", (int)HttpStatusCode.BadRequest);
+    public static AppException ProductRequired => new("SMARTALERT_011", "Bu otomasyon için en az bir ürün ya da ürün grubu seçin.", (int)HttpStatusCode.BadRequest);
     public static AppException TooManyProducts(int max) => new("SMARTALERT_012", $"Bir otomasyon için en fazla {max} ürün seçilebilir.", (int)HttpStatusCode.BadRequest);
     public static AppException ProductNotFound => new("SMARTALERT_013", "Seçilen ürünlerden biri artık yok; sayfayı yenileyip yeniden seçin.", (int)HttpStatusCode.BadRequest);
     public static AppException CustomerListNotSupported(string triggerName) => new("SMARTALERT_014", $"\"{triggerName}\" olayında müşteri listesi kullanılmaz.", (int)HttpStatusCode.BadRequest);
@@ -32,4 +32,11 @@ public static class SmartAlertErrors
     public static AppException AutomationNameRequired => new("SMARTALERT_021", "Otomasyonun adını yazın.", (int)HttpStatusCode.BadRequest);
     public static AppException TooManyAutomations(int max) => new("SMARTALERT_022", $"En fazla {max} otomasyon kurulabilir.", (int)HttpStatusCode.BadRequest);
     public static AppException CustomerRequired => new("SMARTALERT_023", "Listeye en az bir müşteri ekleyin.", (int)HttpStatusCode.BadRequest);
+    public static AppException ProductGroupNotFound => new("SMARTALERT_024", "Ürün grubu bulunamadı; sayfayı yenileyin.", (int)HttpStatusCode.NotFound);
+    public static AppException ProductGroupNameRequired => new("SMARTALERT_025", "Grubun adını yazın.", (int)HttpStatusCode.BadRequest);
+    public static AppException ProductGroupNameTaken(string name) => new("SMARTALERT_026", $"\"{name}\" adında bir ürün grubu zaten var.", (int)HttpStatusCode.Conflict);
+    public static AppException TooManyProductGroups(int max) => new("SMARTALERT_027", $"En fazla {max} ürün grubu kurulabilir.", (int)HttpStatusCode.BadRequest);
+    public static AppException TooManyGroupProducts(int max) => new("SMARTALERT_028", $"Bir gruba en fazla {max} ürün eklenebilir.", (int)HttpStatusCode.BadRequest);
+    public static AppException ProductGroupInUse(string automationNames) => new("SMARTALERT_029", $"Bu grup şu otomasyonlarda kullanılıyor: {automationNames}. Silmeden önce otomasyonlardan çıkarın.", (int)HttpStatusCode.Conflict);
+    public static AppException ProductGroupEmpty => new("SMARTALERT_030", "Gruba en az bir ürün ekleyin.", (int)HttpStatusCode.BadRequest);
 }

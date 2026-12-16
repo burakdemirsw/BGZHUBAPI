@@ -11,6 +11,14 @@ internal static class InboxQueries
 {
     private static readonly TimeSpan TurkeyOffset = TimeSpan.FromHours(3);
 
+    /// <summary>Şirketin, kullanıcının görebildiği kanallardaki (mesajı olan) konuşmaları; konuşma ve şikâyet uçları aynı kuralı kullanır.</summary>
+    public static IQueryable<InboxConversation> WhereVisible(this IQueryable<InboxConversation> query, InboxAccess access)
+        => query.Where(c => c.CompanyId == access.CompanyId && c.LastMessageDate != null && access.SourceCodes.Contains(c.Channel!.SourceCode));
+
+    /// <summary>Türkiye günü olarak verilen aralığın UTC sınırları (bitiş günü dahil); tarih verilmezse null.</summary>
+    public static (DateTime? From, DateTime? To) DayRange(DateTime? startDate, DateTime? endDate)
+        => (startDate?.Date - TurkeyOffset, endDate?.Date.AddDays(1) - TurkeyOffset);
+
     /// <summary>Firmanın cevabını bekleyen; son cevap tarihi geçen soru cevaplanamadığı için dahil değildir.</summary>
     public static IQueryable<InboxConversation> WhereWaiting(this IQueryable<InboxConversation> query, DateTime utcNow)
         => query.Where(c => c.StatusCode == InboxCodes.ConversationStatuses.Waiting && (c.ReplyDeadline == null || c.ReplyDeadline > utcNow));

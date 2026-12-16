@@ -17,4 +17,12 @@ public static class InboxErrors
     public static AppException NotSupported(string channelName) => new("INBOX_005", $"{channelName} bu işlemi desteklemiyor.", (int)HttpStatusCode.BadRequest);
     public static AppException AssigneeInvalid => new("INBOX_006", "Seçilen kullanıcı bulunamadı ya da engelli.", (int)HttpStatusCode.BadRequest);
     public static AppException ReplyBlocked(string reason) => new("INBOX_007", reason, (int)HttpStatusCode.Conflict);
+
+    // Müşteri şikâyetleri
+    public static AppException ComplaintNotFound => new("INBOX_008", "Şikâyet kaydı bulunamadı.", (int)HttpStatusCode.NotFound);
+    public static AppException ComplaintTypeNotFound => new("INBOX_009", "Şikâyet tipi bulunamadı ya da pasif.", (int)HttpStatusCode.BadRequest);
+    public static AppException ComplaintTypeNameTaken => new("INBOX_010", "Bu adla bir şikâyet tipi zaten var.", (int)HttpStatusCode.Conflict);
+    public static AppException ComplaintTypeInUse => new("INBOX_011", "Bu tipte kayıtlı şikâyet var; silmek yerine pasif yapın.", (int)HttpStatusCode.Conflict);
+    public static AppException ComplaintTextInvalid(string field, int max) => new("INBOX_012", $"{field} boş olamaz, en fazla {max} karakter olabilir.", (int)HttpStatusCode.BadRequest);
+    public static AppException ComplaintAccessDenied => new("INBOX_013", "Sohbetler'de görebildiğiniz bir hesap yok.", (int)HttpStatusCode.Forbidden);
 }

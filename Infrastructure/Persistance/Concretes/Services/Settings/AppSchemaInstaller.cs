@@ -47,6 +47,8 @@ namespace Persistance.Concretes.Services.Settings
             "SmartAlertOrderCancelledDate.Fields.sql",
             // SmartAlertBlacklist'ten sonra: müşteri listesi otomasyona bağlanır.
             "SmartAlertAutomations.Tables.sql",
+            // SmartAlertAutomations'tan sonra: grup otomasyona bağlanır.
+            "SmartAlertProductGroups.Tables.sql",
             "StorefrontOrderReturn.Fields.sql",
             "StorefrontOrderEnabled.Fields.sql",
             "OrderSmsQuietHours.Fields.sql",

@@ -36,6 +36,20 @@ public interface ISmartAlertAutomationService
     Task DeleteAsync(Guid userId, DeleteSmartAlertAutomationRequest request, CancellationToken cancellationToken = default);
 }
 
+/// <summary>Şirketin adlandırdığı ürün grupları (ör. "Çok Satanlar"); otomasyonda ürün yerine seçilir.</summary>
+public interface ISmartAlertProductGroupService
+{
+    Task<SmartAlertProductGroupListResponse> GetAllAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    Task<SmartAlertProductGroupResponse> GetAsync(Guid userId, Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>Önce ad ve ürünler doğrulanır, sonra tek seferde yazılır; grubu kullanan otomasyonlar değişikliği hemen görür.</summary>
+    Task<SmartAlertProductGroupSummaryResponse> SaveAsync(Guid userId, SaveSmartAlertProductGroupRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Otomasyonda kullanılan grup silinmez.</summary>
+    Task DeleteAsync(Guid userId, DeleteSmartAlertProductGroupRequest request, CancellationToken cancellationToken = default);
+}
+
 /// <summary>İzlenen sitelerin ürünleri; otomasyon için elle seçilir.</summary>
 public interface ISmartAlertProductService
 {

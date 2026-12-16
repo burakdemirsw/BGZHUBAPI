@@ -12,11 +12,16 @@ using SmartAlerts.Persistance.Concretes.Services.Triggers;
 
 namespace SmartAlerts.Persistance.Concretes.Services.Evaluation;
 
-/// <summary>Şirketin açık otomasyonlarını sınırları, seçili ürünleri ve müşteri listeleriyle okur.</summary>
+/// <summary>
+/// Şirketin açık otomasyonlarını sınırları, seçili ürünleri ve müşteri listeleriyle okur. Seçili ürünler, elle seçilenlerle
+/// seçilen ürün gruplarının o anki ürünlerinin birleşimidir.
+/// </summary>
 public sealed class SmartAlertAutomationReader(
     ISmartAlertRepository<SmartAlertAutomation> automationRepository,
     ISmartAlertRepository<SmartAlertAutomationValue> valueRepository,
     ISmartAlertRepository<SmartAlertAutomationProduct> productRepository,
+    ISmartAlertRepository<SmartAlertAutomationProductGroup> automationGroupRepository,
+    ISmartAlertRepository<SmartAlertProductGroupItem> groupItemRepository,
     ISmartAlertRepository<SmartAlertBlacklistCustomer> customerRepository)
 {
     /// <summary>Şirketin açık otomasyonları; olayı artık tanımlı olmayan otomasyon gelmez.</summary>
@@ -36,6 +41,12 @@ public sealed class SmartAlertAutomationReader(
                 .Select(p => new { p.AutomationId, p.ProductId })
                 .ToListAsync(cancellationToken))
             .ToLookup(p => p.AutomationId, p => p.ProductId);
+        var groupProducts = (await (
+                    from link in automationGroupRepository.GetWhere(l => ids.Contains(l.AutomationId), tracking: false)
+                    join item in groupItemRepository.GetAll(tracking: false) on link.GroupId equals item.GroupId
+                    select new { link.AutomationId, item.ProductId })
+                .ToListAsync(cancellationToken))
+            .ToLookup(p => p.AutomationId, p => p.ProductId);
 
         var listIds = automations.Where(a => SmartAlertTriggerCatalog.Find(a.TriggerCode)!.Definition.CustomerList is not null).Select(a => a.Id).ToList();
         var customers = listIds.Count == 0
@@ -52,7 +63,7 @@ public sealed class SmartAlertAutomationReader(
                     a,
                     trigger,
                     ValuesOf(trigger.Definition, values[a.Id]),
-                    new SmartAlertProductScope(a.OnlySelectedProducts, products[a.Id].ToHashSet()),
+                    new SmartAlertProductScope(a.OnlySelectedProducts, products[a.Id].Concat(groupProducts[a.Id]).ToHashSet()),
                     customers.Contains(a.Id) ? new SmartAlertCustomerList(customers[a.Id]) : SmartAlertCustomerList.Empty);
             })
             .ToList();

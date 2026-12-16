@@ -115,8 +115,7 @@ public sealed class InboxService(
 
     /// <summary>Şirketin, kullanıcının görebildiği kanallardaki konuşmaları.</summary>
     private IQueryable<InboxConversation> Visible(InboxAccess access, bool tracking = false)
-        => conversationRepository.GetWhere(
-            c => c.CompanyId == access.CompanyId && c.LastMessageDate != null && access.SourceCodes.Contains(c.Channel!.SourceCode), tracking);
+        => conversationRepository.GetAll(tracking).WhereVisible(access);
 
     private IQueryable<InboxConversation> ApplySearch(IQueryable<InboxConversation> query, string? search)
     {

@@ -1,0 +1,16 @@
+Sürüm 1.0.0.119 - 16.12.2026 18:59
+
+AI Sohbet
+- AI Sohbet'e yazarak müşteri şikâyetleri de listelenir ve kaydedilir (örn. "bu ay kargo şikâyetlerini getir"), şikâyet
+  tipi eklenir ya da adı değiştirilir. Silme sohbetten yapılmaz.
+
+Akıllı Uyarılar
+- Ürün grupları: ürünlerinizi adlandırdığınız gruplarda toplayıp (örn. "Çok Satanlar") otomasyonda grubu seçebilirsiniz.
+  Otomasyon her olayda grubun o anki ürünlerine bakar; gruba eklenen ürün için ayrıca otomasyonu düzenlemeniz gerekmez.
+  Otomasyonda kullanılan grup silinmez. AI Sohbet'e yazarak da gruplar listelenir, kurulur ve düzenlenir.
+
+E-Ticaret AI Asistanı
+- Asistan müşterinin şikâyetlerini kendiliğinden kaydeder: müşteri ulaşamadığını, dönüş alamadığını, kargonun geciktiğini,
+  ürünün hasarlı ya da yanlış geldiğini söylerse şikâyet Sohbetler'de konuşmanın üstüne ve Müşteri Şikâyetleri listesine
+  yazılır. Tanımladığınız şikâyet tiplerinden uygun olanı seçer, uygun tip yoksa tipsiz kaydeder. Müşteriye kaydettiği
+  söylenmez; aynı konudaki şikâyet tekrar kaydedilmez, açıklaması güncellenir.

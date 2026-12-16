@@ -78,6 +78,32 @@ public class InboxMessageConfiguration : IEntityTypeConfiguration<InboxMessage>
     }
 }
 
+public class InboxComplaintTypeConfiguration : IEntityTypeConfiguration<InboxComplaintType>
+{
+    public void Configure(EntityTypeBuilder<InboxComplaintType> entity)
+    {
+        entity.ToTable("InboxComplaintTypes", "dbo");
+        entity.HasKey(e => e.Id);
+        entity.Property(e => e.Id).ValueGeneratedNever();
+        entity.Property(e => e.Name).HasMaxLength(100).IsRequired();
+        entity.HasIndex(e => new { e.CompanyId, e.Name }).IsUnique();
+    }
+}
+
+public class InboxComplaintConfiguration : IEntityTypeConfiguration<InboxComplaint>
+{
+    public void Configure(EntityTypeBuilder<InboxComplaint> entity)
+    {
+        entity.ToTable("InboxComplaints", "dbo");
+        entity.HasKey(e => e.Id);
+        entity.Property(e => e.Id).ValueGeneratedNever();
+        entity.Property(e => e.Description).HasMaxLength(1000).IsRequired();
+        entity.HasOne(e => e.Type).WithMany().HasForeignKey(e => e.TypeId);
+        entity.HasIndex(e => new { e.CompanyId, e.CreatedDate });
+        entity.HasIndex(e => e.ConversationId);
+    }
+}
+
 public class InboxSyncStateConfiguration : IEntityTypeConfiguration<InboxSyncState>
 {
     public void Configure(EntityTypeBuilder<InboxSyncState> entity)

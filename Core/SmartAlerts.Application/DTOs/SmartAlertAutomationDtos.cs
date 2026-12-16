@@ -34,6 +34,7 @@ public sealed record SmartAlertTriggerResponse(
 /// <param name="Summary">Koşulların kısa yazılışı (ör. "Stok sınırı: 5 adet · 3 seçili ürün").</param>
 /// <param name="Values">Sınırların değeri, anahtara göre; olayın bütün sınırları bulunur.</param>
 /// <param name="Products">Elle seçilen ürünler, ada göre.</param>
+/// <param name="ProductGroups">Seçilen ürün grupları, ada göre; grubun o anki ürünleri de izlenir.</param>
 /// <param name="Customers">Müşteri listesi, ada göre; listeye bakmayan olayda boş.</param>
 /// <param name="OpenAlertCount">Otomasyonun süren uyarıları.</param>
 /// <param name="LastAlertDate">Otomasyonun en son uyarı açtığı an (UTC).</param>
@@ -49,6 +50,7 @@ public sealed record SmartAlertAutomationResponse(
     Dictionary<string, int> Values,
     bool OnlySelectedProducts,
     List<SmartAlertProductResponse> Products,
+    List<SmartAlertProductGroupRef> ProductGroups,
     List<SmartAlertCustomerResponse> Customers,
     int OpenAlertCount,
     DateTime? LastAlertDate,
@@ -63,6 +65,10 @@ public sealed record SmartAlertCustomerResponse(Guid Id, string FullName, string
 /// <param name="OnlySelectedProducts">Yalnız elle seçilen ürünlere bakılsın mı (ürüne bakan olayda).</param>
 /// <param name="ProductIds">Elle seçilen ürünlerin tamamı; listede olmayan ürün seçimden çıkar.</param>
 /// <param name="Customers">Müşteri listesinin tamamı (listeye bakan olayda); listede olmayan müşteri çıkar.</param>
+/// <param name="ProductGroupIds">
+/// Seçilen ürün gruplarının tamamı (ürüne bakan olayda); listede olmayan grup seçimden çıkar. Ürünler ve gruplar birlikte
+/// seçilebilir, yalnız seçilenlere bakılırken en az biri dolu olmalıdır.
+/// </param>
 public sealed record SaveSmartAlertAutomationRequest(
     Guid? Id,
     string? Name,
@@ -71,7 +77,8 @@ public sealed record SaveSmartAlertAutomationRequest(
     Dictionary<string, int>? Values = null,
     bool OnlySelectedProducts = false,
     List<Guid>? ProductIds = null,
-    List<SaveSmartAlertCustomer>? Customers = null);
+    List<SaveSmartAlertCustomer>? Customers = null,
+    List<Guid>? ProductGroupIds = null);
 
 /// <summary>Listedeki müşteri; telefon ya da e-postadan en az biri yazılır.</summary>
 /// <param name="Id">Listedeki kaydı; yeni eklenen müşteride null, yeni kayıt açılır.</param>

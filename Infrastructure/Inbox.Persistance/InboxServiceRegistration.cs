@@ -1,4 +1,5 @@
 using System;
+using Application.Services;
 using Application.Services.BackgroundJobs;
 using Extension.Application.Services.Instagram;
 using Extension.Application.Services.MarketplaceQuestions;
@@ -7,6 +8,7 @@ using Inbox.Application.Repositories;
 using Inbox.Application.Services;
 using Inbox.Persistance.Concretes.Repositories;
 using Inbox.Persistance.Concretes.Services.Adapters;
+using Inbox.Persistance.Concretes.Services.Complaints;
 using Inbox.Persistance.Concretes.Services.Conversations;
 using Inbox.Persistance.Concretes.Services.Projection;
 using Inbox.Persistance.Context;
@@ -40,6 +42,10 @@ public static class InboxServiceRegistration
 
         services.AddScoped<InboxAccessService>();
         services.AddScoped<IInboxService, InboxService>();
+
+        // Müşteri şikâyetleri: panelden ve konuşmayı yürüten AI'dan (site asistanı) kaydedilir.
+        services.AddScoped<IInboxComplaintService, InboxComplaintService>();
+        services.AddScoped<IConversationComplaintRecorder, InboxComplaintRecorder>();
 
         // Aktarım: kaynaktaki değişiklik sıraya yazılır, arka planda işlenir; kaçanları ve geçmişi INBOX_SYNC işi aktarır.
         services.Configure<InboxSyncOptions>(configuration.GetSection(InboxSyncOptions.SectionName));
