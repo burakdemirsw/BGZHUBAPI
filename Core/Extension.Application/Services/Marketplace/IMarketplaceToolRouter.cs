@@ -38,8 +38,11 @@ public interface IMarketplaceToolRouter
     /// </summary>
     bool RequiresApproval(string toolName);
 
-    /// <summary>Onay isteyen tool'un isteğindeki, gönderilmeden görülebilen hata; yoksa null.</summary>
-    string? FindChangeError(string toolName, string argumentsJson);
+    /// <summary>
+    /// Onay isteyen tool'un isteğindeki, gönderilmeden görülebilen hata (kaydı okuyup bakabilir, değiştirmez); yoksa null.
+    /// Hata fırlatılmaz, metin olarak döner.
+    /// </summary>
+    Task<string?> FindChangeErrorAsync(Guid companyId, string toolName, string argumentsJson, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Onay isteyen tool'ların ortak parametresi.</summary>

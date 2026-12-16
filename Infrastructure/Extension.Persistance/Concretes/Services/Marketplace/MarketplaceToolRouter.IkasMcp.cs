@@ -39,13 +39,6 @@ public partial class MarketplaceToolRouter
 
     private sealed record IkasMcpColumnsArgs(List<IkasMcpColumn>? Columns = null);
 
-    /// <inheritdoc />
-    public bool RequiresApproval(string toolName) => IkasRunApiChangeTool.Equals(toolName, StringComparison.OrdinalIgnoreCase);
-
-    /// <inheritdoc />
-    public string? FindChangeError(string toolName, string argumentsJson)
-        => _ikasMcpService.FindChangeError(DeserializeOrDefault<IkasMcpRequest>(argumentsJson) ?? new IkasMcpRequest());
-
     private ProviderToolSet CreateIkasMcpToolSet() =>
         new("ikas",
         [

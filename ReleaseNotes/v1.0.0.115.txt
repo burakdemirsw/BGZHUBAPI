@@ -1,0 +1,7 @@
+Sürüm 1.0.0.115 - 16.12.2026 18:37
+
+AI Sohbet
+- Trendyol siparişinin faturası AI Sohbet'ten müşteriye gönderilir: sipariş numarasını ve fatura PDF'inin linkini yazmanız
+  yeterli (örn. "123456789 numaralı siparişin faturasını gönder: https://…"). AI önce siparişe bakar; pakete daha önce fatura
+  gönderilmişse ya da mikro ihracat siparişinde fatura numarası / tarihi eksikse bunu söyler. Göndermeden önce siparişi ve
+  linki gösterip onayınızı ister; fatura Trendyol üzerinden müşteriye iletilir. İstemezseniz Araç İzinleri'nden kapatabilirsiniz.

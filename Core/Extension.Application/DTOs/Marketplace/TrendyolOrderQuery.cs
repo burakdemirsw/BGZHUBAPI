@@ -37,3 +37,17 @@ public sealed record TrendyolOrderNumberQuery(string? OrderNumber = null);
 /// Trendyol tekil paket sorgusu (paket numarası bazlı).
 /// </summary>
 public sealed record TrendyolPackageNumberQuery(string? PackageNumber = null);
+
+/// <summary>
+/// Trendyol paketine fatura linki gönderme isteği (sendInvoiceLink). Trendyol linki kontrol edip müşteriye iletir; paket başına
+/// tek fatura kabul eder.
+/// </summary>
+/// <param name="ShipmentPackageId">Faturanın ait olduğu paket (sipariş sorgusundaki shipmentPackageId).</param>
+/// <param name="InvoiceLink">Fatura PDF'inin http / https adresi; Trendyol'un kuralı gereği 10 yıl açık kalmalıdır.</param>
+/// <param name="InvoiceNumber">Fatura numarası; mikro ihracat paketinde zorunlu.</param>
+/// <param name="InvoiceDate">Fatura tarihi (saat dilimi yoksa Türkiye saati); mikro ihracat paketinde zorunlu.</param>
+public sealed record TrendyolSendInvoiceLinkRequest(
+    long? ShipmentPackageId = null,
+    string? InvoiceLink = null,
+    string? InvoiceNumber = null,
+    DateTime? InvoiceDate = null);

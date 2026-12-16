@@ -109,4 +109,17 @@ public interface ITrendyolService
     /// Trendyol'da WaitingInAction durumundaki iade kalemlerini onaylar (yazma işlemi). Trendyol gövdesiz HTTP 200 döner.
     /// </summary>
     Task ApproveClaimItemsAsync(Guid companyId, TrendyolApproveClaimItemsRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fatura linkinin gönderilmesine engel durumu bulur, hiçbir şey göndermez: eksik / geçersiz alan, daha önce faturası gönderilmiş
+    /// paket, numarası ya da tarihi eksik mikro ihracat paketi. Son bir ayda bulunamayan paket engel sayılmaz (Trendyol daha eskisini
+    /// okutmaz, kararı gönderimde Trendyol verir). Engel yoksa null; Trendyol hatasında fırlatır.
+    /// </summary>
+    Task<string?> FindInvoiceLinkErrorAsync(Guid companyId, TrendyolSendInvoiceLinkRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Paketin fatura linkini Trendyol'a gönderir (yazma işlemi; Trendyol faturayı müşteriye iletir, paket başına tek fatura kabul
+    /// eder). Göndermeden önce <see cref="FindInvoiceLinkErrorAsync"/> denetimini yineler. Trendyol gövdesiz HTTP 201 döner.
+    /// </summary>
+    Task SendInvoiceLinkAsync(Guid companyId, TrendyolSendInvoiceLinkRequest request, CancellationToken cancellationToken = default);
 }

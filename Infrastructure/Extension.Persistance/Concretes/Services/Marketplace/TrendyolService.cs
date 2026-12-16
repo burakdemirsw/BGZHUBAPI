@@ -31,6 +31,9 @@ public class TrendyolService(
     private const string ProductModule = "product";
     private const string QnaModule = "qna";
     private const string InventoryModule = "inventory";
+
+    // Modülsüz uçlar (fatura linki): integration/sellers/{sellerId}/...
+    private const string SellerRootModule = "";
     private const string ProductsInventoryToolName = "trendyol_get_products_inventory";
     private const string UpdatePriceAndInventoryToolName = "trendyol_update_price_and_inventory";
     private const string BatchRequestResultToolName = "trendyol_get_batch_request_result";
@@ -43,6 +46,7 @@ public class TrendyolService(
     private const string AnswerCustomerQuestionToolName = "trendyol_answer_customer_question";
     private const string ClaimsToolName = "trendyol_get_claims";
     private const string ApproveClaimItemsToolName = "trendyol_approve_claim_items";
+    private const string SendInvoiceLinkToolName = "trendyol_send_invoice_link";
     private const string CustomersToolName = "trendyol_get_customers";
     private const string OrderSummaryToolName = "trendyol_get_order_summary";
     private const string OrdersByDateToolName = "trendyol_get_orders_by_date";
@@ -57,6 +61,9 @@ public class TrendyolService(
 
     // Trendyol sipariş listesinde startDate-endDate aralığı en fazla 2 hafta olabilir.
     private static readonly TimeSpan MaxOrderWindow = TimeSpan.FromDays(14);
+
+    // Sipariş servisi en fazla bir ay geriye bakar.
+    private static readonly TimeSpan MaxOrderLookback = TimeSpan.FromDays(30);
     private const int CustomerScanPageSize = 200;
     private const int MaxCustomerScanRequests = 40;
     private const int OrderSummaryPageSize = 200;
@@ -365,6 +372,108 @@ public class TrendyolService(
     }
 
     // ══════════════════════════════════════════════════════════════
+    // Fatura linki
+    // ══════════════════════════════════════════════════════════════
+
+    public Task<string?> FindInvoiceLinkErrorAsync(Guid companyId, TrendyolSendInvoiceLinkRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return RunWithLogContextAsync(companyId, SendInvoiceLinkToolName, () => FindInvoiceLinkErrorCoreAsync(companyId, request, cancellationToken));
+    }
+
+    public Task SendInvoiceLinkAsync(Guid companyId, TrendyolSendInvoiceLinkRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return RunWithLogContextAsync(companyId, SendInvoiceLinkToolName, async () =>
+        {
+            // Onay ile gönderim arasında pakete başka yerden fatura yüklenmiş olabilir.
+            ThrowIfInvalid(await FindInvoiceLinkErrorCoreAsync(companyId, request, cancellationToken));
+
+            var body = JsonSerializer.Serialize(new TrendyolSendInvoiceLinkBody(
+                request.InvoiceLink!.Trim(),
+                request.ShipmentPackageId!.Value,
+                request.InvoiceDate is { } invoiceDate ? ToUnixTimeMilliseconds(invoiceDate) : null,
+                NullIfBlank(request.InvoiceNumber)));
+
+            // Trendyol başarıda gövdesiz HTTP 201 döner.
+            return await SendRequestAsync<object>(companyId,
+                ApiRequest.WithJsonBody(HttpMethod.Post, SellerRootModule, "/seller-invoice-links", body), cancellationToken);
+        });
+    }
+
+    private async Task<string?> FindInvoiceLinkErrorCoreAsync(Guid companyId, TrendyolSendInvoiceLinkRequest request, CancellationToken cancellationToken)
+    {
+        if (ValidateInvoiceLinkRequest(request) is { } validationError)
+            return validationError;
+
+        // Son bir ayda bulunamayan paket Trendyol'dan okunamaz; gönderime engel sayılmaz, kararı Trendyol verir.
+        var package = await FindInvoicePackageAsync(companyId, request.ShipmentPackageId!.Value, cancellationToken);
+        if (package is null)
+            return null;
+
+        if (!string.IsNullOrWhiteSpace(package.InvoiceLink))
+            return $"{package.OrderNumber} numaralı siparişin bu paketine daha önce fatura gönderilmiş ({package.InvoiceLink.Trim()}). Trendyol paket başına tek fatura kabul eder; yeni link gönderilemez.";
+
+        if (package.IsMicroExport == true && (string.IsNullOrWhiteSpace(request.InvoiceNumber) || request.InvoiceDate is null))
+            return $"{package.OrderNumber} numaralı sipariş mikro ihracat paketi: Trendyol fatura numarası ve fatura tarihini zorunlu tutar. Kullanıcıdan iste.";
+
+        return null;
+    }
+
+    /// <summary>
+    /// Paketi bulur. Tarihsiz sorgu Trendyol'da son bir haftaya bakar (paket filtresinin bundan muaf olduğu belgelenmemiş);
+    /// bulunamazsa son bir ay — servisin en uzun geriye bakışı — iki haftalık pencerelerle (son hareket tarihine göre) aranır.
+    /// </summary>
+    private async Task<TrendyolOrder?> FindInvoicePackageAsync(Guid companyId, long packageId, CancellationToken cancellationToken)
+    {
+        var path = $"/orders?shipmentPackageIds={packageId}";
+        if (await FindPackageAsync(path) is { } package)
+            return package;
+
+        var windowEnd = DateTime.UtcNow;
+        var oldest = windowEnd - MaxOrderLookback;
+        while (windowEnd > oldest)
+        {
+            var windowStart = windowEnd - MaxOrderWindow > oldest ? windowEnd - MaxOrderWindow : oldest;
+            package = await FindPackageAsync(
+                $"{path}&startDate={ToUnixTimeMilliseconds(windowStart)}&endDate={ToUnixTimeMilliseconds(windowEnd)}");
+            if (package is not null)
+                return package;
+
+            windowEnd = windowStart;
+        }
+
+        return null;
+
+        async Task<TrendyolOrder?> FindPackageAsync(string requestPath)
+        {
+            var response = await SendRequestAsync<TrendyolOrderResponse>(companyId, ApiRequest.Get(OrderModule, requestPath), cancellationToken);
+            return response?.Content.FirstOrDefault(order => order.ShipmentPackageId == packageId);
+        }
+    }
+
+    private static string? ValidateInvoiceLinkRequest(TrendyolSendInvoiceLinkRequest request)
+    {
+        if (request.ShipmentPackageId is not > 0)
+            return "shipmentPackageId zorunludur ve sıfırdan büyük olmalıdır.";
+
+        if (string.IsNullOrWhiteSpace(request.InvoiceLink))
+            return "invoiceLink zorunludur.";
+
+        if (!Uri.TryCreate(request.InvoiceLink.Trim(), UriKind.Absolute, out var link)
+            || (link.Scheme != Uri.UriSchemeHttps && link.Scheme != Uri.UriSchemeHttp))
+            return "invoiceLink geçerli bir http / https adresi olmalıdır.";
+
+        if (request.InvoiceDate is { } invoiceDate && ToUnixTimeMilliseconds(invoiceDate) <= 0)
+            return "invoiceDate geçerli bir tarih olmalıdır.";
+
+        return null;
+    }
+
+    private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    // ══════════════════════════════════════════════════════════════
     // Müşteri
     // ══════════════════════════════════════════════════════════════
 
@@ -487,7 +596,8 @@ public class TrendyolService(
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", authHeader);
         client.DefaultRequestHeaders.UserAgent.ParseAdd($"{sellerId}-SelfIntegration");
 
-        var url = $"https://apigw.trendyol.com/integration/{request.Module}/sellers/{Uri.EscapeDataString(sellerId)}{request.Path}";
+        var modulePath = string.IsNullOrEmpty(request.Module) ? string.Empty : $"{request.Module}/";
+        var url = $"https://apigw.trendyol.com/integration/{modulePath}sellers/{Uri.EscapeDataString(sellerId)}{request.Path}";
         using var httpRequest = new HttpRequestMessage(request.Method, url);
         if (request.JsonBody is not null)
             httpRequest.Content = new StringContent(request.JsonBody, Encoding.UTF8, "application/json");

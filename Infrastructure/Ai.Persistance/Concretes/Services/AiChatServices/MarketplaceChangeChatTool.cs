@@ -72,16 +72,17 @@ internal sealed class MarketplaceChangeChatTool(IMarketplaceToolRouter toolRoute
         arguments.Remove(MarketplaceChangeApproval.ChangeIdArgument);
 
         return string.IsNullOrEmpty(changeId)
-            ? Preview(toolName, arguments)
+            ? await PreviewAsync(context, toolName, arguments, cancellationToken)
             : await ApplyAsync(context, toolName, changeId, cancellationToken);
     }
 
-    private NebimToolExecutionResponse Preview(string toolName, JsonObject arguments)
+    private async Task<NebimToolExecutionResponse> PreviewAsync(
+        MarketplaceChangeChatContext context, string toolName, JsonObject arguments, CancellationToken cancellationToken)
     {
         var json = arguments.ToJsonString();
 
-        // Baştan bozuk istek için kullanıcıdan onay istenmez.
-        if (toolRouter.FindChangeError(toolName, json) is { } error)
+        // Baştan bozuk ya da yapılamayacak istek için kullanıcıdan onay istenmez.
+        if (await toolRouter.FindChangeErrorAsync(context.CompanyId, toolName, json, cancellationToken) is { } error)
             return Failure(toolName, error);
 
         return Success(toolName, new Dictionary<string, object?>
