@@ -47,6 +47,10 @@ namespace Persistance.Concretes.Services.Billing
                 isExhausted);
         }
 
+        /// <summary>Ödenen doların (KDV hariç) kâr payı düşülünce krediye dönüşen kısmı.</summary>
+        public static decimal CreditUsdOf(decimal paidUsd, AiCreditSetting setting) =>
+            Math.Round(paidUsd * (100 - setting.MarginPercent) / 100, 8, MidpointRounding.ToZero);
+
         /// <summary>Gösterilecek kredi; aşağı yuvarlanır (olmayan kredi gösterilmez).</summary>
         public static decimal ToCredits(decimal usd, AiCreditSetting setting) =>
             Math.Round(usd * setting.CreditsPerUsd, 2, MidpointRounding.ToZero);

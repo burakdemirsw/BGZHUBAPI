@@ -2890,9 +2890,9 @@ namespace Persistance.Context
                 entity.Property(e => e.ProductCode).IsRequired().HasMaxLength(40);
                 entity.Property(e => e.MarginPercent).HasPrecision(5, 2);
                 entity.Property(e => e.CreditsPerUsd).HasPrecision(18, 4);
-                entity.Property(e => e.MinLoadAmount).HasPrecision(18, 2);
-                entity.Property(e => e.MaxLoadAmount).HasPrecision(18, 2);
-                entity.Property(e => e.PresetAmounts).IsRequired().HasMaxLength(200);
+                entity.Property(e => e.MinLoadUsd).HasPrecision(18, 2);
+                entity.Property(e => e.MaxLoadUsd).HasPrecision(18, 2);
+                entity.Property(e => e.PresetUsdAmounts).IsRequired().HasMaxLength(200);
                 entity.Property(e => e.AnswerCostUsd).HasPrecision(18, 8);
             });
 

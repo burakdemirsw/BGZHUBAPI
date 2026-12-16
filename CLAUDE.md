@@ -2184,8 +2184,9 @@ Pazaryeri soruları ve site sohbetleri (ileride sosyal medya) tek listede. Ekran
   - Scriptler: `Migrations/2026-12-13/AddAppLicences.sql` API'den önce, `AddAppLicencePlans.sql` (satılan lisanslar) API ve
     client'tan sonra.
 - **AI kullanımı istek sayısıyla değil harcanan tutarla ölçülür.** Cüzdan dolar tutar (DECIMAL 18,8); kredi yalnız
-  gösterimdir (1 $ = `AiCreditSettings.CreditsPerUsd` kredi). Yüklenen TL'den kâr payı (`MarginPercent`) düşülür, kalanı
-  TCMB satış kuruyla dolara çevrilir. Kâr payı, kur ve maliyet müşteriye dönen DTO'ya yazılmaz.
+  gösterimdir (1 $ = `AiCreditSettings.CreditsPerUsd` kredi). Müşteri tutarı dolar seçer (`CreditAmountUsd`, KDV hariç;
+  `QuoteUsdAsync`), TCMB satış kuruyla TL öder; havaleyle alınan TL'yi Sistem Yöneticisi TL yazar (`QuoteAsync`). Kâr payı
+  (`MarginPercent`) düşülünce kalan dolar krediye döner. Kâr payı ve maliyet müşteriye dönen DTO'ya yazılmaz.
   - Önce lisansların aylık kredisi (süren lisansların toplamı), sonra yüklenen kredi harcanır. Aylık kredi dönem başında
     yenilenir, devretmez; yüklenen kredi silinmez. Dönem içinde lisans değişince harcanan korunur, yalnız hak değişir.
   - Harcamayı `AiRequestLogService` düşer (her AI isteğinin gerçek maliyeti, `IAiCreditService.ChargeAsync`): yeni AI
@@ -2194,7 +2195,8 @@ Pazaryeri soruları ve site sohbetleri (ileride sosyal medya) tek listede. Ekran
     arka plan / site sohbetinde `HasCreditAsync` (AI susar, mesaj temsilciye kalır). İkisi de `appCode` alır: o uygulamanın
     lisansı yoksa kredi olsa da AI çalışmaz.
   - Lisansı hiç olmamış şirkette AI, Kredi Ayarları'ndaki `AllowWithoutPlan` açıkken çalışır; kredi okunamazsa AI durdurulmaz.
-  - `Migrations/2026-12-13/AddAiCredits.sql` API'den önce çalıştırılır.
+  - `Migrations/2026-12-13/AddAiCredits.sql` API'den önce çalıştırılır. Dolar tutarları `2026-12-17/AddAiCreditLoadUsd.sql`
+    ekler (API açılırken de çalışır); eski TL kolonları okunmaz.
 - **`Billing:EnforceAccess` kapalıyken kimse engellenmez**, yalnız uyarı gösterilir. Açılınca
   `[AppAccessRequired("APP_CODE")]` olan uçlar o uygulamanın lisansı olmayan şirkete kapanır; yeni uygulamanın panel
   controller'ı bu niteliği alır ve uygulamaya lisans açılır ("Hepsi Birlikte"ye de eklenir). Arka plan işleri, webhook'lar ve sitedeki sohbet bu kontrolün dışındadır.

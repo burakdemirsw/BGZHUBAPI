@@ -23,6 +23,7 @@ namespace Persistance.Concretes.Services.Billing
     {
         private const string CacheKey = "billing:ai-credit-settings";
         private const string UsdCurrency = "USD";
+        private const string LocalCurrency = "TRY";
         private const int MaxPresetCount = 6;
         private const decimal MaxMarginPercent = 95;
         /// <summary>Gerçek ortalama bu kadar cevaptan azsa gösterilmez.</summary>
@@ -49,9 +50,9 @@ namespace Persistance.Concretes.Services.Billing
             return new AiCreditSettingsResponse(
                 setting.MarginPercent,
                 setting.CreditsPerUsd,
-                setting.MinLoadAmount,
-                setting.MaxLoadAmount,
-                AiCreditCalculator.ParsePresets(setting.PresetAmounts),
+                setting.MinLoadUsd,
+                setting.MaxLoadUsd,
+                AiCreditCalculator.ParsePresets(setting.PresetUsdAmounts),
                 setting.LowCreditPercent,
                 setting.AnswerCostUsd,
                 setting.AllowWithoutPlan,
@@ -63,15 +64,15 @@ namespace Persistance.Concretes.Services.Billing
         /// <inheritdoc />
         public async Task SaveAsync(SaveAiCreditSettingsRequest request, Guid userId, CancellationToken cancellationToken = default)
         {
-            var presets = (request.PresetAmounts ?? []).Distinct().Order().ToList();
+            var presets = (request.PresetUsdAmounts ?? []).Distinct().Order().ToList();
             if (request.MarginPercent is < 0 or > MaxMarginPercent
                 || request.CreditsPerUsd <= 0
                 || request.AnswerCostUsd <= 0
-                || request.MinLoadAmount <= 0
-                || request.MaxLoadAmount < request.MinLoadAmount
+                || request.MinLoadUsd <= 0
+                || request.MaxLoadUsd < request.MinLoadUsd
                 || request.LowCreditPercent is < 0 or > 90
                 || presets.Count > MaxPresetCount
-                || presets.Any(p => p < request.MinLoadAmount || p > request.MaxLoadAmount))
+                || presets.Any(p => p < request.MinLoadUsd || p > request.MaxLoadUsd))
                 throw AppErrors.AiCreditSettingsInvalid;
             var productCode = request.ProductCode is null ? null : await ResolveProductCodeAsync(request.ProductCode, cancellationToken);
 
@@ -85,9 +86,9 @@ namespace Persistance.Concretes.Services.Billing
             setting.ProductCode = productCode ?? setting.ProductCode;
             setting.MarginPercent = request.MarginPercent;
             setting.CreditsPerUsd = request.CreditsPerUsd;
-            setting.MinLoadAmount = request.MinLoadAmount;
-            setting.MaxLoadAmount = request.MaxLoadAmount;
-            setting.PresetAmounts = string.Join(',', presets.Select(p => p.ToString("0.##", CultureInfo.InvariantCulture)));
+            setting.MinLoadUsd = request.MinLoadUsd;
+            setting.MaxLoadUsd = request.MaxLoadUsd;
+            setting.PresetUsdAmounts = string.Join(',', presets.Select(p => p.ToString("0.##", CultureInfo.InvariantCulture)));
             setting.LowCreditPercent = request.LowCreditPercent;
             setting.AnswerCostUsd = request.AnswerCostUsd;
             setting.AllowWithoutPlan = request.AllowWithoutPlan;
@@ -103,8 +104,16 @@ namespace Persistance.Concretes.Services.Billing
         {
             var setting = await GetAsync(cancellationToken);
             var rate = await GetUsdRateAsync(cancellationToken) ?? throw AppErrors.ExchangeRateUnavailable;
-            var creditUsd = Math.Round(amountTry * (100 - setting.MarginPercent) / 100 / rate, 8, MidpointRounding.ToZero);
-            return new AiCreditQuote(amountTry, setting.MarginPercent, rate, creditUsd, AiCreditCalculator.ToCredits(creditUsd, setting));
+            return BuildQuote(amountTry, LocalCurrency, amountTry, AiCreditCalculator.CreditUsdOf(amountTry / rate, setting), rate, setting);
+        }
+
+        /// <inheritdoc />
+        public async Task<AiCreditQuote> QuoteUsdAsync(decimal amountUsd, CancellationToken cancellationToken = default)
+        {
+            var setting = await GetAsync(cancellationToken);
+            var rate = await GetUsdRateAsync(cancellationToken) ?? throw AppErrors.ExchangeRateUnavailable;
+            var amountTry = Math.Round(amountUsd * rate, 2, MidpointRounding.AwayFromZero);
+            return BuildQuote(amountUsd, UsdCurrency, amountTry, AiCreditCalculator.CreditUsdOf(amountUsd, setting), rate, setting);
         }
 
         /// <inheritdoc />
@@ -115,13 +124,18 @@ namespace Persistance.Concretes.Services.Billing
                 return null;
 
             return new AiCreditLoadOptions(
-                setting.MinLoadAmount,
-                setting.MaxLoadAmount,
-                AiCreditCalculator.ParsePresets(setting.PresetAmounts),
-                Math.Round((100 - setting.MarginPercent) / 100 / rate * setting.CreditsPerUsd, 10),
+                setting.MinLoadUsd,
+                setting.MaxLoadUsd,
+                AiCreditCalculator.ParsePresets(setting.PresetUsdAmounts),
+                AiCreditCalculator.CreditUsdOf(1, setting) * setting.CreditsPerUsd,
+                rate,
                 Math.Round(1 / (setting.AnswerCostUsd * setting.CreditsPerUsd), 6),
                 setting.ProductCode);
         }
+
+        private static AiCreditQuote BuildQuote(
+            decimal listPrice, string listCurrency, decimal amountTry, decimal creditUsd, decimal rate, AiCreditSetting setting) =>
+            new(listPrice, listCurrency, amountTry, setting.MarginPercent, rate, creditUsd, AiCreditCalculator.ToCredits(creditUsd, setting));
 
         /// <summary>Bir lisansta kullanılmayan, geçerli ürün kodu.</summary>
         private async Task<string> ResolveProductCodeAsync(string requestedCode, CancellationToken cancellationToken)

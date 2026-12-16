@@ -39,6 +39,7 @@ namespace Persistance.Concretes.Services.Billing
         ILogger<SubscriptionCheckoutService> logger) : ISubscriptionCheckoutService
     {
         private const string LocalCurrency = "TRY";
+        private const string CreditCurrency = "USD";
         private const string PaymentMethod = "Kredi Kartı (PayTR)";
         /// <summary>Deneme ortamında açılan ödemenin yöntemi; sonucu yalnız bu ödemelere verilebilir.</summary>
         private const string SimulatedPaymentMethod = "Deneme ödemesi (para alınmadı)";
@@ -54,7 +55,7 @@ namespace Persistance.Concretes.Services.Billing
         /// <summary>Sepetteki AI kredisi.</summary>
         private sealed record CartCredit(AiCreditQuote Quote, string ProductCode);
 
-        /// <param name="Currency">Lisansların para birimi; yalnız kredi varsa TRY.</param>
+        /// <param name="Currency">Lisansların para birimi; yalnız kredi varsa dolar.</param>
         /// <param name="ExchangeRate">Currency'nin TL karşılığı.</param>
         private sealed record Cart(
             IReadOnlyList<CartLicence> Licences, string? BillingPeriod, string Currency, decimal ExchangeRate, CartCredit? Credit);
@@ -88,7 +89,7 @@ namespace Persistance.Concretes.Services.Billing
                 throw AppErrors.SubscriptionPurchaseDenied;
 
             var cart = await ResolveCartAsync(
-                companyId, new CheckoutItemRequest(request.PlanIds, request.BillingPeriod, request.CreditAmount), cancellationToken);
+                companyId, new CheckoutItemRequest(request.PlanIds, request.BillingPeriod, request.CreditAmountUsd), cancellationToken);
             var now = DateTime.Now;
             var quote = BuildQuote(cart);
             await FillCompanyContactAsync(companyId, phone, address, cancellationToken);
@@ -356,13 +357,13 @@ namespace Persistance.Concretes.Services.Billing
         private async Task<Cart> ResolveCartAsync(Guid companyId, CheckoutItemRequest request, CancellationToken cancellationToken)
         {
             var hasLicence = request.PlanIds is { Count: > 0 };
-            if (!hasLicence && request.CreditAmount is null)
+            if (!hasLicence && request.CreditAmountUsd is null)
                 throw AppErrors.CartEmpty;
 
             var plans = hasLicence ? await ResolvePurchasablePlansAsync(companyId, request, cancellationToken) : [];
-            var credit = request.CreditAmount is { } amount ? await ResolveCreditAsync(companyId, plans, amount, cancellationToken) : null;
+            var credit = request.CreditAmountUsd is { } amountUsd ? await ResolveCreditAsync(companyId, plans, amountUsd, cancellationToken) : null;
 
-            var currency = plans.Count > 0 ? plans[0].CurrencyCode.Trim().ToUpperInvariant() : LocalCurrency;
+            var currency = plans.Count > 0 ? plans[0].CurrencyCode.Trim().ToUpperInvariant() : CreditCurrency;
             var rate = await GetExchangeRateAsync(currency, cancellationToken);
             var licences = plans.Select(p =>
             {
@@ -372,14 +373,14 @@ namespace Persistance.Concretes.Services.Billing
             return new Cart(licences, hasLicence ? request.BillingPeriod : null, currency, rate, credit);
         }
 
-        private async Task<CartCredit> ResolveCreditAsync(Guid companyId, List<Plan> cartPlans, decimal amount, CancellationToken cancellationToken)
+        private async Task<CartCredit> ResolveCreditAsync(Guid companyId, List<Plan> cartPlans, decimal amountUsd, CancellationToken cancellationToken)
         {
             await EnsureUsesAiAsync(companyId, cartPlans, cancellationToken);
             var setting = await creditSettings.GetAsync(cancellationToken);
-            if (amount < setting.MinLoadAmount || amount > setting.MaxLoadAmount)
-                throw AppErrors.AiCreditAmountInvalid(setting.MinLoadAmount, setting.MaxLoadAmount);
+            if (amountUsd < setting.MinLoadUsd || amountUsd > setting.MaxLoadUsd)
+                throw AppErrors.AiCreditAmountInvalid(setting.MinLoadUsd, setting.MaxLoadUsd);
 
-            var quote = await creditSettings.QuoteAsync(Math.Round(amount, 2, MidpointRounding.AwayFromZero), cancellationToken);
+            var quote = await creditSettings.QuoteUsdAsync(Math.Round(amountUsd, 2, MidpointRounding.AwayFromZero), cancellationToken);
             return new CartCredit(quote, setting.ProductCode);
         }
 
@@ -433,7 +434,8 @@ namespace Persistance.Concretes.Services.Billing
             if (cart.Credit is { } credit)
             {
                 lines.Add(new CheckoutLineResponse(
-                    BillingText.CreditDescription(credit.Quote.Credits), credit.Quote.AmountTry, credit.ProductCode, LocalCurrency, credit.Quote.AmountTry));
+                    BillingText.CreditDescription(credit.Quote.Credits), credit.Quote.ListPrice, credit.ProductCode, credit.Quote.ListCurrency,
+                    credit.Quote.AmountTry));
             }
 
             var vatRate = billingOptions.Value.VatRate;
@@ -441,7 +443,7 @@ namespace Persistance.Concretes.Services.Billing
             var vat = Math.Round(net * vatRate / 100, 2, MidpointRounding.AwayFromZero);
             return new CheckoutQuoteResponse(
                 BillingText.CartDescription(cart.Licences.Select(l => l.Plan.Name).ToList(), cart.BillingPeriod, cart.Credit?.Quote.Credits),
-                cart.Licences.Count > 0 ? cart.Licences.Sum(l => l.ListPrice) : net,
+                lines.Where(l => l.ListCurrency == cart.Currency).Sum(l => l.ListPrice),
                 cart.Currency, cart.ExchangeRate, net, vatRate, vat, net + vat, lines, cart.Credit?.Quote.Credits);
         }
 

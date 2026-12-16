@@ -1,0 +1,8 @@
+Sürüm 1.0.0.133 - 17.12.2026 00:37
+
+Abonelik ve Kredi
+- AI kredisi dolar üzerinden satılır: müşteri tutarı dolar seçer, ödeme ödendiği andaki TCMB satış kuruyla TL alınır. Ödeme
+  kaydında dolar tutarı ve kur saklanır.
+
+Lisanslar
+- Kredi Ayarları'ndaki en az / en çok yükleme ve hazır tutarlar dolar cinsindendir (5 - 1.000 dolar; 10, 25, 50, 100).

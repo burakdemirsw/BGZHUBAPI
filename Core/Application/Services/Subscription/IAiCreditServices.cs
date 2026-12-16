@@ -52,8 +52,11 @@ namespace Application.Services
         Task<AiCreditSettingsResponse> GetDetailAsync(CancellationToken cancellationToken = default);
         Task SaveAsync(SaveAiCreditSettingsRequest request, Guid userId, CancellationToken cancellationToken = default);
 
-        /// <summary>TL tutarın (KDV hariç) kredi karşılığı, güncel kurla.</summary>
+        /// <summary>Alınan TL tutarın (KDV hariç; havale vb.) kredi karşılığı, güncel kurla.</summary>
         Task<AiCreditQuote> QuoteAsync(decimal amountTry, CancellationToken cancellationToken = default);
+
+        /// <summary>Müşterinin seçtiği dolar tutarın (KDV hariç) kredi ve güncel kurla TL karşılığı.</summary>
+        Task<AiCreditQuote> QuoteUsdAsync(decimal amountUsd, CancellationToken cancellationToken = default);
 
         /// <summary>Müşterinin yükleme alanı; kur okunamadıysa null.</summary>
         Task<AiCreditLoadOptions?> GetLoadOptionsAsync(CancellationToken cancellationToken = default);

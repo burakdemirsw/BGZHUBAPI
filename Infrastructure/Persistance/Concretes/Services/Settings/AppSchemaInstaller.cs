@@ -65,6 +65,7 @@ namespace Persistance.Concretes.Services.Settings
             "UserSessions.Tables.sql",
             "PayTrSimulation.Fields.sql",
             "ProductCodes.Fields.sql",
+            "AiCreditLoadUsd.Fields.sql",
             "MarketplaceQuestionAlwaysSend.Fields.sql",
             "MarketplaceQuestionAnswerFooter.Fields.sql",
         ];

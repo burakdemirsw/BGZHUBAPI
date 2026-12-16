@@ -91,16 +91,16 @@ public record AssignSubscriptionRequest(
     string? PaymentMethod);
 
 /// <summary>
-/// Sepet: lisanslar (PlanIds + hepsinin ödeme dönemi BillingPeriod), AI kredisi (CreditAmount: yüklenecek TL, KDV hariç) ya da
-/// ikisi birlikte.
+/// Sepet: lisanslar (PlanIds + hepsinin ödeme dönemi BillingPeriod), AI kredisi (CreditAmountUsd: yüklenecek tutar, KDV hariç
+/// dolar) ya da ikisi birlikte.
 /// </summary>
-public record CheckoutItemRequest(List<Guid>? PlanIds, string? BillingPeriod, decimal? CreditAmount);
+public record CheckoutItemRequest(List<Guid>? PlanIds, string? BillingPeriod, decimal? CreditAmountUsd);
 
 /// <summary>Sepetin satırı: lisans ya da AI kredisi. NetAmount satırın KDV hariç TL tutarıdır.</summary>
 public record CheckoutLineResponse(string Name, decimal ListPrice, string? ProductCode, string ListCurrency, decimal NetAmount);
 
 /// <summary>Ödenecek tutarın dökümü; NetAmount, VatAmount ve TotalAmount TL'dir. Credits sepette kredi varsa dolar.</summary>
-/// <param name="ListPrice">Lisansların liste fiyatı toplamı; yalnız kredi alınıyorsa yüklenen tutar.</param>
+/// <param name="ListPrice">Satırların ListCurrency cinsinden toplamı.</param>
 /// <param name="Lines">Alınan lisanslar ve AI kredisi.</param>
 public record CheckoutQuoteResponse(
     string Description,
@@ -114,7 +114,7 @@ public record CheckoutQuoteResponse(
     IReadOnlyList<CheckoutLineResponse> Lines,
     decimal? Credits = null);
 
-public record StartCheckoutRequest(List<Guid>? PlanIds, string? BillingPeriod, decimal? CreditAmount, string Phone, string Address);
+public record StartCheckoutRequest(List<Guid>? PlanIds, string? BillingPeriod, decimal? CreditAmountUsd, string Phone, string Address);
 
 /// <param name="IsSimulation">Deneme ortamı: form açılmaz (IframeUrl boş), sonuç SubscriptionCheckout/simulate ile verilir.</param>
 public record StartCheckoutResponse(Guid PaymentId, string IframeUrl, CheckoutQuoteResponse Quote, bool IsSimulation = false);

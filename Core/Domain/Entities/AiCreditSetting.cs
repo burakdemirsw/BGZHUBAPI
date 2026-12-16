@@ -19,12 +19,12 @@ namespace Domain.Entities
         /// <summary>1 dolarlık AI maliyeti kaç kredi. Bakiyeler dolar tutulur; bu sayı yalnız gösterimi değiştirir.</summary>
         public decimal CreditsPerUsd { get; set; } = 10;
 
-        /// <summary>Bir yüklemede girilebilecek en az / en çok TL (KDV hariç).</summary>
-        public decimal MinLoadAmount { get; set; } = 250;
-        public decimal MaxLoadAmount { get; set; } = 50_000;
+        /// <summary>Bir yüklemede seçilebilecek en az / en çok tutar (USD, KDV hariç).</summary>
+        public decimal MinLoadUsd { get; set; } = 5;
+        public decimal MaxLoadUsd { get; set; } = 1_000;
 
-        /// <summary>Abonelik ve Kredi'deki hazır tutarlar, virgülle (ör. "500,1000,2500").</summary>
-        public string PresetAmounts { get; set; } = "500,1000,2500,5000";
+        /// <summary>Abonelik ve Kredi'deki hazır tutarlar (USD), virgülle (ör. "10,25,50").</summary>
+        public string PresetUsdAmounts { get; set; } = "10,25,50,100";
 
         /// <summary>Kredinin bu yüzdesi kalınca "azalıyor" uyarısı gider.</summary>
         public int LowCreditPercent { get; set; } = 20;

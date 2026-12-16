@@ -41,28 +41,34 @@ public record AiCreditStatus(
     bool IsLow,
     bool IsExhausted);
 
-/// <summary>Abonelik ve Kredi'deki kredi yükleme alanı; tutarlar KDV hariç TL.</summary>
-/// <param name="CreditsPerTry">1 TL'ye verilen kredi (güncel kurla); ekran tutar yazılırken krediyi bununla gösterir.</param>
+/// <summary>Abonelik ve Kredi'deki kredi yükleme alanı; tutarlar KDV hariç dolar, tahsilat TL'dir.</summary>
+/// <param name="CreditsPerPaidUsd">Ödenen 1 dolara verilen kredi; ekran tutar seçilirken krediyi bununla gösterir.</param>
+/// <param name="UsdRate">Güncel TCMB dolar satış kuru; ödenecek TL'nin ön gösterimi için.</param>
 public record AiCreditLoadOptions(
     decimal MinAmount,
     decimal MaxAmount,
     IReadOnlyList<decimal> PresetAmounts,
-    decimal CreditsPerTry,
+    decimal CreditsPerPaidUsd,
+    decimal UsdRate,
     decimal AnswersPerCredit,
     string ProductCode);
 
 /// <summary>Yüklenecek tutarın kredi karşılığı.</summary>
-public record AiCreditQuote(decimal AmountTry, decimal MarginPercent, decimal UsdRate, decimal CreditUsd, decimal Credits);
+/// <param name="ListPrice">Seçilen / alınan tutar (KDV hariç), ListCurrency cinsinden.</param>
+/// <param name="AmountTry">Tutarın TL karşılığı (KDV hariç).</param>
+/// <param name="CreditUsd">Kâr payı düşülünce cüzdana yazılacak dolar.</param>
+public record AiCreditQuote(
+    decimal ListPrice, string ListCurrency, decimal AmountTry, decimal MarginPercent, decimal UsdRate, decimal CreditUsd, decimal Credits);
 
-/// <summary>Kredi Ayarları (yalnız Sistem Yöneticisi).</summary>
+/// <summary>Kredi Ayarları (yalnız Sistem Yöneticisi); yükleme tutarları KDV hariç dolar.</summary>
 /// <param name="UsdRate">Son TCMB dolar satış kuru; okunamadıysa boş.</param>
 /// <param name="ActualAnswerCostUsd">Son 30 günde AI Sohbet'te bir cevabın gerçek ortalama maliyeti; veri azsa boş.</param>
 public record AiCreditSettingsResponse(
     decimal MarginPercent,
     decimal CreditsPerUsd,
-    decimal MinLoadAmount,
-    decimal MaxLoadAmount,
-    IReadOnlyList<decimal> PresetAmounts,
+    decimal MinLoadUsd,
+    decimal MaxLoadUsd,
+    IReadOnlyList<decimal> PresetUsdAmounts,
     int LowCreditPercent,
     decimal AnswerCostUsd,
     bool AllowWithoutPlan,
@@ -74,9 +80,9 @@ public record AiCreditSettingsResponse(
 public record SaveAiCreditSettingsRequest(
     decimal MarginPercent,
     decimal CreditsPerUsd,
-    decimal MinLoadAmount,
-    decimal MaxLoadAmount,
-    List<decimal>? PresetAmounts,
+    decimal MinLoadUsd,
+    decimal MaxLoadUsd,
+    List<decimal>? PresetUsdAmounts,
     int LowCreditPercent,
     decimal AnswerCostUsd,
     bool AllowWithoutPlan,

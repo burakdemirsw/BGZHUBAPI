@@ -36,8 +36,8 @@ namespace Domain.Entities
         public decimal? AiCreditMarginPercent { get; set; }
         public decimal? AiCreditUsdRate { get; set; }
 
-        // Tahsil edilen Amount'un nasıl bulunduğu: satırların (Items) TL toplamı = NetAmount, + KDV = Amount. Liste fiyatı ve kur
-        // lisanslarındır; yalnız kredi alındıysa yüklenen TL ve 1
+        // Tahsil edilen Amount'un nasıl bulunduğu: satırların (Items) TL toplamı = NetAmount, + KDV = Amount. ListPrice,
+        // ListCurrency'deki satırların toplamıdır; havaleyle alınan kredide yüklenen TL ve kur 1
         public decimal? ListPrice { get; set; }
         public string? ListCurrency { get; set; }
         public decimal? ExchangeRate { get; set; }
