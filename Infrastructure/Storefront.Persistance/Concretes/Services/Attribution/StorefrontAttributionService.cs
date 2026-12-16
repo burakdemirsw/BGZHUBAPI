@@ -32,16 +32,17 @@ public partial class StorefrontAttributionService(
     /// <summary>Bir sohbetten en fazla bu kadar site siparişi kabul edilir: tarayıcıdan gelen sahte bildirim raporu şişirmesin.</summary>
     private const int MaxSiteOrdersPerSession = 10;
     private const decimal MaxAmount = 10_000_000m;
+    /// <summary>Sohbetteki bağlantının kodu: SHA-256 özeti, küçük harf hex.</summary>
+    private const int ChatCodeLength = 64;
 
     /// <inheritdoc />
     public async Task RecordSiteOrderAsync(StorefrontWidget widget, StorefrontSiteOrderRequest request, CancellationToken cancellationToken = default)
     {
         var number = NormalizeOrderNumber(request.OrderNumber);
-        var token = request.SessionToken?.Trim();
-        if (number is null || string.IsNullOrEmpty(token))
+        var hash = SessionHash(request);
+        if (number is null || hash is null)
             return;
 
-        var hash = StorefrontTokens.Hash(token);
         var sessionId = await sessionRepository
             .GetWhere(s => s.TokenHash == hash && s.WidgetId == widget.Id, tracking: false)
             .Select(s => (Guid?)s.Id)
@@ -208,6 +209,19 @@ public partial class StorefrontAttributionService(
             // Aynı sipariş aynı anda iki yoldan geldi (tarayıcı + site bildirimi); ilk kayıt geçerlidir.
             logger.LogInformation(ex, "Sohbetten gelen sipariş kaydı zaten vardı.");
         }
+    }
+
+    /// <summary>
+    /// Oturumun TokenHash'i: token verildiyse özeti, yoksa sohbetteki bağlantıdan gelen kod (zaten özettir). Kod token'ı
+    /// vermez; sohbeti açmaya yaramaz, yalnız siparişi sohbete bağlar.
+    /// </summary>
+    private static string? SessionHash(StorefrontSiteOrderRequest request)
+    {
+        var token = request.SessionToken?.Trim();
+        if (!string.IsNullOrEmpty(token))
+            return StorefrontTokens.Hash(token);
+        var code = request.ChatCode?.Trim();
+        return code is { Length: ChatCodeLength } && code.All(char.IsAsciiHexDigitLower) ? code : null;
     }
 
     /// <summary>Boşluksuz harf, rakam ve - _ . / #; en fazla 64 karakter. Uymayan numara bildirimi atlanır.</summary>

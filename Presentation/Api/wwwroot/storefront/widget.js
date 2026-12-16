@@ -65,8 +65,11 @@
  * - Tıklama verileri: sohbet düğmesine, balona, yönlendirmelere, ürün düğmelerine ve alttaki "Powered by" bağlantısına her tıklama sunucuya bildirilir (click, trackClick); panelde
  *   kaç kişinin nereye tıkladığı görünür. Kişi, tarayıcıda üretilen rastgele değerle (localStorage visitor) ayırt edilir;
  *   ad / telefon gönderilmez. Sayfa değişince kendiliğinden açılan sohbet ve panelin önizlemesi sayılmaz.
- * - Sohbetten gelen satış: ziyaretçi sohbete yazınca sohbetin token'ı 30 gün tarayıcıda kalır (localStorage touch; son yazılan
- *   sohbet geçerlidir). Sonraki sayfalarda sitenin satın alma bilgisi (dataLayer "purchase", watchPurchase) 30 sn aranır;
+ * - Sohbetten gelen satış: ziyaretçi sohbete yazınca, sohbetten sepet işlemi yapınca ya da SMS'teki sepet bağlantısıyla gelince
+ *   sohbetin token'ı 30 gün tarayıcıda kalır (localStorage touch; son sohbet geçerlidir). Sohbetteki site bağlantılarına sohbet
+ *   kodu eklenir (bgz_chat = token'ın SHA-256 özeti, sunucudaki TokenHash; sohbeti açmaya yaramaz): bağlantı başka tarayıcıda
+ *   açılırsa (Instagram'ın içinden Safari'ye geçmek gibi) kod orada saklanır (tagLink, readChatParam).
+ *   Sonraki sayfalarda sitenin satın alma bilgisi (dataLayer "purchase", watchPurchase) 30 sn aranır;
  *   bulununca sipariş numarası ve tutarı bildirilir (site-order, cevap beklenmez). Aynı sipariş bir kez gider (localStorage orders).
  *   Sohbet açık olmasa da, düğme gizliyken de çalışır; önizlemede çalışmaz. Tutarı sunucu sitenin sipariş bildirimiyle düzeltir.
  * - Sayfa penceresi: isPopup olan yönlendirme yeni sekme yerine sitenin üstünde açılan pencerede (iframe) gösterilir
@@ -168,6 +171,9 @@
   let pageTimer = null;
   let visibilityTimer = null;
   let purchaseTimer = null;
+  /** Sohbetin bağlantılara yazılan kodu (token'ın SHA-256 özeti) ve hangi token için hesaplandığı. */
+  let chatCode = null;
+  let chatCodeFor = null;
   let stopPlacement = null;
   let sizeFinder = null;
   // Panelin önizlemesi sayfadan çıkarken widget'ı kaldırır; sitede çağrılmaz.
@@ -230,6 +236,8 @@
   const SESSION_EXPIRED = 'STOREFRONT_102';
   /** Sepet hatırlatma SMS'indeki adresin sorgu adı (API: StorefrontCartReminderText.QueryName). */
   const CART_PARAM = 'bgz_cart';
+  /** Sohbetteki site bağlantılarına eklenen sohbet kodunun sorgu adı (API: StorefrontSiteOrderRequest.ChatCode). */
+  const CHAT_PARAM = 'bgz_chat';
   /** Temsilci mesajlarının yoklama aralığı: sohbet açıkken / kapalıyken. */
   const POLL_OPEN_MS = 5000;
   const POLL_CLOSED_MS = 20000;
@@ -1339,14 +1347,18 @@ label.sf-star:hover { transform: scale(1.12); }
     sessionToken = token || null;
     if (sessionToken) local.set('token', sessionToken);
     else local.remove('token');
+    refreshChatCode();
   }
 
   /** Oturumu sürdürür (reuse) ya da yenisini açar. Süresi dolmuş sohbet "Mesajlar" listesinden düşer. */
   async function startSession(reuse) {
     const previous = sessionToken;
-    const data = (reuse && await resumeCart(previous)) || await post('session', { publicKey, sessionToken: reuse ? previous : null });
+    const resumed = reuse ? await resumeCart(previous) : null;
+    const data = resumed || await post('session', { publicKey, sessionToken: reuse ? previous : null });
     if (previous && previous !== data.sessionToken) forgetChat(previous);
     setToken(data.sessionToken);
+    // SMS'teki sepet bağlantısıyla gelen ziyaretçinin siparişi de bu sohbete sayılır.
+    if (resumed) rememberChatTouch();
     setRating(data.rating);
     setBlocked(data.isBlocked);
     return data;
@@ -1423,14 +1435,55 @@ label.sf-star:hover { transform: scale(1.12); }
   function readChatTouch() {
     try {
       const touch = JSON.parse(local.get('touch') || 'null');
-      if (touch && typeof touch.token === 'string' && Date.now() - Number(touch.at) <= ATTRIBUTION_MS) return touch;
+      const known = !!touch && (typeof touch.token === 'string' || CHAT_CODE_PATTERN.test(touch.code || ''));
+      if (known && Date.now() - Number(touch.at) <= ATTRIBUTION_MS) return touch;
     } catch (e) { /* bozuk kayıt */ }
     local.remove('touch');
     return null;
   }
 
+  const CHAT_CODE_PATTERN = /^[0-9a-f]{64}$/;
+
+  /** Token değişince bağlantıların kodu yeniden hesaplanır; hesaplanana kadar bağlantılar kodsuz kalır. */
+  async function refreshChatCode() {
+    const token = sessionToken;
+    if (token === chatCodeFor) return;
+    chatCode = null;
+    chatCodeFor = token;
+    if (!token || isPreview || !window.crypto || !window.crypto.subtle) return;
+    try {
+      const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+      if (chatCodeFor === token) chatCode = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+    } catch (e) { /* tarayıcı özeti hesaplayamadı: bağlantılar kodsuz kalır */ }
+  }
+
+  /** Sitenin kendi sayfasına giden bağlantıya sohbetin kodu eklenir; başka siteye giden bağlantıya eklenmez. */
+  function tagLink(href) {
+    if (!href || !chatCode) return href;
+    try {
+      const url = new URL(href, window.location.href);
+      const host = (name) => name.replace(/^www\./, '');
+      if (host(url.hostname) !== host(window.location.hostname) || url.searchParams.has(CHAT_PARAM)) return href;
+      url.searchParams.set(CHAT_PARAM, chatCode);
+      return url.href;
+    } catch (e) { return href; }
+  }
+
   /**
-   * Sitenin satın alma bilgisi (window.dataLayer): GA4 { event: 'purchase', ecommerce: { transaction_id, value, currency } },
+   * Sohbetteki bağlantıyla gelindi: kod 30 gün saklanır, sonraki sipariş o sohbete sayılır. Kod adreste kalır; sayfa başka
+   * tarayıcıda açılırsa (Instagram'ın içinden Safari'ye geçmek gibi) orada da okunur.
+   */
+  function readChatParam() {
+    if (isPreview) return;
+    try {
+      const code = new URL(window.location.href).searchParams.get(CHAT_PARAM);
+      if (code && CHAT_CODE_PATTERN.test(code)) local.set('touch', JSON.stringify({ code, at: Date.now() }));
+    } catch (e) { /* adres okunamadı */ }
+  }
+
+  /**
+   * Sitenin satın alma bilgisi (window.dataLayer): GA4 { event: 'purchase', ecommerce: { transaction_id, value, currency } }
+   * (Ticimax gtag yokken event: 'purchase-UA4' yazar),
    * gtag('event', 'purchase', { transaction_id, value, currency }) ve eski { ecommerce: { purchase: { actionField: { id, revenue } } } }.
    * Bulunamazsa null; sitenin sipariş sonu sayfasında bu bilgi yoksa sipariş yalnız üye eşleşmesiyle (olası) görünür.
    */
@@ -1441,7 +1494,7 @@ label.sf-star:hover { transform: scale(1.12); }
       if (!entry || typeof entry !== 'object') continue;
       let data = null;
       if (entry[0] === 'event' && entry[1] === 'purchase') data = entry[2];
-      else if (entry.event === 'purchase') data = entry.ecommerce || entry;
+      else if (entry.event === 'purchase' || entry.event === 'purchase-UA4') data = entry.ecommerce || entry;
       else if (entry.ecommerce && entry.ecommerce.purchase) {
         const field = entry.ecommerce.purchase.actionField || {};
         data = { transaction_id: field.id, value: field.revenue, currency: entry.ecommerce.currencyCode };
@@ -1480,7 +1533,8 @@ label.sf-star:hover { transform: scale(1.12); }
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           publicKey,
-          sessionToken: touch.token,
+          sessionToken: touch.token || null,
+          chatCode: touch.code || null,
           orderNumber: purchase.orderNumber,
           amount: Number.isFinite(purchase.amount) ? purchase.amount : null,
           currencyCode: typeof purchase.currency === 'string' ? purchase.currency : null,
@@ -1757,7 +1811,7 @@ label.sf-star:hover { transform: scale(1.12); }
       if (isAnswer) trackClick('assistant', { url: page.url });
       if (page.isPopup) openPage(e, href, page.label);
     });
-    return el('a', { href, target: '_blank', rel: 'noopener noreferrer', onclick: open }, address);
+    return el('a', { href: tagLink(href), target: '_blank', rel: 'noopener noreferrer', onclick: open }, address);
   }
 
   const hasPhoto = (message) => list(message.cards).some((card) => card.type === 'photo');
@@ -3704,6 +3758,8 @@ label.sf-star:hover { transform: scale(1.12); }
     let siteCheckout = null;
     try {
       const data = await call('action', Object.assign({ action }, extra));
+      // Sohbetten sepete ekleyip yazmadan ödemeye geçen ziyaretçinin siparişi de sohbete sayılır.
+      rememberChatTouch();
       closeDetails();
       appendMessages(data && data.messages);
       offerPhone(!!(data && data.isPhoneAsked), data && data.messages);
@@ -4194,7 +4250,7 @@ label.sf-star:hover { transform: scale(1.12); }
       if (isMobile()) tab.set('open', '0');
       else if (state.full) tab.set('full', '0');
     };
-    return el('a', { class: `sf-btn${canOrder() ? '' : ' sf-btn-primary'}`, href: url, onclick: onVisit }, icon('external'), 'Sitede aç');
+    return el('a', { class: `sf-btn${canOrder() ? '' : ' sf-btn-primary'}`, href: tagLink(url), onclick: onVisit }, icon('external'), 'Sitede aç');
   }
 
   /** Ürün kartı: varyant seçimi, ana düğme ("Sepete ekle"; sipariş alınmayan mağazada "Sitede aç") ve "Ürünü İncele" (görsel ve ad da ürün detayını açar). */
@@ -6006,7 +6062,7 @@ svg { width: 18px; height: 18px; }
       if (card.isPopup) openPage(e, href, card.label);
     };
     return el('div', { class: 'sf-actions' },
-      href ? el('a', { class: 'sf-btn sf-btn-primary', href, target: '_blank', rel: 'noopener', onclick }, card.label, card.isPopup ? null : icon('external')) : null);
+      href ? el('a', { class: 'sf-btn sf-btn-primary', href: tagLink(href), target: '_blank', rel: 'noopener', onclick }, card.label, card.isPopup ? null : icon('external')) : null);
   }
 
   /** Sohbette detayı açıkken yazılan ürün; ziyaretçinin sitede bulunduğu sayfanın ürünü (isPage) ona gösterilmez. */
@@ -6187,7 +6243,8 @@ svg { width: 18px; height: 18px; }
 
   function init() {
     readCartCode();
-    // Görünme saatleri ve ayar okunamasa da sipariş bildirilir.
+    // Görünme saatleri ve ayar okunamasa da sohbetin bağlantısı saklanır, sipariş bildirilir.
+    readChatParam();
     watchPurchase();
     loadConfig().then(applyVisibility, (e) => {
       console.warn(`[Sohbet] Widget yüklenemedi: ${e.message} (anahtar doğru ve bu alan adı widget ayarlarında izinli mi?)`);

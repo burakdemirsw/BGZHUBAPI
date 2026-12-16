@@ -1,0 +1,7 @@
+Sürüm 1.0.0.112 - 16.12.2026 15:45
+
+E-Ticaret AI Asistanı
+- Raporlar'daki sohbetten gelen satış daha çok siparişi yakalar: müşteri sohbete yazmadan yalnız sohbetteki düğmeyle
+  sepete ekleyip siparişi sitede verirse ya da yarım kalan sepet SMS'indeki bağlantıyla gelip sipariş verirse de sipariş
+  sohbete sayılır. Sohbetteki ürün ve sayfa bağlantıları sohbeti tanıyan bir kod taşır: müşteri bağlantıyı başka bir
+  tarayıcıda açıp (örneğin Instagram'dan Safari'ye geçip) orada sipariş verse de sipariş o sohbete bağlanır.

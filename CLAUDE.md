@@ -1523,8 +1523,12 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     `Migrations/Storefront/2026-12-16/AddStorefrontAttributedOrders.sql`, gömülü). Pencere 30 gündür
     (`StorefrontAttributionCodes.WindowDays`): siparişten önceki son ziyaretçi mesajı 30 günü geçmemeli. Üç sayı:
     sohbette verilen (`StorefrontOrders`, gönderildi), **sitede** (`site`, kesin) ve **olası** (`member`; ciroya katılmaz).
-    - Site: widget ziyaretçi yazınca sohbet token'ını 30 gün `localStorage`'da tutar; sonraki sayfalarda `dataLayer`'daki
-      satın alma olayını (GA4 `purchase`, gtag, UA `ecommerce.purchase`) 30 sn arar, bulunca `POST storefront-chat/site-order`
+    - Site: widget ziyaretçi yazınca, sohbetten sepet işlemi yapınca (`action`) ya da SMS'teki sepet bağlantısıyla
+      (`bgz_cart`) gelince sohbet token'ını 30 gün `localStorage`'da tutar. Sohbetteki aynı siteye giden bağlantılara
+      `bgz_chat` eklenir (token'ın SHA-256'sı = oturumun `TokenHash`'i; sohbeti açmaz, adresten silinmez): bağlantı başka
+      tarayıcıda açılırsa kod orada saklanır, bildirim token yerine `chatCode` ile gelir. Sonraki sayfalarda `dataLayer`'daki
+      satın alma olayını (GA4 `purchase`, Ticimax'in `purchase-UA4`'ü, gtag, UA `ecommerce.purchase`) 30 sn arar, bulunca
+      `POST storefront-chat/site-order`
       (`AllowAnonymous`, publicKey + origin) bildirir. Oturum başına en çok 10 site siparişi; tutar tarayıcınındır,
       doğrulanana kadar `IsAmountConfirmed = false`.
     - Ticimax `order` / `order-created` bildirimi (`TicimaxStorefrontAttributionWebhookHandler`, `IExtensionWebhookHandler`):
