@@ -11,11 +11,11 @@ namespace Extension.Application.Services.Instagram;
 /// </summary>
 public interface IInstagramWebhookService
 {
-    /// <summary>Meta'nın abonelik doğrulamasındaki anahtar appsettings'tekiyle aynı mı.</summary>
-    bool IsVerifyTokenValid(string? verifyToken);
+    /// <summary>Meta'nın abonelik doğrulamasındaki anahtar kayıtlıyla (appsettings, yoksa dbo.InstagramAppSettings) aynı mı.</summary>
+    Task<bool> IsVerifyTokenValidAsync(string? verifyToken, CancellationToken cancellationToken = default);
 
-    /// <summary>X-Hub-Signature-256 başlığı gövdenin gizli anahtarla imzası mı.</summary>
-    bool IsSignatureValid(byte[] body, string? signatureHeader);
+    /// <summary>X-Hub-Signature-256 başlığı gövdenin kayıtlı gizli anahtarlardan biriyle imzası mı.</summary>
+    Task<bool> IsSignatureValidAsync(byte[] body, string? signatureHeader, CancellationToken cancellationToken = default);
 
     /// <summary>Gelen ve giden mesajları yazar; tanınmayan hesap ya da olay atlanır, hata fırlatmaz.</summary>
     Task ReceiveAsync(byte[] body, CancellationToken cancellationToken = default);

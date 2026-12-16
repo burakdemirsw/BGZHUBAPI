@@ -167,6 +167,7 @@ namespace Persistance.Context
         // Instagram doğrudan mesajları (Sohbetler'e Mesaj Merkezi adaptörüyle gelir)
         public DbSet<InstagramConversation> InstagramConversations { get; set; }
         public DbSet<InstagramMessage> InstagramMessages { get; set; }
+        public DbSet<InstagramAppSetting> InstagramAppSettings { get; set; }
 
         // Feed Sync Jobs
 
@@ -2639,6 +2640,16 @@ namespace Persistance.Context
                 entity.HasIndex(e => new { e.ConversationId, e.ExternalMessageId })
                     .IsUnique()
                     .HasDatabaseName("UQ_InstagramMessages_Conversation_ExternalId");
+            });
+
+            // Meta uygulamasının webhook ayarı (tek satır); appsettings → Instagram boşsa buradan okunur
+            modelBuilder.Entity<InstagramAppSetting>(entity =>
+            {
+                entity.ToTable("InstagramAppSettings");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.WebhookVerifyToken).HasMaxLength(200);
+                entity.Property(e => e.AppSecrets).HasMaxLength(1000);
             });
 
             modelBuilder.Entity<MarketplaceQuestionAnswer>(entity =>

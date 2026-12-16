@@ -12,7 +12,8 @@ namespace Api.Controllers.Extension;
 /// <summary>
 /// Meta'nın Instagram bildirimleri (webhook): <c>api/integrations/instagram/webhook</c>. Adres bütün firmalarda ortaktır ve
 /// Meta panelindeki uygulamaya bir kez yazılır; mesajın firması bildirimdeki hesap kimliğinden bulunur. Giriş istemez:
-/// GET'te doğrulama anahtarı, POST'ta gövdenin imzası (X-Hub-Signature-256) appsettings → Instagram ile doğrulanır.
+/// GET'te doğrulama anahtarı, POST'ta gövdenin imzası (X-Hub-Signature-256) appsettings → Instagram ile (boşsa
+/// dbo.InstagramAppSettings) doğrulanır.
 /// Uçlar <c>[AllowAnonymous]</c> ile tek tek işaretlenir (bkz. IntegrationWebhooksController).
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
@@ -26,12 +27,13 @@ public class InstagramWebhookController(IInstagramWebhookService webhookService,
     /// <summary>Meta panelinde webhook adresi kaydedilirken yapılan doğrulama: anahtar tutarsa hub.challenge aynen döner.</summary>
     [AllowAnonymous]
     [HttpGet("webhook")]
-    public IActionResult Verify(
+    public async Task<IActionResult> VerifyAsync(
         [FromQuery(Name = "hub.mode")] string? mode,
         [FromQuery(Name = "hub.verify_token")] string? verifyToken,
-        [FromQuery(Name = "hub.challenge")] string? challenge)
+        [FromQuery(Name = "hub.challenge")] string? challenge,
+        CancellationToken cancellationToken)
     {
-        if (mode != "subscribe" || string.IsNullOrEmpty(challenge) || !webhookService.IsVerifyTokenValid(verifyToken))
+        if (mode != "subscribe" || string.IsNullOrEmpty(challenge) || !await webhookService.IsVerifyTokenValidAsync(verifyToken, cancellationToken))
         {
             logger.LogWarning("Instagram webhook doğrulaması reddedildi. Mode={Mode}", mode);
             return StatusCode(StatusCodes.Status403Forbidden);
@@ -55,9 +57,9 @@ public class InstagramWebhookController(IInstagramWebhookService webhookService,
         await Request.Body.CopyToAsync(buffer, cancellationToken);
         var body = buffer.ToArray();
 
-        if (!webhookService.IsSignatureValid(body, Request.Headers["X-Hub-Signature-256"]))
+        if (!await webhookService.IsSignatureValidAsync(body, Request.Headers["X-Hub-Signature-256"], cancellationToken))
         {
-            logger.LogWarning("Instagram webhook imzası tutmadı; appsettings → Instagram:AppSecrets kontrol edilmeli.");
+            logger.LogWarning("Instagram webhook imzası tutmadı; appsettings → Instagram:AppSecrets / dbo.InstagramAppSettings kontrol edilmeli.");
             return Unauthorized();
         }
 

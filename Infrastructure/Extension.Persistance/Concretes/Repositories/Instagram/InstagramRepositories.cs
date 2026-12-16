@@ -14,3 +14,8 @@ public class InstagramMessageRepository(AIMessageDbContext context)
     : Repository<InstagramMessage>(context), IInstagramMessageRepository
 {
 }
+
+public class InstagramAppSettingRepository(AIMessageDbContext context)
+    : Repository<InstagramAppSetting>(context), IInstagramAppSettingRepository
+{
+}

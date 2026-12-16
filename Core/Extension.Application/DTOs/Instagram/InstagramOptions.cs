@@ -2,7 +2,9 @@ namespace Extension.Application.DTOs.Instagram;
 
 /// <summary>
 /// appsettings → "Instagram": Meta'daki uygulamanın bilgileri. Bütün firmalar aynı uygulamayı kullanır; firmanın kendi
-/// bilgisi (erişim anahtarı) eklenti ayarındadır. Boş bırakılan değerde bildirim (webhook) kabul edilmez.
+/// bilgisi (erişim anahtarı) eklenti ayarındadır. Doğrulama anahtarı boşsa ve gizli anahtarlara ek olarak
+/// dbo.InstagramAppSettings okunur (sunucunun ayar dosyasına girmeden değiştirilir); ikisinde de yoksa bildirim (webhook)
+/// kabul edilmez.
 /// </summary>
 public sealed class InstagramOptions
 {

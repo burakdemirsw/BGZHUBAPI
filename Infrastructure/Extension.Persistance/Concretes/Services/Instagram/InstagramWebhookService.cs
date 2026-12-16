@@ -12,6 +12,7 @@ using Extension.Application.Services.Instagram;
 using Extension.Application.Services.Marketplace;
 using Extension.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -24,6 +25,8 @@ namespace Extension.Persistance.Concretes.Services.Instagram;
 /// </summary>
 public sealed class InstagramWebhookService(
     IOptionsMonitor<InstagramOptions> options,
+    IInstagramAppSettingRepository appSettingRepository,
+    IMemoryCache cache,
     IExtensionDefinitionRepository definitionRepository,
     ICompanyExtensionRepository companyExtensionRepository,
     ICompanyExtensionSettingRepository settingRepository,
@@ -36,17 +39,21 @@ public sealed class InstagramWebhookService(
 {
     private const string SignaturePrefix = "sha256=";
     private const int MaxTextLength = 4000;
+    private const string AppSettingsCacheKey = "instagram:app-settings";
+    private static readonly TimeSpan AppSettingsCacheDuration = TimeSpan.FromMinutes(1);
 
     /// <inheritdoc />
-    public bool IsVerifyTokenValid(string? verifyToken)
+    public async Task<bool> IsVerifyTokenValidAsync(string? verifyToken, CancellationToken cancellationToken = default)
     {
-        var expected = options.CurrentValue.WebhookVerifyToken;
-        return !string.IsNullOrEmpty(expected) && !string.IsNullOrEmpty(verifyToken)
+        if (string.IsNullOrEmpty(verifyToken)) return false;
+
+        var expected = (await GetAppSettingsAsync(cancellationToken)).VerifyToken;
+        return !string.IsNullOrEmpty(expected)
             && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(expected), Encoding.UTF8.GetBytes(verifyToken));
     }
 
     /// <inheritdoc />
-    public bool IsSignatureValid(byte[] body, string? signatureHeader)
+    public async Task<bool> IsSignatureValidAsync(byte[] body, string? signatureHeader, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(signatureHeader) || !signatureHeader.StartsWith(SignaturePrefix, StringComparison.OrdinalIgnoreCase))
             return false;
@@ -61,10 +68,37 @@ public sealed class InstagramWebhookService(
             return false;
         }
 
-        return options.CurrentValue.AppSecrets
-            .Where(secret => !string.IsNullOrWhiteSpace(secret))
-            .Any(secret => CryptographicOperations.FixedTimeEquals(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret.Trim()), body), signature));
+        return (await GetAppSettingsAsync(cancellationToken)).Secrets
+            .Any(secret => CryptographicOperations.FixedTimeEquals(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), body), signature));
     }
+
+    /// <summary>
+    /// Doğrulama anahtarı ve gizli anahtarlar: appsettings → "Instagram"; boş bırakılan değer dbo.InstagramAppSettings'ten gelir
+    /// (gizli anahtarlar ikisinden birleşir). Tablo bir dakika önbellekte tutulur, değişiklik en geç bir dakikada geçerli olur.
+    /// </summary>
+    private async Task<(string? VerifyToken, string[] Secrets)> GetAppSettingsAsync(CancellationToken cancellationToken)
+    {
+        var stored = await cache.GetOrCreateAsync(AppSettingsCacheKey, async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = AppSettingsCacheDuration;
+            return await appSettingRepository.GetAll(false)
+                .OrderByDescending(setting => setting.UpdatedDate)
+                .Select(setting => new StoredAppSettings(setting.WebhookVerifyToken, setting.AppSecrets))
+                .FirstOrDefaultAsync(cancellationToken);
+        });
+
+        var current = options.CurrentValue;
+        var verifyToken = string.IsNullOrWhiteSpace(current.WebhookVerifyToken) ? stored?.VerifyToken?.Trim() : current.WebhookVerifyToken;
+        var secrets = current.AppSecrets
+            .Concat((stored?.Secrets ?? string.Empty).Split(['\r', '\n', ','], StringSplitOptions.RemoveEmptyEntries))
+            .Select(secret => secret.Trim())
+            .Where(secret => secret.Length > 0)
+            .Distinct()
+            .ToArray();
+        return (verifyToken, secrets);
+    }
+
+    private sealed record StoredAppSettings(string? VerifyToken, string? Secrets);
 
     /// <inheritdoc />
     public async Task ReceiveAsync(byte[] body, CancellationToken cancellationToken = default)

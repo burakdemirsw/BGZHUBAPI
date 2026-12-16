@@ -10,3 +10,7 @@ public interface IInstagramConversationRepository : IRepository<InstagramConvers
 public interface IInstagramMessageRepository : IRepository<InstagramMessage>
 {
 }
+
+public interface IInstagramAppSettingRepository : IRepository<InstagramAppSetting>
+{
+}
