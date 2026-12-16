@@ -201,6 +201,7 @@ namespace Domain.Exceptions
         public static AppException KnowledgeBaseInvalidRequest(string message) => new("KNOWLEDGE_002", message, (int)HttpStatusCode.BadRequest);
         public static AppException KnowledgeBaseAccessDenied => new("KNOWLEDGE_003", "Kullanıcının şirketi bulunamadı; bilgi bankası açılamaz.", (int)HttpStatusCode.Forbidden);
         public static AppException KnowledgeBaseTypeNotFound => new("KNOWLEDGE_004", "Bilgi bankası tipi bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException AiMemoryNotFound => new("KNOWLEDGE_005", "Hafıza kaydı bulunamadı.", (int)HttpStatusCode.NotFound);
 
         // ── Hazır cevaplar (bütün uygulamalar) ──
         public static AppException CannedAnswerNotFound => new("CANNED_ANSWER_001", "Hazır cevap bulunamadı; silinmiş olabilir.", (int)HttpStatusCode.NotFound);

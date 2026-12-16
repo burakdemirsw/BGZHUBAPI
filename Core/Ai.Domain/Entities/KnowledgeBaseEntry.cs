@@ -41,6 +41,25 @@ namespace Ai.Domain.Entities
         public int SortOrder { get; set; }
         public bool IsActive { get; set; } = true;
 
+        /// <summary>
+        /// Hafıza kaydı (AI'ın kullanıcının kararından yazdığı not): <c>company</c> firmadaki herkese, <c>personal</c> yalnız
+        /// <see cref="OwnerUserId"/>'ye geçer. Null ise Bilgi Bankası'nın kendi kaydıdır; hafıza kayıtları Bilgi Bankası
+        /// ekranında ve onun AI metninde yer almaz (AiMemoryScopes).
+        /// </summary>
+        public string? MemoryScope { get; set; }
+
+        /// <summary>Kişisel hafızanın sahibi; firma hafızasında ve Bilgi Bankası kaydında null.</summary>
+        public Guid? OwnerUserId { get; set; }
+
+        /// <summary>Hafıza kaydını yazdıran kullanıcı.</summary>
+        public Guid? CreatedByUserId { get; set; }
+
+        /// <summary>Hafıza kaydının nedeni (kullanıcının sözüyle).</summary>
+        public string? Reason { get; set; }
+
+        /// <summary>Hafıza kaydının çıktığı AI Sohbet sohbeti.</summary>
+        public Guid? ConversationId { get; set; }
+
         public virtual Company? Company { get; set; }
         public virtual KnowledgeBaseType KnowledgeType { get; set; } = null!;
     }

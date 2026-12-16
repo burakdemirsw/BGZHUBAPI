@@ -67,7 +67,7 @@ namespace Ai.Persistance
             services.AddScoped<IAiToolGapReasonRepository, AiToolGapReasonRepository>();
             services.AddScoped<IAiToolGapRepository, AiToolGapRepository>();
             services.AddScoped<IAiToolGapService, AiToolGapService>();
-            services.AddScoped<IKnowledgeBaseChatTool, KnowledgeBaseChatTool>();
+            services.AddScoped<IAiMemoryChatTool, AiMemoryChatTool>();
             services.AddScoped<NebimLastQueryReader>();
             services.AddScoped<INebimCustomQueryChatTool, NebimCustomQueryChatTool>();
             services.AddScoped<AiChatActionApproval>();
@@ -141,6 +141,7 @@ namespace Ai.Persistance
             services.AddScoped<IKnowledgeBaseTypeRepository, KnowledgeBaseTypeRepository>();
             services.AddScoped<IKnowledgeBaseEntryRepository, KnowledgeBaseEntryRepository>();
             services.AddScoped<IKnowledgeBaseService, KnowledgeBaseService>();
+            services.AddScoped<IAiMemoryService, AiMemoryService>();
             services.AddScoped<IKnowledgeBaseTypeService, KnowledgeBaseTypeService>();
             services.AddSingleton<IKnowledgeBaseCacheSignal, KnowledgeBaseCacheSignal>();
             services.AddScoped<IOpenAiClientService, OpenAiClientService>();

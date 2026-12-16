@@ -122,7 +122,7 @@ internal static class AiChatInstructionBuilder
         {
             "KAYITLI SORGULAR: Aşağıdaki özel sorguları kullanıcılar kaydettirdi. Soruya uyan varsa describe_tables ve yeni sorgu yazmadan " +
             "doğrudan run_custom_query ile o adı ve sorunun değerlerini vererek çalıştır. " +
-            "Birden çok sorgu uyuyorsa, açıklamasında Bilgi Bankası'ndaki kuralı (ör. raporlara alınmayan ürün kodu) uyguladığı yazanı seç."
+            "Birden çok sorgu uyuyorsa, açıklamasında Bilgi Bankası'ndaki ya da hafızadaki kuralı (ör. raporlara alınmayan ürün kodu) uyguladığı yazanı seç."
         };
 
         // Sorgu kuraldan önce yazılmış olabilir: tablo sorgunun ham sonucudur, kural ancak sorgu güncellenince tabloya yansır.

@@ -85,7 +85,7 @@ namespace Ai.Persistance.Concretes.Services
             var isSystemAdmin = await IsSystemAdminAsync(userId, cancellationToken);
 
             var rows = await entryRepository
-                .GetWhere(e => e.AppCode == app && (e.CompanyId == null || e.CompanyId == companyId), tracking: false)
+                .GetWhere(e => e.AppCode == app && e.MemoryScope == null && (e.CompanyId == null || e.CompanyId == companyId), tracking: false)
                 .Include(e => e.KnowledgeType)
                 // KnowledgeBaseUsages.Order ile aynı sıra (politika, talimat, bilgi); SQL'e çevrilsin diye açık yazılır.
                 .OrderBy(e => e.KnowledgeType.Usage == KnowledgeBaseUsages.Policy ? 0
@@ -212,7 +212,7 @@ namespace Ai.Persistance.Concretes.Services
         /// <inheritdoc />
         public async Task<IReadOnlyList<KnowledgeBasePromptEntry>> GetPromptEntriesAsync(Guid companyId, string appCode, Guid? extensionId, CancellationToken cancellationToken = default) =>
             await entryRepository
-                .GetWhere(e => e.AppCode == appCode && e.IsActive && e.KnowledgeType.IsActive
+                .GetWhere(e => e.AppCode == appCode && e.IsActive && e.KnowledgeType.IsActive && e.MemoryScope == null
                     && (e.CompanyId == null || e.CompanyId == companyId)
                     && (e.ExtensionId == null || e.ExtensionId == extensionId), tracking: false)
                 .OrderBy(e => e.CompanyId == null ? 0 : 1)
@@ -328,12 +328,15 @@ namespace Ai.Persistance.Concretes.Services
                 .FirstOrDefaultAsync(cancellationToken)
             ?? throw AppErrors.KnowledgeBaseInvalidRequest("Bilgi bankası tipleri tanımlı değil (migration çalıştırılmamış).");
 
-        /// <summary>Kullanıcının görebildiği kayıt: kendi şirketinin ya da genel kayıt; başkasınınki bulunamadı sayılır.</summary>
+        /// <summary>
+        /// Kullanıcının görebildiği kayıt: kendi şirketinin ya da genel kayıt; başkasınınki bulunamadı sayılır. Hafıza kayıtları
+        /// bu ekranın değildir (IAiMemoryService).
+        /// </summary>
         private async Task<(KnowledgeBaseEntry Entity, bool IsSystemAdmin)> GetVisibleAsync(Guid userId, Guid id, CancellationToken cancellationToken)
         {
             var companyId = await GetCompanyIdAsync(userId, cancellationToken);
             var entity = await entryRepository
-                .GetWhere(e => e.Id == id && (e.CompanyId == null || e.CompanyId == companyId))
+                .GetWhere(e => e.Id == id && e.MemoryScope == null && (e.CompanyId == null || e.CompanyId == companyId))
                 .Include(e => e.KnowledgeType)
                 .FirstOrDefaultAsync(cancellationToken)
                 ?? throw AppErrors.KnowledgeBaseEntryNotFound;

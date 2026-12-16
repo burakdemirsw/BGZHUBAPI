@@ -188,6 +188,7 @@ namespace Ai.Application.Services
     /// <param name="FollowUpQuestions">Cevabın altında düğme olarak gösterilen devam soruları; yoksa null.</param>
     /// <param name="Sources">Cevabın dayandığı internet sayfaları; yoksa null.</param>
     /// <param name="Summary">Cevabın nasıl hazırlandığı; adımların kaydedilmediği eski cevaplarda null.</param>
+    /// <param name="Memories">Cevap hazırlanırken hafızada yapılan değişiklikler; yoksa null.</param>
     public record AiChatRenderPayload(
         string ResponseType,
         List<AiChatContentBlock>? Blocks,
@@ -200,7 +201,8 @@ namespace Ai.Application.Services
         AiChatReport? Report = null,
         List<string>? FollowUpQuestions = null,
         List<AiAnswerSource>? Sources = null,
-        AiChatRunSummary? Summary = null);
+        AiChatRunSummary? Summary = null,
+        List<AiChatMemoryNote>? Memories = null);
 
     /// <summary>
     /// Ürün arama isteği (AI function tool).

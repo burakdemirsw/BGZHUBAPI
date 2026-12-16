@@ -30,7 +30,7 @@ internal sealed class AiChatToolExecutor(
     IAiSavedReportChatTool savedReportChatTool,
     IAiReportMailChatTool reportMailChatTool,
     IAiChatMailChatTool chatMailTool,
-    IKnowledgeBaseChatTool knowledgeBaseChatTool,
+    IAiMemoryChatTool memoryChatTool,
     INebimCustomQueryChatTool customQueryChatTool,
     INebimCustomQueryService customQueryService,
     INebimToolRouter nebimToolRouter,
@@ -96,10 +96,8 @@ internal sealed class AiChatToolExecutor(
             return await chatMailTool.ExecuteAsync(
                 new AiReportMailChatContext(request.CompanyId, request.UserId, request.ConversationId, context.PreviousExecutions), arguments, cancellationToken);
 
-        // Birden çok kaynak açıkken kuralın hangisine ait olduğu bilinmez; hepsinde geçerli olur
-        if (knowledgeBaseChatTool.IsRememberTool(toolName))
-            return await knowledgeBaseChatTool.ExecuteAsync(
-                request.UserId, context.Toolset.OpenExtensions is [var onlySource] ? onlySource.Info.ExtensionId : null, arguments, cancellationToken);
+        if (memoryChatTool.IsMemoryTool(toolName))
+            return await memoryChatTool.ExecuteAsync(new AiMemoryChatContext(request.UserId, request.ConversationId), toolName, arguments, cancellationToken);
 
         if (customQueryChatTool.IsCustomQueryChatTool(toolName))
             return await customQueryChatTool.ExecuteAsync(

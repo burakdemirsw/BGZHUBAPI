@@ -1734,6 +1734,8 @@ namespace Persistance.Context
                 entity.Property(e => e.Condition).HasMaxLength(50);
                 entity.Property(e => e.Category).HasMaxLength(50);
                 entity.Property(e => e.ProductCode).HasMaxLength(100);
+                entity.Property(e => e.MemoryScope).HasMaxLength(20);
+                entity.Property(e => e.Reason).HasMaxLength(1000);
 
                 entity.HasOne(e => e.Company)
                     .WithMany()

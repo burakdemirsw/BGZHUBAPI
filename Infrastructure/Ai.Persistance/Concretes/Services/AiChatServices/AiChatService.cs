@@ -41,6 +41,7 @@ internal sealed class AiChatService(
     IAiChatContextService contextService,
     IAiAppModelService appModelService,
     IAiAppAnswerSettingService answerSettingService,
+    IAiMemoryService memoryService,
     IAiCreditService aiCreditService,
     IAiChatConcurrencyLimiter concurrencyLimiter,
     IAiChatRunTracker runTracker,
@@ -179,6 +180,9 @@ internal sealed class AiChatService(
         var files = await fileContextBuilder.BuildAsync(
             request.ConversationId, turn.MessageIds.Count > 0 ? turn.MessageIds : [userMessageId], turn.History, cancellationToken);
 
+        // Hafıza soru başında bir kez okunur; bu soruda yazılan kayıt aracın sonucuyla modele gider
+        var memories = await memoryService.GetPromptEntriesAsync(request.CompanyId, request.UserId, KnowledgeBaseApps.AiChat, cancellationToken);
+
         var gapScope = new AiChatToolGapScope(request.CompanyId, request.ConversationId, userMessageId, request.UserId, question);
         foreach (var extension in openExtensions.Where(extension => resolution.Selected.Contains(extension.Info)))
             await gapRecorder.RecordSelectionAsync(gapScope, extension, cancellationToken);
@@ -186,7 +190,7 @@ internal sealed class AiChatService(
         var context = new AiChatAnswerContext(
             request,
             run,
-            new AiChatTurnSetup(request.CompanyId, request.UserId, usableExtensions, resolution.Selected, files.Files, sourceInstruction, rules, webSearch),
+            new AiChatTurnSetup(request.CompanyId, request.UserId, usableExtensions, resolution.Selected, files.Files, sourceInstruction, rules, webSearch, memories),
             openExtensions,
             files,
             question,
@@ -238,7 +242,9 @@ internal sealed class AiChatService(
             answer.FollowUpQuestions,
             AiChatChartBuilder.IsRequested(question),
             summary.IsStopped ? null : outcome.Sources,
-            summary);
+            summary,
+            // Durdurulan cevapta da gösterilir: kayıt yazılmıştır
+            AiMemoryChatTool.ReadNotes(outcome.ToolExecutions));
 
         var assistantMessage = await messageService.CreateAsync(new CreateMessageRequest(
             ConversationId: request.ConversationId,

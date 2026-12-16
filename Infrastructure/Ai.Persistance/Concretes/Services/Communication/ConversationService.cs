@@ -457,7 +457,8 @@ namespace Ai.Persistance.Concretes.Services.Communication
                         IsMine: askerId == userId,
                         Sources: renderPayload?.Sources,
                         Summary: renderPayload?.Summary,
-                        Attachments: attachments.GetValueOrDefault(m.Id));
+                        Attachments: attachments.GetValueOrDefault(m.Id),
+                        Memories: VisibleMemories(renderPayload?.Memories, m.CreatedUserId, userId));
                 })
                 .ToList();
 
@@ -495,6 +496,19 @@ namespace Ai.Persistance.Concretes.Services.Communication
             }
 
             return askers;
+        }
+
+        /// <summary>
+        /// Cevabın altındaki hafıza işlemlerinden okuyana gösterilenler: firma kaydı herkese, kişisel kayıt yalnız soruyu sorana
+        /// (cevabın kullanıcısı). Firmada ortak sohbeti açan başkası, soranın kişisel hafızasının başlığını görmez.
+        /// </summary>
+        private static List<AiChatMemoryNote> VisibleMemories(List<AiChatMemoryNote> memories, Guid? answeredUserId, Guid userId)
+        {
+            if (memories is null || answeredUserId == userId)
+                return memories;
+
+            var visible = memories.Where(note => note.Scope != Ai.Application.DTOs.KnowledgeBase.AiMemoryScopes.Personal).ToList();
+            return visible.Count > 0 ? visible : null;
         }
 
         /// <summary>Kullanıcıların adı soyadı; silinmiş ya da adı boş kullanıcı listede yoktur.</summary>

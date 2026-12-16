@@ -100,6 +100,7 @@ public record ConversationListResponse(
 /// <param name="Sources">AI cevabının dayandığı internet sayfaları (metinde <c>[1]</c>); yoksa null.</param>
 /// <param name="Summary">AI cevabının adımları, süresi ve durdurulup durdurulmadığı; eski cevapta ve soruda null.</param>
 /// <param name="Attachments">Soruya eklenen dosyalar; yoksa null.</param>
+/// <param name="Memories">AI cevabı hazırlanırken hafızada yapılan değişiklikler; yoksa null.</param>
 public record ChatMessage(
     Guid Id,
     Guid ConversationId,
@@ -121,7 +122,8 @@ public record ChatMessage(
     bool IsMine = false,
     List<AiAnswerSource>? Sources = null,
     AiChatRunSummary? Summary = null,
-    List<AiChatAttachmentResponse>? Attachments = null);
+    List<AiChatAttachmentResponse>? Attachments = null,
+    List<AiChatMemoryNote>? Memories = null);
 
 /// <summary>
 /// Conversation detay bilgileri (mesajlar, etiketler, notlar, müşteri detayı, siparişler)

@@ -21,6 +21,7 @@ namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <param name="SelectedExtensions">Kullanıcının bu soruda @ ile seçtikleri.</param>
 /// <param name="SourceInstruction">Müşteri kaydına bağlı sohbetin talimatı; diğer sohbetlerde null.</param>
 /// <param name="WebSearch">Bu soruda internette arama sınırları; aranmıyorsa null.</param>
+/// <param name="Memories">Firmanın ve soranın hafızası (soru başında bir kez okunur).</param>
 internal sealed record AiChatTurnSetup(
     Guid CompanyId,
     Guid? UserId,
@@ -29,10 +30,14 @@ internal sealed record AiChatTurnSetup(
     IReadOnlyList<AiChatConversationFile> Files,
     string? SourceInstruction,
     AiAnswerRules Rules,
-    AiWebSearchLimits? WebSearch)
+    AiWebSearchLimits? WebSearch,
+    IReadOnlyList<AiMemoryPromptEntry>? Memories = null)
 {
     /// <summary>Müşteri kaydına bağlı sohbet yalnız okur.</summary>
     public bool IsReadOnly => SourceInstruction is not null;
+
+    /// <summary>Hafızaya yazılabilir: sohbet yalnız okumaz ve soran bilinir.</summary>
+    public bool CanWriteMemory => !IsReadOnly && UserId is not null;
 }
 
 /// <summary>Modele bir istekte sunulan araçlar ve sistem talimatı; kaynak açıldıkça yeniden kurulur.</summary>
@@ -60,7 +65,7 @@ internal sealed class AiChatToolsetBuilder(
     IAiSavedReportChatTool savedReportChatTool,
     IAiReportMailChatTool reportMailChatTool,
     IAiChatMailChatTool chatMailTool,
-    IKnowledgeBaseChatTool knowledgeBaseChatTool,
+    IAiMemoryChatTool memoryChatTool,
     INebimCustomQueryChatTool customQueryChatTool,
     IAppActionChatTool appActionChatTool)
 {
@@ -81,14 +86,15 @@ internal sealed class AiChatToolsetBuilder(
         if (openExtensions.Count < AiChatDataSourceTool.MaxOpenSources)
             AddReadOnly(AiChatDataSourceTool.GetTool(GetClosedExtensions(setup, openExtensions)));
 
-        // Mail gönderen, Bilgi Bankası'na yazan ve sorgu kaydeden araçlar
+        // Mail gönderen, hafızaya yazan ve sorgu kaydeden araçlar
         if (!setup.IsReadOnly)
         {
             if (reportMailChatTool.GetTool(setup.UserId) is { } reportMailTool)
                 tools.Add(reportMailTool);
             if (chatMailTool.GetTool(setup.UserId) is { } mailTool)
                 tools.Add(mailTool);
-            tools.Add(knowledgeBaseChatTool.GetTool());
+            if (setup.CanWriteMemory)
+                tools.AddRange(memoryChatTool.GetTools());
             if (erp is not null)
                 tools.AddRange(customQueryChatTool.GetTools(erp.ToolSelection));
 
@@ -141,6 +147,7 @@ internal sealed class AiChatToolsetBuilder(
             knowledge,
             hasToolMatch,
             [
+                AiChatMemoryPrompt.Build(setup.Memories ?? [], setup.CanWriteMemory),
                 AiChatDataSourceTool.BuildInstruction(
                     setup.UsableExtensions, openExtensions.Select(extension => extension.Info).ToList(), setup.SelectedExtensions, hasReportTool),
                 .. openExtensions.Select(BuildClosedToolsInstruction),

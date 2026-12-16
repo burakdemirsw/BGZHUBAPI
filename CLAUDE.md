@@ -1197,22 +1197,33 @@ Sistem Yöneticisi'ne atanır (menü script'i `Wms/2026-12-14/MergeOrderTracking
     **Silinen kayıt** (`POST {id}/delete`) geri gelmez; kayıtlı bir özel raporun kullandığı sorgu silinmez (`NEBIM_004`). Sorgunun
     adı ekrandan değiştirilmez: özel raporlar sorguyu adıyla bulur.
   - 1.0.0.35 ve öncesi her sorguyu Nebim'e `ai_custom_…` nesnesi olarak basıyordu; yeni kod bu nesneleri okumaz.
-- **"Bunu hatırla" aracı** (`remember_rule`, `KnowledgeBaseChatTool`): kullanıcının söylediği kalıcı kuralı, onayından sonra
-  Bilgi Bankası'na yazar (AI Sohbet, kullanıcının şirketi, konuşulan eklenti, "Bilgi" tipi). `create_report` gibi eklentinin değil
-  sohbetin aracıdır, Araç İzinleri'nde yer almaz; yetki ve doğrulama `IKnowledgeBaseService.CreateAsync`'tedir (ekranla aynı).
-  Aynı başlıkta kayıt varsa üzerine yazmaz.
+- **AI hafızası** (`save_memory` / `forget_memory`, `AiMemoryChatTool`; servis `IAiMemoryService`, ekran AI Sohbet Ayarlar →
+  Hafıza, `AiMemoryController`): AI, kullanıcının kalıcı kararını, düzeltmesini ya da tercihini "hatırla" denmesini beklemeden
+  kendisi yazar (eski `remember_rule` kalktı). Ayrı tablo yoktur: kayıt ortak Bilgi Bankası tablosunda `MemoryScope` dolu satırdır
+  (`company` / `personal`, `OwnerUserId`, `CreatedByUserId`, `Reason`, `ConversationId`; `Migrations/Ai/2026-12-16/AddAiMemory.sql`,
+  elle, API'den önce). Bilgi Bankası ekranı ve talimatı bu satırları okumaz (`MemoryScope == null` süzgeci); yeni Bilgi Bankası
+  sorgusu da süzgeci alır.
+  - **Kişisel kayıt sormadan, firma kaydı onaydan sonra yazılır** (aracın açıklamasında; eski "bunu hatırla" gibi sunucu
+    denetlemez). Aynı kapsamda aynı başlık güncellenir. Sınırlar `AiMemoryService`'tedir: firma 100, kişi 50 kayıt; başlık 200,
+    metin / neden 1000 karakter. Firma kaydını şirketteki herkes, kişisel kaydı yalnız sahibi görür ve değiştirir.
+  - Kayıtlar soru başında bir kez okunup sistem talimatına "HAFIZA" bölümü olarak eklenir (`AiChatMemoryPrompt`, kapsam başına
+    uzunluk sınırı, son güncellenen önce); politika ve Bilgi Bankası talimatı hafızadan, firma kaydı kişisel kayıttan önce gelir.
+  - Turda yazılan / silinen kayıt cevabın `RenderPayloadJson`'ına `Memories` olarak girer; client cevabın altında "Hafızaya
+    eklendi · Geri al" gösterir. Sohbeti başkası açarsa soranın kişisel kayıtları yanıttan çıkar (`ConversationService.VisibleMemories`).
+  - Yalnız AI Sohbet'tedir (`AiMemoryApps`); başka uygulamaya açmak için listeye eklenir, uygulamanın sohbet akışında kayıtlar
+    okunup araçlar sunulur. `create_report` gibi eklentinin değil sohbetin aracıdır, Araç İzinleri'nde yer almaz.
 - **"Raporu güncelle" aracı** (`get_custom_query`, `NebimCustomQueryChatTool`): sorgunun metnini modele verir; ad boşsa sohbette en son
   sonuç getiren sorgudur. Kayıtlı sorguda model değişikliği `save_custom_query` ile aynı ada (`Replace`) kaydedip çalıştırır,
   kaydedilmemişte yalnız `run_query` ile yeniden çalıştırır. Yalnız `run_query` sunulan turda verilir. Güncelleme adımları aracın
-  sonucundadır. Tablo sorgunun ham sonucudur; Bilgi Bankası'na sonradan yazılan kural eski sorgunun tablosuna ancak sorgu
-  güncellenince yansır.
+  sonucundadır. Tablo sorgunun ham sonucudur; Bilgi Bankası'na ya da hafızaya sonradan yazılan kural eski sorgunun tablosuna ancak
+  sorgu güncellenince yansır.
 - **Müşteri kaydına bağlı sohbet** (`Conversations.SourceAppCode` / `SourceRecordId`;
   `Migrations/Ai/2026-12-14/AddConversationSource.sql`, gömülü, `AiCostSchemaInstaller` kurar): Sohbetler ekranındaki AI paneli
   ayrı kayıt tutmaz, AI Sohbet'te bir sohbet açar. Kayıt başına tek sohbet vardır; AI Sohbet'in listesinde müşterinin adıyla
   (`Source`) görünür, soru bilinen `reply` ucuyla sorulur. `POST conversations/source/find` sohbeti getirir (yoksa boş: paneli
   açmak sohbet oluşturmaz), `source/open` ilk soruda açar.
   - **Bağlı sohbet yalnız okur, AI Sohbet'te açılsa da.** Müşterinin mesajı soruya aktarılabildiği için içindeki bir talimat
-    kayıt değiştirememelidir: yazan eklenti araçları (`AiChatReadOnlyTools`), mail, "bunu hatırla" ve sorgu kaydetme araçları
+    kayıt değiştirememelidir: yazan eklenti araçları (`AiChatReadOnlyTools`), mail, hafıza ve sorgu kaydetme araçları
     modele sunulmaz. Yazan yeni bir sohbet aracı `AiChatToolsetBuilder`'da aynı koşula (`!setup.IsReadOnly`) alınır.
   - **Yeni ekran = `IAiChatSourceProvider`** (uygulama kodu, menü adresi, müşterinin adı / telefonu / e-postası / siparişleri)
     + DI kaydı; AI Sohbet'te uygulamaya özel kod yazılmaz (ilk örnek `StorefrontAiChatSourceProvider`). Kaydın kendi menüsünü

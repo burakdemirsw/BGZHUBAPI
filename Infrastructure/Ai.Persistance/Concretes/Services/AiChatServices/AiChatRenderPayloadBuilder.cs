@@ -61,7 +61,8 @@ internal static class AiChatRenderPayloadBuilder
         List<string>? followUpQuestions = null,
         bool isChartRequested = false,
         List<AiAnswerSource>? sources = null,
-        AiChatRunSummary? summary = null)
+        AiChatRunSummary? summary = null,
+        List<AiChatMemoryNote>? memories = null)
     {
         // Yalnızca son başarılı tool çıktısı görselleştirilir; ara adımlar modele özet olarak verilmiştir.
         var renderExecutions = SelectRenderToolExecutions(toolExecutions);
@@ -87,7 +88,8 @@ internal static class AiChatRenderPayloadBuilder
             ReadReport(renderExecutions.LastOrDefault()),
             followUpQuestions is { Count: > 0 } ? followUpQuestions : null,
             sources,
-            summary);
+            summary,
+            memories);
 
         return new RenderResult(payload, JsonSerializer.Serialize(payload));
     }

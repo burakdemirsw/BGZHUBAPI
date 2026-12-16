@@ -50,7 +50,8 @@ internal sealed class AiChatExtensionLoader(
     /// <summary>Bir kaynağa ait olmayan sohbet araçları.</summary>
     private static readonly HashSet<string> SharedToolNames = new(StringComparer.OrdinalIgnoreCase)
     {
-        AiReportChatTool.ToolName, AiSavedReportChatTool.ToolName, AiReportMailChatTool.ToolName, KnowledgeBaseChatTool.ToolName, AiChatFileTool.ToolName
+        AiReportChatTool.ToolName, AiSavedReportChatTool.ToolName, AiReportMailChatTool.ToolName,
+        AiMemoryChatTool.SaveToolName, AiMemoryChatTool.ForgetToolName, AiChatFileTool.ToolName
     };
 
     private static readonly NebimToolSelectionResponse EmptyToolSelection = new([], [], [], false, false);

@@ -1,0 +1,10 @@
+Sürüm 1.0.0.104 - 16.12.2026 03:08
+
+AI Sohbet
+- AI hafızası: AI, kullanıcının sohbette söylediği kalıcı kararları, düzeltmeleri ve tercihleri kendisi kaydeder ve sonraki
+  sorularda bunlara uyar. Kişisel tercih sorulmadan yazılır ve yalnız o kullanıcının sorularında geçer; firmadaki herkesi
+  ilgilendiren karar önce gösterilir, onaydan sonra yazılır. Aynı konuda yeni karar eski kaydı günceller. Şirket başına en çok
+  100 firma kaydı, kullanıcı başına en çok 50 kişisel kayıt tutulur. Politikalar ve Bilgi Bankası talimatları hafızadan önce
+  gelir. Kayıtlar AI Sohbet Ayarları → Hafıza'da düzeltilir, kapatılır ya da silinir.
+- "Bunu hatırla" ile verilen yeni kurallar artık Bilgi Bankası'na değil hafızaya yazılır; Bilgi Bankası'ndaki eski kayıtlar
+  yerinde kalır ve geçerliliğini korur.
