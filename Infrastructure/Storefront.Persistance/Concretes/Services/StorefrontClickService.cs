@@ -85,10 +85,9 @@ public class StorefrontClickService(
     {
         var companyId = await referenceRepository.GetUserCompanyIdAsync(userId, cancellationToken)
             ?? throw StorefrontErrors.CompanyNotResolved;
-        var days = Math.Clamp(request.Days, 1, MaxDays);
-        var since = StorefrontPanelPeriod.LastDays(days, DateTime.UtcNow).From;
+        var (from, to, days) = ResolvePeriod(request);
 
-        var clicks = clickRepository.GetWhere(c => c.CompanyId == companyId && c.CreatedDate >= since, tracking: false);
+        var clicks = clickRepository.GetWhere(c => c.CompanyId == companyId && c.CreatedDate >= from && c.CreatedDate < to, tracking: false);
         var shortcutClicks = clicks.Where(c => !FixedTypes.Contains(c.ClickType));
 
         // Ürün düğmesinde Target ürünün numarasıdır; düğme ürünlere bölünmeden tek satırda sayılır.
@@ -160,6 +159,22 @@ public class StorefrontClickService(
                 target.Type, target.Label, target.Target, isRemoved,
                 row?.VisitorCount ?? 0, row?.ClickCount ?? 0, row?.LastClickDate, placements);
         }
+    }
+
+    /// <summary>
+    /// İstekteki Türkiye günlerinin UTC aralığı (bitiş günü dahil, To hariç) ve gün sayısı. Tarih verilmezse bugünle birlikte
+    /// son Days gün.
+    /// </summary>
+    private static (DateTime From, DateTime To, int Days) ResolvePeriod(StorefrontClickStatsRequest request)
+    {
+        var end = (request.EndDate ?? StorefrontPanelPeriod.Today(DateTime.UtcNow)).Date;
+        var start = request.StartDate?.Date ?? end.AddDays(1 - Math.Clamp(request.Days, 1, MaxDays));
+        var days = (end - start).Days + 1;
+        if (days < 1 || days > MaxDays)
+            throw StorefrontErrors.ReportRangeInvalid(MaxDays);
+
+        var period = StorefrontPanelPeriod.Create(start, end);
+        return (period.From!.Value, period.To!.Value, days);
     }
 
     private static async Task<StorefrontClickCount> CountAsync(IQueryable<StorefrontClick> clicks, CancellationToken cancellationToken)

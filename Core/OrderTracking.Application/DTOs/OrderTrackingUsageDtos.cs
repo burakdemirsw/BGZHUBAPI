@@ -55,8 +55,11 @@ public sealed record OrderTrackingUsageRequest(
     Guid? ExtensionId = null,
     string? ReferrerHost = null);
 
-/// <summary>Son kaç günün kullanımı (bugün dahil, Türkiye günü).</summary>
-public sealed record OrderTrackingUsageStatsRequest(Guid CompanyId, int Days = 30);
+/// <summary>
+/// Dönemin kullanımı (Türkiye günü). StartDate / EndDate verilirse o günler (ikisi de dahil, en fazla 366 gün); verilmeyen
+/// bitiş bugündür, verilmeyen başlangıç bitişle birlikte son Days gündür.
+/// </summary>
+public sealed record OrderTrackingUsageStatsRequest(Guid CompanyId, int Days = 30, DateTime? StartDate = null, DateTime? EndDate = null);
 
 public sealed record OrderTrackingUsageSourceResponse(string Source, int VisitorCount, int EventCount);
 

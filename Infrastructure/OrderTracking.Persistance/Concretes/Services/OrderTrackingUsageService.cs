@@ -9,6 +9,7 @@ using OrderTracking.Application.DTOs;
 using OrderTracking.Application.Repositories;
 using OrderTracking.Application.Services;
 using OrderTracking.Domain.Entities;
+using Wms.Domain.Exceptions;
 
 namespace OrderTracking.Persistance.Concretes.Services
 {
@@ -75,10 +76,9 @@ namespace OrderTracking.Persistance.Concretes.Services
 
             await _companyAccessService.EnsureCanAccessCompanyAsync(userId, request.CompanyId, cancellationToken);
 
-            var days = Math.Clamp(request.Days, 1, MaxDays);
-            var since = PeriodStartUtc(days);
+            var (from, to, days) = ResolvePeriod(request);
             var events = _eventRepository.GetWhere(
-                x => x.CompanyId == request.CompanyId && x.CreatedDate >= since, tracking: false);
+                x => x.CompanyId == request.CompanyId && x.CreatedDate >= from && x.CreatedDate < to, tracking: false);
 
             var rows = await events
                 .GroupBy(x => x.EventType)
@@ -152,12 +152,22 @@ namespace OrderTracking.Persistance.Concretes.Services
                 : null;
         }
 
-        /// <summary>Bugünle birlikte son <paramref name="days"/> Türkiye gününün başlangıcı (UTC).</summary>
-        private static DateTime PeriodStartUtc(int days)
+        /// <summary>
+        /// İstekteki Türkiye günlerinin UTC aralığı (bitiş günü dahil, To hariç) ve gün sayısı. Tarih verilmezse bugünle
+        /// birlikte son Days gün.
+        /// </summary>
+        private static (DateTime From, DateTime To, int Days) ResolvePeriod(OrderTrackingUsageStatsRequest request)
         {
             var turkey = TimeZoneInfo.FindSystemTimeZoneById(TurkeyTimeZoneId);
             var today = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, turkey).Date;
-            return TimeZoneInfo.ConvertTimeToUtc(today.AddDays(1 - days), turkey);
+            var end = DateTime.SpecifyKind((request.EndDate ?? today).Date, DateTimeKind.Unspecified);
+            var start = DateTime.SpecifyKind(
+                request.StartDate?.Date ?? end.AddDays(1 - Math.Clamp(request.Days, 1, MaxDays)), DateTimeKind.Unspecified);
+            var days = (end - start).Days + 1;
+            if (days < 1 || days > MaxDays)
+                throw WmsErrors.OrderTrackingUsageRangeInvalid(MaxDays);
+
+            return (TimeZoneInfo.ConvertTimeToUtc(start, turkey), TimeZoneInfo.ConvertTimeToUtc(end.AddDays(1), turkey), days);
         }
     }
 }

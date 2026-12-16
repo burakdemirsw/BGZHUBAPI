@@ -1,0 +1,9 @@
+Sürüm 1.0.0.131 - 17.12.2026 00:10
+
+E-Ticaret AI Asistanı
+- Tıklama Verileri seçilen günler için de hesaplanır (örn. dün ya da 1–15 Aralık; en çok 366 gün). AI Sohbet'te de belirli
+  günlerin tıklamaları sorulabilir.
+
+Sipariş Takip & İade
+- Ayarlar → Kullanım Verileri seçilen günler için de hesaplanır (örn. dün ya da 1–15 Aralık; en çok 366 gün). AI Sohbet'te de
+  belirli günlerin kullanımı sorulabilir.

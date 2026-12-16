@@ -87,8 +87,9 @@ public class StorefrontWidgetsController(
         return Ok(ApiResponse<StorefrontWidgetResponse>.Success(data));
     }
 
-    /// <summary>Son günlerde sohbet düğmesine, yönlendirmelere ve ürün düğmelerine kaç kişinin, kaç kez tıkladığı.</summary>
-    [AiAction("storefront.get_click_stats", AiAppActionKind.Read, "Son günlerde sohbet düğmesine, yönlendirmelere ve ürün düğmelerine kaç kişinin, kaç kez tıkladığı.")]
+    /// <summary>Seçilen günlerde sohbet düğmesine, yönlendirmelere ve ürün düğmelerine kaç kişinin, kaç kez tıkladığı.</summary>
+    [AiAction("storefront.get_click_stats", AiAppActionKind.Read, "Seçilen günlerde sohbet düğmesine, yönlendirmelere ve ürün düğmelerine kaç kişinin, kaç kez tıkladığı.",
+        Guidance = "startDate / endDate yyyy-MM-dd (Türkiye günü, ikisi de dahil, en fazla 366 gün); verilmezse bugünle birlikte son days gün.")]
     [HttpPost("click-stats")]
     public async Task<ActionResult<ApiResponse<StorefrontClickStatsResponse>>> GetClickStatsAsync(
         [FromBody] StorefrontClickStatsRequest request,

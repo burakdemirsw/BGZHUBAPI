@@ -12,8 +12,11 @@ namespace Storefront.Application.DTOs.Widget;
 /// </summary>
 public sealed record StorefrontClickRequest(string PublicKey, Guid VisitorId, string Placement, string? Url = null, string? Message = null, string? ProductAction = null, string? ProductId = null);
 
-/// <summary>Panel: son kaç günün tıklamaları (bugün dahil, Türkiye günü).</summary>
-public sealed record StorefrontClickStatsRequest(int Days = 30);
+/// <summary>
+/// Panel: dönemin tıklamaları (Türkiye günü). StartDate / EndDate verilirse o günler (ikisi de dahil, en fazla 366 gün);
+/// verilmeyen bitiş bugündür, verilmeyen başlangıç bitişle birlikte son Days gündür.
+/// </summary>
+public sealed record StorefrontClickStatsRequest(int Days = 30, DateTime? StartDate = null, DateTime? EndDate = null);
 
 /// <summary>VisitorCount: kaç ayrı kişi, ClickCount: toplam kaç kez tıkladı.</summary>
 public sealed record StorefrontClickCount(int VisitorCount, int ClickCount);

@@ -103,6 +103,10 @@ namespace Wms.Domain.Exceptions
         public static AppException OrderTrackingPanelSettingUndefined(string label) =>
             new("WMS_PANELSETTING_002", $"\"{label}\" ayarı henüz kullanıma açılmamış; değişiklikler kaydedilmedi.", (int)HttpStatusCode.Conflict);
 
+        // ── Müşteri sayfasının kullanım verileri ──
+        public static AppException OrderTrackingUsageRangeInvalid(int maxDays) =>
+            new("WMS_USAGE_001", $"Başlangıç tarihi bitişten sonra olamaz ve dönem en fazla {maxDays} gün olabilir.", (int)HttpStatusCode.BadRequest);
+
         // ── Sipariş aktarım ayarları (şirket + extension) ──
         public static AppException WmsOrderImportSettingAlreadyExists => new("WMS_ORDERIMPORTSETTING_002", "Bu şirket ve extension için ayar satırı zaten var.", (int)HttpStatusCode.Conflict);
 

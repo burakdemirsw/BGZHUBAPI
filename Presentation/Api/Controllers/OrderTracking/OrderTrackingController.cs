@@ -327,8 +327,9 @@ public class OrderTrackingController : ControllerBase
         return Ok(ApiResponse<bool>.Success(true));
     }
 
-    /// <summary>Son günlerde sayfayı kaç kişinin açtığı, siparişini gördüğü ve iade talebi açtığı. Yetki ister.</summary>
-    [AiAction("order_tracking.get_usage_stats", AiAppActionKind.Read, "Müşteri sayfasının kullanımı: son günlerde sayfayı kaç kişi açtı, siparişini gördü, iade talebi açtı.", MenuUrl = MenuUrls.OrderTrackingReports)]
+    /// <summary>Seçilen günlerde sayfayı kaç kişinin açtığı, siparişini gördüğü ve iade talebi açtığı. Yetki ister.</summary>
+    [AiAction("order_tracking.get_usage_stats", AiAppActionKind.Read, "Müşteri sayfasının kullanımı: seçilen günlerde sayfayı kaç kişi açtı, siparişini gördü, iade talebi açtı.", MenuUrl = MenuUrls.OrderTrackingReports,
+        Guidance = "startDate / endDate yyyy-MM-dd (Türkiye günü, ikisi de dahil, en fazla 366 gün); verilmezse bugünle birlikte son days gün.")]
     [HttpPost("usage/stats")]
     public async Task<ActionResult<ApiResponse<OrderTrackingUsageStatsResponse>>> GetUsageStatsAsync(
         [FromBody] OrderTrackingUsageStatsRequest request,
