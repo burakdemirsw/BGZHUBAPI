@@ -26,6 +26,7 @@ namespace Persistance.Concretes.Services.Subscription
         {
             var query = _repository.GetAll(tracking: false)
                 .Include(p => p.Company)
+                .Include(p => p.Items)
                 .AsQueryable();
 
             if (request.CompanyId != Guid.Empty)
@@ -36,7 +37,8 @@ namespace Persistance.Concretes.Services.Subscription
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
                 var searchTerm = request.SearchTerm.Trim();
-                query = query.Where(p => p.Company.Name.Contains(searchTerm) || p.Description!.Contains(searchTerm));
+                query = query.Where(p => p.Company.Name.Contains(searchTerm) || p.Description!.Contains(searchTerm)
+                    || p.Items.Any(i => i.ProductCode!.Contains(searchTerm)));
             }
 
             var totalCount = await query.CountAsync();
@@ -65,6 +67,7 @@ namespace Persistance.Concretes.Services.Subscription
             var entity = await _repository
                 .GetWhere(p => p.Id == id, tracking: false)
                 .Include(p => p.Company)
+                .Include(p => p.Items)
                 .FirstOrDefaultAsync();
 
             if (entity is null)

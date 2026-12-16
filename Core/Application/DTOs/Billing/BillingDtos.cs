@@ -35,6 +35,7 @@ public static class SubscriptionStates
 
 /// <summary>Şirketin bir lisansı; süresi dolan lisans yenilenene kadar listede kalır.</summary>
 /// <param name="PlanId">Aynı lisans yeniden alınınca süresi uzar.</param>
+/// <param name="PlanCode">Lisansın ürün kodu.</param>
 public record SubscriptionLicenceResponse(
     Guid PlanId,
     string PlanName,
@@ -43,12 +44,16 @@ public record SubscriptionLicenceResponse(
     DateTime StartDate,
     DateTime EndDate,
     int DaysRemaining,
-    List<string> AppCodes);
+    List<string> AppCodes,
+    string? PlanCode = null);
 
 /// <summary>Abonelik ve Kredi ekranı: lisanslar, süreleri, kullanım ve ödeme için gereken bilgiler. Limitlerde 0 = sınırsız.</summary>
 /// <param name="AppCodes">Süren lisansların açtığı uygulamalar.</param>
 /// <param name="AiCredit">AI kredisi; AI kullanan lisansı ve yüklenmiş kredisi yoksa boş.</param>
-/// <param name="CreditLoad">Kredi yükleme alanı; AI kullanan geçerli lisans yoksa ya da döviz kuru okunamadıysa boş.</param>
+/// <param name="CreditLoad">
+/// Kredi yükleme kuralları; döviz kuru okunamadıysa boş. Kredi, AI kullanan lisansı süren ya da onu aynı sepette alan şirkete
+/// satılır.
+/// </param>
 /// <param name="IsPaymentSimulation">Kullanıcı deneme ortamında: ödemeler PayTR'ye gitmez, kredi harcama araçları görünür.</param>
 public record SubscriptionOverviewResponse(
     string State,
@@ -85,13 +90,18 @@ public record AssignSubscriptionRequest(
     decimal? PaidAmount,
     string? PaymentMethod);
 
-/// <summary>Ne alınacağı: ya lisanslar (PlanIds + BillingPeriod) ya AI kredisi (CreditAmount: yüklenecek TL, KDV hariç).</summary>
+/// <summary>
+/// Sepet: lisanslar (PlanIds + hepsinin ödeme dönemi BillingPeriod), AI kredisi (CreditAmount: yüklenecek TL, KDV hariç) ya da
+/// ikisi birlikte.
+/// </summary>
 public record CheckoutItemRequest(List<Guid>? PlanIds, string? BillingPeriod, decimal? CreditAmount);
 
-public record CheckoutLineResponse(string Name, decimal ListPrice);
+/// <summary>Sepetin satırı: lisans ya da AI kredisi. NetAmount satırın KDV hariç TL tutarıdır.</summary>
+public record CheckoutLineResponse(string Name, decimal ListPrice, string? ProductCode, string ListCurrency, decimal NetAmount);
 
-/// <summary>Ödenecek tutarın dökümü; NetAmount, VatAmount ve TotalAmount TL'dir. Credits kredi yüklemede dolar.</summary>
-/// <param name="Lines">Alınan lisanslar; kredi yüklemede boş.</param>
+/// <summary>Ödenecek tutarın dökümü; NetAmount, VatAmount ve TotalAmount TL'dir. Credits sepette kredi varsa dolar.</summary>
+/// <param name="ListPrice">Lisansların liste fiyatı toplamı; yalnız kredi alınıyorsa yüklenen tutar.</param>
+/// <param name="Lines">Alınan lisanslar ve AI kredisi.</param>
 public record CheckoutQuoteResponse(
     string Description,
     decimal ListPrice,

@@ -30,7 +30,7 @@ namespace Persistance.Concretes.Services.Subscription
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
                 var searchTerm = request.SearchTerm.Trim();
-                query = query.Where(p => p.Name.Contains(searchTerm));
+                query = query.Where(p => p.Name.Contains(searchTerm) || p.Code!.Contains(searchTerm));
             }
 
             var totalCount = await query.CountAsync();
@@ -75,6 +75,7 @@ namespace Persistance.Concretes.Services.Subscription
             var setting = await creditSettings.GetAsync();
             Apply(entity, request, setting);
             SyncApps(entity, request.AppCodes);
+            entity.Code = request.Code is null ? await NextCodeAsync() : await ResolveCodeAsync(entity.Id, request.Code);
 
             context.Plans.Add(entity);
             await context.SaveChangesAsync();
@@ -93,6 +94,8 @@ namespace Persistance.Concretes.Services.Subscription
                 request.MaxConnectedWebsites, request.MaxUserCount, request.MaxConnectedSocialMediaAccountCount, request.SortOrder,
                 request.AppCodes, request.IsTrial, request.TrialDays, request.IsCustomPrice, request.IsAiCreditUnlimited), await creditSettings.GetAsync());
             SyncApps(entity, request.AppCodes);
+            if (request.Code is not null)
+                entity.Code = await ResolveCodeAsync(id, request.Code);
             entity.IsActive = request.IsActive;
 
             await context.SaveChangesAsync();
@@ -136,6 +139,19 @@ namespace Persistance.Concretes.Services.Subscription
             entity.UpdatedDate = DateTime.Now;
         }
 
+        /// <summary>Başka bir lisansta ya da AI kredisinde kullanılmayan, geçerli ürün kodu.</summary>
+        private async Task<string> ResolveCodeAsync(Guid planId, string requestedCode)
+        {
+            var code = ProductCodes.Normalize(requestedCode);
+            var owner = await context.Plans.Where(p => p.Id != planId && p.Code == code).Select(p => p.Name).FirstOrDefaultAsync();
+            if (owner is null && string.Equals((await creditSettings.GetAsync()).ProductCode, code, StringComparison.OrdinalIgnoreCase))
+                owner = "AI kredisi";
+            return owner is null ? code : throw AppErrors.ProductCodeInUse(code, owner);
+        }
+
+        private async Task<string> NextCodeAsync() =>
+            ProductCodes.NextLicenceCode(await context.Plans.Where(p => p.Code != null).Select(p => p.Code!).ToListAsync());
+
         /// <summary>Lisansın uygulamalarını gelen listeye eşitler; liste null ise dokunmaz. Uygulamasız lisans hiçbir şey açmaz.</summary>
         private void SyncApps(Plan entity, List<string>? appCodes)
         {
@@ -175,6 +191,7 @@ namespace Persistance.Concretes.Services.Subscription
             entity.IsTrial,
             entity.TrialDays,
             entity.IsCustomPrice,
-            entity.IsAiCreditUnlimited);
+            entity.IsAiCreditUnlimited,
+            entity.Code);
     }
 }

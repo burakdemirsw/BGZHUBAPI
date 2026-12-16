@@ -35,8 +35,8 @@ namespace Persistance.Concretes.Services.Billing
                 throw AppErrors.CompanyNotFound;
 
             var quote = isPaid ? await settingsService.QuoteAsync(request.AmountTry!.Value, cancellationToken) : null;
-            var creditUsd = quote?.CreditUsd
-                ?? AiCreditCalculator.ToUsd(request.Credits!.Value, await settingsService.GetAsync(cancellationToken));
+            var setting = await settingsService.GetAsync(cancellationToken);
+            var creditUsd = quote?.CreditUsd ?? AiCreditCalculator.ToUsd(request.Credits!.Value, setting);
 
             SubscriptionPayment? payment = null;
             await context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
@@ -46,7 +46,11 @@ namespace Persistance.Concretes.Services.Billing
 
                 payment = quote is null ? null : BuildPayment(request, quote, userId);
                 if (payment is not null)
-                    context.SubscriptionPayments.Add(payment); // hareket kaydıyla birlikte yazılır
+                {
+                    // hareket kaydıyla birlikte yazılır
+                    context.SubscriptionPayments.Add(payment);
+                    context.SubscriptionPaymentItems.Add(SubscriptionPaymentItems.ForCredit(payment, quote!, setting.ProductCode));
+                }
 
                 await creditService.AddAsync(new AiCreditEntry(
                     request.CompanyId,

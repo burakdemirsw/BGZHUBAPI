@@ -428,6 +428,9 @@ namespace Domain.Exceptions
         public static AppException AiLicenceRequired => new("PLAN_017", "AI kredisi yüklemek için yapay zekâ kullanan bir uygulamanın lisansı gerekir.", (int)HttpStatusCode.Forbidden);
         public static AppException LicenceCurrencyMismatch => new("PLAN_016", "Farklı para birimindeki lisanslar birlikte alınamaz; ayrı ayrı alın.", (int)HttpStatusCode.BadRequest);
 
+        public static AppException ProductCodeInvalid => new("PLAN_018", "Ürün kodu 2 - 40 karakter olmalı; yalnız İngilizce harf, rakam ve tire kullanın (örn. LIS-SMS).", (int)HttpStatusCode.BadRequest);
+        public static AppException ProductCodeInUse(string code, string productName) => new("PLAN_019", $"{code} kodu {productName} ürününde kullanılıyor; başka bir kod yazın.", (int)HttpStatusCode.Conflict);
+
         // ── AiCredit (AI kredisi) ──
         public static AppException AiCreditExhausted => new("AI_CREDIT_001", "AI krediniz bitti. Abonelik ve Kredi ekranından kredi yükleyince yapay zekâ yeniden çalışır.", (int)HttpStatusCode.PaymentRequired);
         public static AppException AiCreditSettingsInvalid => new("AI_CREDIT_002", "Kredi ayarları geçersiz: oranlar ve tutarlar sıfırdan büyük, hazır tutarlar en az / en çok yükleme arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
@@ -450,6 +453,8 @@ namespace Domain.Exceptions
         public static AppException PaymentSimulationClosed => new("BILLING_013", "Deneme ortamı kapalı ya da bu kullanıcıya açık değil.", (int)HttpStatusCode.Forbidden);
         public static AppException PaymentSimulationEmailsInvalid(string message) => new("BILLING_014", message, (int)HttpStatusCode.BadRequest);
         public static AppException PaymentSimulationLevelInvalid => new("BILLING_015", "Kredi harcama seçeneği LOW ya da ALL olmalıdır.", (int)HttpStatusCode.BadRequest);
+
+        public static AppException CartEmpty => new("BILLING_016", "Sepetiniz boş; en az bir lisans ya da AI kredisi ekleyin.", (int)HttpStatusCode.BadRequest);
 
         // ── Subscription ──
         public static AppException SubscriptionNotFound => new("SUBSCRIPTION_001", "Abonelik bulunamadı.", (int)HttpStatusCode.NotFound);

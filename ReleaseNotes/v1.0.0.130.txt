@@ -1,0 +1,10 @@
+Sürüm 1.0.0.130 - 16.12.2026 23:18
+
+Lisanslar
+- Her lisansın ürün kodu var (örn. LIS-SMS); kod Lisanslar ekranından değiştirilir, iki ürün aynı kodu taşıyamaz. AI
+  kredisinin ürün kodu (AI-KREDI) Kredi Ayarları'ndadır.
+
+Abonelik ve Kredi
+- Birden çok lisans ve AI kredisi tek ödemeyle birlikte alınabilir. AI kullanan bir lisansı ilk kez alan şirket krediyi de aynı
+  ödemede alır.
+- Ödeme kaydında alınan her ürünün kodu, adı ve KDV hariç tutarı saklanır; PayTR ödeme formunda da ürünler ayrı satırlarda yazar.

@@ -123,6 +123,8 @@
     <EmbeddedResource Include="Migrations\2026-12-15\AddUserSessions.sql" LogicalName="UserSessions.Tables.sql" />
     <!-- Kartla ödemenin deneme ortamı (Lisanslar > Kartla Ödeme) -->
     <EmbeddedResource Include="Migrations\2026-12-16\AddPayTrSimulation.sql" LogicalName="PayTrSimulation.Fields.sql" />
+    <!-- Lisans ve AI kredisinin ürün kodu, ödemenin satırları -->
+    <EmbeddedResource Include="Migrations\2026-12-16\AddProductCodes.sql" LogicalName="ProductCodes.Fields.sql" />
     <EmbeddedResource Include="Migrations\Extension\2026-12-15\AddMarketplaceQuestionAlwaysSendCategories.sql" LogicalName="MarketplaceQuestionAlwaysSend.Fields.sql" />
     <EmbeddedResource Include="Migrations\Extension\2026-12-15\AddMarketplaceQuestionAnswerFooter.sql" LogicalName="MarketplaceQuestionAnswerFooter.Fields.sql" />
   </ItemGroup>

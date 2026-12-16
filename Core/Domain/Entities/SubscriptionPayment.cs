@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Domain.Entities.Common;
 
 namespace Domain.Entities
@@ -28,14 +29,15 @@ namespace Domain.Entities
         public string? Description { get; set; }
 
         /// <summary>
-        /// Kredi yüklemede verilecek AI kredisi (USD) ve hesaplandığı kâr payı / dolar kuru. Ödeme başlarken belirlenir: müşteri
-        /// öderken kur ya da ayar değişse de gördüğü krediyi alır.
+        /// Ödemede AI kredisi varsa verilecek kredi (USD) ve hesaplandığı kâr payı / dolar kuru. Ödeme başlarken belirlenir:
+        /// müşteri öderken kur ya da ayar değişse de gördüğü krediyi alır.
         /// </summary>
         public decimal? AiCreditUsd { get; set; }
         public decimal? AiCreditMarginPercent { get; set; }
         public decimal? AiCreditUsdRate { get; set; }
 
-        // Tahsil edilen Amount'un nasıl bulunduğu: liste fiyatı × kur = NetAmount, + KDV = Amount
+        // Tahsil edilen Amount'un nasıl bulunduğu: satırların (Items) TL toplamı = NetAmount, + KDV = Amount. Liste fiyatı ve kur
+        // lisanslarındır; yalnız kredi alındıysa yüklenen TL ve 1
         public decimal? ListPrice { get; set; }
         public string? ListCurrency { get; set; }
         public decimal? ExchangeRate { get; set; }
@@ -46,5 +48,6 @@ namespace Domain.Entities
         // Navigation
         public virtual Company? Company { get; set; }
         public virtual Subscription? Subscription { get; set; }
+        public virtual ICollection<SubscriptionPaymentItem> Items { get; set; } = [];
     }
 }

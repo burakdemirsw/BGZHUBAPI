@@ -10,6 +10,8 @@ namespace Domain.Entities
     /// </summary>
     public class Plan : BaseEntity
     {
+        /// <summary>Ürün kodu (ör. LIS-SMS): sepette, ödemede ve muhasebede lisans bu kodla tanınır. Tekildir.</summary>
+        public string? Code { get; set; }
         public string Name { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
         public decimal PriceMonthly { get; set; }

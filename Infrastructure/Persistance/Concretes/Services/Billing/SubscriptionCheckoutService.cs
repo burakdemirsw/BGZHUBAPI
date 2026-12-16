@@ -20,7 +20,7 @@ using Persistance.Context;
 namespace Persistance.Concretes.Services.Billing
 {
     /// <summary>
-    /// Kartla ödeme. Tutarı her zaman sunucu hesaplar; abonelik müşterinin dönüş sayfasında değil, yalnız PayTR'nin imzalı
+    /// Kartla ödeme: sepetteki lisanslar ve AI kredisi tek ödemeyle alınır. Tutarı her zaman sunucu hesaplar; abonelik müşterinin dönüş sayfasında değil, yalnız PayTR'nin imzalı
     /// bildirimi gelince başlar. Deneme ortamındaki kullanıcıda PayTR'ye gidilmez, sonucu kullanıcı seçer (SimulateResultAsync);
     /// lisans ve kredi yine aynı yoldan (CompleteAsync) tanımlanır.
     /// </summary>
@@ -48,14 +48,22 @@ namespace Persistance.Concretes.Services.Billing
         private const int MaxErrorLength = 500;
         private const int MyPaymentsLimit = 50;
 
-        private sealed record CheckoutItem(
-            string Description, decimal Price, string Currency, IReadOnlyList<Plan> Plans, string? BillingPeriod, AiCreditQuote? Credit);
+        /// <summary>Sepetteki lisans; NetAmount KDV hariç TL karşılığıdır.</summary>
+        private sealed record CartLicence(Plan Plan, decimal ListPrice, decimal NetAmount);
+
+        /// <summary>Sepetteki AI kredisi.</summary>
+        private sealed record CartCredit(AiCreditQuote Quote, string ProductCode);
+
+        /// <param name="Currency">Lisansların para birimi; yalnız kredi varsa TRY.</param>
+        /// <param name="ExchangeRate">Currency'nin TL karşılığı.</param>
+        private sealed record Cart(
+            IReadOnlyList<CartLicence> Licences, string? BillingPeriod, string Currency, decimal ExchangeRate, CartCredit? Credit);
 
         /// <inheritdoc />
         public async Task<CheckoutQuoteResponse> GetQuoteAsync(Guid userId, CheckoutItemRequest request, CancellationToken cancellationToken = default)
         {
             var companyId = await CompanyIdOfAsync(userId, cancellationToken) ?? throw AppErrors.CompanyNotFound;
-            return await BuildQuoteAsync(await ResolveItemAsync(companyId, request, cancellationToken), cancellationToken);
+            return BuildQuote(await ResolveCartAsync(companyId, request, cancellationToken));
         }
 
         /// <inheritdoc />
@@ -79,10 +87,10 @@ namespace Persistance.Concretes.Services.Billing
             if (!isSystemAdmin && !await roleUserService.IsInRoleAsync(userId, RoleNames.CompanyAdmin, cancellationToken))
                 throw AppErrors.SubscriptionPurchaseDenied;
 
-            var item = await ResolveItemAsync(
+            var cart = await ResolveCartAsync(
                 companyId, new CheckoutItemRequest(request.PlanIds, request.BillingPeriod, request.CreditAmount), cancellationToken);
             var now = DateTime.Now;
-            var quote = await BuildQuoteAsync(item, cancellationToken);
+            var quote = BuildQuote(cart);
             await FillCompanyContactAsync(companyId, phone, address, cancellationToken);
 
             var payment = new SubscriptionPayment
@@ -90,12 +98,12 @@ namespace Persistance.Concretes.Services.Billing
                 Id = Guid.NewGuid(),
                 CompanyId = companyId,
                 UserId = userId,
-                PlanId = item.Plans.Count == 1 ? item.Plans[0].Id : null,
-                BillingPeriod = item.BillingPeriod,
-                AiCreditUsd = item.Credit?.CreditUsd,
-                AiCreditMarginPercent = item.Credit?.MarginPercent,
-                AiCreditUsdRate = item.Credit?.UsdRate,
-                Description = item.Description,
+                PlanId = cart.Licences.Count == 1 ? cart.Licences[0].Plan.Id : null,
+                BillingPeriod = cart.BillingPeriod,
+                AiCreditUsd = cart.Credit?.Quote.CreditUsd,
+                AiCreditMarginPercent = cart.Credit?.Quote.MarginPercent,
+                AiCreditUsdRate = cart.Credit?.Quote.UsdRate,
+                Description = quote.Description,
                 ListPrice = quote.ListPrice,
                 ListCurrency = quote.ListCurrency,
                 ExchangeRate = quote.ExchangeRate,
@@ -110,7 +118,10 @@ namespace Persistance.Concretes.Services.Billing
                 UpdatedDate = now
             };
             context.SubscriptionPayments.Add(payment);
-            context.SubscriptionPaymentItems.AddRange(item.Plans.Select(p => SubscriptionLifecycleService.BuildItem(payment, p, item.BillingPeriod!)));
+            context.SubscriptionPaymentItems.AddRange(
+                cart.Licences.Select(l => SubscriptionPaymentItems.ForPlan(payment, l.Plan, cart.BillingPeriod!, l.NetAmount)));
+            if (cart.Credit is { } credit)
+                context.SubscriptionPaymentItems.Add(SubscriptionPaymentItems.ForCredit(payment, credit.Quote, credit.ProductCode));
             await context.SaveChangesAsync(cancellationToken);
             if (isSimulation)
                 return new StartCheckoutResponse(payment.Id, string.Empty, quote, IsSimulation: true);
@@ -124,9 +135,10 @@ namespace Persistance.Concretes.Services.Billing
                     $"{user.Name} {user.LastName}".Trim(),
                     phone,
                     address,
-                    item.Description,
+                    quote.Description,
                     quote.TotalAmount,
-                    clientAppUrlResolver.BuildUrl($"/subscription?payment={payment.Id}")), cancellationToken);
+                    clientAppUrlResolver.BuildUrl($"/subscription?payment={payment.Id}"),
+                    BuildBasket(quote)), cancellationToken);
                 return new StartCheckoutResponse(payment.Id, form.Url ?? throw AppErrors.PaymentFormUnavailable, quote);
             }
             catch (AppException ex)
@@ -156,6 +168,7 @@ namespace Persistance.Concretes.Services.Billing
             // Formu açıp vazgeçilen denemeler müşteriye gösterilmez
             var payments = await context.SubscriptionPayments.AsNoTracking()
                 .Include(p => p.Company)
+                .Include(p => p.Items)
                 .Where(p => p.CompanyId == companyId && p.Status != SubscriptionPaymentStatuses.Pending)
                 .OrderByDescending(p => p.PaymentDate)
                 .Take(MyPaymentsLimit)
@@ -264,11 +277,14 @@ namespace Persistance.Concretes.Services.Billing
                 if (claimed == 0)
                     return;
 
-                var items = await context.SubscriptionPaymentItems.AsNoTracking().Where(i => i.PaymentId == payment.Id).ToListAsync(cancellationToken);
-                foreach (var item in items)
+                // AI kredisinin satırında lisans yoktur; kredisi aşağıda verilir
+                var licences = await context.SubscriptionPaymentItems.AsNoTracking()
+                    .Where(i => i.PaymentId == payment.Id && i.PlanId != null)
+                    .ToListAsync(cancellationToken);
+                foreach (var item in licences)
                 {
                     var subscriptionId = await lifecycle.ApplyPlanAsync(
-                        payment.CompanyId, item.PlanId, payment.BillingPeriod ?? SubscriptionBillingPeriods.Monthly, cancellationToken: cancellationToken);
+                        payment.CompanyId, item.PlanId!.Value, payment.BillingPeriod ?? SubscriptionBillingPeriods.Monthly, cancellationToken: cancellationToken);
                     await context.SubscriptionPaymentItems
                         .Where(i => i.Id == item.Id)
                         .ExecuteUpdateAsync(s => s.SetProperty(i => i.SubscriptionId, subscriptionId), cancellationToken);
@@ -336,19 +352,40 @@ namespace Persistance.Concretes.Services.Billing
             return null;
         }
 
-        private async Task<CheckoutItem> ResolveItemAsync(Guid companyId, CheckoutItemRequest request, CancellationToken cancellationToken)
+        /// <summary>Sepetteki lisansları ve krediyi denetler, TL karşılıklarını bulur.</summary>
+        private async Task<Cart> ResolveCartAsync(Guid companyId, CheckoutItemRequest request, CancellationToken cancellationToken)
         {
-            if (request.CreditAmount is { } creditAmount)
+            var hasLicence = request.PlanIds is { Count: > 0 };
+            if (!hasLicence && request.CreditAmount is null)
+                throw AppErrors.CartEmpty;
+
+            var plans = hasLicence ? await ResolvePurchasablePlansAsync(companyId, request, cancellationToken) : [];
+            var credit = request.CreditAmount is { } amount ? await ResolveCreditAsync(companyId, plans, amount, cancellationToken) : null;
+
+            var currency = plans.Count > 0 ? plans[0].CurrencyCode.Trim().ToUpperInvariant() : LocalCurrency;
+            var rate = await GetExchangeRateAsync(currency, cancellationToken);
+            var licences = plans.Select(p =>
             {
-                await EnsureUsesAiAsync(companyId, cancellationToken);
-                var setting = await creditSettings.GetAsync(cancellationToken);
-                if (creditAmount < setting.MinLoadAmount || creditAmount > setting.MaxLoadAmount)
-                    throw AppErrors.AiCreditAmountInvalid(setting.MinLoadAmount, setting.MaxLoadAmount);
+                var price = SubscriptionLifecycleService.PriceOf(p, request.BillingPeriod!);
+                return new CartLicence(p, price, Math.Round(price * rate, 2, MidpointRounding.AwayFromZero));
+            }).ToList();
+            return new Cart(licences, hasLicence ? request.BillingPeriod : null, currency, rate, credit);
+        }
 
-                var credit = await creditSettings.QuoteAsync(Math.Round(creditAmount, 2, MidpointRounding.AwayFromZero), cancellationToken);
-                return new CheckoutItem(BillingText.CreditDescription(credit.Credits), credit.AmountTry, LocalCurrency, [], null, credit);
-            }
+        private async Task<CartCredit> ResolveCreditAsync(Guid companyId, List<Plan> cartPlans, decimal amount, CancellationToken cancellationToken)
+        {
+            await EnsureUsesAiAsync(companyId, cartPlans, cancellationToken);
+            var setting = await creditSettings.GetAsync(cancellationToken);
+            if (amount < setting.MinLoadAmount || amount > setting.MaxLoadAmount)
+                throw AppErrors.AiCreditAmountInvalid(setting.MinLoadAmount, setting.MaxLoadAmount);
 
+            var quote = await creditSettings.QuoteAsync(Math.Round(amount, 2, MidpointRounding.AwayFromZero), cancellationToken);
+            return new CartCredit(quote, setting.ProductCode);
+        }
+
+        /// <summary>Kartla alınabilecek lisanslar; hepsi aynı para biriminde olmalıdır.</summary>
+        private async Task<List<Plan>> ResolvePurchasablePlansAsync(Guid companyId, CheckoutItemRequest request, CancellationToken cancellationToken)
+        {
             if (!SubscriptionBillingPeriods.IsPayable(request.BillingPeriod))
                 throw AppErrors.BillingPeriodInvalid;
 
@@ -357,15 +394,18 @@ namespace Persistance.Concretes.Services.Billing
                 throw AppErrors.PlanNotPurchasable;
             if (plans.Select(p => p.CurrencyCode.ToUpperInvariant()).Distinct().Count() > 1)
                 throw AppErrors.LicenceCurrencyMismatch;
-            return new CheckoutItem(
-                BillingText.PlanDescription(plans.Select(p => p.Name), request.BillingPeriod!),
-                plans.Sum(p => SubscriptionLifecycleService.PriceOf(p, request.BillingPeriod!)),
-                plans[0].CurrencyCode, plans, request.BillingPeriod, null);
+            return plans;
         }
 
-        /// <summary>Krediyi yalnız AI kullanan bir uygulamanın süren lisansı olan şirket yükleyebilir; yoksa harcayacak yeri olmaz.</summary>
-        private async Task EnsureUsesAiAsync(Guid companyId, CancellationToken cancellationToken)
+        /// <summary>
+        /// Krediyi yalnız AI kullanan bir uygulamanın lisansı süren ya da onu aynı sepette alan şirket yükleyebilir; yoksa
+        /// harcayacak yeri olmaz.
+        /// </summary>
+        private async Task EnsureUsesAiAsync(Guid companyId, List<Plan> cartPlans, CancellationToken cancellationToken)
         {
+            if (cartPlans.SelectMany(p => p.PlanApps).Any(a => AppCodes.UsesAi(a.AppCode)))
+                return;
+
             var now = DateTime.Now;
             var appCodes = await context.Subscriptions
                 .Where(s => s.CompanyId == companyId && s.IsActive && !s.IsCancelled && s.EndDate > now)
@@ -376,22 +416,50 @@ namespace Persistance.Concretes.Services.Billing
                 throw AppErrors.AiLicenceRequired;
         }
 
-        private async Task<CheckoutQuoteResponse> BuildQuoteAsync(CheckoutItem item, CancellationToken cancellationToken)
+        private async Task<decimal> GetExchangeRateAsync(string currency, CancellationToken cancellationToken)
         {
-            var currency = item.Currency.Trim().ToUpperInvariant();
-            var rate = 1m;
-            if (currency != LocalCurrency)
+            if (currency == LocalCurrency)
+                return 1;
+            return await exchangeRates.GetLatestAsync(currency, cancellationToken) is { ForexSelling: > 0 } latest
+                ? latest.ForexSelling
+                : throw AppErrors.ExchangeRateUnavailable;
+        }
+
+        private CheckoutQuoteResponse BuildQuote(Cart cart)
+        {
+            var lines = cart.Licences
+                .Select(l => new CheckoutLineResponse(l.Plan.Name, l.ListPrice, l.Plan.Code, cart.Currency, l.NetAmount))
+                .ToList();
+            if (cart.Credit is { } credit)
             {
-                var latest = await exchangeRates.GetLatestAsync(currency, cancellationToken);
-                rate = latest is { ForexSelling: > 0 } ? latest.ForexSelling : throw AppErrors.ExchangeRateUnavailable;
+                lines.Add(new CheckoutLineResponse(
+                    BillingText.CreditDescription(credit.Quote.Credits), credit.Quote.AmountTry, credit.ProductCode, LocalCurrency, credit.Quote.AmountTry));
             }
 
             var vatRate = billingOptions.Value.VatRate;
-            var net = Math.Round(item.Price * rate, 2, MidpointRounding.AwayFromZero);
+            var net = lines.Sum(l => l.NetAmount);
             var vat = Math.Round(net * vatRate / 100, 2, MidpointRounding.AwayFromZero);
-            return new CheckoutQuoteResponse(item.Description, item.Price, currency, rate, net, vatRate, vat, net + vat,
-                item.Plans.Select(p => new CheckoutLineResponse(p.Name, SubscriptionLifecycleService.PriceOf(p, item.BillingPeriod!))).ToList(),
-                item.Credit?.Credits);
+            return new CheckoutQuoteResponse(
+                BillingText.CartDescription(cart.Licences.Select(l => l.Plan.Name).ToList(), cart.BillingPeriod, cart.Credit?.Quote.Credits),
+                cart.Licences.Count > 0 ? cart.Licences.Sum(l => l.ListPrice) : net,
+                cart.Currency, cart.ExchangeRate, net, vatRate, vat, net + vat, lines, cart.Credit?.Quote.Credits);
+        }
+
+        /// <summary>PayTR formunda görünen satırlar, KDV dahil; yuvarlama farkı son satıra yazılır, toplam ödenecek tutara eşit olur.</summary>
+        private static List<PayTrBasketItem> BuildBasket(CheckoutQuoteResponse quote)
+        {
+            var basket = new List<PayTrBasketItem>();
+            var remaining = quote.TotalAmount;
+            for (var i = 0; i < quote.Lines.Count; i++)
+            {
+                var line = quote.Lines[i];
+                var amount = i == quote.Lines.Count - 1
+                    ? remaining
+                    : Math.Round(line.NetAmount * (100 + quote.VatRate) / 100, 2, MidpointRounding.AwayFromZero);
+                remaining -= amount;
+                basket.Add(new PayTrBasketItem($"{line.ProductCode} {line.Name}".Trim(), amount, 1));
+            }
+            return basket;
         }
 
         /// <summary>Şirket kaydında boş olan telefon / adres doldurulur; dolu olan değiştirilmez (ödeme kaydıyla birlikte yazılır).</summary>
@@ -414,6 +482,10 @@ namespace Persistance.Concretes.Services.Billing
 
         public static SubscriptionPaymentResponse ToResponse(SubscriptionPayment p) => new(
             p.Id, p.CompanyId, p.Company?.Name, p.SubscriptionId, p.Amount, p.Currency, p.PaymentMethod, p.PaymentDate, p.IsSuccess,
-            p.ErrorMessage, p.CreatedDate, p.UpdatedDate, StatusOf(p), p.Description, p.NetAmount, p.VatRate);
+            p.ErrorMessage, p.CreatedDate, p.UpdatedDate, StatusOf(p), p.Description, p.NetAmount, p.VatRate,
+            p.Items
+                .OrderBy(i => i.PlanId is null).ThenBy(i => i.ProductName)
+                .Select(i => new SubscriptionPaymentLineResponse(i.ProductCode, i.ProductName, i.NetAmount))
+                .ToList());
     }
 }

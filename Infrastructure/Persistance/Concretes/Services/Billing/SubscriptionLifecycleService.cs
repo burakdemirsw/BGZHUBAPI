@@ -131,7 +131,8 @@ namespace Persistance.Concretes.Services.Billing
                 {
                     payment.SubscriptionId = subscriptionIds.Count == 1 ? subscriptionIds[0] : null;
                     context.SubscriptionPayments.Add(payment);
-                    context.SubscriptionPaymentItems.AddRange(plans.Select((plan, i) => BuildItem(payment, plan, PeriodOf(request, plan), subscriptionIds[i])));
+                    context.SubscriptionPaymentItems.AddRange(plans.Select((plan, i) =>
+                        SubscriptionPaymentItems.ForPlan(payment, plan, PeriodOf(request, plan), subscriptionId: subscriptionIds[i])));
                     await context.SaveChangesAsync(cancellationToken);
                 }
 
@@ -191,17 +192,6 @@ namespace Persistance.Concretes.Services.Billing
                 UpdatedDate = now
             };
         }
-
-        internal static SubscriptionPaymentItem BuildItem(SubscriptionPayment payment, Plan plan, string billingPeriod, Guid? subscriptionId = null) => new()
-        {
-            Id = Guid.NewGuid(),
-            PaymentId = payment.Id,
-            PlanId = plan.Id,
-            SubscriptionId = subscriptionId,
-            ListPrice = PriceOf(plan, billingPeriod),
-            CreatedDate = payment.CreatedDate,
-            UpdatedDate = payment.UpdatedDate
-        };
 
         internal static decimal PriceOf(Plan plan, string billingPeriod) =>
             billingPeriod == SubscriptionBillingPeriods.Yearly ? plan.PriceYearly : plan.PriceMonthly;
@@ -279,11 +269,28 @@ namespace Persistance.Concretes.Services.Billing
         }
 
         /// <summary>"E-Ticaret SMS, AI Sohbet · Aylık"; adlar sığmazsa "5 lisans · Aylık".</summary>
-        public static string PlanDescription(IEnumerable<string> planNames, string billingPeriod)
+        public static string PlanDescription(IEnumerable<string> planNames, string billingPeriod) =>
+            PlanDescription(planNames, billingPeriod, MaxDescriptionLength);
+
+        /// <summary>Sepetin açıklaması: "E-Ticaret SMS, AI Sohbet · Aylık + AI kredisi · 250 kredi"; olmayan kısım yazılmaz.</summary>
+        public static string CartDescription(IReadOnlyCollection<string> planNames, string? billingPeriod, decimal? credits)
+        {
+            const string separator = " + ";
+            var creditText = credits is { } value ? CreditDescription(value) : string.Empty;
+            if (planNames.Count == 0)
+                return creditText;
+
+            var period = billingPeriod ?? SubscriptionBillingPeriods.Monthly;
+            return creditText.Length == 0
+                ? PlanDescription(planNames, period)
+                : PlanDescription(planNames, period, MaxDescriptionLength - separator.Length - creditText.Length) + separator + creditText;
+        }
+
+        private static string PlanDescription(IEnumerable<string> planNames, string billingPeriod, int maxLength)
         {
             var names = planNames.ToList();
             var text = $"{string.Join(", ", names)} · {PeriodName(billingPeriod)}";
-            return text.Length <= MaxDescriptionLength ? text : $"{names.Count} lisans · {PeriodName(billingPeriod)}";
+            return text.Length <= maxLength ? text : $"{names.Count} lisans · {PeriodName(billingPeriod)}";
         }
 
         private static string PeriodName(string billingPeriod) => billingPeriod switch

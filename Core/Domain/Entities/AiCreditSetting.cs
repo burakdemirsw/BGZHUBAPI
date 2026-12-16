@@ -6,8 +6,12 @@ namespace Domain.Entities
     public class AiCreditSetting
     {
         public const int SingleId = 1;
+        public const string DefaultProductCode = "AI-KREDI";
 
         public int Id { get; set; } = SingleId;
+
+        /// <summary>AI kredisinin ürün kodu; lisans kodları gibi sepette ve ödemede yazar.</summary>
+        public string ProductCode { get; set; } = DefaultProductCode;
 
         /// <summary>Yüklenen tutarın (KDV hariç) kâr payı; kalanı dolara çevrilip krediye dönüşür.</summary>
         public decimal MarginPercent { get; set; } = 50;

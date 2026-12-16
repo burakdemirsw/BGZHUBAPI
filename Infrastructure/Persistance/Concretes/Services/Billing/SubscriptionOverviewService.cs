@@ -59,10 +59,11 @@ namespace Persistance.Concretes.Services.Billing
                 StateOf(SummaryRows(subscriptions, now), now),
                 company.Name,
                 subscriptions.Where(s => s.EndDate > now || !IsTrial(s) || running.Count == 0).Select(s => new SubscriptionLicenceResponse(
-                    s.PlanId, s.Plan!.Name, StateOf([s], now), s.BillingPeriod, s.StartDate, s.EndDate, DaysRemaining(s.EndDate, now), AppCodesOf([s]))).ToList(),
+                    s.PlanId, s.Plan!.Name, StateOf([s], now), s.BillingPeriod, s.StartDate, s.EndDate, DaysRemaining(s.EndDate, now), AppCodesOf([s]),
+                    s.Plan.Code)).ToList(),
                 appCodes,
                 VisibleCredit(await creditService.GetStatusAsync(companyId, cancellationToken), appCodes),
-                appCodes.Any(AppCodes.UsesAi) ? await creditSettings.GetLoadOptionsAsync(cancellationToken) : null,
+                await creditSettings.GetLoadOptionsAsync(cancellationToken),
                 WidestLimit(running.Select(s => s.Plan!.MaxUserCount)),
                 userCount,
                 WidestLimit(running.Select(s => s.Plan!.MaxConnectedWebsites)),

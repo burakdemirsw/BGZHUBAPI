@@ -48,7 +48,8 @@ public record AiCreditLoadOptions(
     decimal MaxAmount,
     IReadOnlyList<decimal> PresetAmounts,
     decimal CreditsPerTry,
-    decimal AnswersPerCredit);
+    decimal AnswersPerCredit,
+    string ProductCode);
 
 /// <summary>Yüklenecek tutarın kredi karşılığı.</summary>
 public record AiCreditQuote(decimal AmountTry, decimal MarginPercent, decimal UsdRate, decimal CreditUsd, decimal Credits);
@@ -66,8 +67,10 @@ public record AiCreditSettingsResponse(
     decimal AnswerCostUsd,
     bool AllowWithoutPlan,
     decimal? UsdRate,
-    decimal? ActualAnswerCostUsd);
+    decimal? ActualAnswerCostUsd,
+    string ProductCode);
 
+/// <param name="ProductCode">AI kredisinin ürün kodu; boş (null) gelirse değişmez.</param>
 public record SaveAiCreditSettingsRequest(
     decimal MarginPercent,
     decimal CreditsPerUsd,
@@ -76,7 +79,8 @@ public record SaveAiCreditSettingsRequest(
     List<decimal>? PresetAmounts,
     int LowCreditPercent,
     decimal AnswerCostUsd,
-    bool AllowWithoutPlan);
+    bool AllowWithoutPlan,
+    string? ProductCode = null);
 
 /// <summary>
 /// Sistem Yöneticisi'nin kredi eklemesi. AmountTry (KDV hariç) alınan ödemenin karşılığıdır (havale vb., ödeme kaydı da

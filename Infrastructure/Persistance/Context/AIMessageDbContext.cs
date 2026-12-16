@@ -2826,6 +2826,8 @@ namespace Persistance.Context
                 entity.ToTable("Plans");
                 entity.HasKey(e => e.Id);
 
+                entity.Property(e => e.Code).HasMaxLength(40);
+                entity.HasIndex(e => e.Code).IsUnique().HasFilter("[Code] IS NOT NULL").HasDatabaseName("UQ_Plans_Code");
                 entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
                 entity.Property(e => e.Description).IsRequired().HasMaxLength(500);
                 entity.Property(e => e.PriceMonthly).IsRequired().HasPrecision(18, 2);
@@ -2857,9 +2859,13 @@ namespace Persistance.Context
             {
                 entity.ToTable("SubscriptionPaymentItems");
                 entity.HasKey(e => e.Id);
+                entity.Property(e => e.ProductCode).HasMaxLength(40);
+                entity.Property(e => e.ProductName).HasMaxLength(200);
                 entity.Property(e => e.ListPrice).HasPrecision(18, 2);
+                entity.Property(e => e.ListCurrency).HasMaxLength(10);
+                entity.Property(e => e.NetAmount).HasPrecision(18, 2);
                 entity.HasOne<SubscriptionPayment>()
-                    .WithMany()
+                    .WithMany(p => p.Items)
                     .HasForeignKey(e => e.PaymentId)
                     .OnDelete(DeleteBehavior.Cascade);
             });
@@ -2881,6 +2887,7 @@ namespace Persistance.Context
                 entity.ToTable("AiCreditSettings");
                 entity.HasKey(e => e.Id);
                 entity.Property(e => e.Id).ValueGeneratedNever();
+                entity.Property(e => e.ProductCode).IsRequired().HasMaxLength(40);
                 entity.Property(e => e.MarginPercent).HasPrecision(5, 2);
                 entity.Property(e => e.CreditsPerUsd).HasPrecision(18, 4);
                 entity.Property(e => e.MinLoadAmount).HasPrecision(18, 2);

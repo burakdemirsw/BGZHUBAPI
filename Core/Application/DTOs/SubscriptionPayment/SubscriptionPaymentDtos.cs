@@ -1,7 +1,12 @@
 using System;
+using System.Collections.Generic;
 
 namespace Application.DTOs.SubscriptionPayment;
 
+/// <summary>Ödemede alınan ürün (lisans ya da AI kredisi); NetAmount KDV hariç TL tutarı, elle yazılan ödemede boş.</summary>
+public record SubscriptionPaymentLineResponse(string? ProductCode, string? ProductName, decimal? NetAmount);
+
+/// <param name="Lines">Alınan ürünler; satır kaydı olmayan ödemede boş liste.</param>
 public record SubscriptionPaymentResponse(
     Guid Id,
     Guid CompanyId,
@@ -18,7 +23,8 @@ public record SubscriptionPaymentResponse(
     string Status,
     string? Description,
     decimal? NetAmount,
-    decimal? VatRate);
+    decimal? VatRate,
+    List<SubscriptionPaymentLineResponse> Lines);
 
 public record CreateSubscriptionPaymentRequest(
     Guid CompanyId,

@@ -57,7 +57,8 @@ namespace Persistance.Concretes.Services.Billing
                 setting.AnswerCostUsd,
                 setting.AllowWithoutPlan,
                 await GetUsdRateAsync(cancellationToken),
-                await GetActualAnswerCostAsync(cancellationToken));
+                await GetActualAnswerCostAsync(cancellationToken),
+                setting.ProductCode);
         }
 
         /// <inheritdoc />
@@ -73,6 +74,7 @@ namespace Persistance.Concretes.Services.Billing
                 || presets.Count > MaxPresetCount
                 || presets.Any(p => p < request.MinLoadAmount || p > request.MaxLoadAmount))
                 throw AppErrors.AiCreditSettingsInvalid;
+            var productCode = request.ProductCode is null ? null : await ResolveProductCodeAsync(request.ProductCode, cancellationToken);
 
             var setting = await context.AiCreditSettings.FirstOrDefaultAsync(s => s.Id == AiCreditSetting.SingleId, cancellationToken);
             if (setting is null)
@@ -81,6 +83,7 @@ namespace Persistance.Concretes.Services.Billing
                 context.AiCreditSettings.Add(setting);
             }
 
+            setting.ProductCode = productCode ?? setting.ProductCode;
             setting.MarginPercent = request.MarginPercent;
             setting.CreditsPerUsd = request.CreditsPerUsd;
             setting.MinLoadAmount = request.MinLoadAmount;
@@ -118,7 +121,16 @@ namespace Persistance.Concretes.Services.Billing
                 setting.MaxLoadAmount,
                 AiCreditCalculator.ParsePresets(setting.PresetAmounts),
                 Math.Round((100 - setting.MarginPercent) / 100 / rate * setting.CreditsPerUsd, 10),
-                Math.Round(1 / (setting.AnswerCostUsd * setting.CreditsPerUsd), 6));
+                Math.Round(1 / (setting.AnswerCostUsd * setting.CreditsPerUsd), 6),
+                setting.ProductCode);
+        }
+
+        /// <summary>Bir lisansta kullanılmayan, geçerli ürün kodu.</summary>
+        private async Task<string> ResolveProductCodeAsync(string requestedCode, CancellationToken cancellationToken)
+        {
+            var code = ProductCodes.Normalize(requestedCode);
+            var licence = await context.Plans.Where(p => p.Code == code).Select(p => p.Name).FirstOrDefaultAsync(cancellationToken);
+            return licence is null ? code : throw AppErrors.ProductCodeInUse(code, licence);
         }
 
         private async Task<decimal?> GetUsdRateAsync(CancellationToken cancellationToken) =>
