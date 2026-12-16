@@ -8,6 +8,7 @@ using Ai.Persistance.Concretes.Services;
 using Ai.Persistance.Concretes.Services.AiChatServices;
 using Ai.Persistance.Concretes.Services.AiChatServices.Export;
 using Ai.Persistance.Concretes.Services.AiChatServices.Files;
+using Ai.Persistance.Concretes.Services.AiChatServices.LiveVoice;
 using Ai.Persistance.Concretes.Services.AiChatServices.Mail;
 using Ai.Persistance.Concretes.Services.AiChatServices.Push;
 using Ai.Persistance.Concretes.Services.AiChatServices.Validators;
@@ -151,9 +152,13 @@ namespace Ai.Persistance
             // Ses kaydını yazıya dökme (sohbetteki sesli mesajlar)
             services.Configure<SpeechToTextOptions>(configuration.GetSection(SpeechToTextOptions.SectionName));
             services.AddScoped<ISpeechToTextService, OpenAiSpeechToTextService>();
-            // AI Sohbet'te sesli sohbet: konuşulan soru yazıya dökülür
+            // AI Sohbet'te ses: canlı sesli sohbet (OpenAI Realtime, harcaması sunucudan izlenir) ve sesle yazma
             services.Configure<AiChatVoiceOptions>(configuration.GetSection(AiChatVoiceOptions.SectionName));
             services.AddScoped<IAiChatVoiceService, AiChatVoiceService>();
+            services.AddScoped<OpenAiRealtimeClient>();
+            services.AddSingleton<AiChatLiveVoiceMonitor>();
+            services.AddSingleton<IAiChatLiveVoiceMonitor>(sp => sp.GetRequiredService<AiChatLiveVoiceMonitor>());
+            services.AddHostedService(sp => sp.GetRequiredService<AiChatLiveVoiceMonitor>());
             // Görsel üretme (E-Ticaret AI Asistanı'nda ürünün müşteride nasıl duracağı)
             services.Configure<ImageGenerationOptions>(configuration.GetSection(ImageGenerationOptions.SectionName));
             services.AddScoped<IImageGenerationService, OpenAiImageGenerationService>();

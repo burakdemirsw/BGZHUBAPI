@@ -1,10 +1,12 @@
 #nullable enable
 
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Ai.Application.DTOs.Chat;
 using Ai.Application.Services;
+using Ai.Persistance.Concretes.Services.AiChatServices.LiveVoice;
 using Application.DTOs.Billing;
 using Application.Services;
 using Domain.Exceptions;
@@ -16,15 +18,28 @@ namespace Ai.Persistance.Concretes.Services.AiChatServices;
 public sealed class AiChatVoiceService(
     ISpeechToTextService speechToTextService,
     IAiCreditService aiCreditService,
+    OpenAiRealtimeClient realtimeClient,
+    IAiChatLiveVoiceMonitor liveVoiceMonitor,
     IOptions<AiChatVoiceOptions> options) : IAiChatVoiceService
 {
     private const string FileName = "sesli-soru";
+    /// <summary>Tarayıcının bağlantı teklifi birkaç KB'dir; çok büyüğü teklif sayılmaz.</summary>
+    private const int MaxSdpLength = 32_000;
 
     private readonly AiChatVoiceOptions _options = options.Value;
 
     /// <inheritdoc />
     public async Task<AiChatVoiceStatus> GetStatusAsync(CancellationToken cancellationToken = default)
-        => new(await speechToTextService.IsAvailableAsync(cancellationToken), _options.MaxSeconds);
+    {
+        var live = _options.Live;
+        var liveStatus = live.IsEnabled && await realtimeClient.IsAvailableAsync(cancellationToken)
+            ? new AiChatLiveVoiceStatus(
+                MaxMinutes(live),
+                live.DefaultVoice,
+                live.GetVoices().Select(v => new AiChatLiveVoiceChoice(v.Id, v.Name)).ToList())
+            : null;
+        return new AiChatVoiceStatus(await speechToTextService.IsAvailableAsync(cancellationToken), _options.MaxSeconds, liveStatus);
+    }
 
     /// <inheritdoc />
     public async Task<string?> TranscribeAsync(Guid companyId, Guid userId, AiChatVoiceClip clip, CancellationToken cancellationToken = default)
@@ -51,4 +66,42 @@ public sealed class AiChatVoiceService(
             cancellationToken);
         return text is { Length: > 0 } && text.Length > _options.MaxTranscriptLength ? text[.._options.MaxTranscriptLength] : text;
     }
+
+    /// <inheritdoc />
+    public async Task<AiChatLiveVoiceCall> StartLiveAsync(
+        Guid companyId, Guid userId, StartAiChatLiveVoiceRequest request, CancellationToken cancellationToken = default)
+    {
+        var live = _options.Live;
+        if (!live.IsEnabled)
+            throw AppErrors.AiChatLiveVoiceUnavailable;
+
+        var sdp = request.Sdp?.Trim();
+        if (string.IsNullOrEmpty(sdp) || sdp.Length > MaxSdpLength || !sdp.StartsWith("v=0", StringComparison.Ordinal))
+            throw AppErrors.AiChatLiveVoiceFailed;
+        if (!await aiCreditService.HasCreditAsync(companyId, AppCodes.AiChat, cancellationToken))
+            throw AppErrors.AiCreditExhausted;
+
+        // Kullanıcının aynı anda tek görüşmesi olur (başka sekmede ya da pencerede açık kalan kapanır)
+        liveVoiceMonitor.End(userId);
+
+        var voice = live.GetVoices().FirstOrDefault(v => string.Equals(v.Id, request.Voice, StringComparison.OrdinalIgnoreCase))?.Id
+            ?? live.DefaultVoice;
+        var session = AiChatLiveVoiceSession.Build(live.Model, voice, live.TurnDetection);
+        var call = await realtimeClient.CreateCallAsync(companyId, sdp, session, cancellationToken)
+            ?? throw AppErrors.AiChatLiveVoiceUnavailable;
+
+        var maxMinutes = MaxMinutes(live);
+        liveVoiceMonitor.Watch(new AiChatLiveVoiceWatch(call, companyId, userId, live.Model, maxMinutes));
+        return new AiChatLiveVoiceCall(call.CallId, call.Sdp, maxMinutes);
+    }
+
+    /// <inheritdoc />
+    public Task EndLiveAsync(Guid userId, string callId, CancellationToken cancellationToken = default)
+    {
+        if (!string.IsNullOrWhiteSpace(callId))
+            liveVoiceMonitor.End(userId, callId);
+        return Task.CompletedTask;
+    }
+
+    private static int MaxMinutes(AiChatLiveVoiceOptions live) => Math.Clamp(live.MaxMinutes, 1, 60);
 }

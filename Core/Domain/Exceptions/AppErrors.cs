@@ -228,6 +228,8 @@ namespace Domain.Exceptions
         public static AppException AiChatVoiceInvalid => new("AI_056", "Ses kaydı okunamadı; yeniden konuşun.", (int)HttpStatusCode.BadRequest);
         public static AppException AiChatVoiceTooLong(int maxSeconds) => new("AI_057", $"Kayıt çok uzun; en fazla {maxSeconds} saniye konuşun.", (int)HttpStatusCode.BadRequest);
         public static AppException AiChatVoiceUnavailable => new("AI_058", "Sesli sohbet şu an kullanılamıyor: konuşmayı yazıya dökecek yapay zekâ tanımlı değil.", (int)HttpStatusCode.ServiceUnavailable);
+        public static AppException AiChatLiveVoiceUnavailable => new("AI_062", "Sesli sohbet şu an kullanılamıyor.", (int)HttpStatusCode.ServiceUnavailable);
+        public static AppException AiChatLiveVoiceFailed => new("AI_063", "Sesli sohbet başlatılamadı. Birkaç saniye sonra yeniden deneyin.", (int)HttpStatusCode.BadGateway);
 
         // ── AI Sohbet listesinin Excel'e aktarılması ──
         public static AppException AiChatExportNotFound => new("AI_029", "Bu yanıtta Excel'e aktarılacak bir liste yok.", (int)HttpStatusCode.NotFound);

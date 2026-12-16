@@ -10,7 +10,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace Api.Controllers;
 
 /// <summary>
-/// AI Sohbet'te sesli sohbet. Konuşulan soru yazıya dökülür, ekran onu her zamanki soru gibi gönderir; cevabı tarayıcı okur.
+/// AI Sohbet'te ses. Canlı sesli sohbet: tarayıcı OpenAI'ın gerçek zamanlı ses modeline bu API'nin açtığı görüşmeyle bağlanır
+/// (harcama sunucudan izlenip krediden düşer). Sesle yazma: konuşulan metin yazıya dökülür.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [AppAccessRequired("AI_CHAT")]
@@ -49,6 +50,27 @@ public class AiChatVoiceController(
         var text = await voiceService.TranscribeAsync(
             companyId, UserId, new AiChatVoiceClip(buffer.ToArray(), request.DurationSeconds), cancellationToken);
         return Ok(ApiResponse<AiChatVoiceTranscript>.Success(new AiChatVoiceTranscript(text)));
+    }
+
+    /// <summary>
+    /// Canlı sesli sohbeti başlatır: tarayıcının WebRTC bağlantı teklifi (SDP) OpenAI'a iletilir, cevabı döner. Kullanıcının
+    /// açık görüşmesi varsa kapanır. Görüşmenin harcaması AI kredisinden düşer.
+    /// </summary>
+    [HttpPost("live")]
+    public async Task<ActionResult<ApiResponse<AiChatLiveVoiceCall>>> StartLiveAsync(
+        [FromBody] StartAiChatLiveVoiceRequest request, CancellationToken cancellationToken)
+    {
+        var companyId = await conversationService.GetUserCompanyIdAsync(UserId);
+        var call = await voiceService.StartLiveAsync(companyId, UserId, request, cancellationToken);
+        return Ok(ApiResponse<AiChatLiveVoiceCall>.Success(call));
+    }
+
+    /// <summary>Kullanıcının canlı görüşmesini kapatır (yalnız kendi görüşmesini).</summary>
+    [HttpPost("live/{callId}/end")]
+    public async Task<ActionResult<ApiResponse<bool>>> EndLiveAsync(string callId, CancellationToken cancellationToken)
+    {
+        await voiceService.EndLiveAsync(UserId, callId, cancellationToken);
+        return Ok(ApiResponse<bool>.Success(true));
     }
 }
 

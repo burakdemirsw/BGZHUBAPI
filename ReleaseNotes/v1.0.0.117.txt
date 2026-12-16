@@ -1,0 +1,6 @@
+Sürüm 1.0.0.117 - 16.12.2026 18:46
+
+AI Sohbet
+- Sesli sohbet ChatGPT'deki gibi canlı oldu: asistan doğal bir insan sesiyle konuşur, sözü kesilebilir; satış, sipariş,
+  ürün gibi soruları AI Sohbet'e sorup cevabı sesle anlatır. Görüşmenin harcaması AI kredisinden düşer; kredi bitince ya da
+  30 dakika dolunca görüşme kapanır.
