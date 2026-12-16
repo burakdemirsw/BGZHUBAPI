@@ -77,6 +77,8 @@ namespace Extension.Persistance
             services.AddScoped<ICompanyExtensionWebhookOldPasswordRepository, CompanyExtensionWebhookOldPasswordRepository>();
             services.AddScoped<IExtensionWebhookEventRepository, ExtensionWebhookEventRepository>();
             services.AddScoped<IExtensionWebhookService, ExtensionWebhookService>();
+            // Adresi sitenin API'sinden kaydedilen sağlayıcılar (ikas): uygulama siteyi seçince IExtensionWebhookService.SubscribeAsync.
+            services.AddScoped<IExtensionWebhookSubscriber, IkasWebhookSubscriber>();
             services.AddScoped<IExtensionFunctionToolRepository, ExtensionFunctionToolRepository>();
             services.AddScoped<IExtensionFunctionToolService, ExtensionFunctionToolService>();
             // AI araç izinleri: sohbet yalnız genel olarak açık ve şirketin izin verdiği araçları kullanır; araç

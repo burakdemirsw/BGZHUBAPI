@@ -371,6 +371,7 @@ query {
         status
         variant {
           id
+          productId
           name
           sku
           barcodeList

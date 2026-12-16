@@ -373,6 +373,7 @@ namespace Domain.Exceptions
         public static AppException ExtensionWebhookUnauthorized => new("EXTENSION_034", "Bildirim adresinin anahtarı, kullanıcı adı ya da şifresi hatalı.", (int)HttpStatusCode.Unauthorized);
         public static AppException ExtensionWebhookNotSupported => new("EXTENSION_035", "Bu eklenti bildirim (webhook) gönderemiyor.", (int)HttpStatusCode.BadRequest);
         public static AppException ExtensionToolClosed => new("EXTENSION_036", "Bu araç henüz kullanıma açılmadı; şirket için açılamaz.", (int)HttpStatusCode.Conflict);
+        public static AppException ExtensionWebhookSubscribeFailed(string siteName, string detail) => new("EXTENSION_037", $"{siteName} bildirimleri (webhook) siteye kaydedilemedi: {detail}", (int)HttpStatusCode.BadGateway);
 
         // ── Notification ──
         public static AppException NotificationNotFound => new("NOTIFICATION_001", "Bildirim bulunamadı.", (int)HttpStatusCode.NotFound);

@@ -27,11 +27,15 @@ internal static class WebhookRequestReader
 
     private static readonly string[] CredentialFields = ["user", "pass"];
 
-    /// <summary>Kayda yazılmayan alanlar (her derinlikte): şifre ve kişisel bilgiler. Telefon gerekirse siteden okunur.</summary>
+    /// <summary>
+    /// Kayda yazılmayan alanlar (her derinlikte): şifre ve kişisel bilgiler. Telefon gerekirse siteden okunur. ikas'ın sipariş
+    /// bildirimi siparişin tamamını taşır: telefon, adres satırları ve kimlik / vergi numarası da çıkarılır.
+    /// </summary>
     private static readonly HashSet<string> HiddenFields = new(StringComparer.OrdinalIgnoreCase)
     {
         "user", "pass", "password", "sifre", "UyeMail", "UyeCep", "Mail", "Email", "EPosta", "Telefon", "Tel", "Cep",
         "CepTelefonu", "GSM", "Adres", "AcikAdres", "TCKimlikNo", "TcKimlikNo", "VergiNo",
+        "phone", "addressLine1", "addressLine2", "identityNumber", "taxNumber",
     };
 
     public static async Task<ExtensionWebhookRequest> ReadAsync(

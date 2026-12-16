@@ -10,6 +10,9 @@ namespace Extension.Domain.Entities
         public static class Providers
         {
             public const string Ticimax = "ticimax";
+
+            /// <summary>ikas: adresler ikas'a API'den kaydedilir (<c>saveWebhook</c>), kullanıcı adı / şifre yoktur.</summary>
+            public const string Ikas = "ikas";
         }
 
         /// <summary>Adresteki bildirim türü.</summary>
@@ -28,6 +31,9 @@ namespace Extension.Domain.Entities
 
             /// <summary>Müşterinin sitede yaptığı havale bildirimi (Ticimax "Üye Havale Bildirimi Ekledi"); ödemenin geldiğini göstermez.</summary>
             public const string TransferNotice = "transfer-notice";
+
+            /// <summary>Ürünün stok kaydındaki değişiklik (ikas <c>store/stock/created</c>, <c>store/stock/updated</c>).</summary>
+            public const string Stock = "stock";
         }
 
         /// <summary>Sağlayıcının bildirim türleri; adres yalnız bunlar için açıktır.</summary>
@@ -35,17 +41,27 @@ namespace Extension.Domain.Entities
             new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
             {
                 [Providers.Ticimax] = [Resources.Order, Resources.OrderCreated, Resources.Product, Resources.Payment, Resources.TransferNotice],
+                // ikas'ta yeni sipariş ve değişen sipariş aynı adrese gelir (store/order/created + updated).
+                [Providers.Ikas] = [Resources.Order, Resources.Product, Resources.Stock],
             };
+
+        /// <summary>
+        /// Adresleri sitenin API'sinden bizim kaydettiğimiz sağlayıcılar (<c>IExtensionWebhookSubscriber</c>); kullanıcı panelde bir şey
+        /// girmez, kullanıcı adı / şifre oluşturulmaz.
+        /// </summary>
+        public static readonly IReadOnlySet<string> AutoRegisteredProviders =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Providers.Ikas };
 
         /// <summary>Kaydın numarası olarak okunan alanlar, sırayla (ilk dolu olan).</summary>
         public static readonly IReadOnlyDictionary<string, string[]> ExternalIdFields =
             new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
             {
-                [Resources.Order] = ["SiparisNo", "SiparisID", "ID"],
+                [Resources.Order] = ["SiparisNo", "orderNumber", "SiparisID", "ID"],
                 [Resources.OrderCreated] = ["SiparisNo", "SiparisID", "ID"],
                 [Resources.Product] = ["UrunKartiID", "UrunID", "StokKodu", "ID"],
                 [Resources.Payment] = ["SiparisNo", "SiparisID", "ID"],
                 [Resources.TransferNotice] = ["SiparisNo", "SiparisID", "UyeID", "ID"],
+                [Resources.Stock] = ["productId", "variantId", "id"],
             };
 
         /// <summary>ExtensionWebhookEvents.StatusCode</summary>

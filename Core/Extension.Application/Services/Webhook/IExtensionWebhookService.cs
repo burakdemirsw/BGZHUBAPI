@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Extension.Application.DTOs.Webhook;
@@ -26,5 +27,16 @@ namespace Extension.Application.Services.Webhook
         /// ve kullanıcı adı ilk seferden sonra değişmez (sitedeki adresler bozulmaz).
         /// </summary>
         Task<ExtensionWebhookCredentialsResponse> GenerateCredentialsAsync(Guid userId, Guid companyExtensionId, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Adresleri sitenin API'sinden kaydeden sağlayıcıda (ikas) istenen türlerin adreslerini siteye kaydeder; adres anahtarı yoksa
+        /// oluşturur. Adresler dış API adresiyle kurulur (yerel API'den çağrılsa da canlının adresi). Bağlantı şirketin değilse,
+        /// sağlayıcı adres kaydetmiyorsa ya da site kaydı reddederse hata fırlatır. Aynı adres kayıtlıysa siteye yeniden gönderilmez.
+        /// </summary>
+        /// <param name="companyId">Bağlantının şirketi; bağlantı bu şirketin değilse bulunamadı.</param>
+        /// <param name="companyExtensionId">Şirketin eklenti bağlantısı (ör. ikas mağazası).</param>
+        /// <param name="resources">Adresteki türler (order, product, stock); sağlayıcının desteklemediği tür atlanır.</param>
+        /// <param name="cancellationToken">İptal.</param>
+        Task SubscribeAsync(Guid companyId, Guid companyExtensionId, IReadOnlyCollection<string> resources, CancellationToken cancellationToken = default);
     }
 }

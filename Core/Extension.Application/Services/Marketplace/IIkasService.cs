@@ -122,4 +122,13 @@ public interface IIkasService
     /// Mutation yalnızca <see cref="GraphQlQueryRequest.AllowMutation"/> true ise çalışır.
     /// </summary>
     Task<JsonElement?> ExecuteGraphQlAsync(Guid companyId, GraphQlQueryRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Mağazada bu uygulamanın (bağlantının client_id'si) kayıtlı bildirim adresleri; silinmişler gelmez.</summary>
+    Task<List<IkasWebhook>> ListWebhooksAsync(Guid companyId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Kapsamların bildirim adresini kaydeder (saveWebhook, Admin API v1); kapsamda başka adres kayıtlıysa onun yerine geçer. ikas
+    /// kaydı reddederse hata fırlatır. Adres herkese açık bir <c>https</c> adresi olmalıdır.
+    /// </summary>
+    Task<List<IkasWebhook>> SaveWebhookAsync(Guid companyId, IReadOnlyCollection<string> scopes, string endpoint, CancellationToken cancellationToken = default);
 }

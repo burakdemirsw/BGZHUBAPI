@@ -44,6 +44,10 @@ namespace Extension.Application.DTOs.Webhook
     /// <param name="TodayCount">Bugün (Türkiye saati) gelen bildirim sayısı.</param>
     /// <param name="ResourceStats">Aynı bilgiler bildirim türü başına; hiç bildirimi gelmeyen tür listede yoktur.</param>
     /// <param name="OldPassword">Hâlâ kabul edilen eski şifre; yoksa null.</param>
+    /// <param name="IsAutoRegistered">
+    /// Adresler sitenin API'sinden bizim tarafımızdan kaydedilir (ikas); kullanıcı sitede bir şey girmez, kullanıcı adı / şifre yoktur.
+    /// Kayıt, bildirimi kullanan uygulama siteyi seçince yapılır.
+    /// </param>
     public sealed record ExtensionWebhookInfoResponse(
         Guid CompanyExtensionId,
         string ExtensionName,
@@ -56,7 +60,8 @@ namespace Extension.Application.DTOs.Webhook
         DateTime? LastReceivedDate,
         int TodayCount,
         IReadOnlyList<ExtensionWebhookResourceStat> ResourceStats,
-        ExtensionWebhookOldPasswordInfo? OldPassword = null);
+        ExtensionWebhookOldPasswordInfo? OldPassword = null,
+        bool IsAutoRegistered = false);
 
     /// <summary>
     /// Yenilendiği hâlde hâlâ kabul edilen şifre (UTC). Site onu gönderiyorsa <see cref="LastUsedDate"/> doludur: sitedeki
@@ -72,6 +77,11 @@ namespace Extension.Application.DTOs.Webhook
     /// geçerlilik anı (UTC), ilk oluşturmada null.
     /// </summary>
     public sealed record ExtensionWebhookCredentialsResponse(string Token, string UserName, string Password, DateTime? OldPasswordValidUntil = null);
+
+    /// <summary>Sitenin API'sinden kaydedilecek bildirim adresi (<c>IExtensionWebhookSubscriber</c>'a verilir).</summary>
+    /// <param name="Resource">Adresteki tür (order, product, stock).</param>
+    /// <param name="Endpoint">Tam adres: dış API adresi + <c>/integrations/{provider}/webhook/{resource}/{token}</c>.</param>
+    public sealed record ExtensionWebhookEndpoint(string Resource, string Endpoint);
 
     /// <summary>Bildirimi işleyecek uygulamaya verilen bilgi; bağlantı doğrulanmış ve bildirim kaydedilmiştir.</summary>
     public sealed record ExtensionWebhookContext(

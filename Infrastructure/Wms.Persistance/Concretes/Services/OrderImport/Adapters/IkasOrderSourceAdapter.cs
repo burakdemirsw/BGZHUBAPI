@@ -39,9 +39,16 @@ namespace Wms.Persistance.Concretes.Services.OrderImport.Adapters
             return new WmsOrderSourcePage(orders, result.HasNext && result.Orders.Count > 0, new WmsOrderSourceCursor(page + 1));
         }
 
+        /// <summary>
+        /// Siparişi numarasıyla okur. ikas'ın sipariş kimliği (GUID) verilirse kimlikle okunur: bildirimde (webhook) yalnız kimlik
+        /// gelebilir.
+        /// </summary>
         public async Task<IReadOnlyList<WmsOrderImportRequest>> FetchByOrderNumberAsync(Guid companyId, string orderNumber, CancellationToken cancellationToken = default)
         {
-            var orders = await _ikasService.GetOrderByOrderNumberAsync(companyId, orderNumber, cancellationToken);
+            var key = orderNumber.Trim();
+            var orders = Guid.TryParse(key, out _)
+                ? (await _ikasService.GetOrdersAsync(companyId, new IkasOrderQuery(OrderId: key, Page: 1, Limit: 1), cancellationToken)).Orders
+                : await _ikasService.GetOrderByOrderNumberAsync(companyId, key, cancellationToken);
             return orders.Select(Map).ToList();
         }
 
@@ -84,7 +91,8 @@ namespace Wms.Persistance.Concretes.Services.OrderImport.Adapters
                     UnitPriceGross: unitPrice,
                     VatRate: 0m)
                 {
-                    ExternalProductId = item.Variant?.Id,
+                    // Ürünün numarası (Ticimax'teki UrunKartiID gibi); eski kayıtlarda yoksa varyantınki.
+                    ExternalProductId = WmsImportText.FirstNonEmpty(item.Variant?.ProductId, item.Variant?.Id),
                     UnitDiscount = Math.Max(0m, unitPrice - finalPrice),
                     SourceStatus = item.Status?.ToString(),
                     CancelledQuantity = isCancelled ? Math.Max(1, item.Quantity) : 0,

@@ -135,6 +135,8 @@ public static class StorefrontServiceRegistration
         // Ürün bildirimi (webhook): istek ürünü sıraya yazar, tüketici siteden okuyup dizini günceller. Gönderebilen
         // platformun uyarlayıcısı ve eklenti katmanının çağırdığı işleyeni ayrıca kaydedilir.
         services.AddScoped<IStorefrontProductLookupProvider, TicimaxStorefrontCatalogProvider>();
+        // ikas'ın ürün bildirimini yalnız Akıllı Uyarılar alır; dizin ikas'ta aralıklı taramayla güncellenir.
+        services.AddScoped<IStorefrontProductLookupProvider, IkasStorefrontCatalogProvider>();
         services.AddScoped<IExtensionWebhookHandler, TicimaxStorefrontProductWebhookHandler>();
         services.AddScoped<IStorefrontCatalogUpdateService, StorefrontCatalogUpdateService>();
         services.AddSingleton<StorefrontProductNoticeQueue>();

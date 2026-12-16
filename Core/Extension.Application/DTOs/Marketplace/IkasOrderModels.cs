@@ -336,6 +336,10 @@ public sealed class IkasOrderLineItem
 public sealed class IkasOrderVariant
 {
     public string Id { get; set; } = string.Empty;
+
+    /// <summary>Varyantın ürünü (listProduct'taki ürün numarası).</summary>
+    public string? ProductId { get; set; }
+
     public string Name { get; set; } = string.Empty;
     public string Sku { get; set; } = string.Empty;
     public List<string> BarcodeList { get; set; } = [];

@@ -2,12 +2,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
-using System.Threading;
-using System.Threading.Tasks;
 using Extension.Application.DTOs.Webhook;
-using Extension.Application.Services.Webhook;
 using Extension.Domain.Entities;
-using Microsoft.EntityFrameworkCore;
 using SmartAlerts.Application.Repositories;
 using SmartAlerts.Domain.Entities;
 using Storefront.Application.DTOs.Catalog;
@@ -16,58 +12,28 @@ namespace SmartAlerts.Persistance.Concretes.Services.Webhook;
 
 /// <summary>
 /// Ticimax'in sipariş (<c>…/webhook/order/{token}</c>), yeni sipariş (<c>…/order-created/{token}</c>) ve ürün
-/// (<c>…/product/{token}</c>) bildirimlerini Akıllı Uyarılar'a verir. Bildirim eklenti katmanında doğrulanmış ve kaydedilmiştir;
-/// burada yalnız hangi siparişin / ürünün değiştiği okunur ve sıraya alınır, veri siteden okunur.
+/// (<c>…/product/{token}</c>) bildirimlerini Akıllı Uyarılar'a verir. Adresleri firma Ticimax panelinin Webhook ekranına girer.
 /// </summary>
 public sealed class TicimaxSmartAlertWebhookHandler(
     ISmartAlertRepository<SmartAlertSetting> settingRepository,
     ISmartAlertRepository<SmartAlertSource> sourceRepository,
-    SmartAlertWebhookQueue queue) : IExtensionWebhookHandler
+    SmartAlertWebhookQueue queue) : SmartAlertWebhookHandlerBase(settingRepository, sourceRepository, queue)
 {
     /// <inheritdoc />
-    public string AppName => "Akıllı Uyarılar";
+    public override string ProviderCode => ExtensionWebhookCodes.Providers.Ticimax;
 
     /// <inheritdoc />
-    public string ProviderCode => ExtensionWebhookCodes.Providers.Ticimax;
-
-    /// <inheritdoc />
-    public IReadOnlyCollection<string> Resources { get; } =
+    public override IReadOnlyCollection<string> Resources { get; } =
         [ExtensionWebhookCodes.Resources.Order, ExtensionWebhookCodes.Resources.OrderCreated, ExtensionWebhookCodes.Resources.Product];
 
     /// <inheritdoc />
-    public async Task<ExtensionWebhookHandleResult> HandleAsync(ExtensionWebhookContext context, CancellationToken cancellationToken = default)
+    protected override ExtensionWebhookHandleResult Read(ExtensionWebhookContext context)
     {
-        var isWatched = await sourceRepository
-            .GetWhere(s => s.CompanyId == context.CompanyId && s.CompanyExtensionId == context.CompanyExtensionId && s.IsEnabled, tracking: false)
-            .AnyAsync(cancellationToken);
-        var isEnabled = isWatched && await settingRepository
-            .GetWhere(s => s.CompanyId == context.CompanyId && s.IsEnabled, tracking: false)
-            .AnyAsync(cancellationToken);
-        if (!isEnabled)
-            return ExtensionWebhookHandleResult.NotHandled("uygulama bu sitede açık değil.");
-
         if (string.Equals(context.Resource, ExtensionWebhookCodes.Resources.Product, System.StringComparison.OrdinalIgnoreCase))
-            return EnqueueProducts(context);
+            return EnqueueProducts(context, ExtensionWebhookData.Records(context.Data).Select(ReadLookup));
 
         // Ticimax data'sı: Siparis { ID, SiparisDurumu, SiparisNo, ... } (sarmalı ya da sarmalsız). Sipariş önce kimliğiyle aranır.
-        var orderKey = ExtensionWebhookData.FindText(context.Data, "ID", "SiparisID") ?? ExtensionWebhookData.FindText(context.Data, "SiparisNo");
-        if (orderKey is null)
-            return ExtensionWebhookHandleResult.NotHandled("bildirimde sipariş numarası bulunamadı.");
-
-        queue.Enqueue(new SmartAlertNotice(SmartAlertNoticeKind.Order, context.CompanyId, context.CompanyExtensionId, orderKey));
-        return ExtensionWebhookHandleResult.Handled("sipariş uyarı sırasına alındı.");
-    }
-
-    private ExtensionWebhookHandleResult EnqueueProducts(ExtensionWebhookContext context)
-    {
-        // Bildirim birden çok varyant taşıyabilir; aynı ürünün varyantları bir kez okunur.
-        var lookups = ExtensionWebhookData.Records(context.Data).Select(ReadLookup).OfType<StorefrontProductLookup>().Distinct().ToList();
-        if (lookups.Count == 0)
-            return ExtensionWebhookHandleResult.NotHandled("bildirimde ürün numarası, stok kodu ya da barkod bulunamadı.");
-
-        foreach (var lookup in lookups)
-            queue.Enqueue(new SmartAlertNotice(SmartAlertNoticeKind.Product, context.CompanyId, context.CompanyExtensionId, Lookup: lookup));
-        return ExtensionWebhookHandleResult.Handled(lookups.Count == 1 ? "ürün uyarı sırasına alındı." : $"{lookups.Count} ürün uyarı sırasına alındı.");
+        return EnqueueOrder(context, ExtensionWebhookData.FindText(context.Data, "ID", "SiparisID") ?? ExtensionWebhookData.FindText(context.Data, "SiparisNo"));
     }
 
     /// <summary>

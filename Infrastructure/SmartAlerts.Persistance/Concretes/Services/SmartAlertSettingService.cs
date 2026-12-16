@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Extension.Application.Services.Webhook;
 using Microsoft.EntityFrameworkCore;
 using SmartAlerts.Application.DTOs;
 using SmartAlerts.Application.Repositories;
@@ -25,7 +26,8 @@ public sealed class SmartAlertSettingService(
     ISmartAlertRepository<SmartAlert> alertRepository,
     ISmartAlertProductRepository productRepository,
     SmartAlertExpiry expiry,
-    SmartAlertWebhookQueue queue) : ISmartAlertSettingService
+    SmartAlertWebhookQueue queue,
+    IExtensionWebhookService webhookService) : ISmartAlertSettingService
 {
     /// <inheritdoc />
     public async Task<SmartAlertOverviewResponse> GetOverviewAsync(Guid userId, CancellationToken cancellationToken = default)
@@ -43,6 +45,16 @@ public sealed class SmartAlertSettingService(
             throw SmartAlertErrors.SourceInvalid;
         if (request.IsEnabled && selectedIds.Count == 0)
             throw SmartAlertErrors.SourceRequired;
+
+        // Yeni seçilen sitede ve uygulama açılırken adresler siteye kaydedilir (kayıtlıysa yalnız kontrol edilir); kapatırken siteye
+        // gidilmez. Kayıt siteye yazılamazsa seçim de kaydedilmez: bildirim gelmeyen site izleniyor görünmesin.
+        var watchedIds = await sourceRepository.GetWhere(s => s.CompanyId == companyId && s.IsEnabled, tracking: false)
+            .Select(s => s.CompanyExtensionId)
+            .ToListAsync(cancellationToken);
+        await SubscribeAsync(
+            companyId,
+            channels.Where(c => selectedIds.Contains(c.CompanyExtensionId) && (request.IsEnabled || !watchedIds.Contains(c.CompanyExtensionId))),
+            cancellationToken);
 
         var now = DateTime.UtcNow;
         await SaveSettingAsync(companyId, request.IsEnabled, now);
@@ -74,6 +86,19 @@ public sealed class SmartAlertSettingService(
         foreach (var source in sources)
             queue.Enqueue(new SmartAlertNotice(SmartAlertNoticeKind.ProductSync, companyId, source.CompanyExtensionId));
         return await BuildOverviewAsync(companyId, cancellationToken);
+    }
+
+    /// <summary>
+    /// Bildirim adreslerini bizim kaydettiğimiz sitelerde (ikas) adresleri siteye kaydeder; kayıtlıysa yalnız kontrol eder. Bağlantısı
+    /// testi geçmemiş site atlanır (bildirimi zaten işlenmez); test geçince yapılan ilk kayıtta yazılır.
+    /// </summary>
+    private async Task SubscribeAsync(Guid companyId, IEnumerable<SmartAlertChannel> channels, CancellationToken cancellationToken)
+    {
+        foreach (var channel in channels.Where(c => c.IsReady))
+        {
+            if (SmartAlertChannels.Get(channel.ProviderCode).SubscribedResources is { Count: > 0 } resources)
+                await webhookService.SubscribeAsync(companyId, channel.CompanyExtensionId, resources, cancellationToken);
+        }
     }
 
     private async Task SaveSettingAsync(Guid companyId, bool isEnabled, DateTime now)

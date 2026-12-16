@@ -14,9 +14,10 @@ namespace Storefront.Persistance.Concretes.Services.Catalog;
 /// <summary>
 /// ikas ürünlerini web sitesindeki hâliyle okur (listProduct; görünürlük, fiyat listesi ve depolar STOREFRONT satış
 /// kanalından). Fiyat: indirimli fiyat varsa o, yoksa satış fiyatı; ikas fiyatları KDV dahildir. ikas KDV oranını ürün
-/// listesinde vermez, oran 0 döner.
+/// listesinde vermez, oran 0 döner. Bildirimdeki ürün (Akıllı Uyarılar, ikas webhook'u) numarası, stok kodu ya da barkoduyla da
+/// bulunur (<see cref="IStorefrontProductLookupProvider"/>).
 /// </summary>
-public class IkasStorefrontCatalogProvider(IIkasService ikasService) : IStorefrontCatalogProvider
+public class IkasStorefrontCatalogProvider(IIkasService ikasService) : IStorefrontCatalogProvider, IStorefrontProductLookupProvider
 {
     private const string DefaultCurrency = "TRY";
 
@@ -46,6 +47,27 @@ public class IkasStorefrontCatalogProvider(IIkasService ikasService) : IStorefro
 
         var product = await ikasService.GetSiteProductAsync(companyId, externalProductId, cancellationToken);
         return product is null ? null : Map(product) with { DescriptionHtml = product.Description };
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontCatalogProductModel?> FindProductAsync(Guid companyId, StorefrontProductLookup lookup, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(lookup);
+
+        var productId = lookup.Kind == StorefrontProductLookupKind.ProductId
+            ? lookup.Value.Trim()
+            : await FindProductIdAsync(companyId, lookup, cancellationToken);
+        return productId is null ? null : await GetProductAsync(companyId, productId, cancellationToken);
+    }
+
+    /// <summary>Stok kodu ya da barkodu taşıyan ürünün numarası; bulunamazsa null.</summary>
+    private async Task<string?> FindProductIdAsync(Guid companyId, StorefrontProductLookup lookup, CancellationToken cancellationToken)
+    {
+        IReadOnlyCollection<string> codes = [lookup.Value.Trim()];
+        var products = lookup.Kind == StorefrontProductLookupKind.StockCode
+            ? await ikasService.GetProductsBySkusAsync(companyId, codes, cancellationToken)
+            : await ikasService.GetProductsByBarcodesAsync(companyId, codes, cancellationToken);
+        return products.FirstOrDefault()?.Id;
     }
 
     /// <inheritdoc />

@@ -12,6 +12,7 @@ using Extension.Application.Services;
 using Extension.Application.Services.Webhook;
 using Extension.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using EventStatuses = Extension.Domain.Entities.ExtensionWebhookCodes.EventStatuses;
 
@@ -24,6 +25,13 @@ namespace Extension.Persistance.Concretes.Services.Webhook
         private const int PayloadMaxLength = 4000;
         private const int ResultMessageMaxLength = 1000;
 
+        /// <summary>
+        /// Siteye kaydedilen adreslerin başı. Yerel API de canlının adresini kaydeder: veritabanı ortaktır, siteye yerel adres yazılırsa
+        /// canlının bildirimleri kesilir. Sunucudaki appsettings'te <c>ExtensionWebhooks:PublicApiBaseUrl</c> ile değiştirilir.
+        /// </summary>
+        private const string DefaultPublicApiBaseUrl = "https://hubapi.raftakip.com/api";
+        private const string PublicApiBaseUrlSetting = "ExtensionWebhooks:PublicApiBaseUrl";
+
         private static readonly TimeSpan CleanupInterval = TimeSpan.FromHours(1);
         private static long _lastCleanupTicks;
 
@@ -33,6 +41,8 @@ namespace Extension.Persistance.Concretes.Services.Webhook
         private readonly ICompanyExtensionRepository _companyExtensionRepository;
         private readonly ICompanyAccessService _companyAccess;
         private readonly IEnumerable<IExtensionWebhookHandler> _handlers;
+        private readonly IEnumerable<IExtensionWebhookSubscriber> _subscribers;
+        private readonly IConfiguration _configuration;
         private readonly ILogger<ExtensionWebhookService> _logger;
 
         public ExtensionWebhookService(
@@ -42,6 +52,8 @@ namespace Extension.Persistance.Concretes.Services.Webhook
             ICompanyExtensionRepository companyExtensionRepository,
             ICompanyAccessService companyAccess,
             IEnumerable<IExtensionWebhookHandler> handlers,
+            IEnumerable<IExtensionWebhookSubscriber> subscribers,
+            IConfiguration configuration,
             ILogger<ExtensionWebhookService> logger)
         {
             _webhookRepository = webhookRepository;
@@ -50,6 +62,8 @@ namespace Extension.Persistance.Concretes.Services.Webhook
             _companyExtensionRepository = companyExtensionRepository;
             _companyAccess = companyAccess;
             _handlers = handlers;
+            _subscribers = subscribers;
+            _configuration = configuration;
             _logger = logger;
         }
 
@@ -165,7 +179,8 @@ namespace Extension.Persistance.Concretes.Services.Webhook
                 stats.Count > 0 ? stats.Max(s => s.LastReceivedDate) : null,
                 stats.Sum(s => s.TodayCount),
                 stats,
-                oldPassword);
+                oldPassword,
+                ExtensionWebhookCodes.AutoRegisteredProviders.Contains(extension.ProviderCode));
         }
 
         /// <inheritdoc />
@@ -208,6 +223,79 @@ namespace Extension.Persistance.Concretes.Services.Webhook
 
             return new ExtensionWebhookCredentialsResponse(webhook.Token, webhook.UserName, password, oldPasswordValidUntil);
         }
+
+        /// <inheritdoc />
+        public async Task SubscribeAsync(Guid companyId, Guid companyExtensionId, IReadOnlyCollection<string> resources, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(resources);
+
+            var extension = await _companyExtensionRepository
+                .GetWhere(c => c.Id == companyExtensionId && c.CompanyId == companyId, tracking: false)
+                .Select(c => new { c.Extension.Name, c.Extension.Code })
+                .FirstOrDefaultAsync(cancellationToken)
+                ?? throw AppErrors.CompanyExtensionNotFound;
+
+            var provider = ExtensionCodeNormalizer.Normalize(extension.Code);
+            var subscriber = _subscribers.FirstOrDefault(s => ExtensionCodeNormalizer.Normalize(s.ProviderCode) == provider);
+            if (subscriber is null || !ExtensionWebhookCodes.SupportedResources.TryGetValue(provider, out var supported))
+                throw AppErrors.ExtensionWebhookNotSupported;
+
+            var wanted = resources.Where(r => supported.Contains(r, StringComparer.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (wanted.Count == 0)
+                return;
+
+            var token = await EnsureTokenAsync(companyId, companyExtensionId, cancellationToken);
+            var baseUrl = PublicApiBaseUrl();
+            var endpoints = wanted
+                .Select(r => new ExtensionWebhookEndpoint(r, $"{baseUrl}/integrations/{provider}/webhook/{r.ToLowerInvariant()}/{token}"))
+                .ToList();
+
+            try
+            {
+                await subscriber.SubscribeAsync(companyId, endpoints, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException and not AppException)
+            {
+                _logger.LogWarning(ex, "Bildirim adresleri siteye kaydedilemedi. CompanyExtensionId={CompanyExtensionId}, Provider={Provider}", companyExtensionId, provider);
+                throw AppErrors.ExtensionWebhookSubscribeFailed(extension.Name, ex.Message);
+            }
+
+            _logger.LogInformation(
+                "Bildirim adresleri siteye kaydedildi. CompanyExtensionId={CompanyExtensionId}, Provider={Provider}, Resources={Resources}",
+                companyExtensionId, provider, string.Join(",", wanted));
+        }
+
+        /// <summary>
+        /// Bağlantının adres anahtarı; yoksa oluşturur (siteye bizim kaydettiğimiz adreslerde kullanıcı adı / şifre kullanılmaz, yalnız
+        /// anahtar). Anahtar ilk seferden sonra değişmez: sitede kayıtlı adresler bozulmaz.
+        /// </summary>
+        private async Task<string> EnsureTokenAsync(Guid companyId, Guid companyExtensionId, CancellationToken cancellationToken)
+        {
+            var token = await _webhookRepository
+                .GetWhere(w => w.CompanyExtensionId == companyExtensionId, tracking: false)
+                .Select(w => w.Token)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (!string.IsNullOrEmpty(token))
+                return token;
+
+            var now = DateTime.UtcNow;
+            var webhook = new CompanyExtensionWebhook
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = companyId,
+                CompanyExtensionId = companyExtensionId,
+                Token = ExtensionWebhookSecret.NewToken(),
+                UserName = ExtensionWebhookSecret.NewUserName(),
+                CreatedDate = now,
+                UpdatedDate = now,
+            };
+            await _webhookRepository.AddAsync(webhook);
+            await _webhookRepository.SaveChangesAsync();
+            return webhook.Token;
+        }
+
+        private string PublicApiBaseUrl()
+            => (_configuration[PublicApiBaseUrlSetting] is { Length: > 0 } configured ? configured : DefaultPublicApiBaseUrl).Trim().TrimEnd('/');
 
         /// <summary>
         /// Değiştirilecek şifreyi süreli olarak saklar, süresi dolanları siler; kaydı çağıran yapar (yeni şifreyle aynı
