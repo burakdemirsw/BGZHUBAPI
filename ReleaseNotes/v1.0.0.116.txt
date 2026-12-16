@@ -1,0 +1,6 @@
+Sürüm 1.0.0.116 - 16.12.2026 18:40
+
+AI Sohbet
+- Soru kutusunda @ yazınca açılan listenin en üstünde artık BGZHUB satırı görünür. Bu satırı seçtiğiniz soruda AI önce
+  uygulamalarınızın ayarlarına ve kayıtlarına bakar; pazaryeri, site ya da ERP verisini yalnız soru gerektirirse açar.
+  "Neler yapabilirim?" altında sohbetten yönetebildiğiniz uygulamalar ekrandaki yetkinize göre listelenir.

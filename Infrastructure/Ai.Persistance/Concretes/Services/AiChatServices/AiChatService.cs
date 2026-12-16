@@ -199,7 +199,9 @@ internal sealed class AiChatService(
         var context = new AiChatAnswerContext(
             request,
             run,
-            new AiChatTurnSetup(request.CompanyId, request.UserId, usableExtensions, resolution.Selected, files.Files, sourceInstruction, rules, webSearch, memories, request.IsVoice),
+            new AiChatTurnSetup(
+                request.CompanyId, request.UserId, usableExtensions, resolution.Selected, files.Files, sourceInstruction, rules, webSearch, memories,
+                request.IsVoice, AiChatAppsMention.IsMentioned(turn.Message)),
             openExtensions,
             files,
             question,

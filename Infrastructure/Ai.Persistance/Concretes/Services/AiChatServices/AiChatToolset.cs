@@ -25,6 +25,7 @@ namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <param name="WebSearch">Bu soruda internette arama sınırları; aranmıyorsa null.</param>
 /// <param name="Memories">Firmanın ve soranın hafızası (soru başında bir kez okunur).</param>
 /// <param name="IsVoice">Soru sesli sohbetten geldi; cevap sesli okunacak.</param>
+/// <param name="IsAppsSelected">Kullanıcı bu soruda <c>@</c> listesinden BGZHUB'ı seçti (<see cref="AiChatAppsMention"/>).</param>
 internal sealed record AiChatTurnSetup(
     Guid CompanyId,
     Guid? UserId,
@@ -35,13 +36,17 @@ internal sealed record AiChatTurnSetup(
     AiAnswerRules Rules,
     AiWebSearchLimits? WebSearch,
     IReadOnlyList<AiMemoryPromptEntry>? Memories = null,
-    bool IsVoice = false)
+    bool IsVoice = false,
+    bool IsAppsSelected = false)
 {
     /// <summary>Müşteri kaydına bağlı sohbet yalnız okur.</summary>
     public bool IsReadOnly => SourceInstruction is not null;
 
     /// <summary>Hafızaya yazılabilir: sohbet yalnız okumaz ve soran bilinir.</summary>
     public bool CanWriteMemory => !IsReadOnly && UserId is not null;
+
+    /// <summary>Uygulamaların işleri (<see cref="IAppActionChatTool"/>) sunulur: sohbet yalnız okumaz ve soran bilinir.</summary>
+    public bool CanUseAppActions => !IsReadOnly && UserId is not null;
 }
 
 /// <summary>
@@ -127,7 +132,7 @@ internal sealed class AiChatToolsetBuilder(
                 tools.AddRange(memoryChatTool.GetTools());
 
             // Uygulamaların (Akıllı Uyarılar, E-Ticaret SMS …) ayarları ve kayıtları, soranın adına ve yetkisiyle
-            if (setup.UserId is not null)
+            if (setup.CanUseAppActions)
             {
                 foreach (var appActionTool in appActionChatTool.GetReadTools())
                     AddReadOnly(appActionTool);
@@ -224,6 +229,7 @@ internal sealed class AiChatToolsetBuilder(
                     setup.SelectedExtensions,
                     toolset.HasReportTool,
                     toolset.OfferedTools.ContainsKey(AiReportChatTool.ToolName)),
+                setup.IsAppsSelected ? AiChatAppsMention.BuildInstruction(setup.CanUseAppActions) : null,
                 AiChatToolCatalog.BuildInstruction(toolset.Catalog, openExtensions),
                 // Kaynak listesi soru boyunca aynıdır; ERP'li firmada rapor aracı ERP açılınca gelir
                 !setup.IsReadOnly && setup.UserId is not null && setup.UsableExtensions.Count > 0 ? AiReportChatTool.ShortcutInstruction : null,
