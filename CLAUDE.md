@@ -1553,7 +1553,16 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   - **Sohbetten gelen satış** (yanıtta `sales`; `StorefrontAttributionService`, tablo `dbo.StorefrontAttributedOrders`,
     `Migrations/Storefront/2026-12-16/AddStorefrontAttributedOrders.sql`, gömülü). Pencere 30 gündür
     (`StorefrontAttributionCodes.WindowDays`): siparişten önceki son ziyaretçi mesajı 30 günü geçmemeli. Üç sayı:
-    sohbette verilen (`StorefrontOrders`, gönderildi), **sitede** (`site`, kesin) ve **olası** (`member`; ciroya katılmaz).
+    sohbette verilen (`StorefrontOrders`, gönderildi), **sitede** (kesin: `MatchTypes.Certain`) ve **olası** (ciroya katılmaz).
+    - **Eşleşme kuralı (kullanıcı kararı, 2026-12-17):** siparişin telefonu ya da üyesi sohbettekiyle aynı **ve** siparişte
+      sohbette geçen bir ürün varsa kesin (`product`); ürün tutmuyorsa olası (`phone`, `member`). Tarayıcının bildirdiği (`site`)
+      her zaman kesindir. Sohbette geçen ürün: kartlardaki `productId` ya da sohbetteki sepet satırı, siparişten önce.
+    - **Karşılaştırmayı arka plan işi yapar:** yeni sipariş `dbo.StorefrontOrderChecks`'e yazılır (`StorefrontOrderCheckQueue`;
+      `Migrations/Storefront/2026-12-17/AddStorefrontOrderChecks.sql`, gömülü), `STOREFRONT_ORDER_MATCH` siparişi siteden okur
+      (`IOrderTrackingOrderReader`), `StorefrontOrderMatchService` sohbeti `StorefrontOrderTouchFinder` ile bulur ve satırı siler.
+      Okunamayan ya da ödemesi tamamlanmamış (0) siparişe 5 dk – 24 saat aralıklarla 6 kez yeniden bakılır. Telefonu / üyesi bilinen
+      sohbeti olmayan sitenin siparişi okunmaz. Kesin eşleşme sonradan değişmez; olası eşleşme her bakışta yeniden kurulur.
+    - Tutar siparişten okunan genel toplamdır (KDV ve kargo dahil); `CreatedDate` siparişin sitede verildiği andır (UTC).
     - Site: widget ziyaretçi yazınca, sohbetten sepet işlemi yapınca (`action`) ya da SMS'teki sepet bağlantısıyla
       (`bgz_cart`) gelince sohbet token'ını 30 gün `localStorage`'da tutar. Sohbetteki aynı siteye giden bağlantılara
       `bgz_chat` eklenir (token'ın SHA-256'sı = oturumun `TokenHash`'i; sohbeti açmaz, adresten silinmez): bağlantı başka
@@ -1562,12 +1571,14 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
       `POST storefront-chat/site-order`
       (`AllowAnonymous`, publicKey + origin) bildirir. Oturum başına en çok 10 site siparişi; tutar tarayıcınındır,
       doğrulanana kadar `IsAmountConfirmed = false`.
-    - Ticimax `order` / `order-created` bildirimi (`TicimaxStorefrontAttributionWebhookHandler`, `IExtensionWebhookHandler`):
-      kaydın tutarını doğrular, durumunu yazar, iç numarayı `SiparisNo`'ya çevirir. Yalnız `order-created`'da, üye numarası
-      (`UyeID`) `StorefrontCustomerSources`'ta sohbetteki müşteriye bağlıysa ve üye son 30 günde yazdıysa `member` kaydı
-      açılır. Bildirimde telefon / e-posta yoktur, eşleşme yalnız üye numarasıyladır. Sonra tarayıcı bildirirse kayıt `site`'a döner.
-    - Durumu 0 / 8 / 9 / 10 (ön sipariş, iptal, iade, silindi) olan sayılmaz (`ExcludedTicimaxStatuses`, yanıtta `cancelled`).
-      Sohbette verilen sipariş iki kez sayılmaz. ikas / Shopify bildirimi bağlı değil (yalnız tarayıcı yolu çalışır).
+    - ⚠️ Ticimax'in ödeme sayfası (`/checkout?step=…`) widget'ı yüklemez: orada tarayıcı yolu çalışmaz, satışı eşleşme kuralı bulur.
+    - Ticimax `order` / `order-created` bildirimi (`TicimaxStorefrontAttributionWebhookHandler`, `IExtensionWebhookHandler`)
+      kaydın durumunu yazar, iç numarayı `SiparisNo`'ya çevirir; yalnız `order-created` yeni siparişi sıraya yazar. Bildirimde
+      telefon / ürün yoktur, `Tutar` **KDV hariçtir** (yazılmaz), yeni siparişte durum hep 0'dır (yazılmaz) ve bildirim **eski
+      siparişler için de gelir**: karar okunan siparişin tarihine göredir. Pazaryeri siparişi (`TY-…`, `HB-…`) atlanır. Sonra
+      tarayıcı bildirirse kayıt `site`'a döner. ikas / Shopify bildirimi bağlı değildir (yalnız tarayıcı yolu).
+    - Durumu 0 / 8 / 9 / 10 / 12 / 13 / 14 (ön sipariş, iptal, iade, silindi, iade ulaştı, iade ödendi, teslim öncesi iptal) olan
+      sayılmaz (`ExcludedTicimaxStatuses`, yanıtta `cancelled`). Sohbette verilen sipariş iki kez sayılmaz.
 - **Sohbet başına harcama sınırı** (`Migrations/Storefront/2026-12-13/AddStorefrontMaxAiCostPerChat.sql`): widget ayarı
   `StorefrontWidgets.MaxAiCostPerChat` (TL; boş = sınırsız, 0,01–10.000, yoksa `STOREFRONT_030`). Her AI cevabından önce
   oturumun harcaması `AiRequestLogs`'tan okunur (`IAiRequestLogService.GetRecordLocalCostAsync`); sınır dolduysa AI

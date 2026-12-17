@@ -48,6 +48,9 @@ internal sealed record StorefrontPanelPeriod(DateTime? From, DateTime? To)
     public static int OffsetMinutes(DateTime utcNow)
         => (int)TimeZoneInfo.FindSystemTimeZoneById(TurkeyTimeZoneId).GetUtcOffset(DateTime.SpecifyKind(utcNow, DateTimeKind.Utc)).TotalMinutes;
 
-    private static DateTime DayStartUtc(DateTime day)
-        => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(day.Date, DateTimeKind.Unspecified), TimeZoneInfo.FindSystemTimeZoneById(TurkeyTimeZoneId));
+    /// <summary>Türkiye saatiyle gelen zamanın (ör. e-ticaret sitesinin verdiği) UTC karşılığı.</summary>
+    public static DateTime TurkeyToUtc(DateTime turkeyTime)
+        => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(turkeyTime, DateTimeKind.Unspecified), TimeZoneInfo.FindSystemTimeZoneById(TurkeyTimeZoneId));
+
+    private static DateTime DayStartUtc(DateTime day) => TurkeyToUtc(day.Date);
 }

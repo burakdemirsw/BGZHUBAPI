@@ -69,9 +69,10 @@ public sealed record StorefrontReportSalesRow(int Orders, decimal Revenue);
 
 /// <summary>
 /// Sohbetten gelen satış; siparişin tarihine göre. InChat: sohbette verilen. OnSite: ziyaretçi sohbete son yazmasından
-/// WindowDays gün içinde sitede verdi (tarayıcısı bildirdi, kesin). Probable: siparişi veren üye son WindowDays günde sohbet
-/// etmişti (olası); TotalRevenue'ya katılmaz. İptal / iade edilen ve ödemesi tamamlanmayan site siparişi sayılmaz
-/// (Cancelled). UnconfirmedOnSite: tutarı yalnız tarayıcının bildirdiği, site bildirimi henüz gelmemiş sipariş.
+/// WindowDays gün içinde sitede verdi; kesin: telefonu ya da üyeliği sohbettekiyle aynı ve sohbette konuşulan ürünü aldı (ya da
+/// tarayıcısı bildirdi). Probable: telefon ya da üyelik aynı, ama sohbette konuşulan ürün alınmadı (olası); TotalRevenue'ya
+/// katılmaz. Tutarlar KDV ve kargo dahildir. İptal / iade edilen ve ödemesi tamamlanmayan site siparişi sayılmaz (Cancelled).
+/// UnconfirmedOnSite: tutarı yalnız tarayıcının bildirdiği, siteden henüz okunmamış sipariş.
 /// OrderRate: yüz sohbete düşen sipariş (InChat + OnSite).
 /// </summary>
 public sealed record StorefrontReportSales(

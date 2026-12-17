@@ -143,7 +143,8 @@ namespace OrderTracking.Persistance.Concretes.Services.Providers
                 ResolveCashOnDelivery(order),
                 Trim(order.SiparisNotu),
                 MapAddress(order.TeslimatAdresi),
-                MapItems(order));
+                MapItems(order),
+                IsMarketplace: order.IsMarketplace);
         }
 
         /// <summary>
@@ -315,7 +316,8 @@ namespace OrderTracking.Persistance.Concretes.Services.Providers
                 Trim(item.ResimYolu),
                 item.Durum,
                 Trim(item.DurumAd),
-                MapItemOptions(item));
+                MapItemOptions(item),
+                item.UrunKartiID > 0 ? item.UrunKartiID.ToString(CultureInfo.InvariantCulture) : null);
         }
 
         /// <summary>Varyasyon/ek seçenek metinleri (renk, beden ...).</summary>

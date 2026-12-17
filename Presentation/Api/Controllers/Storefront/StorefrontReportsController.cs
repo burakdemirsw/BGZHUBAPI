@@ -32,7 +32,7 @@ public class StorefrontReportsController(IStorefrontReportService reportService)
     [AiAction("storefront.get_report", AiAppActionKind.Read,
         "Asistanın raporu: sohbetlerin yüzde kaçını AI tek başına çözdü, temsilci kaç sohbete girdi, ortalama yanıt süresi, mesai dışında cevaplanan mesajlar, saatlik / günlük trafik, kazanılan zaman, kaç çalışanlık iş, maliyet kazancı ve sohbetten gelen satış (sohbette ve sohbetten sonra sitede verilen siparişler, ciro).",
         MenuUrl = MenuUrls.StorefrontReports,
-        Guidance = "startDate / endDate yyyy-MM-dd (Türkiye günü, ikisi de dahil); boşsa son 30 gün. Kazanç, Hesap Varsayımları'ndaki (storefront.get_report_settings) süre ve maliyete göre tahmindir; bunu söyle. sales.probable olası satıştır (siparişi veren üye son 30 günde sohbet etmişti), ciroya katılmaz; ayrı söyle.")]
+        Guidance = "startDate / endDate yyyy-MM-dd (Türkiye günü, ikisi de dahil); boşsa son 30 gün. Kazanç, Hesap Varsayımları'ndaki (storefront.get_report_settings) süre ve maliyete göre tahmindir; bunu söyle. sales.onSite sitede verilen kesin satıştır (telefonu ya da üyeliği sohbettekiyle aynı ve sohbette konuşulan ürünü aldı). sales.probable olası satıştır (telefon ya da üyelik aynı, ama başka ürün aldı), ciroya katılmaz; ayrı söyle.")]
     [HttpPost("summary")]
     public async Task<ActionResult<ApiResponse<StorefrontReportResponse>>> GetReportAsync(
         [FromBody] StorefrontReportRequest request,

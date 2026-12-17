@@ -120,6 +120,7 @@
     <EmbeddedResource Include="Migrations\Storefront\2026-12-16\AddStorefrontMessageFooter.sql" LogicalName="StorefrontMessageFooter.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-16\AddStorefrontReportSettings.sql" LogicalName="StorefrontReportSettings.Tables.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-16\AddStorefrontAttributedOrders.sql" LogicalName="StorefrontAttributedOrders.Tables.sql" />
+    <EmbeddedResource Include="Migrations\Storefront\2026-12-17\AddStorefrontOrderChecks.sql" LogicalName="StorefrontOrderChecks.Tables.sql" />
     <EmbeddedResource Include="Migrations\2026-12-15\AddUserSessions.sql" LogicalName="UserSessions.Tables.sql" />
     <!-- Kartla ödemenin deneme ortamı (Lisanslar > Kartla Ödeme) -->
     <EmbeddedResource Include="Migrations\2026-12-16\AddPayTrSimulation.sql" LogicalName="PayTrSimulation.Fields.sql" />

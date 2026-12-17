@@ -51,6 +51,7 @@ public enum OrderTrackingOrderState
 /// <param name="TotalAmountExcludingVat">KDV hariç ürün toplamı.</param>
 /// <param name="Payment">Siparişin esas (tahsil edilen) ödemesi; ödeme satırı yoksa null.</param>
 /// <param name="CashOnDelivery">Sipariş kapıda ödemeliyse tahsilat bilgisi, değilse null.</param>
+/// <param name="IsMarketplace">Sipariş siteye bir pazaryerinden aktarıldı; sağlayıcı bildirmiyorsa false.</param>
 public sealed record OrderTrackingProviderOrder(
     string OrderNumber,
     string? CustomerName,
@@ -73,7 +74,8 @@ public sealed record OrderTrackingProviderOrder(
     OrderTrackingCashOnDelivery? CashOnDelivery,
     string? OrderNote,
     OrderTrackingProviderAddress? DeliveryAddress,
-    List<OrderTrackingProviderItem> Items);
+    List<OrderTrackingProviderItem> Items,
+    bool IsMarketplace = false);
 
 /// <summary>Siparişin esas ödemesi.</summary>
 /// <param name="TypeCode">İade sınıfı (<see cref="OrderTrackingPaymentTypeCodes"/>); tanımsız ödeme tipinde null.</param>
@@ -119,6 +121,7 @@ public sealed record OrderTrackingProviderAddress(
 /// <param name="VatRate">KDV oranı (yüzde).</param>
 /// <param name="StatusCode">Sağlayıcının satır durum kodu.</param>
 /// <param name="Options">Varyant / ek seçenek metinleri (renk, beden ...).</param>
+/// <param name="ExternalProductId">Ürünün sitedeki numarası (Ticimax ürün kartı, ikas ürünü); sağlayıcı vermiyorsa null.</param>
 public sealed record OrderTrackingProviderItem(
     string LineId,
     string? ProductName,
@@ -132,4 +135,5 @@ public sealed record OrderTrackingProviderItem(
     string? ImageUrl,
     int StatusCode,
     string? StatusName,
-    List<string> Options);
+    List<string> Options,
+    string? ExternalProductId = null);

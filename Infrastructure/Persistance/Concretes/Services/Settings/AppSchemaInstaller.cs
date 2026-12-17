@@ -62,6 +62,8 @@ namespace Persistance.Concretes.Services.Settings
             "StorefrontMessageFooter.Fields.sql",
             "StorefrontReportSettings.Tables.sql",
             "StorefrontAttributedOrders.Tables.sql",
+            // StorefrontAttributedOrders'tan sonra: eşleşme türleri genişler, var olan kayıtlar yeniden bakılmak üzere sıraya yazılır.
+            "StorefrontOrderChecks.Tables.sql",
             "UserSessions.Tables.sql",
             "PayTrSimulation.Fields.sql",
             "ProductCodes.Fields.sql",

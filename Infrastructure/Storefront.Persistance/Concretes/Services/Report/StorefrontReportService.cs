@@ -110,8 +110,8 @@ public class StorefrontReportService(
         var counted = siteOrders
             .Where(a => a.ExternalStatusCode is not { } status || !StorefrontAttributionCodes.ExcludedTicimaxStatuses.Contains(status))
             .ToList();
-        var onSite = counted.Where(a => a.MatchType == StorefrontAttributionCodes.MatchTypes.Site).ToList();
-        var probable = counted.Where(a => a.MatchType == StorefrontAttributionCodes.MatchTypes.Member).ToList();
+        var onSite = counted.Where(a => StorefrontAttributionCodes.MatchTypes.Certain.Contains(a.MatchType)).ToList();
+        var probable = counted.Where(a => !StorefrontAttributionCodes.MatchTypes.Certain.Contains(a.MatchType)).ToList();
         var onSiteRow = new StorefrontReportSalesRow(onSite.Count, onSite.Sum(a => a.Amount ?? 0));
 
         return new StorefrontReportSales(

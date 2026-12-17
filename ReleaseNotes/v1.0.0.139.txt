@@ -1,0 +1,8 @@
+Sürüm 1.0.0.139 - 17.12.2026 15:21
+
+E-Ticaret AI Asistanı
+- Raporlar → Sohbetten gelen satış: sohbetten sonra sitenizde verilen siparişler artık telefon numarasıyla da bulunur; üye
+  olmadan verilen siparişler de görünür. Siparişin telefonu ya da üyeliği sohbettekiyle aynıysa ve müşteri sohbette konuşulan
+  ürünü aldıysa satış ciroya sayılır; başka ürün aldıysa "olası satış" olarak ayrı gösterilir.
+- Sohbetten gelen satışın tutarı sitenizdeki KDV ve kargo dahil toplamdır (önce KDV hariç geliyordu). İadesi tamamlanan ve teslim
+  edilmeden iptal olan siparişler artık sayılmaz. Son 30 günün siparişleri bu kurallarla kendiliğinden yeniden bulunur.

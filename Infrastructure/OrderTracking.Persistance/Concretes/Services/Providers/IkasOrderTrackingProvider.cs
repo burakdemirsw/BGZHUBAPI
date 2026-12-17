@@ -263,7 +263,8 @@ namespace OrderTracking.Persistance.Concretes.Services.Providers
                 null,
                 item.Status is { } code ? (int)code : 0,
                 IkasStatusNameMap.Resolve(item.Status?.ToString()),
-                MapOptions(item.Variant));
+                MapOptions(item.Variant),
+                Trim(item.Variant?.ProductId));
         }
 
         /// <summary>Varyant değerleri "Renk: Siyah" biçiminde; tip adı yoksa yalnızca değer.</summary>
