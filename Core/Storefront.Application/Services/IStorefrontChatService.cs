@@ -45,6 +45,9 @@ public interface IStorefrontChatService
     /// <summary>Ziyaretçi mesajını kaydeder ve sohbetin cevabını döner.</summary>
     Task<SendStorefrontChatMessageResponse> SendMessageAsync(SendStorefrontChatMessageRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
 
+    /// <summary>Ziyaretçi resim olarak açılamayan bir dosya seçti: dosya resim ya da PDF değilse numarası engellenir, sohbeti kapanır.</summary>
+    Task<StorefrontChatFileResponse> ReportFileAsync(ReportStorefrontChatFileRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
+
     /// <summary>Oturumun son mesajları (eskiden yeniye).</summary>
     Task<SendStorefrontChatMessageResponse> GetHistoryAsync(StorefrontChatHistoryRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
 

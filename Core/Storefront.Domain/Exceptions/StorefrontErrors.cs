@@ -56,6 +56,11 @@ public static class StorefrontErrors
     public static AppException PhotoTooLarge(int maxMegabytes) => new("STOREFRONT_136", $"Fotoğraf en fazla {maxMegabytes} MB olabilir.", (int)HttpStatusCode.BadRequest);
     public static AppException PhotoLimitReached => new("STOREFRONT_137", "Bu sohbette gönderilebilecek fotoğraf sayısına ulaşıldı.", (int)HttpStatusCode.TooManyRequests);
 
+    // ── PDF (sohbet içi) ──
+    public static AppException DocumentInvalid => new("STOREFRONT_266", "PDF açılamadı; dosyayı yeniden indirip tekrar gönderin.", (int)HttpStatusCode.BadRequest);
+    public static AppException DocumentTooLarge(int maxMegabytes) => new("STOREFRONT_267", $"PDF en fazla {maxMegabytes} MB olabilir.", (int)HttpStatusCode.BadRequest);
+    public static AppException DocumentLimitReached => new("STOREFRONT_268", "Bu sohbette gönderilebilecek PDF sayısına ulaşıldı.", (int)HttpStatusCode.TooManyRequests);
+
     // ── Ürün dizini (panel); STOREFRONT_009-011 ve 013 eski mağaza bilgileri ekranınındı (artık ortak Bilgi Bankası) ──
     public static AppException CatalogProviderNotSupported(string code) => new("STOREFRONT_012", $"Bu e-ticaret eklentisinden ürün okunamıyor: {code}", (int)HttpStatusCode.BadRequest);
     // STOREFRONT_014 widget'ın AI modeli içindi; model artık uygulamanın AI Ayarları'nda (AI_026-028).

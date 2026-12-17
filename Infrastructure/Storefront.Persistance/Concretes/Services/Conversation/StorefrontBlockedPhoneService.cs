@@ -64,11 +64,18 @@ public sealed class StorefrontBlockedPhoneService(
     }
 
     /// <inheritdoc />
-    public async Task SetSessionBlockedAsync(StorefrontChatSession session, bool isBlocked, Guid userId, CancellationToken cancellationToken = default)
+    public Task SetSessionBlockedAsync(StorefrontChatSession session, bool isBlocked, Guid userId, CancellationToken cancellationToken = default)
+        => ApplyToSessionAsync(session, isBlocked, userId, note: null, cancellationToken);
+
+    /// <inheritdoc />
+    public Task BlockSessionAsync(StorefrontChatSession session, string note, CancellationToken cancellationToken = default)
+        => ApplyToSessionAsync(session, isBlocked: true, userId: null, note.Length > MaxNoteLength ? note[..MaxNoteLength] : note, cancellationToken);
+
+    private async Task ApplyToSessionAsync(StorefrontChatSession session, bool isBlocked, Guid? userId, string? note, CancellationToken cancellationToken)
     {
         var phones = await GetSessionPhonesAsync(session, cancellationToken);
         if (phones.Count > 0)
-            await ApplyAsync(session.CompanyId, phones, isBlocked, userId, note: null, cancellationToken);
+            await ApplyAsync(session.CompanyId, phones, isBlocked, userId, note, cancellationToken);
 
         // Telefonu bilinmeyen kişinin yalnız bu sohbeti engellenir
         if (session.IsBlocked == isBlocked)
@@ -87,7 +94,7 @@ public sealed class StorefrontBlockedPhoneService(
             : null;
 
     /// <summary>Numaraları listeye yazar / listeden çıkarır ve sohbetlerini buna göre işaretler; hepsi birlikte kaydedilir.</summary>
-    private async Task ApplyAsync(Guid companyId, IReadOnlyCollection<string> phones, bool isBlocked, Guid userId, string? note, CancellationToken cancellationToken)
+    private async Task ApplyAsync(Guid companyId, IReadOnlyCollection<string> phones, bool isBlocked, Guid? userId, string? note, CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow;
         var listed = await blockedPhoneRepository
@@ -213,7 +220,7 @@ public sealed class StorefrontBlockedPhoneService(
             .ToList();
     }
 
-    private static void Mark(StorefrontChatSession session, bool isBlocked, Guid userId, DateTime now)
+    private static void Mark(StorefrontChatSession session, bool isBlocked, Guid? userId, DateTime now)
     {
         session.IsBlocked = isBlocked;
         session.BlockedByUserId = isBlocked ? userId : null;

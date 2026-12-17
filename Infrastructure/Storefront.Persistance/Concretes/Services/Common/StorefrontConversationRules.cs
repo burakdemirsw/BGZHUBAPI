@@ -33,7 +33,7 @@ internal static partial class StorefrontConversationRules
     public const string ProductPageMarker = "\"isPage\":true";
     public const string PageCardMarker = "\"type\":\"" + StorefrontCodes.CardTypes.Page + "\"";
 
-    private const string AttachmentCardMarker = "\"type\":\"" + StorefrontCodes.CardTypes.Attachment + "\"";
+    public const string AttachmentCardMarker = "\"type\":\"" + StorefrontCodes.CardTypes.Attachment + "\"";
 
     /// <summary>Temsilci mesajının en fazla uzunluğu.</summary>
     public const int MaxOperatorMessageLength = 2000;
@@ -204,7 +204,7 @@ internal static partial class StorefrontConversationRules
             throw StorefrontErrors.VisitorBlocked;
     }
 
-    /// <summary>Temsilcinin gönderdiği dosyanın kısa adı: "Fotoğraf", "Video" ya da "Belge: fatura.pdf".</summary>
+    /// <summary>Gönderilen dosyanın kısa adı: "Fotoğraf", "Video" ya da "Belge: fatura.pdf".</summary>
     private static string AttachmentPreview(string cardsJson)
     {
         using var document = JsonDocument.Parse(cardsJson);

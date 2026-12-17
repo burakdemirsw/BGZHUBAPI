@@ -1,0 +1,7 @@
+Sürüm 1.0.0.147 - 17.12.2026 17:59
+
+E-Ticaret AI Asistanı
+- Ziyaretçi sitedeki sohbete PDF (örn. havale dekontu) gönderebilir: en fazla 10 MB. Asistan PDF'in ulaştığını söyler, içeriğini
+  okumaz; belge Sohbetler ekranından açılır.
+- Sitedeki sohbete yalnız fotoğraf ve PDF gönderilebilir: başka türde dosya (Word, Excel, video gibi) göndermeye çalışan müşterinin
+  numarası Engelli Numaralar'a eklenir ve sohbeti kapanır. Açılamayan ya da bozuk fotoğrafta kimse engellenmez.

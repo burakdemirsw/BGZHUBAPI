@@ -22,6 +22,10 @@ public class StorefrontChatOptions
     public int PhotoMaxDimension { get; set; } = 1280;
     /// <summary>Bir oturumda gönderilebilecek fotoğraf sayısı.</summary>
     public int MaxPhotosPerSession { get; set; } = 20;
+    /// <summary>Ziyaretçinin gönderdiği PDF'in en büyük boyutu (bayt); aynı sınır widget'ta da vardır (MAX_DOCUMENT_BYTES).</summary>
+    public int MaxDocumentBytes { get; set; } = 10 * 1024 * 1024;
+    /// <summary>Bir oturumda ziyaretçinin gönderebileceği PDF sayısı.</summary>
+    public int MaxDocumentsPerSession { get; set; } = 10;
     /// <summary>Temsilcinin panelden gönderdiği dosyanın en büyük boyutu (bayt).</summary>
     public int MaxAttachmentBytes { get; set; } = 25 * 1024 * 1024;
     /// <summary>Temsilcinin gönderdiği fotoğrafın saklanan kopyasının uzun kenarı (piksel).</summary>

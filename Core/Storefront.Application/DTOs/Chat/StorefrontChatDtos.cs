@@ -121,10 +121,21 @@ public record StorefrontChatPhoneResponse(string Phone, bool IsRecognized = fals
 /// PageTitle: sayfanın başlığı. Ürün sayfasıysa ürün yoldan bulunur, değilse sayfanın kendisi yazılır; ProductId bulunursa ikisi
 /// de kullanılmaz. PageTeaser: sohbet sayfaya göre açılan balondan geldiyse balonun sayfası (product / cart); balonun yazısı
 /// ayardan bulunup asistanın mesajı olarak bu mesajın önüne yazılır, böylece "evet" gibi cevabın neye verildiği bilinir.
+/// Document: ziyaretçinin gönderdiği PDF (base64; Photo ya da Voice varsa kullanılmaz), DocumentName dosyanın adı; belge varsa
+/// Text boş olabilir.
 /// </summary>
 public record SendStorefrontChatMessageRequest(
     string PublicKey, string SessionToken, string? Text, string? ProductId = null, string? Photo = null, string? Voice = null, int? VoiceSeconds = null,
-    string? PagePath = null, string? PageTitle = null, string? PageTeaser = null);
+    string? PagePath = null, string? PageTitle = null, string? PageTeaser = null, string? Document = null, string? DocumentName = null);
+
+/// <summary>
+/// Ziyaretçi sohbette tarayıcının resim olarak açamadığı bir dosya seçti. Dosyanın kendisi gelmez; Head ilk baytlarıdır (base64)
+/// ve türü bundan anlaşılır, FileName yalnız panelde neden olarak yazılır.
+/// </summary>
+public record ReportStorefrontChatFileRequest(string PublicKey, string SessionToken, string? FileName, string? Head);
+
+/// <summary>IsBlocked: dosya resim ya da PDF değildi, ziyaretçi engellendi; widget yazma alanını kapatır.</summary>
+public record StorefrontChatFileResponse(bool IsBlocked);
 
 /// <summary>
 /// Ziyaretçinin bir cevaba bıraktığı emoji (StorefrontReactions); Emoji boşsa tepki kalkar.

@@ -169,6 +169,10 @@
  *   kartı kaldırır, sunucuya gitmez.
  * - Engelleme: mağaza ziyaretçiyi ya da yazdığı numarayı engellediyse (session / phone / history cevabında isBlocked, mesajda
  *   STOREFRONT_143) yazma alanı kapanır; geçmiş mesajlar görünmeye devam eder.
+ * - PDF (örn. havale dekontu): aynı düğmeyle seçilir (message document: base64, documentName), "attachment" kartı olarak görünür.
+ *   Temsilci panelden açar, asistan içeriğini okumaz.
+ * - Sohbete yalnız resim ve PDF gönderilir: tarayıcının resim olarak açamadığı dosyanın adı ve ilk baytları sunucuya sorulur (file).
+ *   Dosya bunlardan biri değilse ziyaretçi engellenir (isBlocked); bozuk ya da açılamayan resimde (HEIC) yalnız uyarı çıkar.
  */
 (() => {
   'use strict';
@@ -273,6 +277,15 @@
   const TYPING_REPORT_MS = 4000;
   const PHOTO_PREFIX = 'data:image/jpeg;base64,';
   const PHOTO_BUSY_LABEL = 'Fotoğraf inceleniyor…';
+  const PHOTO_UNREADABLE = 'Bu görsel açılamadı; JPG ya da PNG bir fotoğraf seçin.';
+  const FILE_BLOCKED = 'Bu sohbete yalnız fotoğraf ve PDF gönderilebilir. Sohbetiniz kapatıldı, artık mesaj yazamazsınız.';
+  /** Dosyanın türü sunucuda bu kadar ilk baytından anlaşılır; dosyanın kendisi gönderilmez. */
+  const FILE_HEAD_BYTES = 12;
+  /** Sunucudaki sınırla aynıdır (StorefrontChatOptions.MaxDocumentBytes). */
+  const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
+  /** PDF kabul edilmedi: 266 okunamadı, 267 çok büyük, 268 sohbetin sınırı doldu. */
+  const DOCUMENT_REJECTED = ['STOREFRONT_266', 'STOREFRONT_267', 'STOREFRONT_268'];
+  const DOCUMENT_BUSY_LABEL = 'PDF gönderiliyor…';
   /** Sesli mesaj: 145 mağazada kapalı, 146-148 kayıt kabul edilmedi (okunamadı, çok uzun, sohbetin sınırı doldu). */
   const VOICE_UNAVAILABLE = 'STOREFRONT_145';
   const VOICE_REJECTED = [VOICE_UNAVAILABLE, 'STOREFRONT_146', 'STOREFRONT_147', 'STOREFRONT_148'];
@@ -737,6 +750,7 @@ button:disabled { cursor: default; }
 .sf-photo-draft { display: flex; align-items: center; gap: 12px; max-width: 880px; margin: 0 auto 10px; }
 .sf-photo-thumb { position: relative; flex: none; }
 .sf-photo-thumb img { display: block; width: 56px; height: 56px; border: 1px solid var(--sf-border); border-radius: 12px; object-fit: cover; background: var(--sf-soft); }
+.sf-doc-thumb { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; border: 1px solid var(--sf-border); border-radius: 12px; background: var(--sf-soft); color: var(--sf-accent); }
 .sf-photo-remove {
   position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; padding: 0; border: 2px solid var(--sf-bg); border-radius: 50%;
   background: var(--sf-text); color: var(--sf-bg); display: inline-flex; align-items: center; justify-content: center;
@@ -755,7 +769,7 @@ button:disabled { cursor: default; }
 }
 .sf-photo-missing .sf-icon svg { width: 14px; height: 14px; }
 
-/* Temsilcinin gönderdiği video ve belge */
+/* Temsilcinin gönderdiği video, gönderilen belge */
 .sf-video { display: block; width: 260px; max-width: 88%; max-height: 300px; border: 1px solid var(--sf-border); border-radius: 16px; background: #000; }
 .sf-file {
   display: flex; align-items: center; gap: 10px; max-width: 88%; min-height: 44px; padding: 8px 14px 8px 10px; border: 1px solid var(--sf-border); border-radius: 14px;
@@ -1155,7 +1169,7 @@ label.sf-star:hover { transform: scale(1.12); }
 }
 .sf-theme-boutique :is(.sf-teaser, .sf-teaser::after, .sf-bubble, .sf-typing, .sf-card, .sf-btn, .sf-shortcut, .sf-input, .sf-select, .sf-send, .sf-attach,
   .sf-icon-btn, .sf-chip, .sf-option, .sf-return-item, .sf-stepper, .sf-stepper button, .sf-thumb, .sf-thumb-btn, .sf-gallery-track, .sf-gallery-nav, .sf-tag, .sf-facts, .sf-pre,
-  .sf-notice, .sf-changes, .sf-stock, .sf-viewed, .sf-viewed-img, .sf-photo, .sf-photo-thumb img, .sf-photo-missing, .sf-video, .sf-file, .sf-voice, .sf-voice-btn, .sf-recorder, .sf-reactions, .sf-reacted, .sf-preview, .sf-quote, .sf-system, .sf-sheet, .sf-page,
+  .sf-notice, .sf-changes, .sf-stock, .sf-viewed, .sf-viewed-img, .sf-photo, .sf-photo-thumb img, .sf-doc-thumb, .sf-photo-missing, .sf-video, .sf-file, .sf-voice, .sf-voice-btn, .sf-recorder, .sf-reactions, .sf-reacted, .sf-preview, .sf-quote, .sf-system, .sf-sheet, .sf-page,
   .sf-chat-open, .sf-chat-count, .sf-card-title .sf-icon, .sf-composer-box) { border-radius: 0; }
 .sf-theme-boutique :is(.sf-panel, .sf-page-fit, .sf-size-badge, .sf-tryon-img, .sf-tryon-preview img) { border-radius: 0; }
 .sf-theme-boutique :is(.sf-btn-primary, .sf-btn-primary:hover, .sf-send, .sf-avatar, .sf-teaser-icon, .sf-tag, .sf-result-icon) { box-shadow: none; }
@@ -1901,6 +1915,20 @@ label.sf-star:hover { transform: scale(1.12); }
     });
   }
 
+  /** Resim olarak açılamayan dosya: resim ya da PDF değilse ziyaretçi engellenir ve sohbet kapanır. Gösterilecek uyarıyı döner. */
+  async function rejectFile(file) {
+    try {
+      const head = file.size ? await readBase64(file.slice(0, FILE_HEAD_BYTES)) : null;
+      const result = head ? await call('file', { fileName: file.name, head }) : null;
+      if (!result || !result.isBlocked) return PHOTO_UNREADABLE;
+      setDraft(null, null);
+      setBlocked(true);
+      return FILE_BLOCKED;
+    } catch (e) {
+      return PHOTO_UNREADABLE;
+    }
+  }
+
   function autosize(textarea) {
     textarea.style.height = 'auto';
     textarea.style.height = `${Math.min(textarea.scrollHeight, 120)}px`;
@@ -2047,9 +2075,9 @@ label.sf-star:hover { transform: scale(1.12); }
     const send = el('button', { type: 'submit', class: 'sf-send', 'aria-label': 'Gönder', title: 'Gönder', disabled: true }, icon(theme.sendIcon));
     // Fotoğraf düğmesi yalnız mağazada resimle arama çalışıyorsa görünür.
     const canSendPhoto = !!(config && config.canSendPhoto);
-    const fileInput = el('input', { type: 'file', accept: 'image/*', hidden: true, tabindex: -1, 'aria-hidden': 'true', onchange: () => pickPhoto() });
+    const fileInput = el('input', { type: 'file', accept: 'image/*,application/pdf,.pdf', hidden: true, tabindex: -1, 'aria-hidden': 'true', onchange: () => pickFile() });
     const attach = el('button', {
-      type: 'button', class: 'sf-attach', 'aria-label': 'Fotoğraf ekle', title: 'Fotoğraf ekle: fotoğraftaki ürünü ya da benzerlerini bulalım',
+      type: 'button', class: 'sf-attach', 'aria-label': 'Fotoğraf ya da PDF ekle', title: 'Fotoğraf ya da PDF ekle: fotoğraftaki ürünü ya da benzerlerini bulalım',
       hidden: !canSendPhoto, onclick: () => fileInput.click(),
     }, icon('camera'));
     const photoDraft = el('div', { class: 'sf-photo-draft', hidden: true });
@@ -2945,53 +2973,79 @@ label.sf-star:hover { transform: scale(1.12); }
   }
 
   function updateSend() {
-    ui.send.disabled = state.busy || state.phoneRequired || state.blocked || (!ui.textarea.value.trim() && !ui.photo);
+    ui.send.disabled = state.busy || state.phoneRequired || state.blocked || (!ui.textarea.value.trim() && !hasDraft());
     ui.attach.disabled = state.busy || state.phoneRequired || state.blocked;
-    const showMic = canRecord() && !ui.textarea.value.trim() && !ui.photo;
+    const showMic = canRecord() && !ui.textarea.value.trim() && !hasDraft();
     ui.mic.hidden = !showMic;
     ui.mic.disabled = ui.attach.disabled;
     ui.send.hidden = showMic;
   }
 
   // ---------------------------------------------------------------------------------------------------------------
-  // Fotoğraf
+  // Fotoğraf ve PDF
   // ---------------------------------------------------------------------------------------------------------------
 
   /** Gönderilmeyi bekleyen fotoğrafı yazma alanının üstünde gösterir; boş değer kaldırır. */
-  function setPhoto(photo) {
+  function setDraft(photo, doc) {
     ui.photo = photo || null;
+    ui.document = doc || null;
     ui.photoDraft.textContent = '';
-    ui.photoDraft.hidden = !ui.photo;
-    if (ui.photo) {
+    ui.photoDraft.hidden = !hasDraft();
+    if (hasDraft()) {
+      const removeLabel = ui.photo ? 'Fotoğrafı kaldır' : 'PDF\'i kaldır';
       ui.photoDraft.append(
         el('div', { class: 'sf-photo-thumb' },
-          el('img', { src: ui.photo, alt: 'Eklenen fotoğraf' }),
+          ui.photo ? el('img', { src: ui.photo, alt: 'Eklenen fotoğraf' }) : el('div', { class: 'sf-doc-thumb' }, icon('file')),
           el('button', {
-            type: 'button', class: 'sf-photo-remove', 'aria-label': 'Fotoğrafı kaldır', title: 'Fotoğrafı kaldır',
-            onclick: () => { setPhoto(null); if (!isMobile()) focusInput(); },
+            type: 'button', class: 'sf-photo-remove', 'aria-label': removeLabel, title: removeLabel,
+            onclick: () => { setDraft(null, null); if (!isMobile()) focusInput(); },
           }, icon('close'))),
-        el('div', { class: 'sf-photo-hint' }, 'Fotoğraftaki ürünü ya da benzerlerini sizin için arayalım. İsterseniz bir not da yazabilirsiniz.'));
+        el('div', { class: 'sf-photo-hint' }, ui.document
+          ? [el('div', { class: 'sf-file-name' }, ui.document.name), sizeLabel(ui.document.size)]
+          : 'Fotoğraftaki ürünü ya da benzerlerini sizin için arayalım. İsterseniz bir not da yazabilirsiniz.'));
     }
     updateSend();
   }
 
-  /** Seçilen dosyayı gönderilmeyi bekleyen fotoğraf yapar. */
-  async function pickPhoto() {
+  const hasDraft = () => !!(ui.photo || ui.document);
+
+  const isPdf = (file) => /^application\/(x-)?pdf$/i.test(file.type) || /\.pdf$/i.test(file.name);
+
+  /** Seçilen dosyayı gönderilmeyi bekleyen fotoğraf ya da PDF yapar. */
+  async function pickFile() {
     const file = ui.fileInput.files && ui.fileInput.files[0];
     // Aynı dosya yeniden seçilebilsin.
     ui.fileInput.value = '';
     if (!file) return;
+    if (isPdf(file)) {
+      await pickDocument(file);
+      return;
+    }
     try {
-      setPhoto(await readPhoto(file));
+      setDraft(await readPhoto(file), null);
       if (!isMobile()) focusInput();
     } catch (e) {
-      appendSystem('Bu görsel açılamadı; JPG ya da PNG bir fotoğraf seçin.');
+      appendSystem(await rejectFile(file));
+    }
+  }
+
+  async function pickDocument(file) {
+    if (file.size > MAX_DOCUMENT_BYTES) {
+      appendSystem(`PDF en fazla ${MAX_DOCUMENT_BYTES / 1048576} MB olabilir.`);
+      return;
+    }
+    try {
+      if (!file.size) throw new Error('empty');
+      setDraft(null, { name: file.name, size: file.size, data: await readBase64(file) });
+      if (!isMobile()) focusInput();
+    } catch (e) {
+      appendSystem('Bu PDF açılamadı; dosyayı yeniden seçin.');
     }
   }
 
   /** Mağazada resimle arama kapandıysa (ayar önbelleği eski) düğme kaldırılır; ayar yeniden okunur. */
   function disablePhoto() {
-    setPhoto(null);
+    setDraft(null, null);
     ui.config.canSendPhoto = false;
     ui.attach.hidden = true;
     ui.composerBox.classList.remove('sf-has-attach');
@@ -3589,7 +3643,8 @@ label.sf-star:hover { transform: scale(1.12); }
   async function sendMessage() {
     const text = ui.textarea.value.trim();
     const photo = ui.photo;
-    if ((!text && !photo) || state.busy || !state.loaded || state.phoneRequired || state.blocked) return;
+    const doc = ui.document;
+    if ((!text && !hasDraft()) || state.busy || !state.loaded || state.phoneRequired || state.blocked) return;
 
     const product = ui.sheet ? ui.sheet.product : unsent && unsent.text === text ? unsent.product : null;
     unsent = null;
@@ -3598,16 +3653,17 @@ label.sf-star:hover { transform: scale(1.12); }
     removePhoneGate('action');
     ui.textarea.value = '';
     autosize(ui.textarea);
-    setPhoto(null);
+    setDraft(null, null);
     // Sunucunun kaydettiği mesaj gelince yerine konur (o artık canlandırılmaz).
     const cards = [];
     if (product) cards.push({ type: 'viewed_product', name: product.name, imageUrl: product.imageUrl });
     if (photo) cards.push({ type: 'photo', imageUrl: photo });
+    if (doc) cards.push({ type: 'attachment', kind: 'document', fileName: doc.name, size: doc.size });
     const pending = addMessage({ role: 'visitor', text, cards }, true);
     pending.classList.add('sf-pending', 'sf-msg-new');
-    setBusy(true, photo ? PHOTO_BUSY_LABEL : null);
+    setBusy(true, photo ? PHOTO_BUSY_LABEL : doc ? DOCUMENT_BUSY_LABEL : null);
     try {
-      const data = await call('message', { text, productId: product ? product.productId : null, pagePath: window.location.pathname, pageTitle: document.title, pageTeaser: prompt ? prompt.page : null, photo: photo ? photo.slice(PHOTO_PREFIX.length) : null });
+      const data = await call('message', { text, productId: product ? product.productId : null, pagePath: window.location.pathname, pageTitle: document.title, pageTeaser: prompt ? prompt.page : null, photo: photo ? photo.slice(PHOTO_PREFIX.length) : null, document: doc ? doc.data : null, documentName: doc ? doc.name : null });
       rememberChatTouch();
       pending.remove();
       clearPrompt();
@@ -3626,9 +3682,9 @@ label.sf-star:hover { transform: scale(1.12); }
         ui.textarea.value = text;
         autosize(ui.textarea);
       }
-      // Kabul edilmeyen fotoğraf yeniden gönderilmez; başka hatada (bağlantı vb.) yazıyla birlikte geri konur.
+      // Kabul edilmeyen fotoğraf ya da PDF yeniden gönderilmez; başka hatada (bağlantı vb.) yazıyla birlikte geri konur.
       if (e.code === PHOTO_UNAVAILABLE) disablePhoto();
-      else if (photo && !ui.photo && PHOTO_REJECTED.indexOf(e.code) < 0) setPhoto(photo);
+      else if ((photo || doc) && !hasDraft() && PHOTO_REJECTED.concat(DOCUMENT_REJECTED, VISITOR_BLOCKED).indexOf(e.code) < 0) setDraft(photo, doc);
       // Ayar sohbet açıkken açıldıysa: mesaj kaybolmaz, telefon girilince tekrar gönderilir.
       if (e.code === PHONE_REQUIRED) showPhoneGate('start');
       else appendSystem(e.message);
@@ -3756,7 +3812,7 @@ label.sf-star:hover { transform: scale(1.12); }
    */
   function isIdle() {
     if (!isChatVisible() || ui.sheet || ui.page || Date.now() - activeAt < RATING_IDLE_MS) return false;
-    if (ui.textarea.value.trim() || ui.photo) return false;
+    if (ui.textarea.value.trim() || hasDraft()) return false;
     const messages = Array.from(shown.values(), (item) => item.message);
     const last = messages[messages.length - 1];
     if (!last || last.role === 'visitor') return false;
@@ -5186,7 +5242,7 @@ label.sf-star:hover { transform: scale(1.12); }
               picked = await readPhoto(item);
               state.value = 'new';
             } catch (e) {
-              error.textContent = 'Bu görsel açılamadı; JPG ya da PNG bir fotoğraf seçin.';
+              error.textContent = await rejectFile(item);
               error.hidden = false;
             }
             showPhoto();
@@ -5902,8 +5958,9 @@ svg { width: 18px; height: 18px; }
         try {
           photos.push(await readPhoto(item));
         } catch (e) {
-          error.textContent = 'Bu görsel açılamadı; JPG ya da PNG bir fotoğraf seçin.';
+          error.textContent = await rejectFile(item);
           error.hidden = false;
+          if (state.blocked) break;
         }
       }
       show();
@@ -6610,7 +6667,7 @@ svg { width: 18px; height: 18px; }
 
   const sizeLabel = (bytes) => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
-  /** Temsilcinin gönderdiği dosya: fotoğraf ve video sohbette, belge yeni sekmede açılır. */
+  /** Temsilcinin gönderdiği dosya ya da ziyaretçinin PDF'i: fotoğraf ve video sohbette, belge yeni sekmede açılır. */
   function attachmentCard(card) {
     const href = safeUrl(card.url);
     if (!href) return el('div', { class: 'sf-photo-missing' }, icon('file'), card.fileName || 'Dosya');

@@ -95,6 +95,7 @@ public static class StorefrontServiceRegistration
         services.AddScoped<IStorefrontChatAttachmentService, StorefrontChatAttachmentService>();
         services.AddScoped<IStorefrontChatLabelService, StorefrontChatLabelService>();
         services.AddScoped<IStorefrontBlockedPhoneService, StorefrontBlockedPhoneService>();
+        services.AddScoped<IStorefrontFileGuardService, StorefrontFileGuardService>();
         // "Temsilci yazıyor" bilgisi bellekte tutulur; panel ve widget uçları aynı örneği kullanır.
         services.AddSingleton<IStorefrontTypingTracker, StorefrontTypingTracker>();
         services.AddScoped<IStorefrontKnowledgeSuggestionService, StorefrontKnowledgeSuggestionService>();

@@ -29,6 +29,12 @@ public interface IStorefrontBlockedPhoneService
     /// </summary>
     Task SetSessionBlockedAsync(StorefrontChatSession session, bool isBlocked, Guid userId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Sohbetteki kişiyi kendiliğinden engeller (engelleyen kullanıcı yoktur); note listede nedeni olarak görünür. Telefonu
+    /// bilinmiyorsa yalnız bu sohbet kapanır. Oturum izlenen (tracking) kayıt olmalıdır.
+    /// </summary>
+    Task BlockSessionAsync(StorefrontChatSession session, string note, CancellationToken cancellationToken = default);
+
     /// <summary>Numaranın engel kaydı; engelli değilse ya da cep telefonu değilse null.</summary>
     Task<StorefrontBlockedPhone?> FindAsync(Guid companyId, string? phone, CancellationToken cancellationToken = default);
 }

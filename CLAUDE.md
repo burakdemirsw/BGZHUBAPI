@@ -2210,6 +2210,15 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   açarak aşabilir. Listedeki numara yazılınca `storefront-chat/phone` `IsBlocked` döner; telefon sohbetten önce
   istenmiyorsa numara kart formunda (sipariş, haber ver, sipariş durumu) yakalanır (`EnsurePhoneAllowedAsync`). `Note`
   ziyaretçiye dönmez.
+  **Sohbete yalnız resim ve PDF gönderilir; başka türde dosya gönderen engellenir** (kullanıcı kararı, 2026-12-17;
+  `IStorefrontFileGuardService`): numarası nedeniyle (dosyanın adı) engelli numaralara yazılır, `CreatedByUserId` boştur. Tür
+  addan değil ilk baytlardan anlaşılır (`StorefrontFileSignature`); HEIC, GIF gibi gösterilemeyen ya da bozuk resimde
+  engellenmez, yeni biçim oraya eklenir. Widget resim olarak açamadığı dosyanın yalnız adını ve ilk 12 baytını
+  `storefront-chat/file`'a gönderir (sohbet, tahmini görsel ve iade formu); `message` ve `action` ile gelen fotoğraflar da aynı
+  denetimden geçer, sohbete yeni fotoğraf alanı eklenirse `GetPhotos`'a yazılır. Sesli mesaj dosya sayılmaz.
+  **Ziyaretçinin PDF'i** (örn. havale dekontu): `message` isteğinde `document` (base64) + `documentName`, `attachment` kartı olarak
+  saklanır (`StoreDocumentAsync`; 10 MB, sohbette 10 belge: `StorefrontChatOptions`; `STOREFRONT_266-268`). Düğmesi fotoğrafla
+  ortaktır, mağaza fotoğrafı kapattıysa PDF de gönderilemez. Asistan içeriğini okumaz, yalnız ulaştığını söyler (`DescribeCards`).
   **Mesaj işlemleri** (`Migrations/Storefront/2026-12-13/AddStorefrontMessageFeatures.sql`, AddStorefrontConversationTools'tan
   sonra, API'den önce çalıştırılır): `StorefrontMessagesController` (`api/StorefrontMessages`, yetki ister) →
   `IStorefrontMessageService`: `reaction` (temsilci yalnız ziyaretçinin, ziyaretçi `storefront-chat/reaction` ile yalnız cevabın

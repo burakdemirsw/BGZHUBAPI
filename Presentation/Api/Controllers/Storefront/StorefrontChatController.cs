@@ -145,6 +145,17 @@ public class StorefrontChatController(IStorefrontChatService chatService) : Cont
         return Ok(ApiResponse<SendStorefrontChatMessageResponse>.Success(data));
     }
 
+    /// <summary>Ziyaretçi resim olarak açılamayan bir dosya seçti; dosya resim ya da PDF değilse ziyaretçi engellenir.</summary>
+    [AllowAnonymous]
+    [HttpPost("file")]
+    public async Task<ActionResult<ApiResponse<StorefrontChatFileResponse>>> ReportFileAsync(
+        [FromBody] ReportStorefrontChatFileRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await chatService.ReportFileAsync(request, GetClientContext(), cancellationToken);
+        return Ok(ApiResponse<StorefrontChatFileResponse>.Success(data));
+    }
+
     /// <summary>Oturumun son mesajları.</summary>
     [AllowAnonymous]
     [HttpPost("history")]

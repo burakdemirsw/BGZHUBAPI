@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -51,6 +52,8 @@ public class StorefrontChatService(
     IStorefrontOperatorRequestService operatorRequestService,
     IStorefrontMemberLookupQueue memberLookupQueue,
     IStorefrontBlockedPhoneService blockedPhoneService,
+    IStorefrontFileGuardService fileGuardService,
+    IStorefrontChatAttachmentService attachmentService,
     IStorefrontProductService productService,
     IStorefrontGeographyService geographyService,
     IStorefrontShortcutService shortcutService,
@@ -275,6 +278,28 @@ public class StorefrontChatService(
             throw StorefrontErrors.VisitorNotAllowed;
     }
 
+    /// <summary>Resim ve PDF dışında dosya gönderen ziyaretçi engellenir (widget'ı atlayıp doğrudan gönderilen dosya da).</summary>
+    private async Task EnsureFileAllowedAsync(StorefrontChatSession session, string? file, string? fileName, CancellationToken cancellationToken)
+    {
+        if (await fileGuardService.BlockIfNotAllowedAsync(session, file, fileName, cancellationToken))
+            throw StorefrontErrors.VisitorNotAllowed;
+    }
+
+    /// <summary>Kart formuyla gelen fotoğraflar: tahmini görsel ve iade / değişim talebi.</summary>
+    private static IEnumerable<string?> GetPhotos(StorefrontChatActionRequest request)
+        => (request.Return?.Lines ?? []).SelectMany(l => l.Photos ?? []).Prepend(request.TryOn?.Photo);
+
+    /// <inheritdoc />
+    public async Task<StorefrontChatFileResponse> ReportFileAsync(ReportStorefrontChatFileRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
+    {
+        var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
+        var session = await FindActiveSessionAsync(widget.Id, request.SessionToken, DateTime.UtcNow, cancellationToken)
+            ?? throw StorefrontErrors.SessionNotFound;
+
+        return new StorefrontChatFileResponse(
+            session.IsBlocked || await fileGuardService.BlockIfNotAllowedAsync(session, request.Head, request.FileName, cancellationToken));
+    }
+
     /// <inheritdoc />
     public async Task<StorefrontAddressOptionsResponse> GetAddressOptionsAsync(StorefrontAddressOptionsRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
     {
@@ -339,7 +364,8 @@ public class StorefrontChatService(
         var hasVoice = !string.IsNullOrWhiteSpace(request.Voice);
         var text = hasVoice ? string.Empty : request.Text?.Trim() ?? string.Empty;
         var hasPhoto = !hasVoice && !string.IsNullOrWhiteSpace(request.Photo);
-        if (text.Length == 0 && !hasPhoto && !hasVoice)
+        var hasDocument = !hasVoice && !hasPhoto && !string.IsNullOrWhiteSpace(request.Document);
+        if (text.Length == 0 && !hasPhoto && !hasVoice && !hasDocument)
             throw StorefrontErrors.MessageRequired;
         if (text.Length > _options.MaxMessageLength)
             throw StorefrontErrors.MessageTooLong(_options.MaxMessageLength);
@@ -353,6 +379,10 @@ public class StorefrontChatService(
         EnsurePhone(widget, session);
         if (session.MessageCount >= _options.MaxMessagesPerSession)
             throw StorefrontErrors.SessionMessageLimitReached;
+        if (hasPhoto)
+            await EnsureFileAllowedAsync(session, request.Photo, fileName: null, cancellationToken);
+        if (hasDocument)
+            await EnsureFileAllowedAsync(session, request.Document, request.DocumentName, cancellationToken);
 
         var photo = hasPhoto ? await ReadPhotoAsync(widget, session, request.Photo!, cancellationToken) : null;
         var cards = new List<StorefrontChatCard>();
@@ -360,6 +390,8 @@ public class StorefrontChatService(
             cards.Add(viewed);
         if (photo is not null)
             cards.Add(new StorefrontPhotoCard(photo.Url));
+        if (hasDocument)
+            cards.Add(await StoreDocumentAsync(widget, session, request, cancellationToken));
         if (hasVoice)
         {
             var (card, transcript) = await ReadVoiceAsync(widget, session, request, cancellationToken);
@@ -456,6 +488,8 @@ public class StorefrontChatService(
             throw StorefrontErrors.SessionMessageLimitReached;
 
         await EnsurePhoneAllowedAsync(widget.CompanyId, request, cancellationToken);
+        foreach (var photo in GetPhotos(request))
+            await EnsureFileAllowedAsync(session, photo, fileName: null, cancellationToken);
 
         // "Gelince haber ver", beden önerisi, tahmini görsel, yetkiliye bildirme ve sipariş durumu sepet gerektirmez; sipariş alınmayan platformda (ikas) da çalışır.
         var result = action switch
@@ -606,6 +640,36 @@ public class StorefrontChatService(
 
         var photo = photoService.Read(base64);
         return photo with { Url = await photoService.StoreAsync(session.CompanyId, session.Id, photo, cancellationToken) };
+    }
+
+    /// <summary>
+    /// Ziyaretçinin PDF'ini (örn. havale dekontu) doğrular ve saklar; temsilci Sohbetler'den açar, asistan içeriğini okumaz.
+    /// Dosya gönderme düğmesi fotoğrafla ortaktır: mağaza fotoğrafı kapattıysa PDF de kabul edilmez.
+    /// </summary>
+    private async Task<StorefrontAttachmentCard> StoreDocumentAsync(
+        StorefrontWidget widget, StorefrontChatSession session, SendStorefrontChatMessageRequest request, CancellationToken cancellationToken)
+    {
+        if (!CanSendPhoto(widget))
+            throw StorefrontErrors.PhotoUnavailable;
+
+        var sentCount = await messageRepository
+            .GetWhere(m => m.SessionId == session.Id && m.RoleCode == StorefrontCodes.MessageRoles.Visitor
+                && m.CardsJson != null && m.CardsJson.Contains(StorefrontConversationRules.AttachmentCardMarker), tracking: false)
+            .CountAsync(cancellationToken);
+        if (sentCount >= _options.MaxDocumentsPerSession)
+            throw StorefrontErrors.DocumentLimitReached;
+
+        var data = StorefrontBase64.Decode(request.Document, _options.MaxDocumentBytes, out var isTooLarge);
+        if (isTooLarge)
+            throw StorefrontErrors.DocumentTooLarge(_options.MaxDocumentBytes / (1024 * 1024));
+        if (data is null || !data.AsSpan().StartsWith("%PDF"u8))
+            throw StorefrontErrors.DocumentInvalid;
+
+        var name = request.DocumentName?.Trim() ?? string.Empty;
+        if (!name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+            name = $"{(name.Length > 0 ? name : "belge")}.pdf";
+        using var content = new MemoryStream(data, writable: false);
+        return await attachmentService.StoreAsync(session.CompanyId, session.Id, new StorefrontAttachmentFile(name, data.Length, content), cancellationToken);
     }
 
     /// <summary>

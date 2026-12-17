@@ -248,8 +248,8 @@ public sealed record StorefrontPageCard(string Title, string? Url) : StorefrontC
 public sealed record StorefrontPhotoCard(string? ImageUrl) : StorefrontChatCard;
 
 /// <summary>
-/// Temsilci mesajının kartı: panelden gönderdiği dosya. Kind: image / video / document (StorefrontCodes.AttachmentKinds);
-/// Size bayttır. Dosya adı temsilcinin cihazındaki addır.
+/// Temsilcinin panelden gönderdiği dosya ya da ziyaretçinin gönderdiği PDF. Kind: image / video / document
+/// (StorefrontCodes.AttachmentKinds); Size bayttır. Dosya adı gönderenin cihazındaki addır.
 /// </summary>
 public sealed record StorefrontAttachmentCard(string Kind, string Url, string FileName, long Size) : StorefrontChatCard;
 

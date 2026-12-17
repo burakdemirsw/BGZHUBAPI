@@ -481,7 +481,7 @@ public class StorefrontAssistantService(
         {
             if (message.RoleCode == StorefrontCodes.MessageRoles.Visitor)
             {
-                input.Add(new OpenAiInputItem { Role = "user", Content = message.Content + DescribeCards(message.CardsJson, message.Content.Length > 0) });
+                input.Add(new OpenAiInputItem { Role = "user", Content = message.Content + DescribeCards(message.CardsJson, message.Content.Length > 0, isVisitor: true) });
                 continue;
             }
 
@@ -495,7 +495,7 @@ public class StorefrontAssistantService(
     }
 
     /// <summary>Kayıtlı kartların modele verilen kısa notu (hangi ürün gösterildi, sepete ne eklendi).</summary>
-    private static string DescribeCards(string? cardsJson, bool hasText)
+    private static string DescribeCards(string? cardsJson, bool hasText, bool isVisitor = false)
     {
         if (string.IsNullOrWhiteSpace(cardsJson))
             return string.Empty;
@@ -525,7 +525,10 @@ public class StorefrontAssistantService(
                         notes.Add("ziyaretçi bir fotoğraf gönderdi");
                         break;
                     case StorefrontCodes.CardTypes.Attachment:
-                        notes.Add($"müşteri temsilcisi bir dosya gönderdi: {GetString(card, "fileName")}");
+                        notes.Add(isVisitor
+                            ? $"ziyaretçi bir PDF gönderdi: {GetString(card, "fileName")}. İçeriğini okuyamazsın: belgenin ulaştığını ve ekibin "
+                                + "göreceğini söyle; ne yazdığını tahmin etme, ödeme ya da sipariş onaylandı deme"
+                            : $"müşteri temsilcisi bir dosya gönderdi: {GetString(card, "fileName")}");
                         break;
                     // Yazıya dökülen ses mesajın metnindedir; dökülemediyse asistan yazmasını ister
                     case StorefrontCodes.CardTypes.Voice:
