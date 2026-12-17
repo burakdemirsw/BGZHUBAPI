@@ -12,7 +12,7 @@ public static class NebimProcedureSetupStatuses
     /// <summary>Kurucu prosedür Nebim'de yok; Nebim sorumlusunun bir kez çalıştırması gerekir.</summary>
     public const string InstallerMissing = "installer_missing";
 
-    /// <summary>Integrator'ın SQL kullanıcısı nesne oluşturamıyor; kurulum dosyasını Nebim sorumlusu çalıştırır.</summary>
+    /// <summary>Bağlantının SQL kullanıcısı nesne oluşturamıyor; kurulum dosyasını Nebim sorumlusu çalıştırır.</summary>
     public const string PermissionDenied = "permission_denied";
 
     /// <summary>SQL Server sürümü eski (2017 öncesi).</summary>

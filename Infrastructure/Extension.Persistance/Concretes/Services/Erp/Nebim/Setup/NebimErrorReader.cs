@@ -5,8 +5,9 @@ using System.Text.RegularExpressions;
 namespace Extension.Persistance.Concretes.Services.Erp.Nebim.Setup;
 
 /// <summary>
-/// Integrator'ın SQL hata metnini okur. Metin sunucunun dilindedir; hata numarası ve alan adları dilden bağımsızdır:
-/// <c>Error No : 2812 … Procedure Name : ai_run_query … Error Desc : …</c> (satır sonları JSON kaçışlı gelir).
+/// Nebim'den gelen SQL hata metnini okur. Metin sunucunun dilindedir; hata numarası ve alan adları dilden bağımsızdır:
+/// <c>Error No : 2812 … Procedure Name : ai_run_query … Error Desc : …</c> (Integrator'da satır sonları JSON kaçışlı gelir).
+/// SQL Server yolu hatayı <see cref="Format"/> ile aynı biçimde yazar.
 /// </summary>
 internal static partial class NebimErrorReader
 {
@@ -20,6 +21,13 @@ internal static partial class NebimErrorReader
 
         var name = ProcedureName().Match(error);
         return name.Success && name.Groups[1].Value.Equals(procedureName, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Açıklamadaki tırnak, ters bölü ve satır sonu <see cref="Describe"/>'ın okuduğu yeri kesmesin diye değiştirilir.</summary>
+    internal static string Format(int number, string procedureName, string description)
+    {
+        var text = string.Join(' ', description.Replace('"', '\'').Replace('\\', '/').Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return $"Error No : {number} Procedure Name : {procedureName} Error Desc : {text}";
     }
 
     /// <summary>Hatanın yalnız açıklaması; bulunamazsa metnin başı.</summary>

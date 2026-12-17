@@ -32,7 +32,7 @@ public sealed class AiChatContextService : IAiChatContextService
     private readonly IAiToolGapReasonRepository _aiToolGapReasonRepository;
     private readonly IKnowledgeBaseService _knowledgeBaseService;
     private readonly IKnowledgeBaseCacheSignal _knowledgeBaseCacheSignal;
-    private readonly INebimIntegratorService _nebimIntegratorService;
+    private readonly INebimClient _nebimClient;
     private readonly IMemoryCache _cache;
     private readonly ILogger<AiChatContextService> _logger;
     private readonly TimeSpan _configCacheDuration;
@@ -46,7 +46,7 @@ public sealed class AiChatContextService : IAiChatContextService
         IAiToolGapReasonRepository aiToolGapReasonRepository,
         IKnowledgeBaseService knowledgeBaseService,
         IKnowledgeBaseCacheSignal knowledgeBaseCacheSignal,
-        INebimIntegratorService nebimIntegratorService,
+        INebimClient nebimClient,
         IMemoryCache cache,
         IOptions<AiChatProcessingOptions> options,
         ILogger<AiChatContextService> logger)
@@ -58,7 +58,7 @@ public sealed class AiChatContextService : IAiChatContextService
         _aiToolGapReasonRepository = aiToolGapReasonRepository;
         _knowledgeBaseService = knowledgeBaseService;
         _knowledgeBaseCacheSignal = knowledgeBaseCacheSignal;
-        _nebimIntegratorService = nebimIntegratorService;
+        _nebimClient = nebimClient;
         _cache = cache;
         _logger = logger;
         _configCacheDuration = TimeSpan.FromSeconds(Math.Max(1, options.Value.ConfigCacheSeconds));
@@ -224,14 +224,14 @@ public sealed class AiChatContextService : IAiChatContextService
 
         try
         {
-            await _nebimIntegratorService.ConnectAsync(companyId, cancellationToken);
+            await _nebimClient.ConnectAsync(companyId, cancellationToken);
             // Yalnızca başarılı sonuç önbelleklenir; hata durumunda bir sonraki mesaj tekrar dener.
             _cache.Set(cacheKey, true, _nebimConnectionCacheDuration);
             return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogWarning(ex, "Nebim Integrator erişim kontrolü başarısız. CompanyId={CompanyId}", companyId);
+            _logger.LogWarning(ex, "Nebim erişim kontrolü başarısız. CompanyId={CompanyId}", companyId);
             return false;
         }
     }

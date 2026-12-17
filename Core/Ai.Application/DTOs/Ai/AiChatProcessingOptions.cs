@@ -59,7 +59,7 @@ public sealed class AiChatProcessingOptions
     public int ConfigCacheSeconds { get; set; } = 60;
 
     /// <summary>
-    /// Nebim Integrator bağlantı kontrolünün başarılı sonucunun önbellekte tutulma süresi (saniye).
+    /// Nebim bağlantı kontrolünün başarılı sonucunun önbellekte tutulma süresi (saniye).
     /// </summary>
     public int NebimConnectionCacheSeconds { get; set; } = 300;
 }

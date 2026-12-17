@@ -7,10 +7,10 @@ using Extension.Application.Services.Nebim;
 namespace Extension.Persistance.Concretes.Services.ConnectionTest;
 
 /// <summary>
-/// Nebim: Integrator'a kayıtlı veritabanı / kullanıcı bilgileriyle oturum açar. Kullanıcı ya da şifre yanlışsa,
-/// Integrator adresi cevap vermezse hata verir.
+/// Nebim: kayıtlı bilgilerle Integrator'da oturum açar ya da (Integrator yoksa) Nebim veritabanına bağlanır. Kullanıcı ya da
+/// şifre yanlışsa, adres cevap vermezse hata verir.
 /// </summary>
-public sealed class NebimConnectionTester(INebimIntegratorService service) : IExtensionConnectionTester
+public sealed class NebimConnectionTester(INebimClient service) : IExtensionConnectionTester
 {
     public string ProviderCode => ExtensionConnectionTestCodes.Nebim;
 

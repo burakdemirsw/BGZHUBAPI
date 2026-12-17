@@ -9,7 +9,7 @@ namespace Extension.Application.DTOs.Nebim;
 public sealed record NebimProcParameter(string Name, string Value);
 
 /// <summary>
-/// Nebim IntegratorService/RunProc istek modeli.
+/// Nebim'de çalıştırılacak sorgu (Integrator RunProc istek modeliyle aynıdır).
 /// </summary>
 public sealed record NebimRunProcRequest(string ProcName, IReadOnlyList<NebimProcParameter> Parameters);
 

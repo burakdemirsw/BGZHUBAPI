@@ -1,0 +1,6 @@
+Sürüm 1.0.0.134 - 17.12.2026 11:33
+
+Eklenti Ayarları
+- Nebim Integrator'ı olmayan firmalar Nebim'e doğrudan SQL Server ile bağlanabilir: Nebim ayarlarında "SQL bağlantısını kullan"
+  açılır (varsayılan kapalı). Bu yolda AI Sohbet'in okuma sorguları kendiliğinden kurulur, kurulum dosyası çalıştırmak
+  gerekmez; Nebim'e kayıt yazılmaz.

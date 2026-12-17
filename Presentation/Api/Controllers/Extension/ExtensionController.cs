@@ -45,7 +45,7 @@ public class ExtensionController : ControllerBase
     private readonly IDhlCargoService _dhlCargoService;
     private readonly ISuratCargoService _suratCargoService;
     private readonly IHepsijetCargoService _hepsijetCargoService;
-    private readonly INebimIntegratorService _nebimIntegratorService;
+    private readonly INebimClient _nebimClient;
 
     public ExtensionController(
         IIkasService ikasService,
@@ -65,7 +65,7 @@ public class ExtensionController : ControllerBase
         IDhlCargoService dhlCargoService,
         ISuratCargoService suratCargoService,
         IHepsijetCargoService hepsijetCargoService,
-        INebimIntegratorService nebimIntegratorService)
+        INebimClient nebimClient)
     {
         _ikasService = ikasService;
         _shopifyService = shopifyService;
@@ -84,7 +84,7 @@ public class ExtensionController : ControllerBase
         _dhlCargoService = dhlCargoService;
         _suratCargoService = suratCargoService;
         _hepsijetCargoService = hepsijetCargoService;
-        _nebimIntegratorService = nebimIntegratorService;
+        _nebimClient = nebimClient;
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -2393,11 +2393,11 @@ public class ExtensionController : ControllerBase
     }
 
     // ══════════════════════════════════════════════════════════════
-    // Nebim Integrator
+    // Nebim
     // ══════════════════════════════════════════════════════════════
 
     /// <summary>
-    /// Nebim Integrator üzerinden tanımlı sorguyu (RunProc) parametreleriyle çalıştırır.
+    /// Nebim'de tanımlı sorguyu parametreleriyle çalıştırır (Integrator RunProc ya da SQL Server bağlantısı).
     /// </summary>
     [HttpPost("nebim/run-proc")]
     public async Task<ActionResult<ApiResponse<JsonElement>>> RunNebimProcAsync(
@@ -2407,12 +2407,12 @@ public class ExtensionController : ControllerBase
         if (Validate(request) is { } error)
             return BadRequest(ApiResponse<JsonElement>.Fail(error, 400));
 
-        var result = await _nebimIntegratorService.RunProcAsync(request.CompanyId, request.Payload, cancellationToken);
+        var result = await _nebimClient.RunProcAsync(request.CompanyId, request.Payload, cancellationToken);
         return Ok(ApiResponse<JsonElement>.Success(ParseNebimResult(result)));
     }
 
     /// <summary>
-    /// Nebim Integrator post komutuna JSON modeli gönderir (sipariş, fatura vb.).
+    /// Nebim Integrator post komutuna JSON modeli gönderir (sipariş, fatura vb.); SQL Server bağlantısında kullanılamaz.
     /// </summary>
     [HttpPost("nebim/post")]
     public async Task<ActionResult<ApiResponse<JsonElement>>> PostNebimAsync(
@@ -2426,7 +2426,7 @@ public class ExtensionController : ControllerBase
         if (string.IsNullOrWhiteSpace(payload.OperationName))
             return BadRequest(ApiResponse<JsonElement>.Fail("OperationName zorunludur.", 400));
 
-        var result = await _nebimIntegratorService.PostAsync(request.CompanyId, payload.Content.GetRawText(), payload.OperationName, cancellationToken);
+        var result = await _nebimClient.PostAsync(request.CompanyId, payload.Content.GetRawText(), payload.OperationName, cancellationToken);
         return Ok(ApiResponse<JsonElement>.Success(ParseNebimResult(result)));
     }
 

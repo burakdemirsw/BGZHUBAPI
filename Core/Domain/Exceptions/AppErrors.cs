@@ -716,7 +716,7 @@ namespace Domain.Exceptions
         public static AppException MarketplaceCustomerFilterRequired => new("MARKETPLACE_001", "Müşteri araması için customerId, email, name veya phone alanlarından en az biri zorunludur.", (int)HttpStatusCode.BadRequest);
         public static AppException MarketplaceCustomerInvalidDateRange => new("MARKETPLACE_002", "startDate, endDate değerinden büyük olamaz.", (int)HttpStatusCode.BadRequest);
 
-        // ── Nebim Integrator ──
+        // ── Nebim (Integrator ya da SQL Server bağlantısı) ──
         public static AppException NebimIntegratorConnectionFailed => new("NEBIM_001", "Nebim Integrator bağlantısı kurulamadı.", (int)HttpStatusCode.BadGateway);
         public static AppException NebimProcNameRequired => new("NEBIM_002", "Çalıştırılacak sorgu adı (ProcName) zorunludur.", (int)HttpStatusCode.BadRequest);
         public static AppException NebimCustomQueryNotFound => new("NEBIM_003", "Özel sorgu bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -728,6 +728,16 @@ namespace Domain.Exceptions
         /// </summary>
         public static AppException NebimIntegratorError(string? detail = null) =>
             new("NEBIM_API", detail ?? "Nebim Integrator hatası.", (int)HttpStatusCode.BadGateway);
+
+        public const string NebimSqlConnectionFailedCode = "NEBIM_006";
+        public static AppException NebimSqlConnectionFailed(string reason) => new(NebimSqlConnectionFailedCode, reason, (int)HttpStatusCode.BadGateway);
+        public static AppException NebimPostRequiresIntegrator => new("NEBIM_007", "Nebim'e kayıt yazmak için Nebim Integrator gerekir; SQL Server bağlantısıyla yalnız okunur.", (int)HttpStatusCode.Conflict);
+        public static AppException NebimSqlProcNotAllowed => new("NEBIM_008", "SQL Server bağlantısıyla yalnız BGZHUB'ın kurduğu okuma prosedürleri (ai_...) çalıştırılır.", (int)HttpStatusCode.Forbidden);
+
+        /// <summary>
+        /// Nebim veritabanında çalışan prosedürün hatası (SQL Server bağlantısı).
+        /// </summary>
+        public static AppException NebimSqlError(string detail) => new("NEBIM_SQL", detail, (int)HttpStatusCode.BadGateway);
 
         // ── CloudinarySetting ──
         public static AppException CloudinarySettingNotFound => new("CLOUDINARY_001", "Cloudinary ayarı bulunamadı.", (int)HttpStatusCode.NotFound);

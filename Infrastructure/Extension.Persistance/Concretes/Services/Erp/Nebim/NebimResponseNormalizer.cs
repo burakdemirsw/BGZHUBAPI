@@ -95,11 +95,16 @@ internal static partial class NebimResponseNormalizer
             ? utc.ToOffset(ParseOffset(match.Groups[2].Value))
             : TimeZoneInfo.ConvertTime(utc, NebimTimeZone);
 
-        formatted = local.TimeOfDay == TimeSpan.Zero
-            ? local.ToString(DateFormat, CultureInfo.InvariantCulture)
-            : local.ToString(DateTimeFormat, CultureInfo.InvariantCulture);
+        formatted = FormatDate(local.DateTime);
         return true;
     }
+
+    /// <summary>Saati olmayan tarih yalnız gün olarak yazılır.</summary>
+    internal static string FormatDate(DateTime date)
+        => date.ToString(date.TimeOfDay == TimeSpan.Zero ? DateFormat : DateTimeFormat, CultureInfo.InvariantCulture);
+
+    internal static string FormatTime(TimeSpan time)
+        => time.ToString(time.Days > 0 ? @"d\.hh\:mm\:ss" : @"hh\:mm\:ss", CultureInfo.InvariantCulture);
 
     private static TimeSpan ParseOffset(string offset)
     {
@@ -118,10 +123,7 @@ internal static partial class NebimResponseNormalizer
             || !ticksElement.TryGetInt64(out var ticks))
             return false;
 
-        var time = TimeSpan.FromTicks(ticks);
-        formatted = time.Days > 0
-            ? time.ToString(@"d\.hh\:mm\:ss", CultureInfo.InvariantCulture)
-            : time.ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture);
+        formatted = FormatTime(TimeSpan.FromTicks(ticks));
         return true;
     }
 

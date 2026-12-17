@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
+using Domain.Exceptions;
 using Extension.Application.DTOs.Nebim;
 using Extension.Application.Services.Nebim;
 using Microsoft.Extensions.Logging;
@@ -27,6 +28,8 @@ public sealed class NebimProcedureInstaller(
 
     private const int ReasonMaxLength = 300;
 
+    private const string CreatePermissionMessage = "Nebim bağlantısındaki kullanıcının prosedür oluşturma yetkisi yok.";
+
     /// <summary>Nebim'in kurulumdan önceki hâli.</summary>
     /// <param name="Hashes">Kurulu ai_ nesneleri; özeti olmayan (elle basılmış) nesnede değer <c>null</c>.</param>
     private sealed record DatabaseState(Dictionary<string, string?> Hashes, HashSet<string> Tables, int MajorVersion, bool CanCreate);
@@ -43,13 +46,23 @@ public sealed class NebimProcedureInstaller(
         try
         {
             sessionId = await client.OpenSessionAsync(companyId, cancellationToken);
-            state = await ReadStateAsync(companyId, sessionId, cancellationToken);
+            try
+            {
+                state = await ReadStateAsync(companyId, sessionId, cancellationToken);
+            }
+            catch (AppException ex) when (NebimErrorReader.IsMissingProcedure(ex.Message, NebimProcedurePackage.InstallerName))
+            {
+                var creation = await client.TryCreateInstallerAsync(companyId, package.InstallerScript, cancellationToken);
+                if (creation == NebimInstallerCreation.NotSupported)
+                    return Blocked(NebimProcedureSetupStatuses.InstallerMissing, targets.Count, "Nebim'de kurulum adımı henüz çalıştırılmadı.");
+                if (creation == NebimInstallerCreation.PermissionDenied)
+                    return Blocked(NebimProcedureSetupStatuses.PermissionDenied, targets.Count, CreatePermissionMessage);
+
+                state = await ReadStateAsync(companyId, sessionId, cancellationToken);
+            }
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
-            if (NebimErrorReader.IsMissingProcedure(ex.Message, NebimProcedurePackage.InstallerName))
-                return Blocked(NebimProcedureSetupStatuses.InstallerMissing, targets.Count, "Nebim'de kurulum adımı henüz çalıştırılmadı.");
-
             logger.LogWarning(ex, "Nebim prosedürleri kontrol edilemedi. CompanyId={CompanyId}", companyId);
             return Blocked(NebimProcedureSetupStatuses.Failed, targets.Count, $"Nebim'e bağlanılamadı: {NebimErrorReader.Describe(ex.Message, ReasonMaxLength)}");
         }
@@ -84,7 +97,7 @@ public sealed class NebimProcedureInstaller(
                 continue;
             }
 
-            var error = connectionError ?? (state.CanCreate ? null : "Nebim bağlantısındaki kullanıcının prosedür oluşturma yetkisi yok.");
+            var error = connectionError ?? (state.CanCreate ? null : CreatePermissionMessage);
             if (error is null)
             {
                 try
@@ -103,7 +116,7 @@ public sealed class NebimProcedureInstaller(
                     error = NebimErrorReader.Describe(ex.Message, ReasonMaxLength);
 
                     // Bağlantı koptuysa kalanlar tek tek zaman aşımına bırakılmaz
-                    if (ex is HttpRequestException or OperationCanceledException)
+                    if (ex is HttpRequestException or OperationCanceledException or AppException { ErrorCode: AppErrors.NebimSqlConnectionFailedCode })
                         connectionError = error;
                 }
             }
@@ -115,7 +128,7 @@ public sealed class NebimProcedureInstaller(
         var (status, message) = installedCount == totalCount
             ? (NebimProcedureSetupStatuses.Completed, (string?)null)
             : connectionError is not null ? (NebimProcedureSetupStatuses.Failed, "Nebim bağlantısı kurulum sırasında kesildi.")
-            : !state.CanCreate ? (NebimProcedureSetupStatuses.PermissionDenied, "Nebim bağlantısındaki kullanıcının prosedür oluşturma yetkisi yok.")
+            : !state.CanCreate ? (NebimProcedureSetupStatuses.PermissionDenied, CreatePermissionMessage)
             : (NebimProcedureSetupStatuses.Partial, "Bazı prosedürler kurulamadı.");
 
         return new NebimProcedureSetupResult(status, totalCount, installedCount, message, issues);

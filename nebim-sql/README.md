@@ -1,10 +1,13 @@
 # Nebim SP'leri (AI Sohbet araçları)
 
-AI Sohbet bu SP'leri Nebim Integrator (RunProc) üzerinden çağırır. Araç tanımları BgzHub veritabanındadır
+AI Sohbet bu SP'leri Nebim Integrator (RunProc) ya da Integrator'ı olmayan müşteride doğrudan SQL Server bağlantısı üzerinden
+çağırır; yol firmanın Nebim eklentisindeki "SQL bağlantısını kullan" ayarıdır (varsayılan kapalı). Araç tanımları BgzHub veritabanındadır
 (`NebimQueries`, `NebimQueryParameters`); script: [kayit/NebimQueries_kayit.sql](kayit/NebimQueries_kayit.sql).
 
 - `procedures/`: 45 SP + 5 ortak fonksiyon, konuya göre klasörlü. `allprocedures.sql` parçalanmadan önceki asıl dosyadır.
-- `kurucu/ai_install_object.sql`: müşterinin Nebim'inde bir kez elle çalıştırılır; gerisini API kurar (aşağıda).
+- `kurucu/ai_install_object.sql`: Integrator kullanan müşterinin Nebim'inde bir kez elle çalıştırılır; gerisini API kurar (aşağıda).
+- `kurucu/sql_kullanicisi.sql`: SQL bağlantısı kullanan müşteride BGZHUB'ın SQL kullanıcısını gereken en az yetkiyle açar; müşteriye
+  elden verilir, API okumaz.
 - `kurulum.sql`: hepsini elle, doğru sırayla basar (yalnız geliştirme; müşteride API kurar).
 - `kayit/`: araç kayıtları, "Neler yapabilirim?" başlıkları ve değişiklikten önceki kayıtların yedeği. Araç ve Nebim Bilgi
   Bankası kayıtları bütün firmalar için ortaktır (`CompanyId` boş): yeni Nebim müşterisine kayıt kopyalanmaz. Firmanın kendi
@@ -14,14 +17,22 @@ AI Sohbet bu SP'leri Nebim Integrator (RunProc) üzerinden çağırır. Araç ta
 ## Müşteriye kurulum
 
 `procedures/` altındaki her dosya API'ye gömülüdür (eski yolun üç SP'si hariç); API eksik ve değişmiş olanları müşterinin
-Nebim'ine Integrator üzerinden kendisi basar (`Extension.Persistance/…/Erp/Nebim/Setup`). Nebim `RunProc` ile `sp_executesql`
-çağrılmasına izin vermez; bu yüzden ilk adım elledir:
+Nebim'ine kendisi basar (`Extension.Persistance/…/Erp/Nebim/Setup`). Nebim `RunProc` ile `sp_executesql`
+çağrılmasına izin vermez; bu yüzden Integrator yolunda ilk adım elledir:
 
 1. Müşteri AI Sohbet → Kurulum / Eklentiler'de Nebim hazırlığından kurulum dosyasını indirir, Nebim sorumlusu bir kez çalıştırır.
 2. Bağlantı testi geçince, API'nin yeni sürümü açılınca, sohbette "SP bulunamadı" hatası gelince ve ekrandaki düğmeyle kurulum
    çalışır. Geliştirme ortamında yalnız ekrandaki düğme çalışır: yerel API canlı müşterilere bağlıdır.
 3. Nesnenin sürümü Nebim'de `BgzHubHash` özelliğindedir; aynıysa dokunulmaz. Elle basılan nesnede özellik yoktur, ilk kurulumda
    üzerine yazılır. Son sonuç BgzHub'da `dbo.NebimProcedureSetups`'tadır.
+
+SQL bağlantısı kullanan müşteride 1. adım yoktur, kurucuyu da API oluşturur. Onun yerine Nebim sorumlusu:
+
+- `kurucu/sql_kullanicisi.sql` ile kullanıcıyı açar (okuma, prosedür / fonksiyon oluşturma, `ai_` prosedürlerini çalıştırma; tabloya
+  yazma yetkisi yoktur),
+- SQL Server portunu yalnız BGZHUB sunucusunun IP adresine açar.
+
+SQL yolunda Nebim'e kayıt yazılmaz (sipariş, fatura); yazma yalnız Integrator iledir.
 
 Yeni SP yazmak için dosyayı klasöre koymak yeterlidir. Kurallar:
 

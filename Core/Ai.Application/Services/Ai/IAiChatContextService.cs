@@ -58,7 +58,7 @@ public interface IAiChatContextService
     Task<AiChatKnowledgeInfo> GetKnowledgeAsync(Guid companyId, Guid? extensionId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Şirketin Nebim Integrator'a bağlanabildiğini doğrular. Başarılı sonuç kısa süre önbelleklenir.
+    /// Şirketin Nebim'ine bağlanılabildiğini doğrular. Başarılı sonuç kısa süre önbelleklenir.
     /// </summary>
     Task<bool> CanAccessNebimAsync(Guid companyId, CancellationToken cancellationToken = default);
 }

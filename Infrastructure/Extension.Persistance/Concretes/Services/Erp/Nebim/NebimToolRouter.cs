@@ -20,8 +20,8 @@ using Microsoft.Extensions.Options;
 
 namespace Extension.Persistance.Concretes.Services.Erp.Nebim;
 /// <summary>
-/// Veritabanındaki Nebim query kayıtlarından tool listesi üretir ve tool'u NebimIntegrator RunProc ile çalıştırır.
-/// Nebim veritabanına doğrudan bağlanılmaz; ProcedureName'i olmayan ve müşterinin Nebim'ine kurulamayan sorgu modele sunulmaz.
+/// Veritabanındaki Nebim query kayıtlarından tool listesi üretir ve tool'u şirketin Nebim bağlantısıyla (Integrator ya da
+/// SQL Server) çalıştırır. ProcedureName'i olmayan ve müşterinin Nebim'ine kurulamayan sorgu modele sunulmaz.
 /// Query kataloğu şirket bazında kısa süreli önbelleklenir; her mesajda tüm tanımlar tekrar yüklenmez.
 /// </summary>
 public sealed class NebimToolRouter : INebimToolRouter

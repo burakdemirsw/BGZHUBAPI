@@ -1165,12 +1165,21 @@ Sistem Yöneticisi'ne atanır (menü script'i `Wms/2026-12-14/MergeOrderTracking
 - **Önbellek**: `IAiChatContextService` sağlayıcı/model/bilgi bankası/extension/Nebim erişimini, `OpenAiClientService` sağlayıcı ayarlarını, `NebimToolRouter` query kataloğunu `IMemoryCache` ile `ConfigCacheSeconds` süresince tutar. Admin panelinden yapılan değişiklikler bu süre içinde yansır. Bilgi bankası anahtarı `IKnowledgeBaseCacheSignal.Version`'ı taşır: `KnowledgeBaseService` kayıt değiştirince sürüm artar, bu sunucuda değişiklik bir sonraki soruda geçerli olur.
 - **AiChatService parçaları** (`Ai.Persistance/Concretes/Services/AiChatServices/`): `AiChatExtensionResolver` (/reply & @mention), `AiChatInstructionBuilder` (prompt; talimat ve bilgiler Bilgi Bankası'ndan, koşullu talimat `Conditions` eşlemesiyle — `no_tool`: soruya uygun araç yoksa; kodda sabit yönerge yazılmaz), `AiToolArgumentResolver` (CALLBACK_PARAM_), `AiToolResultPreviewBuilder` (modele giden özet), `AiChatRenderPayloadBuilder` (frontend blokları), `AiToolGapDetector` (tool yetersizliği tespiti). Bunlar saf fonksiyondur; veri erişimi yalnızca `AiChatService` ve `AiChatContextService`'te olur.
 - **Tool yetersizliği** (`AiToolGaps` + `AiToolGapReasons`, tüm extension'lar): `AiToolGapDetector` tool seçiminden sonra (Nebim kataloğunda aktif tool yok, extension'ın tool'u yok; Nebim'de mesaja göre ön eleme yapılmaz, tüm aktif tool'lar modele sunulur), her tool çağrısından sonra (hata, boş sonuç) ve tur limitinde tür üretir; `AiChatService` → `IAiToolGapService.RecordAsync` yazar. Türler `Domain.Enums.AiToolGapReasonCode` ↔ `AiToolGapReasons.Code`; `IsActive=0` olan tür kaydedilmez (ToolReturnedNoData varsayılan kapalı). Kayıt hatası sohbeti bozmaz (loglanır), aynı mesaj + tür + tool ikinci kez yazılmaz. Model yalnızca o turda kendisine sunulan tool'ları çalıştırabilir; sunulmayan (eski prompt'tan kalma/uydurulmuş) bir tool çağrısı çalıştırılmaz, modele hata olarak döner ve ToolExecutionFailed olarak kaydedilir.
+- **Nebim bağlantısı** (`Erp/Nebim/Connection/`): yol şirketin eklenti ayarından seçilir. `use_sql_connection` ("SQL bağlantısını
+  kullan") kapalıysa ya da kaydı yoksa Nebim Integrator, açıksa Nebim veritabanına doğrudan SQL Server bağlantısı kullanılır.
+  Yol kendiliğinden değişmez: Integrator cevap vermeyince SQL denenmez.
+  - Nebim'e giden kod `INebimClient` (kurucu için `INebimProcedureInstallerClient`) kullanır; `NebimClient` ayarı okuyup çağrıyı
+    `INebimConnectionChannel`'a devreder. Çağıran yolu bilmez, yola göre `if` yazılmaz. İki yolun JSON biçimi aynıdır
+    (`NebimSqlRowReader`).
+  - **SQL yolunda yalnız dbo'daki `ai_` prosedürleri çalışır**, serbest SQL gönderilmez. Nebim'e yazılamaz (`post`, NEBIM_007):
+    yazma yalnız Integrator'dadır.
+  - Müşterinin SQL kullanıcısı `nebim-sql/kurucu/sql_kullanicisi.sql` ile açılır (okuma + prosedür kurma, tabloya yazma yok).
 - **Nebim hazırlığı** (`Erp/Nebim/Setup/`, `NebimProcedureSetupController`): sohbetin okuma prosedürleri `nebim-sql/procedures`'tadır,
   API'ye gömülür ve müşterinin Nebim'ine API tarafından kurulur. Yeni prosedür için dosya klasöre konur; müşteride elle SP basılmaz.
   Dosya kuralları (`--#requires`, `--#if`) ve akış: `nebim-sql/README.md`.
   - **Yol:** kuyruk (`NebimProcedureSetupQueue`) → `NebimProcedureSetupWorker` → `NebimProcedureInstaller` → Nebim'deki kurucu
-    `ai_install_object`. Kurucuyu Nebim sorumlusu bir kez çalıştırır (Nebim, `RunProc` ile `sp_executesql`'i reddeder; etrafından
-    dolaşılmaz). Sonuç `dbo.NebimProcedureSetups` (`Migrations/Extension/2026-12-13/AddNebimProcedureSetups.sql`, API'den önce).
+    `ai_install_object`. Integrator yolunda kurucuyu Nebim sorumlusu bir kez çalıştırır (Nebim, `RunProc` ile `sp_executesql`'i
+    reddeder; etrafından dolaşılmaz). SQL yolunda kurucuyu API kendisi oluşturur, yetkisi yoksa durum `permission_denied` olur. Sonuç `dbo.NebimProcedureSetups` (`Migrations/Extension/2026-12-13/AddNebimProcedureSetups.sql`, API'den önce).
   - **`ai_install_object` nesne oluşturabilir:** genel `RunProcAsync` onu reddeder (`NebimReservedProcedures`), yalnız
     `INebimProcedureInstallerClient` çağırır. AI aracı ya da genel uç yapılmaz.
   - Kendiliğinden kurulum geliştirme ortamında kapalıdır (`NebimProcedureSetupQueue.IsAutomatic`): yerel API canlı müşterilere bağlıdır.
@@ -2679,4 +2688,4 @@ Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core
 | `yurticicargo` | `api_key_go`/`user_name` + `api_secret_go`/`password` (gönderici ödemeli), `api_key_ao` + `api_secret_ao` (alıcı ödemeli) | `ws_url`, `tax_number`, `tax_office_name`, `tax_office_id` |
 | `suratcargo` | `api_key_go`/`user_name` + `password_go`/`password` (gönderici ödemeli), `api_key_ao` + `password_ao` (alıcı ödemeli); iptal için `customer_code_go`/`customer_code` ve `customer_code_ao` | `ws_url` |
 | `hepsijetcargo` | `user_name`, `password`; oluşturma için `company_name`, `abbreviation_code`, `company_address_id`, `xdock_abbreviation_code`, `sender_city`, `sender_address` | `sender_town` (boşsa `sender_city`) |
-| `nebim` | `nebim_integrator_url`, `databaseName`, `userGroupCode`, `userName`, `password` | — (Nebim veritabanına doğrudan bağlanılmaz; tüm sorgular Integrator `RunProc` ile `NebimQueries.ProcedureName` üzerinden çalışır) |
+| `nebim` | `databaseName` + Integrator ile `nebim_integrator_url`, `userGroupCode`, `userName`, `password`; SQL ile `sql_server`, `sql_username`, `sql_password` | `use_sql_connection` (`true` / `false`, varsayılan kapalı; bkz. "Nebim bağlantısı") |

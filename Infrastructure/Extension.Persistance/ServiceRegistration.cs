@@ -18,6 +18,7 @@ using Extension.Application.Services.ConnectionTest;
 using Extension.Persistance.Concretes.Services.Sms;
 using Extension.Persistance.Concretes.Services.Verification;
 using Extension.Persistance.Concretes.Services.Erp.Nebim;
+using Extension.Persistance.Concretes.Services.Erp.Nebim.Connection;
 using Extension.Persistance.Concretes.Services.Erp.Nebim.Setup;
 using Extension.Persistance.Concretes.Services.Marketplace;
 using Extension.Persistance.Concretes.Services.MarketplaceQuestions;
@@ -95,11 +96,14 @@ namespace Extension.Persistance
             services.AddScoped<INebimQueryCategoryRepository, NebimQueryCategoryRepository>();
             services.AddScoped<INebimQueryCategoryMapRepository, NebimQueryCategoryMapRepository>();
             services.AddScoped<INebimQueryParameterRepository, NebimQueryParameterRepository>();
-            services.AddScoped<INebimIntegratorService, NebimIntegratorService>();
+            // Nebim'e giden yol (Integrator / SQL Server) şirketin use_sql_connection ayarından seçilir
+            services.AddScoped<INebimConnectionChannel, NebimIntegratorChannel>();
+            services.AddScoped<INebimConnectionChannel, NebimSqlChannel>();
+            services.AddScoped<INebimClient, NebimClient>();
             // Nebim hazırlığı: sohbetin okuma prosedürleri (nebim-sql, API'ye gömülü) müşterinin Nebim'ine buradan kurulur
             services.AddSingleton<NebimProcedurePackage>();
             services.AddSingleton<NebimProcedureSetupQueue>();
-            services.AddScoped<INebimProcedureInstallerClient, NebimIntegratorService>();
+            services.AddScoped<INebimProcedureInstallerClient, NebimClient>();
             services.AddScoped<INebimProcedureSetupRepository, NebimProcedureSetupRepository>();
             services.AddScoped<NebimProcedureSetupReader>();
             services.AddScoped<NebimProcedureInstaller>();

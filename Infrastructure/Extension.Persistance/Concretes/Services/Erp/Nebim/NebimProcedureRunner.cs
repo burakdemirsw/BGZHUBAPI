@@ -12,12 +12,12 @@ using Microsoft.Extensions.Logging;
 namespace Extension.Persistance.Concretes.Services.Erp.Nebim;
 
 /// <summary>
-/// Nebim'deki prosedürü Integrator RunProc ile çalıştırıp yanıtı araç sonucuna çevirir: tarihler okunur metne döner, sayfalama
-/// kolonları satırlardan ayrılır. Nebim'de bulunamayan prosedür kurulabiliyorsa kurulup bir kez daha denenir. Hata
+/// Nebim'deki prosedürü çalıştırıp yanıtı araç sonucuna çevirir: tarihler okunur metne döner, sayfalama kolonları satırlardan
+/// ayrılır. Nebim'de bulunamayan prosedür kurulabiliyorsa kurulup bir kez daha denenir. Hata
 /// fırlatılmaz; başarısız sonuç olarak döner ve loglanır.
 /// </summary>
 public sealed class NebimProcedureRunner(
-    INebimIntegratorService nebimIntegratorService,
+    INebimClient nebimClient,
     NebimMissingProcedureRecovery missingProcedureRecovery,
     ILogger<NebimProcedureRunner> logger)
 {
@@ -57,7 +57,7 @@ public sealed class NebimProcedureRunner(
     {
         try
         {
-            return await nebimIntegratorService.RunProcAsync(companyId, request, cancellationToken);
+            return await nebimClient.RunProcAsync(companyId, request, cancellationToken);
         }
         catch (AppException ex)
         {
@@ -65,7 +65,7 @@ public sealed class NebimProcedureRunner(
                 throw;
         }
 
-        return await nebimIntegratorService.RunProcAsync(companyId, request, cancellationToken);
+        return await nebimClient.RunProcAsync(companyId, request, cancellationToken);
     }
 
     private static int? TryResolveRowCount(string responseJson)
