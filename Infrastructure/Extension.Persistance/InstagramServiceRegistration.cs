@@ -1,3 +1,4 @@
+using Application.Services.BackgroundJobs;
 using Extension.Application.DTOs.Instagram;
 using Extension.Application.Repositories;
 using Extension.Application.Services.ConnectionTest;
@@ -17,13 +18,19 @@ public static class InstagramServiceRegistration
     public static void AddInstagramServices(this IServiceCollection services)
     {
         services.AddOptions<InstagramOptions>().BindConfiguration(InstagramOptions.SectionName);
+        services.AddOptions<InstagramPollOptions>().BindConfiguration(InstagramPollOptions.SectionName);
         services.AddScoped<IInstagramConversationRepository, InstagramConversationRepository>();
         services.AddScoped<IInstagramMessageRepository, InstagramMessageRepository>();
         services.AddScoped<IInstagramAppSettingRepository, InstagramAppSettingRepository>();
         services.AddScoped<InstagramGraphClient>();
+        services.AddScoped<InstagramConversationWriter>();
         services.AddScoped<IInstagramAccountService, InstagramAccountService>();
         services.AddScoped<IInstagramWebhookService, InstagramWebhookService>();
         services.AddScoped<IInstagramMessageService, InstagramMessageService>();
         services.AddScoped<IExtensionConnectionTester, InstagramConnectionTester>();
+
+        // Meta uygulaması geliştirme modundayken webhook gelmez: mesajlar API'den okunur (Yönetim → Servisler'den kapatılır).
+        services.AddScoped<IInstagramPollService, InstagramPollService>();
+        services.AddScoped<IScheduledJob, InstagramMessagePollJob>();
     }
 }

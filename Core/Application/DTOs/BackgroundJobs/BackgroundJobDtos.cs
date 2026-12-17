@@ -28,6 +28,12 @@ public static class BackgroundJobCodes
     public const string AppLogCleanup = "APP_LOG_CLEANUP";
 
     /// <summary>
+    /// Instagram mesajlarını Graph API'den okur. Meta uygulaması geliştirme modundayken webhook gelmediği için açıldı;
+    /// uygulama yayına alınıp webhook gelince kapatılır.
+    /// </summary>
+    public const string InstagramMessagePoll = "INSTAGRAM_MESSAGE_POLL";
+
+    /// <summary>
     /// İşin ait olduğu uygulamanın kodu (<see cref="BackgroundJobApps"/>). Yeni iş eklenince buraya da yazılır;
     /// yazılmazsa null döner ve Arka Plan Servisleri ekranında uygulaması boş görünür.
     /// </summary>
@@ -36,7 +42,7 @@ public static class BackgroundJobCodes
         MarketplaceQuestionSync or MarketplaceQuestionAutoAnswer or MarketplaceQuestionDeadlinePush => BackgroundJobApps.MarketplaceQuestions,
         StorefrontCatalogSync or StorefrontImageIndex
             or StorefrontPriceAlert or StorefrontTransferFollowUp or StorefrontCartReminder or StorefrontProductPairs
-            or StorefrontOperatorWait or StorefrontOrderMatch => BackgroundJobApps.StorefrontAssistant,
+            or StorefrontOperatorWait or StorefrontOrderMatch or InstagramMessagePoll => BackgroundJobApps.StorefrontAssistant,
         CartReminderDispatch => BackgroundJobApps.CartReminder,
         WmsOrderSync => BackgroundJobApps.Wms,
         AiReportMail => BackgroundJobApps.AiChat,

@@ -9,7 +9,6 @@ using System.Threading.Tasks;
 using Extension.Application.DTOs.Instagram;
 using Extension.Application.Repositories;
 using Extension.Application.Services.Instagram;
-using Extension.Application.Services.Marketplace;
 using Extension.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -22,6 +21,7 @@ namespace Extension.Persistance.Concretes.Services.Instagram;
 /// Meta'nın Instagram bildirimleri. Gelen mesaj (kişinin yazdığı) ve giden mesaj (is_echo: hesabın yazdığı; Instagram
 /// uygulamasından ya da Sohbetler'den) yazışmaya eklenir, geri alınan mesaj silinir. Mesajın firması bildirimdeki hesap
 /// kimliğinden (entry.id) bulunur; bağlantı testi bu kimliği eklenti ayarına yazar. Okundu, tepki gibi olaylar atlanır.
+/// Yazma <see cref="InstagramConversationWriter"/>'dadır (Instagram'dan okuma da onu kullanır).
 /// </summary>
 public sealed class InstagramWebhookService(
     IOptionsMonitor<InstagramOptions> options,
@@ -30,15 +30,10 @@ public sealed class InstagramWebhookService(
     IExtensionDefinitionRepository definitionRepository,
     ICompanyExtensionRepository companyExtensionRepository,
     ICompanyExtensionSettingRepository settingRepository,
-    IInstagramConversationRepository conversationRepository,
-    IInstagramMessageRepository messageRepository,
-    IMarketplaceCredentialProvider credentialProvider,
-    InstagramGraphClient graphClient,
-    IEnumerable<IInstagramConversationChangeListener> listeners,
+    InstagramConversationWriter writer,
     ILogger<InstagramWebhookService> logger) : IInstagramWebhookService
 {
     private const string SignaturePrefix = "sha256=";
-    private const int MaxTextLength = 4000;
     private const string AppSettingsCacheKey = "instagram:app-settings";
     private static readonly TimeSpan AppSettingsCacheDuration = TimeSpan.FromMinutes(1);
 
@@ -127,27 +122,20 @@ public sealed class InstagramWebhookService(
             foreach (var messagingEvent in events.EnumerateArray())
             {
                 if (ReadMessage(messagingEvent, accountId) is { } message
-                    && await ApplyAsync(connection, accountId, message, cancellationToken) is { } conversationId)
+                    && await writer.ApplyAsync(connection, accountId, message, cancellationToken) is { } conversationId)
                     changed.Add(conversationId);
             }
         }
 
-        if (changed.Count == 0)
-            return;
-
-        foreach (var listener in listeners)
-            listener.OnConversationsChanged(changed);
+        writer.NotifyChanged(changed);
     }
 
     // ──────────────────────────────────────────────────────────────────────────────
     // Bildirimin okunması
     // ──────────────────────────────────────────────────────────────────────────────
 
-    private sealed record IncomingMessage(
-        string MessageId, string CustomerId, bool IsFromAccount, bool IsDeleted, string Text, string? AttachmentType, string? AttachmentUrl, DateTime SentDate);
-
     /// <summary>Mesaj olayı değilse (okundu, tepki, düzenleme) null.</summary>
-    private static IncomingMessage? ReadMessage(JsonElement messagingEvent, string accountId)
+    private static InstagramIncomingMessage? ReadMessage(JsonElement messagingEvent, string accountId)
     {
         if (!messagingEvent.TryGetProperty("message", out var message) || message.ValueKind != JsonValueKind.Object)
             return null;
@@ -173,22 +161,21 @@ public sealed class InstagramWebhookService(
 
         var text = InstagramGraphClient.ReadString(message, "text") ?? string.Empty;
         if (text.Length == 0 && attachmentType is null && IsTrue(message, "is_unsupported"))
-            text = "Instagram'ın gösteremediği bir mesaj";
+            text = InstagramConversationWriter.UnsupportedMessageText;
 
         var sentDate = messagingEvent.TryGetProperty("timestamp", out var timestamp) && timestamp.TryGetInt64(out var milliseconds)
             ? DateTimeOffset.FromUnixTimeMilliseconds(milliseconds).UtcDateTime
             : DateTime.UtcNow;
 
-        return new IncomingMessage(
-            messageId, customerId, isFromAccount, IsTrue(message, "is_deleted"),
-            text.Length > MaxTextLength ? text[..MaxTextLength] : text, attachmentType, attachmentUrl, sentDate);
+        return new InstagramIncomingMessage(
+            messageId, customerId, isFromAccount, IsTrue(message, "is_deleted"), text, attachmentType, attachmentUrl, sentDate);
     }
 
     private static bool IsTrue(JsonElement element, string name)
         => element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
 
     /// <summary>Hesap kimliği bu olan, açık Instagram bağlantıları (aynı hesap birden çok firmaya bağlanmış olabilir).</summary>
-    private async Task<List<(Guid CompanyId, Guid CompanyExtensionId)>> FindConnectionsAsync(string accountId, CancellationToken cancellationToken)
+    private async Task<List<InstagramConnection>> FindConnectionsAsync(string accountId, CancellationToken cancellationToken)
     {
         var extensionId = await definitionRepository
             .GetWhere(d => d.Code.ToLower() == InstagramCodes.ProviderCode, tracking: false)
@@ -207,102 +194,6 @@ public sealed class InstagramWebhookService(
             .GetWhere(ce => ce.ExtensionId == extensionId && ce.IsEnabled && companyIds.Contains(ce.CompanyId), tracking: false)
             .Select(ce => new { ce.CompanyId, ce.Id })
             .ToListAsync(cancellationToken);
-        return connections.Select(c => (c.CompanyId, c.Id)).ToList();
-    }
-
-    // ──────────────────────────────────────────────────────────────────────────────
-    // Yazma
-    // ──────────────────────────────────────────────────────────────────────────────
-
-    /// <summary>Mesajı yazışmaya ekler (ya da geri alınanı siler); değişen yazışmanın kimliğini döner.</summary>
-    private async Task<Guid?> ApplyAsync((Guid CompanyId, Guid CompanyExtensionId) connection, string accountId, IncomingMessage incoming, CancellationToken cancellationToken)
-    {
-        var conversation = await conversationRepository
-            .GetWhere(c => c.CompanyExtensionId == connection.CompanyExtensionId && c.CustomerExternalId == incoming.CustomerId)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (incoming.IsDeleted)
-            return conversation is null ? null : await DeleteMessageAsync(conversation, incoming.MessageId, cancellationToken);
-
-        var now = DateTime.UtcNow;
-        if (conversation is null)
-        {
-            conversation = new InstagramConversation
-            {
-                Id = Guid.NewGuid(),
-                CompanyId = connection.CompanyId,
-                CompanyExtensionId = connection.CompanyExtensionId,
-                AccountExternalId = accountId,
-                CustomerExternalId = incoming.CustomerId,
-                CreatedDate = now,
-                UpdatedDate = now,
-            };
-            await FillCustomerAsync(conversation, cancellationToken);
-            await conversationRepository.AddAsync(conversation);
-        }
-        else if (await messageRepository.GetWhere(m => m.ConversationId == conversation.Id && m.ExternalMessageId == incoming.MessageId, tracking: false)
-                     .AnyAsync(cancellationToken))
-        {
-            // Aynı bildirim yeniden geldi ya da Sohbetler'den giden cevabın kopyası
-            return null;
-        }
-
-        await messageRepository.AddAsync(new InstagramMessage
-        {
-            Id = Guid.NewGuid(),
-            ConversationId = conversation.Id,
-            ExternalMessageId = incoming.MessageId,
-            RoleCode = incoming.IsFromAccount ? InstagramCodes.MessageRoles.External : InstagramCodes.MessageRoles.Customer,
-            Text = incoming.Text,
-            AttachmentType = incoming.AttachmentType,
-            AttachmentUrl = incoming.AttachmentUrl,
-            SentDate = incoming.SentDate,
-            CreatedDate = now,
-            UpdatedDate = now,
-        });
-
-        if (!incoming.IsFromAccount && (conversation.LastCustomerMessageDate is null || incoming.SentDate > conversation.LastCustomerMessageDate))
-            conversation.LastCustomerMessageDate = incoming.SentDate;
-        if (conversation.LastMessageDate is null || incoming.SentDate > conversation.LastMessageDate)
-            conversation.LastMessageDate = incoming.SentDate;
-        conversation.UpdatedDate = now;
-
-        await conversationRepository.SaveChangesAsync();
-        return conversation.Id;
-    }
-
-    private async Task<Guid?> DeleteMessageAsync(InstagramConversation conversation, string messageId, CancellationToken cancellationToken)
-    {
-        var message = await messageRepository
-            .GetWhere(m => m.ConversationId == conversation.Id && m.ExternalMessageId == messageId)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (message is null)
-            return null;
-
-        messageRepository.Remove(message);
-        conversation.LastMessageDate = await messageRepository
-            .GetWhere(m => m.ConversationId == conversation.Id && m.Id != message.Id, tracking: false)
-            .MaxAsync(m => (DateTime?)m.SentDate, cancellationToken);
-        conversation.UpdatedDate = DateTime.UtcNow;
-        await conversationRepository.SaveChangesAsync();
-        return conversation.Id;
-    }
-
-    /// <summary>Kişinin kullanıcı adı ve adı; okunamazsa yazışma adsız açılır, mesaj kaybolmaz.</summary>
-    private async Task FillCustomerAsync(InstagramConversation conversation, CancellationToken cancellationToken)
-    {
-        try
-        {
-            var credentials = await credentialProvider.GetCredentialsAsync(conversation.CompanyId, InstagramCodes.ProviderCode, cancellationToken);
-            if (credentials.Get(InstagramCodes.SettingKeys.AccessToken) is not { } accessToken)
-                return;
-            var (username, name) = await graphClient.GetUserAsync(accessToken, conversation.CustomerExternalId, cancellationToken);
-            conversation.CustomerUsername = username;
-            conversation.CustomerName = name;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            logger.LogWarning(ex, "Instagram kişi bilgisi okunamadı. CompanyId={CompanyId}", conversation.CompanyId);
-        }
+        return connections.Select(c => new InstagramConnection(c.CompanyId, c.Id)).ToList();
     }
 }

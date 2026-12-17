@@ -45,6 +45,28 @@ public interface IInstagramAccountService
 }
 
 /// <summary>
+/// Instagram mesajlarının Graph API'den okunması (webhook yerine). Meta uygulaması geliştirme modundayken bildirim gelmediği
+/// için kullanılır; okunan mesaj webhook'la gelmiş gibi yazışmaya yazılır.
+/// </summary>
+public interface IInstagramPollService
+{
+    /// <summary>Hesabı (eklenti ayarında kimliği olan) açık Instagram bağlantıları.</summary>
+    Task<IReadOnlyList<Guid>> GetConnectionIdsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Bağlantının hesabındaki yeni mesajları okuyup yazar; yazılan mesaj sayısını döner. Okuma kalınan yerden devam eder
+    /// (ilk okumada <see cref="InstagramPollLimits.InitialLookback"/> kadar geriye bakar).
+    /// </summary>
+    Task<int> PollAsync(Guid companyExtensionId, InstagramPollLimits limits, CancellationToken cancellationToken = default);
+}
+
+/// <param name="MaxThreads">Bakılan en fazla yazışma.</param>
+/// <param name="MessagesPerThread">Yazışma başına okunan en fazla mesaj.</param>
+/// <param name="InitialLookback">İlk okumada geriye bakılan süre.</param>
+/// <param name="Overlap">Kalınan yerden ne kadar geriden başlanacağı.</param>
+public sealed record InstagramPollLimits(int MaxThreads, int MessagesPerThread, TimeSpan InitialLookback, TimeSpan Overlap);
+
+/// <summary>
 /// Yazışması değişen kayıtları öğrenmek isteyenler (Mesaj Merkezi) uygular. Kayıt yazıldıktan sonra çağrılır; uygulayan
 /// beklemeden döner ve hata fırlatmaz.
 /// </summary>

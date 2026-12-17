@@ -44,6 +44,12 @@ public static class InstagramCodes
 
         /// <summary>Bağlantı testinde Instagram'dan okunur; Sohbetler'de hesabın adı olarak görünür.</summary>
         public const string Username = "instagram_username";
+
+        /// <summary>
+        /// Mesajların Instagram'dan okunmasında (INSTAGRAM_MESSAGE_POLL) kalınan yer: okunan son yazışmanın Instagram'daki
+        /// değişme anı (UTC, ISO 8601). Webhook'ta kullanılmaz.
+        /// </summary>
+        public const string PolledUntil = "instagram_polled_until";
     }
 
     /// <summary>dbo.InstagramMessages.RoleCode</summary>

@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -6,6 +9,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Extension.Application.DTOs.Instagram;
+using Extension.Domain.Entities;
 using Extension.Domain.Exceptions;
 using Microsoft.Extensions.Options;
 
@@ -13,6 +17,16 @@ namespace Extension.Persistance.Concretes.Services.Instagram;
 
 /// <summary>Instagram hesabının kendi bilgisi: user_id bildirimlerdeki hesap kimliğidir.</summary>
 public sealed record InstagramAccountProfile(string UserId, string? Username, string? Name);
+
+/// <summary>Hesabın bir yazışması: kimliği ve son değiştiği an (UTC).</summary>
+public sealed record InstagramThreadSummary(string Id, DateTime UpdatedDate);
+
+/// <summary>
+/// Yazışmanın bir mesajı, Instagram'dan okunduğu hâliyle. FromId yazanın kimliğidir (firmanın hesabıysa hesap kimliği, kişiyse
+/// IGSID), ToId ilk alıcınınki.
+/// </summary>
+public sealed record InstagramThreadMessage(
+    string Id, DateTime CreatedDate, string? FromId, string? ToId, string Text, string? AttachmentType, string? AttachmentUrl, bool IsUnsupported);
 
 /// <summary>
 /// Instagram Graph API: hesap bilgisi, mesaj bildirimi aboneliği, kişi bilgisi ve mesaj gönderme. İki tür erişim anahtarı
@@ -71,6 +85,96 @@ public sealed class InstagramGraphClient(IHttpClientFactory httpClientFactory, I
         var body = new { recipient = new { id = recipientId }, message = new { text } };
         using var document = await SendAsync(HttpMethod.Post, $"{Uri.EscapeDataString(accountId)}/messages", accessToken, body, cancellationToken);
         return ReadString(document.RootElement, "message_id") ?? throw InstagramErrors.RequestFailed("Mesaj kimliği dönmedi.");
+    }
+
+    /// <summary>Hesabın son değişen yazışmaları (en yeni önce); en çok <paramref name="limit"/> kadar.</summary>
+    public async Task<IReadOnlyList<InstagramThreadSummary>> GetThreadsAsync(string accessToken, string accountId, int limit, CancellationToken cancellationToken)
+    {
+        var account = IsInstagramLoginToken(accessToken) ? "me" : Uri.EscapeDataString(accountId);
+        using var document = await SendAsync(HttpMethod.Get, $"{account}/conversations?platform=instagram&fields=id,updated_time&limit={limit}", accessToken, null, cancellationToken);
+
+        var threads = new List<InstagramThreadSummary>();
+        foreach (var item in DataItems(document.RootElement))
+        {
+            if (ReadString(item, "id") is { } id && ReadDate(item, "updated_time") is { } updated)
+                threads.Add(new InstagramThreadSummary(id, updated));
+        }
+        return threads;
+    }
+
+    /// <summary>Yazışmanın son mesajları (en yeni önce); en çok <paramref name="limit"/> kadar.</summary>
+    public async Task<IReadOnlyList<InstagramThreadMessage>> GetThreadMessagesAsync(string accessToken, string threadId, int limit, CancellationToken cancellationToken)
+    {
+        using var document = await SendAsync(HttpMethod.Get,
+            $"{Uri.EscapeDataString(threadId)}?fields=messages.limit({limit}){{id,created_time,from,to,message,attachments,shares,story,is_unsupported}}",
+            accessToken, null, cancellationToken);
+
+        var messages = new List<InstagramThreadMessage>();
+        if (!document.RootElement.TryGetProperty("messages", out var container))
+            return messages;
+
+        foreach (var item in DataItems(container))
+        {
+            if (ReadString(item, "id") is not { } id || ReadDate(item, "created_time") is not { } created)
+                continue;
+
+            var fromId = item.TryGetProperty("from", out var from) ? ReadString(from, "id") : null;
+            var toId = item.TryGetProperty("to", out var to) ? DataItems(to).Select(r => ReadString(r, "id")).FirstOrDefault(r => r is not null) : null;
+            var (attachmentType, attachmentUrl) = ReadAttachment(item);
+            var isUnsupported = item.TryGetProperty("is_unsupported", out var unsupported) && unsupported.ValueKind == JsonValueKind.True;
+            messages.Add(new InstagramThreadMessage(id, created, fromId, toId, ReadString(item, "message") ?? string.Empty, attachmentType, attachmentUrl, isUnsupported));
+        }
+        return messages;
+    }
+
+    /// <summary>
+    /// Mesajın ilk eki. Okunan mesajda ek türü alan adından anlaşılır (bildirimdeki gibi "type" yazmaz); türler
+    /// <see cref="InstagramCodes.AttachmentLabel"/>'daki adlarla yazılır.
+    /// </summary>
+    private static (string? Type, string? Url) ReadAttachment(JsonElement message)
+    {
+        if (DataItems(message.TryGetProperty("attachments", out var attachments) ? attachments : default).FirstOrDefault() is { ValueKind: JsonValueKind.Object } first)
+        {
+            if (first.TryGetProperty("image_data", out var image))
+                return (ReadString(image, "animated_gif_url") is null ? "image" : "animated_image", ReadString(image, "url"));
+            if (first.TryGetProperty("video_data", out var video))
+                return ("video", ReadString(video, "url"));
+            if (first.TryGetProperty("audio_data", out var audio))
+                return ("audio", ReadString(audio, "url"));
+            if (ReadString(first, "file_url") is { } fileUrl)
+                return ("file", fileUrl);
+            return ("attachment", null);
+        }
+
+        if (DataItems(message.TryGetProperty("shares", out var shares) ? shares : default).FirstOrDefault() is { ValueKind: JsonValueKind.Object } share)
+            return ("share", ReadString(share, "link"));
+
+        if (message.TryGetProperty("story", out var story) && story.TryGetProperty("mention", out var mention))
+            return ("story_mention", ReadString(mention, "link"));
+
+        return (null, null);
+    }
+
+    /// <summary>Graph listesinin "data" dizisindeki öğeler; dizi yoksa boş.</summary>
+    private static IEnumerable<JsonElement> DataItems(JsonElement element)
+        => element.ValueKind == JsonValueKind.Object && element.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array
+            ? data.EnumerateArray()
+            : [];
+
+    /// <summary>Graph tarihi ("2026-12-17T19:35:13+0000") UTC olarak; okunamazsa null.</summary>
+    private static DateTime? ReadDate(JsonElement element, string name)
+    {
+        var text = ReadString(element, name);
+        if (text is null)
+            return null;
+
+        // Graph saat farkını iki nokta olmadan yazar (+0000); .NET "+00:00" bekler.
+        if (text.Length > 5 && (text[^5] == '+' || text[^5] == '-') && char.IsDigit(text[^1]))
+            text = text[..^2] + ":" + text[^2..];
+
+        return DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out var value)
+            ? value.UtcDateTime
+            : null;
     }
 
     private async Task<JsonDocument> SendAsync(HttpMethod method, string path, string accessToken, object? body, CancellationToken cancellationToken)

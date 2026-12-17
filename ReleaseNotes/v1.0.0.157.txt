@@ -1,0 +1,6 @@
+Sürüm 1.0.0.157 - 17.12.2026 22:45
+
+Sohbetler
+- Instagram'a gelen mesajlar yarım dakikada bir Instagram'dan okunup Sohbetler'e düşüyor. Meta, Instagram
+  bağlantımız yayına alınana kadar mesajları kendisi haber vermediği için bu yol kullanılıyor; yayından sonra mesajlar
+  yine anında gelecek.
