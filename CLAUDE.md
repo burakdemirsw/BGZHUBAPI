@@ -1606,6 +1606,10 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
       `StorefrontOrders`, gönderildi) + ürünü sohbette sepete ekleyip siparişi sitede veren (`fromCart`, `HasCartProduct`);
       **dolaylı katkı** (`indirect`) = sohbette konuştuğu ürünü sepete eklemeden sitede alan. Sitedekiler kesin eşleşmedir
       (`MatchTypes.Certain`). **Olası** (`probable`) ciroya katılmaz.
+    - **Sepette bekleyen** (`inCart`, kullanıcı isteği, 2026-12-17) = ürünü sohbette sepete ekleyip sipariş vermeyen; ciroya
+      katılmaz. Sepetin son değiştiği güne göredir, tutarı kargo hariçtir. Kural Taslak Siparişler'le ortaktır
+      (`StorefrontDraftCartQueries.GetDrafts`); ürünü sonradan sitede alınan sepet (`HasCartProduct`) burada sayılmaz,
+      `fromCart`'tadır. Sitenin kendi sepetleri rapora girmez (Siparişler → Sitedeki Sepetler).
     - `HasCartProduct`'ı eşleştirme işi yazar (`StorefrontOrderTouchFinder`): siparişteki ürün siparişten önce sohbetin sepetinde
       (sohbette siparişe dönmemiş sepet) duruyorsa 1; bir kez görülünce geri alınmaz
       (`Migrations/Storefront/2026-12-17/AddStorefrontAttributedCart.sql`, gömülü; var olan kesin kayıtları sıraya yazar).

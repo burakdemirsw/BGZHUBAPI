@@ -17,12 +17,13 @@ using Groups = Storefront.Application.DTOs.Report.StorefrontReportSalesGroups;
 namespace Storefront.Persistance.Concretes.Services.Report;
 
 /// <summary>
-/// Raporlar → Sohbetten gelen satış: özet rakamlar ve onları oluşturan siparişler. İkisi aynı satırlardan çıkar, kutudaki sayı
-/// açılan listeyle hep tutar.
+/// Raporlar → Sohbetten gelen satış: özet rakamlar, onları oluşturan siparişler ve sepette bekleyenler. Özet ile liste aynı
+/// satırlardan çıkar, kutudaki sayı açılan listeyle hep tutar.
 /// </summary>
 public sealed class StorefrontReportSalesReader(
     IStorefrontRepository<StorefrontOrder> orderRepository,
     IStorefrontRepository<StorefrontAttributedOrder> attributedRepository,
+    IStorefrontRepository<StorefrontCart> cartRepository,
     IStorefrontRepository<StorefrontChatSession> sessionRepository,
     StorefrontOrderPanelReader panelReader)
 {
@@ -33,6 +34,7 @@ public sealed class StorefrontReportSalesReader(
         var inChat = ToRow(groups[Groups.InChat]);
         var fromCart = ToRow(groups[Groups.FromCart]);
         var indirect = ToRow(groups[Groups.Indirect]);
+        var inCart = ToRow(groups[Groups.InCart]);
         var direct = Sum(inChat, fromCart);
         return new StorefrontReportSales(
             direct,
@@ -41,6 +43,7 @@ public sealed class StorefrontReportSalesReader(
             indirect,
             Sum(fromCart, indirect),
             ToRow(groups[Groups.Probable]),
+            new StorefrontReportCartRow(inCart.Orders, inCart.Revenue),
             direct.Revenue + indirect.Revenue,
             groups[Groups.FromCart].Concat(groups[Groups.Indirect]).Count(r => !r.IsAmountConfirmed),
             groups[Groups.Cancelled].Count(),
@@ -48,7 +51,7 @@ public sealed class StorefrontReportSalesReader(
             StorefrontAttributionCodes.WindowDays);
     }
 
-    /// <summary>Siparişler müşterisi ve durumuyla, en yeni önce.</summary>
+    /// <summary>Siparişler ve sepette bekleyenler müşterisi ve durumuyla, en yeni önce.</summary>
     internal async Task<IReadOnlyList<StorefrontReportSalesOrder>> GetOrdersAsync(Guid companyId, StorefrontPanelPeriod period, CancellationToken cancellationToken)
     {
         var rows = await ReadAsync(companyId, period, cancellationToken);
@@ -83,7 +86,9 @@ public sealed class StorefrontReportSalesReader(
                     r.SessionId,
                     r.LastMessageDate,
                     StorefrontConversationRules.DisplayName(contact?.FullName, session?.VisitorName, session?.IsCustomerRecognized ?? false),
-                    contact?.Phone ?? StorefrontConversationRules.VisitorPhone(session?.Phone));
+                    contact?.Phone ?? StorefrontConversationRules.VisitorPhone(session?.Phone),
+                    r.ProductSummary,
+                    r.CartStage);
             })
             .ToList();
     }
@@ -107,7 +112,39 @@ public sealed class StorefrontReportSalesReader(
         rows.AddRange(siteOrders.Select(a => new SalesRow(
             GroupOf(a.MatchType, a.HasCartProduct, a.ExternalStatusCode), a.MatchType, a.OrderNumber, a.CreatedDate, a.Amount, a.IsAmountConfirmed,
             a.ExternalStatusCode, a.SessionId, a.TouchDate, null)));
+        rows.AddRange(await ReadWaitingCartsAsync(companyId, period, cancellationToken));
         return rows;
+    }
+
+    /// <summary>
+    /// Dönemde son kez değişen, siparişe dönmemiş sohbet sepetleri. Ürünü sonradan sitede alınan sepet beklemiyordur, satışı
+    /// <see cref="Groups.FromCart"/>'tadır.
+    /// </summary>
+    private async Task<IEnumerable<SalesRow>> ReadWaitingCartsAsync(Guid companyId, StorefrontPanelPeriod period, CancellationToken cancellationToken)
+    {
+        var siteOrders = attributedRepository.GetAll(tracking: false);
+        var carts = await cartRepository.GetDrafts(orderRepository, companyId)
+            .Where(c => c.UpdatedDate >= period.From && c.UpdatedDate < period.To
+                && !siteOrders.Any(a => a.CompanyId == companyId && a.SessionId == c.SessionId && a.HasCartProduct && a.CreatedDate >= c.UpdatedDate))
+            .Select(c => new
+            {
+                c.SessionId,
+                c.CustomerId,
+                c.ShippingAddressId,
+                c.PaymentMethodCode,
+                c.UpdatedDate,
+                Lines = c.Lines
+                    .OrderBy(l => l.CreatedDate)
+                    .Select(l => new { l.ProductName, l.Quantity, l.UnitPrice })
+                    .ToList(),
+            })
+            .ToListAsync(cancellationToken);
+        return carts.Select(c => new SalesRow(
+            Groups.InCart, null, null, c.UpdatedDate, c.Lines.Sum(l => l.UnitPrice * l.Quantity), true, null, c.SessionId, null, c.CustomerId)
+        {
+            ProductSummary = string.Join(", ", c.Lines.Select(l => l.ProductName).Distinct()),
+            CartStage = StorefrontDraftCartQueries.StageOf(c.CustomerId, c.ShippingAddressId, c.PaymentMethodCode),
+        });
     }
 
     private static string GroupOf(string matchType, bool hasCartProduct, int? statusCode)
@@ -135,5 +172,10 @@ public sealed class StorefrontReportSalesReader(
         int? StatusCode,
         Guid SessionId,
         DateTime? LastMessageDate,
-        Guid? CustomerId);
+        Guid? CustomerId)
+    {
+        /// <summary>Yalnız sepette bekleyende: ürünler ve müşterinin kaldığı adım.</summary>
+        public string? ProductSummary { get; init; }
+        public string? CartStage { get; init; }
+    }
 }

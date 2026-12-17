@@ -1,0 +1,5 @@
+Sürüm 1.0.0.149 - 17.12.2026 18:52
+
+E-Ticaret AI Asistanı
+- Rapor, ürünü sohbette sepete ekleyip henüz sipariş vermeyen müşterileri de verir: kaç sepet, ne kadar, hangi ürünler ve müşteri
+  hangi adımda kaldı. Bu tutar ciroya katılmaz.
