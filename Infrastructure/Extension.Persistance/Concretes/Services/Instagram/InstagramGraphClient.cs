@@ -63,6 +63,49 @@ public sealed class InstagramGraphClient(IHttpClientFactory httpClientFactory, I
         return new InstagramAccountProfile(accountId, ReadString(first, "username"), ReadString(first, "name"));
     }
 
+    /// <summary>
+    /// "Instagram ile bağlan" penceresinden dönen kodu erişim anahtarına çevirir (graph.facebook.com oauth/access_token).
+    /// Gizli anahtar ve kod adrese değil form gövdesine yazılır ve istek kayıt tutmayan istemciyle gider: Eklenti İstek
+    /// Logları gövdeyi de yazar. <paramref name="redirectUri"/> pencereye verilen adresle birebir aynı olmalıdır.
+    /// </summary>
+    public async Task<string> ExchangeLoginCodeAsync(
+        string appId, string appSecret, string redirectUri, string code, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{UnifiedLoginHost}/{options.CurrentValue.GraphApiVersion}/oauth/access_token")
+        {
+            Content = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["client_id"] = appId,
+                ["client_secret"] = appSecret,
+                ["redirect_uri"] = redirectUri,
+                ["code"] = code,
+            }),
+        };
+
+        var client = httpClientFactory.CreateClient();
+        using var response = await client.SendAsync(request, cancellationToken);
+        var content = await response.Content.ReadAsStringAsync(cancellationToken);
+
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(string.IsNullOrWhiteSpace(content) ? "{}" : content);
+        }
+        catch (JsonException)
+        {
+            throw InstagramErrors.RequestFailed($"Beklenmeyen yanıt (HTTP {(int)response.StatusCode}).");
+        }
+
+        using (document)
+        {
+            if (response.IsSuccessStatusCode && ReadString(document.RootElement, "access_token") is { } accessToken)
+                return accessToken;
+
+            var message = document.RootElement.TryGetProperty("error", out var error) ? ReadString(error, "message") : null;
+            throw InstagramErrors.RequestFailed(message ?? $"HTTP {(int)response.StatusCode}");
+        }
+    }
+
     /// <summary>Hesaba gelen mesajların bildirimini (webhook) bu uygulamaya açar; tekrar çağrılması zararsızdır.</summary>
     public async Task SubscribeToMessagesAsync(string accessToken, string accountId, CancellationToken cancellationToken)
     {

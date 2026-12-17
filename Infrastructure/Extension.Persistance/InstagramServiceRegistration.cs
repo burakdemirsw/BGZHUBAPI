@@ -25,6 +25,7 @@ public static class InstagramServiceRegistration
         services.AddScoped<InstagramGraphClient>();
         services.AddScoped<InstagramConversationWriter>();
         services.AddScoped<IInstagramAccountService, InstagramAccountService>();
+        services.AddScoped<IInstagramLoginService, InstagramLoginService>();
         services.AddScoped<IInstagramWebhookService, InstagramWebhookService>();
         services.AddScoped<IInstagramMessageService, InstagramMessageService>();
         services.AddScoped<IExtensionConnectionTester, InstagramConnectionTester>();

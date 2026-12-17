@@ -19,6 +19,19 @@ public sealed class InstagramOptions
     /// </summary>
     public string[] AppSecrets { get; set; } = [];
 
+    /// <summary>
+    /// "Instagram ile bağlan" için Meta uygulamasının kimliği; boşsa dbo.InstagramAppSettings.AppId. Gizli anahtar
+    /// (<see cref="AppSecret"/>) ve yapılandırma kimliği (<see cref="LoginConfigId"/>) da aynı kuralla okunur; üçü de yoksa
+    /// düğme "ayarlanmamış" hatası verir.
+    /// </summary>
+    public string AppId { get; set; } = string.Empty;
+
+    /// <summary>Meta uygulamasının gizli anahtarı (App secret); boşsa dbo.InstagramAppSettings.AppSecret.</summary>
+    public string AppSecret { get; set; } = string.Empty;
+
+    /// <summary>Facebook Login for Business yapılandırmasının kimliği; boşsa dbo.InstagramAppSettings.LoginConfigId.</summary>
+    public string LoginConfigId { get; set; } = string.Empty;
+
     /// <summary>Graph API sürümü (ör. v25.0).</summary>
     public string GraphApiVersion { get; set; } = "v25.0";
 }

@@ -2671,6 +2671,9 @@ namespace Persistance.Context
 
                 entity.Property(e => e.WebhookVerifyToken).HasMaxLength(200);
                 entity.Property(e => e.AppSecrets).HasMaxLength(1000);
+                entity.Property(e => e.AppId).HasMaxLength(50);
+                entity.Property(e => e.AppSecret).HasMaxLength(200);
+                entity.Property(e => e.LoginConfigId).HasMaxLength(50);
             });
 
             modelBuilder.Entity<MarketplaceQuestionAnswer>(entity =>

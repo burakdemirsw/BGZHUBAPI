@@ -27,6 +27,12 @@ public static class InstagramCodes
     /// <summary>dbo.ExtensionDefinitions.Code</summary>
     public const string ProviderCode = "instagram";
 
+    /// <summary>
+    /// "Instagram ile bağlan" penceresinin panele döndüğü sayfa (Eklenti Ayarları). Meta panelinde "Valid OAuth Redirect URIs"
+    /// listesine bu sayfanın tam adresi yazılır (ör. https://hub.raftakip.com/admin/company-extension-settings).
+    /// </summary>
+    public const string LoginReturnPath = "admin/company-extension-settings";
+
     /// <summary>Instagram, kişinin son mesajından sonra bu kadar saat cevap yazdırır.</summary>
     public const int ReplyWindowHours = 24;
 

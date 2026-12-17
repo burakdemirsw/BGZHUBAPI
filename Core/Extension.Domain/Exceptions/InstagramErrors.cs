@@ -19,4 +19,11 @@ public static class InstagramErrors
 
     public static AppException AccessTokenMissing => new("INSTAGRAM_005",
         "Instagram erişim anahtarı girilmemiş. Eklenti Ayarları'nda Instagram'ın erişim anahtarını girin.", (int)HttpStatusCode.BadRequest);
+
+    public static AppException LoginNotConfigured => new("INSTAGRAM_006",
+        "\"Instagram ile bağlan\" henüz ayarlanmamış. Erişim anahtarını elle girebilir ya da BGZHUB ekibine yazabilirsiniz.", (int)HttpStatusCode.Conflict);
+
+    /// <summary>Bağlantı penceresinden dönen kod tanınmadı: süresi doldu, başka kullanıcıya ait ya da zaten kullanıldı.</summary>
+    public static AppException LoginExpired => new("INSTAGRAM_007",
+        "Instagram bağlantısının süresi doldu. \"Instagram ile bağlan\" düğmesine yeniden basın.", (int)HttpStatusCode.BadRequest);
 }

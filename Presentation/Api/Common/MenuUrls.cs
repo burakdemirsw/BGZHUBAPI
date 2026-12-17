@@ -84,6 +84,9 @@ public static class MenuUrls
     /// <summary>Abonelik ve Kredi.</summary>
     public const string Subscription = "/subscription";
 
+    /// <summary>Eklenti Ayarları (şirketin eklentilerinin bağlantı bilgileri; "Instagram ile bağlan").</summary>
+    public const string ExtensionSettings = "/admin/company-extension-settings";
+
     /// <summary>AI Kullanımı.</summary>
     public const string AiUsage = "/ai-usage";
 

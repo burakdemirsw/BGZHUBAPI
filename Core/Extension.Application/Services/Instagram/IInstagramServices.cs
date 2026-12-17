@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Extension.Application.DTOs.Company;
+using Extension.Application.DTOs.Instagram;
 
 namespace Extension.Application.Services.Instagram;
 
@@ -42,6 +44,26 @@ public interface IInstagramAccountService
     /// Bağlantı testi bunu çağırır; tekrar edilmesi zararsızdır. Anahtar geçersizse hata fırlatır.
     /// </summary>
     Task<string> LinkAsync(Guid companyId, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// "Instagram ile bağlan": firma, erişim anahtarını elle girmek yerine Meta'nın penceresinde (Facebook Login for Business)
+/// işletmesini ve Instagram hesabını seçer. Pencere panele kodla döner; kod anahtara çevrilip eklenti ayarına yazılır ve
+/// bağlantı testi (hesabı bağlama) çalışır. Şirket istekte gelmez, kullanıcının şirketidir.
+/// </summary>
+public interface IInstagramLoginService
+{
+    /// <summary>
+    /// Pencerenin adresini üretir. Dönüş adresi isteği yapan panelin Eklenti Ayarları sayfasıdır; <c>state</c> kullanıcıya ve
+    /// şirkete bağlanıp kısa süre saklanır. Eklenti şirkette kapalıysa ya da Meta bilgileri ayarlanmamışsa hata fırlatır.
+    /// </summary>
+    Task<InstagramLoginStartResponse> StartAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Pencereden dönen kodu anahtara çevirir, eklenti ayarına yazar ve bağlantıyı test eder; testin sonucunu döner. Kod bir
+    /// kez kullanılır; tanınmayan ya da süresi geçen <c>state</c> <c>INSTAGRAM_007</c> verir.
+    /// </summary>
+    Task<CompanyExtensionConnectionTestResponse> CompleteAsync(Guid userId, CompleteInstagramLoginRequest request, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
