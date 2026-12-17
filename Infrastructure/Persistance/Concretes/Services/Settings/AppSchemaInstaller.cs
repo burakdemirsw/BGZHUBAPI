@@ -70,6 +70,7 @@ namespace Persistance.Concretes.Services.Settings
             "StorefrontPrivacyConsent.Fields.sql",
             "StorefrontCombinations.Fields.sql",
             "StorefrontOrderCancelStatuses.Fields.sql",
+            "StorefrontSizeFinderInChat.Fields.sql",
             "UserSessions.Tables.sql",
             "PayTrSimulation.Fields.sql",
             "ProductCodes.Fields.sql",

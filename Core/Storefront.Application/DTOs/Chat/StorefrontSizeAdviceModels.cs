@@ -22,13 +22,19 @@ public sealed record StorefrontSizeInput(
 public sealed record StorefrontSizeAdvice(string Status, string Summary, StorefrontChatCard? Card = null);
 
 /// <summary>
-/// Ürün sayfası açılınca "Bedenimi Bul" düğmesi çıksın mı diye sorulur (oturum istemez); beden burada hesaplanmaz, sohbette
-/// hesaplanır (action: recommend_size). ProductId: ürünün sitedeki numarası. Size yalnız önbellekte kalmış eski widget'tan gelir.
+/// Ürün sayfasındaki "Bedenimi Bul". Size verilmezse bu ürüne beden önerilip önerilemediği sorulur (sayfa açılışında, oturumsuz).
+/// Mağaza müşteriyi sohbete aktarmıyorsa pencere SessionToken'la sorar ve ölçüleri Size'da gönderir; aktarıyorsa beden sohbette
+/// hesaplanır (action: recommend_size). ProductId: ürünün sitedeki numarası.
 /// </summary>
-public sealed record StorefrontSizeAdviceRequest(string PublicKey, string? ProductId, StorefrontSizeInput? Size = null);
+public sealed record StorefrontSizeAdviceRequest(
+    string PublicKey, string? ProductId, StorefrontSizeInput? Size = null, string? SessionToken = null);
 
-/// <summary>Form: bu ürüne beden önerilebiliyorsa dolu; önerilemiyorsa ya da özellik kapalıysa null (düğme çıkmaz).</summary>
-public sealed record StorefrontSizeAdviceResponse(StorefrontSizeFormCard? Form = null);
+/// <summary>
+/// Form: bu ürüne beden önerilebiliyorsa dolu; önerilemiyorsa ya da özellik kapalıysa null (düğme çıkmaz). Result: önerilen beden
+/// (yalnız Size verildiyse). IsContactMissing: ziyaretçinin adı ya da telefonu henüz alınmadı, pencere önce onları ister.
+/// </summary>
+public sealed record StorefrontSizeAdviceResponse(
+    StorefrontSizeFormCard? Form = null, StorefrontSizeResultCard? Result = null, bool IsContactMissing = false);
 
 /// <summary>
 /// Beden önerisi formu (action: recommend_size, productId ve size alanıyla). AsksGender: ürünün kadın mı erkek mi

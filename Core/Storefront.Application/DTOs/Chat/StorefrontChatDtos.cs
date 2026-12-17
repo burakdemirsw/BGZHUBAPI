@@ -28,6 +28,7 @@ public record StorefrontChatConfigRequest(string PublicKey);
 /// LauncherStyle: sohbet düğmesinin biçimi (StorefrontCodes.LauncherStyles); çubukta Title yazar, logoda LogoUrl durur.
 /// CanOrder: sohbetten sepete ekleme ve sipariş yapılabilir; değilse ürün kartında "Sepete ekle" yerine ürün sayfası açılır.
 /// IsSizeFinderEnabled: widget ürün sayfasına "Bedenimi Bul" düğmesini koyar (ürün uygunsa; storefront-chat/size-advice söyler).
+/// IsSizeFinderInChat: düğme sohbeti açar; değilse beden sayfadaki pencerede söylenir (storefront-chat/size-advice).
 /// AsksAdvertSms: sohbet başındaki telefon kartında kampanya ve hatırlatma SMS'i izni sorulur (sepet hatırlatması açık).
 /// PageTeasers: ürün sayfasında ve sepette ziyaretçi bir süre kalınca açılan balonlar (yalnız açık olanlar).
 /// LogoUrl: asistanın simgesi yerine görünen logo (yoksa null). Subtitle: başlığın altındaki yazı (yoksa null, widget hazır metni yazar).
@@ -53,6 +54,7 @@ public record StorefrontChatConfigResponse(
     int MaxVoiceSeconds = 0,
     string? LauncherStyle = null,
     bool IsSizeFinderEnabled = false,
+    bool IsSizeFinderInChat = true,
     bool AsksAdvertSms = false,
     IReadOnlyList<StorefrontPageTeaserResponse>? PageTeasers = null,
     string? LogoUrl = null,

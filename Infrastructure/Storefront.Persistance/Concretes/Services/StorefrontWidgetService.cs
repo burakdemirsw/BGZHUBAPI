@@ -286,6 +286,7 @@ public partial class StorefrontWidgetService(
         widget.IsProductPairingEnabled = request.IsProductPairingEnabled ?? widget.IsProductPairingEnabled;
         widget.IsCombinationEnabled = request.IsCombinationEnabled ?? widget.IsCombinationEnabled;
         widget.IsSizeFinderEnabled = request.IsSizeFinderEnabled ?? widget.IsSizeFinderEnabled;
+        widget.IsSizeFinderInChat = request.IsSizeFinderInChat ?? widget.IsSizeFinderInChat;
         widget.IsOperatorRequestEnabled = request.IsOperatorRequestEnabled ?? widget.IsOperatorRequestEnabled;
         if (request.OperatorWait is { } operatorWait)
             StorefrontOperatorWaitRules.Apply(widget, operatorWait);
@@ -505,6 +506,7 @@ public partial class StorefrontWidgetService(
         w.IsTransferSmsEnabled,
         w.TransferReminderHours,
         w.IsSizeFinderEnabled,
+        w.IsSizeFinderInChat,
         w.IsOperatorRequestEnabled,
         w.IsOrderCancelEnabled,
         w.OrderCancelMode,

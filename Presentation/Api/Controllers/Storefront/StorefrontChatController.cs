@@ -81,8 +81,9 @@ public class StorefrontChatController(IStorefrontChatService chatService) : Cont
     }
 
     /// <summary>
-    /// Ürün sayfasındaki "Bedenimi Bul" düğmesi bu üründe çıksın mı: ürüne beden önerilebiliyorsa formu döner. Beden sohbette söylenir
-    /// (action: recommend_size); sohbet oturumu gerekmez.
+    /// Ürün sayfasındaki "Bedenimi Bul": ölçü verilmezse ürüne beden önerilebiliyorsa formu döner (oturum gerekmez), verilirse bedeni
+    /// söyler (sayfadaki pencere; ad soyad ve telefon alınmış oturum ister). Müşteriyi sohbete aktaran mağazada beden sohbettedir
+    /// (action: recommend_size).
     /// </summary>
     [AllowAnonymous]
     [HttpPost("size-advice")]

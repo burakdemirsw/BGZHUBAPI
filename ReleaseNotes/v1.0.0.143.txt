@@ -1,0 +1,5 @@
+Sürüm 1.0.0.143 - 17.12.2026 17:31
+
+E-Ticaret AI Asistanı
+- "Bedenimi Bul" müşteriyi sohbete aktarsın mı, siz seçersiniz (varsayılan açık). Kapatırsanız müşteri adını, telefonunu ve ölçülerini
+  ürün sayfasındaki küçük pencerede yazar, bedenini orada görür; adı ve telefonu yine Sohbetler'de listelenir.

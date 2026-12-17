@@ -1892,15 +1892,16 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     sohbete ziyaretçinin mesajı olarak yazılır ("Boyum 165 cm, kilom 60 kg."): asistan sonraki üründe yeniden sormaz, temsilci
     görür. Başka yerde saklanmaz.
   - **Ürün sayfasındaki "Bedenimi Bul"** (`Migrations/Storefront/2026-12-14/AddStorefrontSizeFinder.sql`, API'den önce çalıştırılır;
-    `StorefrontWidget.IsSizeFinderEnabled`, varsayılan açık): widget düğmeyi sitenin beden seçeneklerinin altına koyar; düğme sohbeti
-    açar ve aynı formu sohbete getirir (`recommend_size`, `IsProductPage`).
+    `StorefrontWidget.IsSizeFinderEnabled`, varsayılan açık): widget düğmeyi sitenin beden seçeneklerinin altına koyar.
+    - **Müşterinin sohbete aktarılıp aktarılmayacağını mağaza seçer** (`StorefrontWidget.IsSizeFinderInChat`, varsayılan açık; kullanıcı
+      kararı, 2026-12-17). Açıksa düğme sohbeti açar ve formu sohbete getirir (`recommend_size`, `IsProductPage`). Kapalıysa form ve
+      sonuç ürün sayfasındaki pencerededir (`size-advice`, `AdvisePageAsync`): sohbet açılmaz, sohbete bir şey yazılmaz.
     - **Ad soyad ve telefon alınmadan beden söylenmez** (kullanıcı kararı, 2026-12-17): mağazanın telefon ayarı ne olursa olsun
       istenir (`StorefrontPhoneRequestRules.IsContactMissing`, `STOREFRONT_129`). İstek ürünüyle birlikte ziyaretçinin mesajı olarak
-      yazılır; formu doldurmadan giden de Sohbetler'de adı, telefonu ve ürünüyle görünür. Sohbet dışında beden gösteren pencere
-      yeniden eklenmez.
-    - `storefront-chat/size-advice` yalnız düğmenin o üründe çıkıp çıkmayacağını söyler: ürün dizinine bakar (`FindPageFormAsync`;
-      her sayfa açılışında çağrılır, site okunmaz); aksesuar, ayakkabı ve tek beden üründe düğme çıkmaz. Ölçü gönderen eski widget
-      `STOREFRONT_211` alır.
+      yazılır; formu doldurmadan giden de Sohbetler'de adı, telefonu ve ürünüyle görünür. Pencerede yazılan ad ve telefon da oturuma
+      kaydedilir, müşteri Sohbetler'de "Telefonunu bıraktı, henüz yazmadı" diye listelenir.
+    - `storefront-chat/size-advice` ölçüsüz çağrılınca düğmenin o üründe çıkıp çıkmayacağını söyler: ürün dizinine bakar
+      (`FindPageFormAsync`; her sayfa açılışında çağrılır, site okunmaz); aksesuar, ayakkabı ve tek beden üründe düğme çıkmaz.
     - Ürün sayfası tanıma ve düğmenin yeri platforma göre `widget.js` → `PRODUCT_PAGES`'tadır (bugün yalnız Ticimax);
       yeni platform oraya eklenir. Tıklaması `product_size` / `product_page` olarak sayılır.
 - **Tahmini görsel** (`Services/TryOn`; `Migrations/Storefront/2026-12-15/AddStorefrontTryOn.sql`, gömülü, `AppSchemaInstaller` kurar):

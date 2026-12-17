@@ -233,7 +233,6 @@ public static class StorefrontErrors
     public static AppException SizeInputInvalid(string message) => new("STOREFRONT_157", message, (int)HttpStatusCode.BadRequest);
     public static AppException SizeAdviceUnavailable(string message) => new("STOREFRONT_158", message, (int)HttpStatusCode.BadRequest);
     /// <summary>Önbellekte kalmış eski widget bedeni sohbet dışında sorarsa; mesajı ziyaretçi görür.</summary>
-    public static AppException SizeAdviceInChatOnly => new("STOREFRONT_211", "Bedeninizi sohbette söyleyelim: sohbeti açıp boyunuzu ve kilonuzu yazın.", (int)HttpStatusCode.BadRequest);
 
     // Tahmini görsel ("üzerimde nasıl durur")
     public static AppException TryOnDailyLimitInvalid(int min, int max) => new("STOREFRONT_201", $"Günlük görsel sınırı {min} ile {max} arasında olmalıdır.", (int)HttpStatusCode.BadRequest);

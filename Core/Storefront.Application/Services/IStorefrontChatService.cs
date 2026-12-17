@@ -24,7 +24,10 @@ public interface IStorefrontChatService
     /// <summary>Ziyaretçinin sohbet başında girdiği cep telefonunu oturuma yazar (widget ayarı açıksa mesajdan önce zorunlu).</summary>
     Task<StorefrontChatPhoneResponse> SetPhoneAsync(SetStorefrontChatPhoneRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
 
-    /// <summary>Ürün sayfasındaki "Bedenimi Bul" düğmesi bu üründe çıksın mı. Beden burada hesaplanmaz; düğme sohbeti açar.</summary>
+    /// <summary>
+    /// Ürün sayfasındaki "Bedenimi Bul": ölçü verilmezse düğme bu üründe çıksın mı, verilirse önerilen beden (mağaza müşteriyi sohbete
+    /// aktarmıyorsa; sohbete yazılmaz). Ad soyad ya da telefon alınmadıysa beden söylenmez (STOREFRONT_129).
+    /// </summary>
     Task<StorefrontSizeAdviceResponse> GetSizeAdviceAsync(StorefrontSizeAdviceRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
 
     /// <summary>Adres formunun ilçe / mahalle listesi.</summary>

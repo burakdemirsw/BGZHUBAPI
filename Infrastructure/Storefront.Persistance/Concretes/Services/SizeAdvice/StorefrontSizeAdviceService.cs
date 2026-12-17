@@ -85,6 +85,19 @@ public class StorefrontSizeAdviceService(
             ? await ToFormAsync(widget, product, cancellationToken)
             : null;
 
+    /// <inheritdoc />
+    public async Task<StorefrontSizeResultCard> AdvisePageAsync(
+        StorefrontWidget widget, StorefrontChatSession session, string? productId, StorefrontSizeInput input, CancellationToken cancellationToken = default)
+    {
+        if (StorefrontPhoneRequestRules.IsContactMissing(session))
+            throw StorefrontErrors.PhoneRequiredBeforeChat;
+
+        var advice = await AdviseAsync(widget, productId, input, cancellationToken);
+        return advice.Card is StorefrontSizeResultCard result
+            ? result with { Product = null }
+            : throw StorefrontErrors.SizeInputInvalid(advice.Summary);
+    }
+
     /// <summary>Ürün sayfasının ürünü, beden önerilebiliyorsa; yalnız ürün dizinine bakılır.</summary>
     private async Task<PageProduct?> FindPageProductAsync(StorefrontWidget widget, string? productId, CancellationToken cancellationToken)
     {

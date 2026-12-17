@@ -168,6 +168,11 @@ public class StorefrontWidget : BaseEntity
     public string? OperatorWaitMessage { get; set; }
     /// <summary>Sitenin ürün sayfasında "Bedenimi Bul" düğmesi görünsün (varsayılan açık).</summary>
     public bool IsSizeFinderEnabled { get; set; } = true;
+    /// <summary>
+    /// "Bedenimi Bul" müşteriyi sohbete aktarır (varsayılan açık); kapalıysa beden ürün sayfasındaki pencerede söylenir, sohbet
+    /// açılmaz. Ad soyad ve telefon iki durumda da istenir.
+    /// </summary>
+    public bool IsSizeFinderInChat { get; set; } = true;
     /// <summary>Ziyaretçi fotoğraf gönderip ürün arayabilir (varsayılan açık); sunucuda resimle arama kapalıysa etkisi yoktur.</summary>
     public bool IsPhotoEnabled { get; set; } = true;
     /// <summary>Ziyaretçi sesli mesaj gönderebilir (varsayılan açık); sunucuda yazıya dökme kapalıysa etkisi yoktur.</summary>

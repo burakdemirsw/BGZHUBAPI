@@ -91,7 +91,8 @@ public class StorefrontChatService(
             isVisible, changesInSeconds, shortcuts, widget.ThemeCode,
             widget.PrivacyNoticeUrl, canOrder,
             await CanSendVoiceAsync(widget, cancellationToken), _options.MaxVoiceSeconds,
-            widget.LauncherStyle, widget.IsSizeFinderEnabled, canOrder && StorefrontAdvertSmsConsent.IsAsked(widget),
+            widget.LauncherStyle, widget.IsSizeFinderEnabled, widget.IsSizeFinderInChat,
+            canOrder && StorefrontAdvertSmsConsent.IsAsked(widget),
             StorefrontPageTeasers.GetActive(widget),
             widget.LogoUrl, widget.Subtitle, widget.LauncherDelaySeconds, widget.IsRatingEnabled, widget.IsFeedbackEnabled,
             widget.IsTeaserShortcutsEnabled, widget.IsPoweredByEnabled, widget.PoweredByUrl ?? StorefrontCodes.PoweredBy.DefaultUrl,
@@ -297,11 +298,19 @@ public class StorefrontChatService(
         var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
         if (!widget.IsSizeFinderEnabled)
             return new StorefrontSizeAdviceResponse();
-        // Önbellekte kalmış eski widget bedeni ad ve telefon almadan sorar; beden yalnız sohbette söylenir.
-        if (request.Size is not null)
-            throw StorefrontErrors.SizeAdviceInChatOnly;
 
-        return new StorefrontSizeAdviceResponse(await sizeAdviceService.FindPageFormAsync(widget, request.ProductId, cancellationToken));
+        // Sayfa açılışında oturum gelmez, yalnız ürüne bakılır. Pencere açılınca adın ve telefonun bilinip bilinmediği de döner.
+        var session = await FindActiveSessionAsync(widget.Id, request.SessionToken, DateTime.UtcNow, cancellationToken);
+        if (request.Size is null)
+            return new StorefrontSizeAdviceResponse(
+                await sizeAdviceService.FindPageFormAsync(widget, request.ProductId, cancellationToken),
+                IsContactMissing: session is null || StorefrontPhoneRequestRules.IsContactMissing(session));
+        if (session is null)
+            throw StorefrontErrors.SessionNotFound;
+
+        EnsureNotBlocked(session);
+        return new StorefrontSizeAdviceResponse(
+            Result: await sizeAdviceService.AdvisePageAsync(widget, session, request.ProductId, request.Size, cancellationToken));
     }
 
     private static void EnsurePhone(StorefrontWidget widget, StorefrontChatSession session)
