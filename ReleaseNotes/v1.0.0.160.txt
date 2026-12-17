@@ -1,0 +1,10 @@
+Sürüm 1.0.0.160 - 17.12.2026 23:20
+
+Web Sitesi AI Asistanı
+- Ürün sayfasındaki düğmeye "Ne Zaman Gelir?" eklendi: müşteri ilini seçer, bugün sipariş verirse ürünün hangi günler arasında
+  elinde olacağını ve "Sepete ekle" düğmesini görür. Tarih mağazanın girdiği kargo sürelerinden hesaplanır; hafta sonu, resmî
+  tatil ve bayramlar sayılmaz. Yılbaşı, Sevgililer Günü, Anneler Günü ve Babalar Günü yaklaşırken "Yılbaşı öncesi elinizde olur"
+  gibi bir not da gösterilir.
+- Ürün sayfasındaki düğmeye "Kombinini Gör" eklendi: müşteri ürünle birlikte en çok alınanları (sitede kombin tanımlıysa kombini)
+  sohbette görür ve tek tıkla sepete ekler.
+- İkisi de kapalı gelir; Ayarlar → Görünüm → Ürün sayfası'ndan açılır.
