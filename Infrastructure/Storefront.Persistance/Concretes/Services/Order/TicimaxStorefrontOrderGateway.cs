@@ -59,11 +59,12 @@ public class TicimaxStorefrontOrderGateway(
 
     /// <summary>
     /// Mağazanın iptaline izin verebildiği durumlar. Adlar Ticimax'in kendi durum adlarıdır; mağaza müşteriye başka ad gösterebilir
-    /// (<see cref="GetCancelStatusSiteNamesAsync"/>).
+    /// (<see cref="GetCancelStatusSiteNamesAsync"/>). Yeni gelen siparişin kodu 0'dır: Ticimax "Ön sipariş" der, mağazalar "Sipariş
+    /// alındı" diye bilir; o adla yazılır.
     /// </summary>
     private static readonly IReadOnlyList<StorefrontCancelStatus> SelectableCancelStatuses =
     [
-        CancelStatus(WebSiparisDurumlari.OnSiparis, "Ön sipariş", isRecommended: true),
+        CancelStatus(WebSiparisDurumlari.OnSiparis, "Sipariş alındı", isRecommended: true, "Yeni gelen sipariş. Ticimax'teki adı: Ön sipariş"),
         CancelStatus(WebSiparisDurumlari.OnayBekliyor, "Onay bekliyor", isRecommended: true),
         CancelStatus(WebSiparisDurumlari.Onaylandi, "Onaylandı", isRecommended: true),
         CancelStatus(WebSiparisDurumlari.OdemeBekliyor, "Ödeme bekliyor", isRecommended: true),
@@ -558,8 +559,8 @@ public class TicimaxStorefrontOrderGateway(
 
     private static string StatusKey(int statusCode) => statusCode.ToString(CultureInfo.InvariantCulture);
 
-    private static StorefrontCancelStatus CancelStatus(WebSiparisDurumlari status, string name, bool isRecommended)
-        => new(StatusKey((int)status), name, isRecommended);
+    private static StorefrontCancelStatus CancelStatus(WebSiparisDurumlari status, string name, bool isRecommended, string? note = null)
+        => new(StatusKey((int)status), name, isRecommended, note);
 
     /// <inheritdoc />
     public async Task<StorefrontGatewayCancelResult?> CancelOrderAsync(Guid companyId, StorefrontGatewayCancelRequest request, CancellationToken cancellationToken = default)

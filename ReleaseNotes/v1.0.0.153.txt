@@ -1,0 +1,5 @@
+Sürüm 1.0.0.153 - 17.12.2026 20:06
+
+Web Sitesi AI Asistanı → Ayarlar
+- Sipariş ve Stok'taki "Hangi durumdaki siparişler iptal edilebilir?" listesinde "Ön sipariş" artık "Sipariş alındı" adıyla
+  görünür; yeni gelen siparişin durumudur. Seçiminiz değişmez.
