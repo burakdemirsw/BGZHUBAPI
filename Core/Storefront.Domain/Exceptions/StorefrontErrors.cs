@@ -254,6 +254,11 @@ public static class StorefrontErrors
     public static AppException LeadLimitReached => new("STOREFRONT_263", "Talebinizi aldık; ekibimiz sizinle iletişime geçecek. Eklemek istediklerinizi bu sohbete yazabilirsiniz.", (int)HttpStatusCode.TooManyRequests);
     public static AppException LeadNotFound => new("STOREFRONT_264", "Talep bulunamadı.", (int)HttpStatusCode.NotFound);
     public static AppException LeadStatusInvalid => new("STOREFRONT_265", "Talebin durumunu listeden seçin.", (int)HttpStatusCode.BadRequest);
+    public static AppException DeliveryEstimateUnavailable => new("STOREFRONT_269", "Tahmini teslim tarihi şu an gösterilemiyor.", (int)HttpStatusCode.BadRequest);
+    public static AppException DeliveryCityInvalid => new("STOREFRONT_270", "Teslimat ilini listeden seçin.", (int)HttpStatusCode.BadRequest);
+    public static AppException DeliveryEstimateSettingsInvalid(string reason) => new("STOREFRONT_271", reason, (int)HttpStatusCode.BadRequest);
+    public static AppException CombinationUnavailable => new("STOREFRONT_272", "Kombin önerisi şu an gösterilemiyor.", (int)HttpStatusCode.BadRequest);
+    public static AppException CombinationNotFound => new("STOREFRONT_273", "Bu ürün için şu an önerebileceğimiz bir kombin yok. Merak ettiğiniz bir şey varsa buradan yazabilirsiniz.", (int)HttpStatusCode.NotFound);
 
     // ── Sepet (sohbet içi) ──
     /// <summary>Widget'ın bağlı olduğu platforma sipariş yazılamıyor (ürün danışmanı); sepet ve sipariş düğmeleri gösterilmez.</summary>

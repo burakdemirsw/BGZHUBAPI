@@ -49,6 +49,8 @@ public class StorefrontChatService(
     IStorefrontReturnService returnService,
     IStorefrontSizeAdviceService sizeAdviceService,
     IStorefrontTryOnService tryOnService,
+    IStorefrontDeliveryEstimateService deliveryEstimateService,
+    IStorefrontCombinationViewService combinationViewService,
     IStorefrontPageToolService pageToolService,
     IStorefrontOperatorRequestService operatorRequestService,
     IStorefrontLeadService leadService,
@@ -500,13 +502,16 @@ public class StorefrontChatService(
         foreach (var photo in GetPhotos(request))
             await EnsureFileAllowedAsync(session, photo, fileName: null, cancellationToken);
 
-        // "Gelince haber ver", beden önerisi, tahmini görsel, yetkiliye bildirme, talep ve sipariş durumu sepet gerektirmez; sipariş alınmayan platformda (ikas) da çalışır.
+        // "Gelince haber ver", beden önerisi, tahmini görsel, teslim tarihi, kombin, yetkiliye bildirme, talep ve sipariş durumu sepet
+        // gerektirmez; sipariş alınmayan platformda (ikas) da çalışır.
         var result = action switch
         {
             StorefrontCodes.ChatActions.CreateStockAlert => await stockAlertService.RegisterAsync(widget, session, request, cancellationToken),
             StorefrontCodes.ChatActions.CreatePriceAlert => await priceAlertService.RegisterAsync(widget, session, request, cancellationToken),
             StorefrontCodes.ChatActions.RecommendSize => await sizeAdviceService.HandleAsync(widget, session, request, cancellationToken),
             StorefrontCodes.ChatActions.CreateTryOn => await tryOnService.HandleAsync(widget, session, request, cancellationToken),
+            StorefrontCodes.ChatActions.EstimateDelivery => await deliveryEstimateService.HandleAsync(widget, session, request, cancellationToken),
+            StorefrontCodes.ChatActions.ShowCombination => await combinationViewService.HandleAsync(widget, session, request, cancellationToken),
             StorefrontCodes.ChatActions.RequestOperator => await operatorRequestService.HandleAsync(widget, session, cancellationToken),
             StorefrontCodes.ChatActions.CreateLead => await leadService.HandleAsync(widget, session, request, client, cancellationToken),
             StorefrontCodes.ChatActions.StopCartReminders => await cartResumeService.StopAsync(session, cancellationToken),

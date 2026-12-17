@@ -22,4 +22,10 @@ public interface IStorefrontProductPairService
     /// cevap vermesi hata değildir; boş liste döner.
     /// </summary>
     Task<IReadOnlyList<StorefrontProductCard>> SuggestAsync(StorefrontWidget widget, Guid sessionId, string productId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ürün için önerilebilecek, dizinde stoklu ürün var mı (SuggestAsync'in adayları; site okunmaz, sonuç 10 dk saklanır). Ürün
+    /// sayfasındaki "Kombinini Gör" düğmesi buna göre gösterilir.
+    /// </summary>
+    Task<bool> HasSuggestionsAsync(StorefrontWidget widget, string productId, CancellationToken cancellationToken = default);
 }

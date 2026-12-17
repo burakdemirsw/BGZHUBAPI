@@ -137,6 +137,7 @@
     <EmbeddedResource Include="Migrations\Storefront\2026-12-17\AddStorefrontSizeFinderInChat.sql" LogicalName="StorefrontSizeFinderInChat.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-17\AddStorefrontAssistantMode.sql" LogicalName="StorefrontAssistantMode.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-17\AddStorefrontLeads.sql" LogicalName="StorefrontLeads.Tables.sql" />
+    <EmbeddedResource Include="Migrations\Storefront\2026-12-17\AddStorefrontDeliveryAndCombineTools.sql" LogicalName="StorefrontPageToolsDeliveryCombine.Fields.sql" />
     <EmbeddedResource Include="Migrations\2026-12-15\AddUserSessions.sql" LogicalName="UserSessions.Tables.sql" />
     <!-- Kartla ödemenin deneme ortamı (Lisanslar > Kartla Ödeme) -->
     <EmbeddedResource Include="Migrations\2026-12-16\AddPayTrSimulation.sql" LogicalName="PayTrSimulation.Fields.sql" />

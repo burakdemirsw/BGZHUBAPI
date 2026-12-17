@@ -15,11 +15,14 @@ public sealed class StorefrontPageToolService(
     IStorefrontRepository<StorefrontCatalogProduct> productRepository,
     IStorefrontSizeAdviceService sizeAdviceService,
     IStorefrontStockAlertService stockAlertService,
-    IStorefrontTryOnService tryOnService) : IStorefrontPageToolService
+    IStorefrontTryOnService tryOnService,
+    IStorefrontDeliveryEstimateService deliveryEstimateService,
+    IStorefrontCombinationViewService combinationViewService) : IStorefrontPageToolService
 {
     /// <inheritdoc />
     public async Task<bool> HasAnyAsync(StorefrontWidget widget, CancellationToken cancellationToken = default)
-        => widget.IsSizeFinderEnabled || stockAlertService.IsEnabled(widget) || await tryOnService.IsEnabledAsync(widget, cancellationToken);
+        => widget.IsSizeFinderEnabled || stockAlertService.IsEnabled(widget) || deliveryEstimateService.IsEnabled(widget)
+           || combinationViewService.IsEnabled(widget) || await tryOnService.IsEnabledAsync(widget, cancellationToken);
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<string>> FindToolsAsync(StorefrontWidget widget, string? productId, CancellationToken cancellationToken = default)
@@ -40,6 +43,11 @@ public sealed class StorefrontPageToolService(
             tools.Add(StorefrontCodes.PageTools.Size);
         if (stockAlertService.IsEnabled(widget))
             tools.Add(StorefrontCodes.PageTools.StockAlert);
+        // Teslim tarihi ve kombin, hemen alınabilecek ürünü sepete götürmek içindir.
+        if (product.TotalStock > 0 && deliveryEstimateService.IsEnabled(widget))
+            tools.Add(StorefrontCodes.PageTools.Delivery);
+        if (product.TotalStock > 0 && await combinationViewService.CanOfferAsync(widget, id, cancellationToken))
+            tools.Add(StorefrontCodes.PageTools.Combine);
         // Günlük görsel sınırı satın alınamayan üründe harcanmaz.
         if (product.TotalStock > 0 && await tryOnService.CanOfferAsync(widget, product.Name, product.Category, cancellationToken))
             tools.Add(StorefrontCodes.PageTools.TryOn);

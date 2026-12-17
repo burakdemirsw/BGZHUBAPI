@@ -16,6 +16,7 @@ using Storefront.Domain.Entities;
 using Storefront.Domain.Exceptions;
 using Storefront.Persistance.Concretes.Services.Checkout;
 using Storefront.Persistance.Concretes.Services.Common;
+using Storefront.Persistance.Concretes.Services.Delivery;
 using Storefront.Persistance.Concretes.Services.OperatorRequest;
 using Storefront.Persistance.Concretes.Services.OrderStatus;
 
@@ -299,6 +300,9 @@ public partial class StorefrontWidgetService(
         widget.IsCombinationEnabled = request.IsCombinationEnabled ?? widget.IsCombinationEnabled;
         widget.IsSizeFinderEnabled = request.IsSizeFinderEnabled ?? widget.IsSizeFinderEnabled;
         widget.IsSizeFinderInChat = request.IsSizeFinderInChat ?? widget.IsSizeFinderInChat;
+        if (request.DeliveryEstimate is { } deliveryEstimate)
+            StorefrontDeliveryEstimateRules.Apply(widget, deliveryEstimate);
+        widget.IsCombinePageToolEnabled = request.IsCombinePageToolEnabled ?? widget.IsCombinePageToolEnabled;
         widget.IsOperatorRequestEnabled = request.IsOperatorRequestEnabled ?? widget.IsOperatorRequestEnabled;
         if (request.OperatorWait is { } operatorWait)
             StorefrontOperatorWaitRules.Apply(widget, operatorWait);
@@ -549,7 +553,9 @@ public partial class StorefrontWidgetService(
         w.IsPrivacyConsentRequired,
         w.IsCombinationEnabled,
         w.AssistantMode,
-        w.IsLeadFormEnabled);
+        w.IsLeadFormEnabled,
+        StorefrontDeliveryEstimateRules.GetSettings(w),
+        w.IsCombinePageToolEnabled);
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexColorRegex();

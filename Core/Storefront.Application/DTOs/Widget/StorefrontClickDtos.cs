@@ -47,7 +47,8 @@ public sealed record StorefrontClickItemResponse(
 
 /// <summary>
 /// Düğmelerine tıklanan ürün; ad, adres ve görsel ürün dizininden gelir. Details: "Ürünü İncele", Cart: "Sepete ekle",
-/// Site: "Sitede aç", Size / Alert / TryOn: ürün sayfasındaki "Bedenimi Bul", "Gelince Haber Ver" ve "Üzerimde Gör" tıklamaları.
+/// Site: "Sitede aç", Size / Alert / TryOn / Delivery / Combine: ürün sayfasındaki "Bedenimi Bul", "Gelince Haber Ver", "Üzerimde Gör",
+/// "Ne Zaman Gelir?" ve "Kombinini Gör" tıklamaları.
 /// ClickCount hepsinin toplamıdır.
 /// </summary>
 public sealed record StorefrontClickProductResponse(
@@ -61,7 +62,9 @@ public sealed record StorefrontClickProductResponse(
     int SiteClickCount,
     int SizeClickCount,
     int AlertClickCount,
-    int TryOnClickCount);
+    int TryOnClickCount,
+    int DeliveryClickCount = 0,
+    int CombineClickCount = 0);
 
 /// <summary>
 /// Dönemin tıklamaları. Total: hepsi, Shortcuts: yalnız yönlendirmeler (birden çok yere tıklayan kişi toplamlarda bir kez

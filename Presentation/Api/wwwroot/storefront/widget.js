@@ -142,7 +142,8 @@
  *   kartını status: pending ile getirir; görsel arka planda hazırlanınca aynı jobId'li kart (ready / failed) yeni mesajla yoklamada
  *   gelir ve bekleyen kartın yazısı değişir. expiresAt'e kadar gelmezse oluşturulamadı sayılır.
  * - Ürün sayfasındaki düğme: config.hasPageTools açıksa sitenin ürün sayfasında, beden seçeneklerinin altına tek düğme konur
- *   (startPageTools). Düğmede o üründe kullanılabilen araçlar (PAGE_TOOLS: "Bedenimi Bul", "Gelince Haber Ver", "Üzerimde Gör")
+ *   (startPageTools). Düğmede o üründe kullanılabilen araçlar (PAGE_TOOLS: "Bedenimi Bul", "Gelince Haber Ver", "Ne Zaman Gelir?",
+ *   "Kombinini Gör", "Üzerimde Gör")
  *   sırayla döner; basılınca o anda yazan araç açılır. Araçları sunucu söyler (page-tools); "Gelince Haber Ver" yalnız sayfada tükenen
  *   seçenek varsa, hepsi tükendiyse ilk sırada çıkar. Sayfanın ürünü, stoğu ve düğmenin yeri platforma göre PRODUCT_PAGES'ta
  *   tanımlıdır; tanınmayan sayfada düğme çıkmaz. Düğme sohbeti açar ve aracın formunu sohbete getirir (askTool: aracın işlemi,
@@ -326,6 +327,8 @@
     create_lead: 'Talebiniz gönderiliyor…',
     create_try_on: 'Görseliniz sıraya alınıyor…',
     recommend_size: 'Bedeninize bakılıyor…',
+    estimate_delivery: 'Teslim tarihine bakılıyor…',
+    show_combination: 'Kombine bakılıyor…',
   };
   /** Ürün sayfasındaki düğmeden başlayan araçta: önce ürüne bakılır, sonra aracın formu gelir. */
   const PAGE_TOOL_BUSY_LABEL = 'Ürüne bakılıyor…';
@@ -394,6 +397,7 @@
     star: '<path d="m12 2.8 2.83 5.74 6.33.92-4.58 4.47 1.08 6.3L12 17.25l-5.66 2.98 1.08-6.3-4.58-4.47 6.33-.92z"/>',
     like: '<path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>',
     dislike: '<path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/>',
+    layers: '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/>',
     truck: '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
     file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/>',
     mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4"/>',
@@ -1080,6 +1084,12 @@ textarea.sf-input { resize: vertical; }
 .sf-size-info .sf-line-name { overflow-wrap: anywhere; }
 .sf-size-reasons { margin: 0; padding-left: 18px; color: var(--sf-muted); font-size: 12.5px; line-height: 1.5; }
 .sf-size-alt { font-size: 13px; line-height: 1.45; }
+.sf-delivery-date { font-size: 15px; font-weight: 700; line-height: 1.35; }
+.sf-delivery-product { overflow-wrap: anywhere; }
+.sf-delivery-note {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px;
+  background: var(--sf-accent-soft); color: var(--sf-accent); font-size: 13px; font-weight: 600; line-height: 1.4;
+}
 .sf-tryon-img { display: block; width: 100%; max-width: 320px; border: 1px solid var(--sf-border); border-radius: 14px; overflow: hidden; background: var(--sf-soft); line-height: 0; }
 .sf-tryon-img img { display: block; width: 100%; height: auto; max-height: 460px; object-fit: contain; }
 .sf-tryon-measures { display: flex; flex-direction: column; gap: 12px; }
@@ -3382,7 +3392,7 @@ label.sf-star:hover { transform: scale(1.12); }
   };
 
   /** Ziyaretçiden zaten bir şey isteyen ya da alışverişi süren kartlar; altlarında ayrıca telefon istenmez, sonraki cevap beklenir. */
-  const NO_PHONE_OFFER_CARDS = STATEFUL_CARDS.concat(ALERT_CARDS, ORDER_CARDS, ['cart_added', 'size_form', 'try_on_form', 'operator_request', 'lead_form']);
+  const NO_PHONE_OFFER_CARDS = STATEFUL_CARDS.concat(ALERT_CARDS, ORDER_CARDS, ['cart_added', 'size_form', 'try_on_form', 'delivery_form', 'operator_request', 'lead_form']);
 
   /** Yazma alanını telefon girilene kadar kapatır / açar. */
   function setPhoneRequired(required) {
@@ -4879,16 +4889,17 @@ label.sf-star:hover { transform: scale(1.12); }
       error);
   }
 
-  function suggestionRow(product, error) {
+  /** Önerilen ürünün satırı; placement: tıklamanın sayıldığı yer. Sipariş alınmayan sitede "Ekle" yerine ürün detayı açılır. */
+  function suggestionRow(product, error, placement = 'cart_added') {
     const choice = productChoice(product);
     const price = el('div', { class: 'sf-price-row' });
     fillPrice(price, choice);
     const open = (e) => {
-      trackClick('cart_added', { productAction: 'product_details', productId: product.productId });
+      trackClick(placement, { productAction: 'product_details', productId: product.productId });
       openDetails(choice, e.currentTarget);
     };
     const add = () => {
-      trackClick('cart_added', { productAction: 'product_cart', productId: product.productId });
+      trackClick(placement, { productAction: 'product_cart', productId: product.productId });
       runAction('add_to_cart', { productId: product.productId, variantId: choice.selected.variantId, quantity: 1 }, error);
     };
     return el('div', { class: 'sf-line sf-suggestion' },
@@ -4896,9 +4907,11 @@ label.sf-star:hover { transform: scale(1.12); }
       el('div', { class: 'sf-line-info' },
         el('button', { type: 'button', class: 'sf-product-link', title: product.name, onclick: open }, el('span', { class: 'sf-product-name' }, product.name)),
         price),
-      choice.selected
-        ? el('button', { type: 'button', class: 'sf-btn sf-suggestion-btn', 'aria-label': `${product.name}: sepete ekle`, onclick: add }, icon('cart'), 'Ekle')
-        : el('button', { type: 'button', class: 'sf-btn sf-suggestion-btn', 'aria-label': `${product.name}: beden / renk seç`, onclick: open }, 'Seç'));
+      !canOrder()
+        ? el('button', { type: 'button', class: 'sf-btn sf-suggestion-btn', 'aria-label': `${product.name}: ürün detayları`, onclick: open }, 'İncele')
+        : choice.selected
+          ? el('button', { type: 'button', class: 'sf-btn sf-suggestion-btn', 'aria-label': `${product.name}: sepete ekle`, onclick: add }, icon('cart'), 'Ekle')
+          : el('button', { type: 'button', class: 'sf-btn sf-suggestion-btn', 'aria-label': `${product.name}: beden / renk seç`, onclick: open }, 'Seç'));
   }
 
   /** Sepet: adet artır / azalt, çıkar ve "Siparişi tamamla". */
@@ -5278,6 +5291,55 @@ label.sf-star:hover { transform: scale(1.12); }
   }
 
   // ---------------------------------------------------------------------------------------------------------------
+  // Ne Zaman Gelir? ve Kombinini Gör
+  // ---------------------------------------------------------------------------------------------------------------
+
+  /** "Ne Zaman Gelir?": il seçilince (estimate_delivery) tahmini teslim günleri gelir. Seçilen il bu sekmede hatırlanır. */
+  function deliveryFormCard(card) {
+    const city = el('select', { class: 'sf-select', name: 'city', autocomplete: 'address-level1' });
+    fillSelect(city, 'İl seçin', CITIES, tab.get('deliveryCity'));
+    return formCard({
+      title: 'Ne zaman gelir?',
+      icon: 'truck',
+      body: () => [stockAlertLine(card, null), field('Teslimat ili', city)],
+      required: [{ name: 'city', message: 'Lütfen teslimat ilini seçin.' }],
+      submitLabel: 'Tarihi göster',
+      action: 'estimate_delivery',
+      payload: (v) => {
+        tab.set('deliveryCity', v.city);
+        return { productId: card.productId, city: v.city };
+      },
+    });
+  }
+
+  /** Seçilen ile tahmini teslim günleri (sunucu hesaplar), yaklaşan özel gün ve ürünün "Sepete ekle" seçenekleri. */
+  function deliveryEstimateCard(card) {
+    const nodes = [
+      el('div', { class: 'sf-size' },
+        el('div', { class: 'sf-size-badge' }, icon('truck')),
+        el('div', { class: 'sf-size-info' },
+          el('div', { class: 'sf-muted' }, `${card.city} için tahmini teslim`),
+          el('div', { class: 'sf-delivery-date' }, card.rangeText),
+          el('div', { class: 'sf-muted sf-delivery-product' }, card.productName))),
+      card.occasionNote ? el('div', { class: 'sf-delivery-note' }, icon('check'), card.occasionNote) : null,
+    ];
+    if (card.product) nodes.push(sizedProductActions(card.product, null));
+    nodes.push(
+      el('button', { type: 'button', class: 'sf-btn sf-btn-link', onclick: () => runAction('estimate_delivery', { productId: card.productId }) }, 'Başka il seç'),
+      el('div', { class: 'sf-privacy' }, 'Bugün verilen sipariş için tahmindir; kargo yoğunluğuna göre değişebilir.'));
+    return el('div', { class: 'sf-card sf-form' }, nodes);
+  }
+
+  /** "Kombinini Gör": mağazanın kombini (isCombination) ya da ürünle birlikte alınanlar; her biri buradan sepete eklenir. */
+  function combinationCard(card) {
+    const error = errorBox();
+    return el('div', { class: 'sf-card sf-form' },
+      el('div', { class: 'sf-card-title' }, icon('layers'), card.isCombination ? 'Kombini tamamlayın' : 'Bununla birlikte alınanlar'),
+      list(card.products).map((product) => suggestionRow(product, error, 'product_card')),
+      error);
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
   // Tahmini görsel
   // ---------------------------------------------------------------------------------------------------------------
 
@@ -5511,6 +5573,22 @@ label.sf-star:hover { transform: scale(1.12); }
       gate: {
         title: 'Ürün gelince haber verelim',
         text: 'Adınızı ve cep telefonunuzu yazın; beklediğiniz seçenek yeniden satışa girince size SMS gönderelim.',
+        submit: 'Devam et',
+      },
+    },
+    delivery: {
+      label: 'Ne Zaman Gelir?', icon: 'truck', clickType: 'product_delivery', action: 'estimate_delivery', card: 'delivery_form',
+      gate: {
+        title: 'Ne zaman elinizde olur?',
+        text: 'Adınızı ve cep telefonunuzu yazın; sonra ilinizi seçin, ürünün ne zaman elinizde olacağını söyleyelim.',
+        submit: 'Devam et',
+      },
+    },
+    combine: {
+      label: 'Kombinini Gör', icon: 'layers', clickType: 'product_combine', action: 'show_combination', card: 'combination',
+      gate: {
+        title: 'Kombinini gösterelim',
+        text: 'Adınızı ve cep telefonunuzu yazın; bu ürünle birlikte en çok tercih edilenleri gösterelim.',
         submit: 'Devam et',
       },
     },
@@ -6945,6 +7023,9 @@ svg { width: 18px; height: 18px; }
     size_result: sizeResultCard,
     try_on_form: tryOnFormCard,
     try_on_image: tryOnImageCard,
+    delivery_form: deliveryFormCard,
+    delivery_estimate: deliveryEstimateCard,
+    combination: combinationCard,
     link: linkCard,
   };
 

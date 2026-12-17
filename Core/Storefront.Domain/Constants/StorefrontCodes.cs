@@ -299,6 +299,10 @@ public static class StorefrontCodes
         public const string ProductAlert = "product_alert";
         /// <summary>Ürün sayfasındaki "Üzerimde Gör".</summary>
         public const string ProductTryOn = "product_try_on";
+        /// <summary>Ürün sayfasındaki "Ne Zaman Gelir?".</summary>
+        public const string ProductDelivery = "product_delivery";
+        /// <summary>Ürün sayfasındaki "Kombinini Gör".</summary>
+        public const string ProductCombine = "product_combine";
         /// <summary>Sohbetin altındaki "Powered by bogazicisoft.com" bağlantısı.</summary>
         public const string PoweredBy = "powered_by";
     }
@@ -341,6 +345,10 @@ public static class StorefrontCodes
         public const string StockAlert = "stock_alert";
         /// <summary>"Üzerimde Gör": tahmini görsel.</summary>
         public const string TryOn = "try_on";
+        /// <summary>"Ne Zaman Gelir?": seçilen ile tahmini teslim tarihi.</summary>
+        public const string Delivery = "delivery";
+        /// <summary>"Kombinini Gör": mağazanın kombini, yoksa birlikte alınan ürünler.</summary>
+        public const string Combine = "combine";
     }
 
     /// <summary>dbo.StorefrontWidgets.PageTeasersJson → page: balonun kendiliğinden açıldığı sayfa.</summary>
@@ -449,6 +457,12 @@ public static class StorefrontCodes
         public const string TryOnForm = "try_on_form";
         /// <summary>Tahmini görsel: hazırlanıyor, hazır (görselle) ya da oluşturulamadı.</summary>
         public const string TryOnImage = "try_on_image";
+        /// <summary>"Ne Zaman Gelir?": ürünün gönderileceği ili soran form.</summary>
+        public const string DeliveryForm = "delivery_form";
+        /// <summary>Seçilen ile tahmini teslim tarihi ve ürünün "Sepete ekle" seçenekleri.</summary>
+        public const string DeliveryEstimate = "delivery_estimate";
+        /// <summary>"Kombinini Gör": ürünün kombini ya da birlikte alınan ürünler.</summary>
+        public const string Combination = "combination";
         /// <summary>"Yetkiliye bildireyim mi?": onay düğmesi; bildirilince aynı kart onay olarak gelir.</summary>
         public const string OperatorRequest = "operator_request";
         /// <summary>Talep formu (teklif, demo, görüşme): ad soyad, telefon ve isteğe bağlı bilgiler; gönderilince aynı kart onay olarak gelir.</summary>
@@ -520,6 +534,12 @@ public static class StorefrontCodes
 
         /// <summary>Tahmini görsel formu gönderildi (productId, tryOn). Görsel arka planda hazırlanır. Sipariş gerektirmez.</summary>
         public const string CreateTryOn = "create_try_on";
+
+        /// <summary>"Ne Zaman Gelir?" formu gönderildi (productId, city); il verilmezse form gelir. Sipariş gerektirmez.</summary>
+        public const string EstimateDelivery = "estimate_delivery";
+
+        /// <summary>"Kombinini Gör" (productId). Sipariş gerektirmez; sepete ekleme sipariş alınan sitede çalışır.</summary>
+        public const string ShowCombination = "show_combination";
 
         // Sipariş tamamlama adımları
         public const string StartCheckout = "start_checkout";

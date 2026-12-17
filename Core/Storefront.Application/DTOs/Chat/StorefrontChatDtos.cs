@@ -246,8 +246,9 @@ public record StorefrontMessageChange(Guid Id, string? Text, DateTime? EditedDat
 /// Kart düğmesinin işlemi. Fiyat istekte gelmez; dış sistemden canlı okunur.
 /// Sepet: add_to_cart (ProductId, VariantId, Quantity; adet verilmezse 1), view_cart,
 /// update_cart_quantity (LineId, Quantity; 0 satırı çıkarır), remove_from_cart (LineId).
-/// Ürün sayfasındaki düğme (IsProductPage): recommend_size, create_stock_alert ya da create_try_on yalnız ProductId ile gelir ve
-/// aracın formunu açar; ad soyad ve telefon alınmadan form açılmaz.
+/// Ürün sayfasındaki düğme (IsProductPage): recommend_size, create_stock_alert, create_try_on, estimate_delivery ya da
+/// show_combination yalnız ProductId ile gelir ve aracın formunu (kombinde ürünleri) açar; ad soyad ve telefon alınmadan açılmaz.
+/// Tahmini teslim: estimate_delivery (ProductId, City; il verilmezse form gelir). Kombin: show_combination (ProductId).
 /// Gelince haber ver: create_stock_alert (ProductId, VariantId; oturumda telefon yoksa Phone).
 /// Fiyatı düşünce haber ver: create_price_alert (ProductId; oturumda telefon yoksa Phone).
 /// Beden önerisi: recommend_size (ProductId, Size). Size verilmezse form gelir.
@@ -282,7 +283,8 @@ public record StorefrontChatActionRequest(
     StorefrontReturnInput? Return = null,
     StorefrontTryOnInput? TryOn = null,
     StorefrontLeadInput? Lead = null,
-    bool IsProductPage = false)
+    bool IsProductPage = false,
+    string? City = null)
 {
     /// <summary>Sipariş kartlarının isteğinde ziyaretçinin siparişine neden baktığı.</summary>
     [JsonIgnore]

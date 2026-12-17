@@ -74,7 +74,9 @@ public record StorefrontWidgetResponse(
     bool IsPrivacyConsentRequired,
     bool IsCombinationEnabled,
     string AssistantMode,
-    bool IsLeadFormEnabled);
+    bool IsLeadFormEnabled,
+    StorefrontDeliveryEstimateSettings? DeliveryEstimate = null,
+    bool IsCombinePageToolEnabled = false);
 
 /// <summary>
 /// Widget'ın bağlanabileceği e-ticaret eklentisi. CanOrder: sohbetten sipariş alınabiliyor; değilse asistan ürün danışmanıdır
@@ -245,6 +247,8 @@ public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name
 /// MessageFooter: asistanın her cevabının sonuna olduğu gibi eklenen kelime, cümle ya da emoji (en fazla 200 karakter, tek
 /// satır). AddFooterToOperatorMessages: metin temsilcinin Sohbetler'den yazdığı mesajlara da eklenir. Verilmeyen korunur; boş
 /// metin kaldırır.
+/// DeliveryEstimate: ürün sayfasındaki "Ne Zaman Gelir?" ve teslim süreleri (StorefrontDeliveryEstimateSettings).
+/// IsCombinePageToolEnabled: ürün sayfasındaki "Kombinini Gör". İkisi de verilmezse korunur (yeni widget'ta kapalı).
 /// </summary>
 public record SaveStorefrontWidgetRequest(
     Guid CompanyExtensionId,
@@ -306,4 +310,6 @@ public record SaveStorefrontWidgetRequest(
     bool? IsPrivacyConsentRequired = null,
     bool? IsCombinationEnabled = null,
     string? AssistantMode = null,
-    bool? IsLeadFormEnabled = null);
+    bool? IsLeadFormEnabled = null,
+    StorefrontDeliveryEstimateSettings? DeliveryEstimate = null,
+    bool? IsCombinePageToolEnabled = null);

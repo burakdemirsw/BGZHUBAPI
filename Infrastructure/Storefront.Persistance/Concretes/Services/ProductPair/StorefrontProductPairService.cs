@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Application.DTOs.Billing;
 using Application.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Storefront.Application.DTOs.Chat;
 using Storefront.Application.Repositories;
@@ -27,6 +28,7 @@ public class StorefrontProductPairService(
     ISubscriptionServiceGate subscriptionGate,
     IEnumerable<IStorefrontOrderHistoryReader> historyReaders,
     StorefrontLiveProductReader liveReader,
+    IMemoryCache cache,
     ILogger<StorefrontProductPairService> logger) : IStorefrontProductPairService
 {
     private const int HistoryDays = 90;
@@ -41,6 +43,8 @@ public class StorefrontProductPairService(
     private const int MinOrderCount = 2;
     /// <summary>Ziyaretçi sepete ekleme cevabını beklerken okunur; site yavaşsa kart önerisiz gösterilir.</summary>
     private static readonly TimeSpan SuggestTimeout = TimeSpan.FromSeconds(3);
+    /// <summary>Ürün sayfası her açılışta sorar; birlikte alınanlar haftada bir yenilenir.</summary>
+    private static readonly TimeSpan HasSuggestionsCacheTime = TimeSpan.FromMinutes(10);
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<Guid>> GetDueAsync(CancellationToken cancellationToken = default)
@@ -136,6 +140,21 @@ public class StorefrontProductPairService(
             logger.LogWarning(ex, "Birlikte alınan ürünler okunamadı. Widget={WidgetId}, Product={ProductId}", widget.Id, productId);
             return [];
         }
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> HasSuggestionsAsync(StorefrontWidget widget, string productId, CancellationToken cancellationToken = default)
+    {
+        if (!widget.IsProductPairingEnabled || widget.ProductPairsDate is null || string.IsNullOrWhiteSpace(productId))
+            return false;
+
+        var key = $"storefront:product-pairs:any:{widget.CompanyExtensionId}:{widget.ProductPairsDate:O}:{productId.Trim()}";
+        if (cache.TryGetValue(key, out bool hasAny))
+            return hasAny;
+
+        hasAny = (await FindCandidatesAsync(widget, Guid.Empty, productId.Trim(), cancellationToken)).Count > 0;
+        cache.Set(key, hasAny, HasSuggestionsCacheTime);
+        return hasAny;
     }
 
     /// <summary>Siteden okunacak ürün numaraları: önce bu ürünle, yetmezse kategorisindeki ürünlerle birlikte alınanlar.</summary>

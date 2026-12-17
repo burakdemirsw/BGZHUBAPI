@@ -177,6 +177,16 @@ public class StorefrontWidget : BaseEntity
     /// açılmaz. Ad soyad ve telefon iki durumda da istenir.
     /// </summary>
     public bool IsSizeFinderInChat { get; set; } = true;
+    /// <summary>
+    /// Ürün sayfasındaki düğmede "Ne Zaman Gelir?" ve teslim süreleri (JSON, StorefrontDeliveryEstimateSettings); boşsa hiç
+    /// kaydedilmemiştir, araç kapalıdır.
+    /// </summary>
+    public string? DeliveryEstimateJson { get; set; }
+    /// <summary>
+    /// Ürün sayfasındaki düğmede "Kombinini Gör" (varsayılan kapalı): mağazanın kombini, yoksa sitenin siparişlerinde birlikte
+    /// alınanlar sohbette gösterilir.
+    /// </summary>
+    public bool IsCombinePageToolEnabled { get; set; }
     /// <summary>Ziyaretçi fotoğraf gönderip ürün arayabilir (varsayılan açık); sunucuda resimle arama kapalıysa etkisi yoktur.</summary>
     public bool IsPhotoEnabled { get; set; } = true;
     /// <summary>Ziyaretçi sesli mesaj gönderebilir (varsayılan açık); sunucuda yazıya dökme kapalıysa etkisi yoktur.</summary>

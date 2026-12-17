@@ -20,6 +20,7 @@ using Storefront.Persistance.Concretes.Services.Combination;
 using Storefront.Persistance.Concretes.Services.Common;
 using Storefront.Persistance.Concretes.Services.Conversation;
 using Storefront.Persistance.Concretes.Services.Customer;
+using Storefront.Persistance.Concretes.Services.Delivery;
 using Storefront.Persistance.Concretes.Services.ImageSearch;
 using Storefront.Persistance.Concretes.Services.Geography;
 using Storefront.Persistance.Concretes.Services.Coupon;
@@ -166,8 +167,10 @@ public static class StorefrontServiceRegistration
         services.AddScoped<IStorefrontCartService, StorefrontCartService>();
         services.AddScoped<IStorefrontAssistantService, StorefrontAssistantService>();
         services.AddScoped<IStorefrontSizeAdviceService, StorefrontSizeAdviceService>();
-        // Ürün sayfasındaki düğmede sırayla dönen araçlar (Bedenimi Bul, Gelince Haber Ver, Üzerimde Gör).
+        // Ürün sayfasındaki düğmede sırayla dönen araçlar (Bedenimi Bul, Gelince Haber Ver, Ne Zaman Gelir?, Kombinini Gör, Üzerimde Gör).
         services.AddScoped<IStorefrontPageToolService, StorefrontPageToolService>();
+        services.AddScoped<IStorefrontDeliveryEstimateService, StorefrontDeliveryEstimateService>();
+        services.AddScoped<IStorefrontCombinationViewService, StorefrontCombinationViewService>();
         // Tahmini görsel: düğme işi sıraya yazar, işçi görseli üretip sohbete yazar (ziyaretçi beklemez). Ürün görseli sitenin
         // adresinden indirildiği için yalnız internetteki adreslere bağlanan istemci kullanılır.
         services.AddScoped<IStorefrontTryOnService, StorefrontTryOnService>();
