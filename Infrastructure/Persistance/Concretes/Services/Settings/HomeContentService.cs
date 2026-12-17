@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Application.DTOs.SiteReference;
 using Application.Repositories;
 using Application.Services;
+using Domain.Entities;
 using Extension.Application.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -50,12 +51,19 @@ namespace Persistance.Concretes.Services
                 .ThenBy(e => e.Name)
                 .Select(e => new HomeIntegrationResponse(e.Name, e.PhotoUrl, e.Category.Name))
                 .ToListAsync(cancellationToken);
-            var references = await _siteReferenceRepository
+            var siteReferences = await _siteReferenceRepository
                 .GetWhere(r => r.IsActive, tracking: false)
                 .OrderBy(r => r.OrderIndex)
                 .ThenBy(r => r.Name)
-                .Select(r => new HomeReferenceResponse(r.Name, r.SiteUrl, r.LogoUrl, r.IsLogoLight))
                 .ToListAsync(cancellationToken);
+            var references = siteReferences
+                .Where(r => r.Kind == SiteReferenceKinds.Reference)
+                .Select(r => new HomeReferenceResponse(r.Name, r.SiteUrl, r.LogoUrl, r.IsLogoLight))
+                .ToList();
+            var partners = siteReferences
+                .Where(r => r.Kind == SiteReferenceKinds.Partner)
+                .Select(r => new HomePartnerResponse(r.Name, r.SiteUrl, r.LogoUrl, r.IsLogoLight, r.PartnerTitle ?? string.Empty, r.PartnerTitleEn))
+                .ToList();
 
             // Deneme lisansı satılmadığı için fiyat listesinde yer almaz
             var plans = (await _planRepository
@@ -69,7 +77,7 @@ namespace Persistance.Concretes.Services
                     p.PlanApps.Select(a => a.AppCode).Order().ToList()))
                 .ToList();
 
-            var content = new HomeContentResponse(integrations, references, plans);
+            var content = new HomeContentResponse(integrations, references, plans, partners);
             _cache.Set(CacheKey, content, CacheDuration);
             return content;
         }

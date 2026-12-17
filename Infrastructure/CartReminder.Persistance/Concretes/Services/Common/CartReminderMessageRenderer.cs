@@ -17,9 +17,10 @@ internal sealed record CartReminderVoucherValues(
     DateOnly EndDate);
 
 /// <summary>SMS metnini dolduran değerler. Tarih UTC'dir; metne Türkiye saatiyle yazılır.</summary>
+/// <param name="OrderNumber">Müşterinin bildiği sipariş numarası; sitede yoksa (ikas, Shopify) null.</param>
 internal sealed record CartReminderRenderValues(
     string? CustomerName,
-    string OrderNumber,
+    string? OrderNumber,
     DateTime OrderDateUtc,
     decimal? OrderAmount,
     string? CurrencyCode,
@@ -59,14 +60,17 @@ internal static partial class CartReminderMessageRenderer
     public static bool UsesVoucher(string template)
         => VoucherKeys.Any(key => template.Contains(key, StringComparison.Ordinal));
 
-    /// <summary>Yer tutucuları doldurur; boş kalan değerlerden doğan çift boşluklar teke indirilir.</summary>
+    /// <summary>
+    /// Yer tutucuları doldurur; boş kalan değerlerden doğan çift boşluklar teke indirilir. Sipariş numarası yoksa "{OrderNumber}
+    /// numaralı" sözü de çıkarılır: "… mağazasındaki siparişinizin ödemesi tamamlanmadı" olur.
+    /// </summary>
     public static string Render(string template, CartReminderRenderValues values)
     {
         var voucher = values.Voucher;
         var orderDate = DateOnly.FromDateTime(CartReminderTime.UtcToTurkey(values.OrderDateUtc));
-        var text = template
+        var text = (values.OrderNumber is null ? NumberPhrase().Replace(template, string.Empty) : template)
             .Replace(P.CustomerName, values.CustomerName ?? string.Empty, StringComparison.Ordinal)
-            .Replace(P.OrderNumber, values.OrderNumber, StringComparison.Ordinal)
+            .Replace(P.OrderNumber, values.OrderNumber ?? string.Empty, StringComparison.Ordinal)
             .Replace(P.OrderDate, FormatDate(orderDate), StringComparison.Ordinal)
             .Replace(P.OrderAmount, values.OrderAmount is { } amount ? FormatMoney(amount, "N2", values.CurrencyCode) : string.Empty, StringComparison.Ordinal)
             .Replace(P.BrandName, values.BrandName ?? string.Empty, StringComparison.Ordinal)
@@ -120,4 +124,8 @@ internal static partial class CartReminderMessageRenderer
 
     [GeneratedRegex("[ \\t]{2,}")]
     private static partial Regex RepeatedSpaces();
+
+    /// <summary>"{OrderNumber} numaralı ", "{OrderNumber} nolu ", "{OrderNumber} no'lu ".</summary>
+    [GeneratedRegex("\\{OrderNumber\\}\\s*(numaral[ıi]|no['’]?lu)\\s*", RegexOptions.IgnoreCase)]
+    private static partial Regex NumberPhrase();
 }

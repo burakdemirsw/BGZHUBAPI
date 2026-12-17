@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using CartReminder.Application.DTOs;
@@ -13,6 +14,15 @@ public interface ICartReminderVoucherProvider
 {
     /// <summary>Eklentinin kodu (dbo.ExtensionDefinitions.Code, küçük harf).</summary>
     string ProviderCode { get; }
+
+    /// <summary>Çekin sitede karşılığı olan seçenekleri (CartReminderCodes.VoucherOptions); olmayan seçenek siteye gönderilmez.</summary>
+    IReadOnlyCollection<string> Options { get; }
+
+    /// <summary>Çekin sınırlandığı ürün grubunun sitedeki adı ("Kategori", "Koleksiyon").</summary>
+    string CategoryLabel { get; }
+
+    /// <summary>Çekin mağaza panelinde nasıl göründüğü; ayar ekranında bilgi notu olarak gösterilir.</summary>
+    string Note { get; }
 
     /// <summary>
     /// Çeki yalnız siparişin müşterisine açar ve kodunu döner. Açılamazsa ya da istenen indirimle açıldığı doğrulanamazsa hata

@@ -13,7 +13,11 @@ public class CartReminderMessage : BaseEntity
 
     public Guid SourceCompanyExtensionId { get; set; }
 
+    /// <summary>Kaydın sitedeki anahtarı: Ticimax'te sipariş numarası, ikas ve Shopify'da ödemenin kimliği. Ekranda gösterilmez.</summary>
     public string OrderNumber { get; set; } = string.Empty;
+
+    /// <summary>Mağaza panelinde görünen numara (Ticimax sipariş no, Shopify "#123…"); ikas'ta null.</summary>
+    public string? DisplayNumber { get; set; }
 
     /// <summary>Siparişin verildiği an (UTC).</summary>
     public DateTime OrderDate { get; set; }

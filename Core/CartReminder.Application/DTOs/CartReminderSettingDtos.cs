@@ -6,20 +6,24 @@ namespace CartReminder.Application.DTOs;
 /// <summary>Şirketin seçebileceği eklenti (e-ticaret sitesi ya da SMS terminali).</summary>
 /// <param name="ExtensionId">Eklenti tanımı (dbo.ExtensionDefinitions.Id); bağlantı bilgileri bununla okunur.</param>
 /// <param name="IsEnabled">Eklenti şirkette açık mı.</param>
-/// <param name="IsSupported">Uygulama bu eklentiyle çalışabiliyor mu (e-ticaret sitesinde şimdilik yalnız Ticimax).</param>
+/// <param name="IsSupported">Uygulama bu eklentiyle çalışabiliyor mu (e-ticaret sitesinde Ticimax, ikas, Shopify).</param>
+/// <param name="Features">E-ticaret sitesinin uygulamada desteklediği özellikler; SMS terminalinde ve desteklenmeyen sitede null.</param>
 public sealed record CartReminderExtensionOption(
     Guid CompanyExtensionId,
     Guid ExtensionId,
     string Code,
     string Name,
     bool IsEnabled,
-    bool IsSupported);
+    bool IsSupported,
+    CartReminderSiteFeatures? Features = null);
 
 /// <summary>Uygulamanın desteklediği ama şirkete henüz eklenmemiş eklenti (kurulum sihirbazı ekleyip seçtirir).</summary>
+/// <param name="Features">E-ticaret sitesinin uygulamada desteklediği özellikler; SMS terminalinde null.</param>
 public sealed record CartReminderAddableExtension(
     Guid ExtensionId,
     string Code,
-    string Name);
+    string Name,
+    CartReminderSiteFeatures? Features = null);
 
 /// <summary>SMS metninde kullanılabilecek yer tutucu.</summary>
 /// <param name="IsVoucherOnly">Yalnız hediye çekli metinde kullanılır.</param>

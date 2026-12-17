@@ -47,6 +47,8 @@ internal sealed class CartReminderMessageConfiguration : IEntityTypeConfiguratio
         entity.ToTable("CartReminderMessages", "dbo");
         entity.HasKey(e => e.Id);
         entity.Property(e => e.OrderNumber).HasMaxLength(100).IsRequired();
+        // Migrations/CartReminder/2026-12-17/AddCartReminderDisplayNumber.sql
+        entity.Property(e => e.DisplayNumber).HasMaxLength(100);
         entity.Property(e => e.OrderAmount).HasPrecision(18, 2);
         entity.Property(e => e.CurrencyCode).HasMaxLength(10);
         entity.Property(e => e.CustomerCode).HasMaxLength(50);

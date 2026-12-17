@@ -100,7 +100,8 @@ public sealed class CartReminderSender(
         }
 
         message.PhoneNumber = phone;
-        message.CustomerCode = order!.CustomerCode;
+        message.DisplayNumber = CartReminderText.Fit(order!.DisplayNumber, 100) ?? message.DisplayNumber;
+        message.CustomerCode = order.CustomerCode;
         message.CustomerName = CartReminderText.Fit(order.CustomerName, 200) ?? message.CustomerName;
         message.OrderAmount = order.OrderAmount ?? message.OrderAmount;
         message.CurrencyCode = CartReminderText.Fit(order.CurrencyCode, 10) ?? message.CurrencyCode;
@@ -114,7 +115,7 @@ public sealed class CartReminderSender(
         message.Message = CartReminderMessageRenderer.Render(
             voucher is null ? target.Template : target.VoucherTemplate,
             new CartReminderRenderValues(
-                message.CustomerName, message.OrderNumber, message.OrderDate, message.OrderAmount, message.CurrencyCode,
+                message.CustomerName, source.HasOrderNumber ? message.DisplayNumber : null, message.OrderDate, message.OrderAmount, message.CurrencyCode,
                 brandName, order.PaymentUrl, storeUrl, voucher));
         message.UpdatedDate = DateTime.UtcNow;
         await messageRepository.SaveChangesAsync();

@@ -193,6 +193,8 @@ public static class StorefrontServiceRegistration
         // Hazır altyapı kullanmayan site ("Kendi Sitem") ve asistanın sitede ürün gösterip gösteremediği.
         services.AddScoped<StorefrontOwnSite>();
         services.AddScoped<StorefrontProductScope>();
+        // Cam temasında sohbetin açılışındaki ürün kartları.
+        services.AddScoped<StorefrontFeaturedProducts>();
         services.AddScoped<StorefrontOrderGatewayResolver>();
         services.AddScoped<IStorefrontGeographyService, StorefrontGeographyService>();
         services.AddScoped<IStorefrontCustomerService, StorefrontCustomerService>();

@@ -50,6 +50,12 @@ public sealed class TicimaxCartReminderOrderSource(
     public string ProviderCode => CartReminderCodes.SourceProviders.Ticimax;
 
     /// <inheritdoc />
+    public bool HasOrderNumber => true;
+
+    /// <inheritdoc />
+    public bool CanSendByNumber => true;
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<CartReminderSourceOrder>> GetUnpaidOrdersAsync(
         Guid companyId, DateTime startUtc, DateTime endUtc, CancellationToken cancellationToken = default)
     {
@@ -176,7 +182,9 @@ public sealed class TicimaxCartReminderOrderSource(
             CartReminderText.TrimToNull(delivery?.AliciTelefon) ?? CartReminderText.TrimToNull(order.FaturaAdresi?.AliciTelefon),
             GetGrandTotal(order),
             CartReminderText.TrimToNull(order.ParaBirimi),
-            CartReminderText.TrimToNull(order.OdemeLinki));
+            CartReminderText.TrimToNull(order.OdemeLinki),
+            DisplayNumber: orderNumber,
+            CustomerEmail: CartReminderText.TrimToNull(order.Mail));
     }
 
     private static CartReminderPaymentState GetPaymentState(WebSiparis order)

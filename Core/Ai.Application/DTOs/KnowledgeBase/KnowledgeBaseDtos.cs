@@ -200,7 +200,8 @@ public sealed record KnowledgeBaseTypeIdRequest(Guid Id);
 
 /// <summary>
 /// Uygulamanın AI'a verilen bilgi bankası metninin doluluğu (aktif talimat ve bilgiler; politikalar sayılmaz).
-/// UsedLength sınırı aşabilir: sığmayan ExcludedCount kayıt AI'a verilmez.
+/// UsedLength sınırı aşabilir: sığmayan ExcludedCount kayıt talimata girmez (Web Sitesi AI Asistanı bu bilgileri başlığından
+/// bulup gerekince okur).
 /// </summary>
 public sealed record KnowledgeBaseCapacityResponse(int MaxLength, int UsedLength, int ExcludedCount);
 

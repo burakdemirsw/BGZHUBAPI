@@ -4,7 +4,7 @@ using CartReminder.Application.DTOs;
 namespace CartReminder.Persistance.Concretes.Services.Common;
 
 /// <summary>
-/// Türkiye saati dönüşümleri. Uygulama tabloları UTC tutar; e-ticaret sitesi (Ticimax), gönderim saatleri ve panelin gün filtreleri
+/// Türkiye saati dönüşümleri. Uygulama tabloları UTC tutar; Ticimax, gönderim saatleri ve panelin gün filtreleri
 /// Türkiye saatiyle çalışır.
 /// </summary>
 internal static class CartReminderTime

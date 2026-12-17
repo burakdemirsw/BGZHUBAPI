@@ -82,6 +82,7 @@ public sealed class CartReminderDispatchService(
         return orders
             .Select(o => new CartReminderUnpaidOrderResponse(
                 o.OrderNumber,
+                o.DisplayNumber,
                 o.OrderDateUtc,
                 o.StatusName,
                 o.CustomerName,
@@ -97,23 +98,28 @@ public sealed class CartReminderDispatchService(
     {
         var number = CartReminderText.TrimToNull(orderNumber) ?? throw CartReminderErrors.OrderNumberRequired;
         var (companyId, target) = await ResolveTargetAsync(userId, cancellationToken);
+        var source = sourceResolver.GetSource(target.SourceProviderCode);
 
-        var message = await messageRepository
-            .GetWhere(m => m.SourceCompanyExtensionId == target.SourceCompanyExtensionId && m.OrderNumber == number, tracking: false)
-            .FirstOrDefaultAsync(cancellationToken);
+        // Liste anahtarı (Reference), panelde yazılan ise görünen numarayı gönderir.
+        var message = await FindMessageAsync(target, number, number, cancellationToken);
         if (message is null)
         {
-            var order = await sourceResolver.GetSource(target.SourceProviderCode).GetOrderAsync(companyId, number, cancellationToken)
-                        ?? throw CartReminderErrors.OrderNotFound(number);
+            // Numarası olmayan sitede (ikas) yalnız listedeki anahtar bulunur; yazılan numara aranmaz.
+            var order = await source.GetOrderAsync(companyId, number, cancellationToken)
+                        ?? throw CartReminderErrors.OrderNotFound(source.CanSendByNumber ? number : null);
 
-            // Ödemesi olan sipariş için kayıt açılmaz; listede gereksiz "gönderilmedi" satırı birikmesin.
-            if (CartReminderReasonTexts.ReasonOf(order.PaymentState) is { } reason)
-                throw CartReminderErrors.OrderNotUnpaid(CartReminderReasonTexts.Of(reason));
+            message = await FindMessageAsync(target, order.OrderNumber, order.DisplayNumber, cancellationToken);
+            if (message is null)
+            {
+                // Ödemesi olan sipariş için kayıt açılmaz; listede gereksiz "gönderilmedi" satırı birikmesin.
+                if (CartReminderReasonTexts.ReasonOf(order.PaymentState) is { } reason)
+                    throw CartReminderErrors.OrderNotUnpaid(CartReminderReasonTexts.Of(reason));
 
-            var now = DateTime.UtcNow;
-            message = CartReminderMessageFactory.Create(target, order, now, now, isManual: true);
-            await messageRepository.AddAsync(message);
-            await messageRepository.SaveChangesAsync();
+                var now = DateTime.UtcNow;
+                message = CartReminderMessageFactory.Create(target, order, now, now, isManual: true);
+                await messageRepository.AddAsync(message);
+                await messageRepository.SaveChangesAsync();
+            }
         }
 
         return await SendAsync(message, target, cancellationToken);
@@ -176,6 +182,13 @@ public sealed class CartReminderDispatchService(
                    ?? throw CartReminderErrors.SendInProgress;
         return CartReminderMessageMapper.ToResponse(sent);
     }
+
+    /// <summary>Sitedeki kaydın hatırlatması: anahtarıyla ya da panelde görünen numarasıyla.</summary>
+    private Task<CartReminderMessage?> FindMessageAsync(CartReminderTarget target, string key, string? displayNumber, CancellationToken cancellationToken)
+        => messageRepository
+            .GetWhere(m => m.SourceCompanyExtensionId == target.SourceCompanyExtensionId
+                           && (m.OrderNumber == key || (displayNumber != null && m.DisplayNumber == displayNumber)), tracking: false)
+            .FirstOrDefaultAsync(cancellationToken);
 
     private async Task<(Guid CompanyId, CartReminderTarget Target)> ResolveTargetAsync(Guid userId, CancellationToken cancellationToken)
     {

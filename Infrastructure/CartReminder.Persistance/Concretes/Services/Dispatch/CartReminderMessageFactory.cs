@@ -15,6 +15,7 @@ internal static class CartReminderMessageFactory
         CompanyId = target.CompanyId,
         SourceCompanyExtensionId = target.SourceCompanyExtensionId,
         OrderNumber = order.OrderNumber,
+        DisplayNumber = CartReminderText.Fit(order.DisplayNumber, 100),
         OrderDate = order.OrderDateUtc,
         OrderAmount = order.OrderAmount,
         CurrencyCode = CartReminderText.Fit(order.CurrencyCode, 10),

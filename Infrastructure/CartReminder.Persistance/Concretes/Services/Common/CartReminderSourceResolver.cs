@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using CartReminder.Application.DTOs;
 using CartReminder.Application.Repositories;
 using CartReminder.Application.Services;
 using CartReminder.Domain.Constants;
@@ -31,18 +32,36 @@ public sealed class CartReminderSourceResolver(
     public ICartReminderVoucherProvider GetVoucherProvider(string providerCode)
         => voucherProviders.FirstOrDefault(p => p.ProviderCode == providerCode) ?? throw CartReminderErrors.VoucherNotSupported;
 
+    /// <summary>Sitenin uygulamada desteklediği özellikler (panel alanları buna göre gösterir); desteklenmeyen sitede null.</summary>
+    public CartReminderSiteFeatures? GetFeatures(string providerCode)
+    {
+        var code = CartReminderText.NormalizeCode(providerCode);
+        if (sources.FirstOrDefault(s => s.ProviderCode == code) is not { } source)
+            return null;
+
+        var voucher = voucherProviders.FirstOrDefault(p => p.ProviderCode == code);
+        return new CartReminderSiteFeatures(
+            source.HasOrderNumber,
+            source.CanSendByNumber,
+            voucher is not null,
+            voucher?.Options ?? [],
+            voucher?.CategoryLabel ?? CartReminderCustomerCoupons.Category,
+            voucher?.Note);
+    }
+
     /// <summary>Şirketin ayarında seçili ve şirkette açık olan site; yoksa hata.</summary>
     public async Task<CartReminderCompanyExtensionInfo> GetSelectedSiteAsync(Guid companyId, CancellationToken cancellationToken)
     {
-        var sourceId = await settingRepository
-            .GetWhere(s => s.CompanyId == companyId, tracking: false)
-            .Select(s => s.SourceCompanyExtensionId)
-            .FirstOrDefaultAsync(cancellationToken)
-            ?? throw CartReminderErrors.SourceNotSelected;
-
+        var sourceId = await GetSelectedSiteIdAsync(companyId, cancellationToken) ?? throw CartReminderErrors.SourceNotSelected;
         return await FindUsableAsync(companyId, sourceId, CartReminderCodes.ExtensionCategories.Website, SupportedCodes, cancellationToken)
                ?? throw CartReminderErrors.SourceExtensionInvalid;
     }
+
+    /// <summary>Şirketin ayarında seçili ve şirkette açık olan site; seçilmemişse ya da kullanılamıyorsa null.</summary>
+    public async Task<CartReminderCompanyExtensionInfo?> FindSelectedSiteAsync(Guid companyId, CancellationToken cancellationToken)
+        => await GetSelectedSiteIdAsync(companyId, cancellationToken) is { } sourceId
+            ? await FindUsableAsync(companyId, sourceId, CartReminderCodes.ExtensionCategories.Website, SupportedCodes, cancellationToken)
+            : null;
 
     /// <summary>Şirketin ayarında seçili ve şirkette açık olan SMS terminalinin kodu; yoksa hata.</summary>
     public async Task<string> GetSelectedSmsProviderAsync(Guid companyId, CancellationToken cancellationToken)
@@ -66,6 +85,12 @@ public sealed class CartReminderSourceResolver(
            && string.Equals(extension.CategoryCode, categoryCode, StringComparison.OrdinalIgnoreCase)
            && supportedCodes.Contains(extension.Code)
            && (!requireUsable || extension.IsUsable);
+
+    private Task<Guid?> GetSelectedSiteIdAsync(Guid companyId, CancellationToken cancellationToken)
+        => settingRepository
+            .GetWhere(s => s.CompanyId == companyId, tracking: false)
+            .Select(s => s.SourceCompanyExtensionId)
+            .FirstOrDefaultAsync(cancellationToken);
 
     private async Task<CartReminderCompanyExtensionInfo?> FindUsableAsync(
         Guid companyId, Guid companyExtensionId, string categoryCode, IReadOnlyCollection<string> supportedCodes, CancellationToken cancellationToken)

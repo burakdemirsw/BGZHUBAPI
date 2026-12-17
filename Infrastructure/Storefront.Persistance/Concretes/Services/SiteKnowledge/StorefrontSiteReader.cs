@@ -23,23 +23,25 @@ public sealed partial class StorefrontSiteReader(
     /// <summary>DI'da yalnız internetteki adreslere bağlanan işleyiciyle kaydedilir (StorefrontPublicHttpHandler).</summary>
     public const string HttpClientName = "storefront-site-reader";
 
-    private const int MaxInfoPages = 14;
-    private const int MaxParallelRequests = 4;
+    private const int MaxParallelRequests = 6;
     private const int MaxPageBytes = 2 * 1024 * 1024;
-    private const int MaxSitemaps = 2;
+    /// <summary>Okunan alt site haritası (yazı sayfalarınınki) ve robots.txt'te yazan site haritası.</summary>
+    private const int MaxSitemaps = 3;
     private const int MaxPageLength = 12_000;
     /// <summary>Ana sayfanın başı ve sonu (iletişim bilgileri) alınır; ortası ürün listesidir.</summary>
     private const int MaxHomeLength = 6_000;
     /// <summary>Bundan kısa metin sayfanın yalnız başlığıdır.</summary>
     private const int MinPageLength = 40;
     /// <summary>Yavaş sitede süre dolunca o ana kadar okunan sayfalarla devam edilir.</summary>
-    private static readonly TimeSpan MaxDuration = TimeSpan.FromSeconds(40);
+    private static readonly TimeSpan MaxDuration = TimeSpan.FromSeconds(45);
     private static readonly string[] HtmlTypes = ["text/html", "application/xhtml+xml"];
     private static readonly string[] XmlTypes = ["text/xml", "application/xml"];
+    private static readonly string[] TextTypes = ["text/plain"];
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<StorefrontSitePage>> ReadAsync(Uri address, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<StorefrontSitePage>> ReadAsync(Uri address, string assistantMode, CancellationToken cancellationToken = default)
     {
+        var profile = StorefrontSiteReadProfile.For(assistantMode);
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         budget.CancelAfter(MaxDuration);
 
@@ -56,9 +58,9 @@ public sealed partial class StorefrontSiteReader(
 
         var links = start.Links.Concat(home?.Links ?? []).Concat(await ReadSitemapLinksAsync(root, budget.Token));
         var startKey = StorefrontSiteAddress.PageKey(start.Url);
-        var addresses = StorefrontSitePageRules.Select(start.Url, links)
+        var addresses = StorefrontSitePageRules.Select(start.Url, links, profile.IsStore)
             .Where(u => StorefrontSiteAddress.PageKey(u) != startKey)
-            .Take(MaxInfoPages)
+            .Take(profile.MaxPages)
             .ToList();
         var infoPages = await OpenPagesAsync(addresses, budget.Token);
         cancellationToken.ThrowIfCancellationRequested();
@@ -111,10 +113,24 @@ public sealed partial class StorefrontSiteReader(
         return pages.OfType<StorefrontParsedPage>().ToList();
     }
 
-    /// <summary>Menüde bağlantısı olmayan bilgi sayfaları için site haritası; okunamazsa boş döner.</summary>
+    /// <summary>
+    /// Menüde bağlantısı olmayan bilgi sayfaları için site haritası; okunamazsa boş döner. /sitemap.xml yoksa robots.txt'te yazan
+    /// harita, o da yoksa /sitemap_index.xml (WordPress) denenir.
+    /// </summary>
     private async Task<IReadOnlyList<StorefrontSiteLink>> ReadSitemapLinksAsync(Uri root, CancellationToken cancellationToken)
     {
         var sitemap = await ReadSitemapAsync(new Uri(root, "/sitemap.xml"), cancellationToken);
+        if (sitemap.Count == 0)
+        {
+            var fallbacks = (await ReadRobotsSitemapsAsync(root, cancellationToken)).Append(new Uri(root, "/sitemap_index.xml"));
+            foreach (var fallback in fallbacks.Take(MaxSitemaps))
+            {
+                sitemap = await ReadSitemapAsync(fallback, cancellationToken);
+                if (sitemap.Count > 0)
+                    break;
+            }
+        }
+
         var children = sitemap
             .Where(l => ContentSitemapRegex().IsMatch(l.Url.AbsolutePath) && StorefrontSiteAddress.IsSameSite(root, l.Url))
             .Take(MaxSitemaps)
@@ -124,6 +140,18 @@ public sealed partial class StorefrontSiteReader(
         foreach (var child in children)
             links.AddRange(await ReadSitemapAsync(child.Url, cancellationToken));
         return links;
+    }
+
+    /// <summary>robots.txt'teki "Sitemap:" satırları; yalnız aynı sitenin adresleri.</summary>
+    private async Task<IReadOnlyList<Uri>> ReadRobotsSitemapsAsync(Uri root, CancellationToken cancellationToken)
+    {
+        if (await DownloadAsync(new Uri(root, "/robots.txt"), TextTypes, cancellationToken) is not { } file)
+            return [];
+        return RobotsSitemapRegex().Matches(file.Text)
+            .Select(m => Uri.TryCreate(m.Groups[1].Value.Trim(), UriKind.Absolute, out var url) ? url : null)
+            .OfType<Uri>()
+            .Where(u => StorefrontSiteAddress.IsSameSite(root, u))
+            .ToList();
     }
 
     private async Task<List<StorefrontSiteLink>> ReadSitemapAsync(Uri address, CancellationToken cancellationToken)
@@ -172,7 +200,13 @@ public sealed partial class StorefrontSiteReader(
     [GeneratedRegex(@"<loc>\s*(?:<!\[CDATA\[)?([^<\]]+)", RegexOptions.IgnoreCase)]
     private static partial Regex LocationRegex();
 
-    /// <summary>Site haritasının yazı sayfalarını listeleyen bölümü (Ticimax: sitemap/contents/0.xml).</summary>
+    [GeneratedRegex(@"^\s*sitemap\s*:\s*(\S+)", RegexOptions.IgnoreCase | RegexOptions.Multiline)]
+    private static partial Regex RobotsSitemapRegex();
+
+    /// <summary>
+    /// Site haritasının yazı sayfalarını listeleyen bölümü (Ticimax: sitemap/contents/0.xml; WordPress: page-sitemap.xml,
+    /// wp-sitemap-posts-page-1.xml; Wix: pages-sitemap.xml).
+    /// </summary>
     [GeneratedRegex(@"(?:content|page|sayfa|icerik|static|polic)[^/]*(?:/[^/]*)?\.xml$", RegexOptions.IgnoreCase)]
     private static partial Regex ContentSitemapRegex();
 }

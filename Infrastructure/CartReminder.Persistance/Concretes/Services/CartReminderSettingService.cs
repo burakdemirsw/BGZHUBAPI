@@ -180,9 +180,13 @@ public sealed class CartReminderSettingService(
             current.VoucherTemplate,
             current.StoreUrl,
             CartReminderVoucherMapper.ToResponse(voucher),
-            await referenceRepository.GetExtensionOptionsAsync(companyId, CartReminderCodes.ExtensionCategories.Website, sourceCodes, cancellationToken),
+            (await referenceRepository.GetExtensionOptionsAsync(companyId, CartReminderCodes.ExtensionCategories.Website, sourceCodes, cancellationToken))
+                .Select(o => o.IsSupported ? o with { Features = sourceResolver.GetFeatures(o.Code) } : o)
+                .ToList(),
             await referenceRepository.GetExtensionOptionsAsync(companyId, CartReminderCodes.ExtensionCategories.SmsTerminal, smsCodes, cancellationToken),
-            await referenceRepository.GetAddableExtensionsAsync(companyId, CartReminderCodes.ExtensionCategories.Website, sourceCodes, cancellationToken),
+            (await referenceRepository.GetAddableExtensionsAsync(companyId, CartReminderCodes.ExtensionCategories.Website, sourceCodes, cancellationToken))
+                .Select(o => o with { Features = sourceResolver.GetFeatures(o.Code) })
+                .ToList(),
             await referenceRepository.GetAddableExtensionsAsync(companyId, CartReminderCodes.ExtensionCategories.SmsTerminal, smsCodes, cancellationToken),
             CartReminderMessageRenderer.Placeholders.ToList());
     }

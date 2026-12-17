@@ -187,7 +187,7 @@ public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name
 /// Verilmezse kayıtlı değer korunur (yeni widget'ta açık).
 /// CriticalStock: sohbette satılabilir stok bulunurken sitedeki stoktan her varyant için düşülen adet (0: düşülmez).
 /// Verilmezse kayıtlı değer korunur.
-/// ThemeCode: sohbet penceresinin hazır görünümü (classic, boutique, soft, dark). Verilmezse kayıtlı değer korunur.
+/// ThemeCode: sohbet penceresinin hazır görünümü (classic, boutique, soft, dark, glass). Verilmezse kayıtlı değer korunur.
 /// PrivacyNoticeUrl: mağazanın KVKK aydınlatma metninin adresi (yalnız https, en fazla 500 karakter). Verilmezse kayıtlı
 /// değer korunur; boş metin bağlantıyı kaldırır.
 /// IsPrivacyConsentRequired: ad / telefon istenen formlarda metin zorunlu onay kutusuyla istenir. Verilmezse kayıtlı değer

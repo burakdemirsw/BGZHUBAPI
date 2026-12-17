@@ -81,4 +81,16 @@ public class StorefrontCatalogRepository(StorefrontDbContext context) : IStorefr
     public Task<int> CountActiveAsync(Guid companyExtensionId, CancellationToken cancellationToken = default)
         => context.Set<StorefrontCatalogProduct>()
             .CountAsync(p => p.CompanyExtensionId == companyExtensionId && p.IsActive, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<StorefrontCatalogShowcaseRow>> GetShowcaseAsync(Guid companyExtensionId, int take, CancellationToken cancellationToken = default)
+        => await context.Set<StorefrontCatalogProduct>()
+            .AsNoTracking()
+            .Where(p => p.CompanyExtensionId == companyExtensionId && p.IsActive
+                && p.ImageUrl != null && p.ImageUrl != ""
+                && (p.MaxVariantStock ?? p.TotalStock) > 0)
+            .OrderByDescending(p => p.CreatedDate)
+            .Take(take)
+            .Select(p => new StorefrontCatalogShowcaseRow(p.Name, p.ImageUrl!))
+            .ToListAsync(cancellationToken);
 }

@@ -831,9 +831,13 @@ Yeni entity/CRUD eklerken **tam sıra**:
   reponun `ReleaseNotes/` klasöründedir: madde `sonraki-surum.txt`'ye yazılır, `api.js` yayında `v<sürüm>.txt`'ye taşır.
   Tablo: `Migrations/2026-12-11/AddReleaseNotes.sql` (gömülü, `DeploySchema` kurar).
 - **Ana sayfa içeriği**: `POST api/HomeContent/get` (giriş istemez, 5 dk önbellek) aktif eklentilerin adını ve logosunu,
-  aktif referansları ve satıştaki lisansları (deneme hariç) döner (`IHomeContentService`). Referanslar `dbo.SiteReferences`
-  (`Migrations/2026-12-12/AddSiteReferences.sql`), yönetimi `SiteReferencesController` (`list` / `save` / `delete`, yalnız
-  Sistem Yöneticisi): `save`'de `OrderIndex` istenen sıradır, diğerleri kayar; logo adresi https olmalı.
+  aktif referansları, aktif iş ortaklarını ve satıştaki lisansları (deneme hariç) döner (`IHomeContentService`). Referanslar ve
+  iş ortakları aynı tablodadır, `dbo.SiteReferences` (`Migrations/2026-12-12/AddSiteReferences.sql`), türü `Kind`'dır
+  (`SiteReferenceKinds`: `reference` Referanslar sayfasında, `partner` ana sayfanın girişinde logo + `PartnerTitle` /
+  `PartnerTitleEn` ile; `Migrations/2026-12-17/AddSiteReferencePartners.sql` API'den önce, ilk ortaklar
+  `SeedSitePartners.sql` API'den sonra). Yönetimi `SiteReferencesController` (`list` / `save` / `delete`, yalnız Sistem
+  Yöneticisi): `save`'de `OrderIndex` türü içindeki sıradır, diğerleri kayar; ad tekliği de tür içindedir, iş ortağında yazı
+  zorunludur (`SITEREF_006` / `SITEREF_007`); logo adresi https olmalı. Koda firma adı / logo yazılmaz.
 - **Uygulama bazında AI kullanımı**: `POST api/AiRequestLogs/reports/apps` (`IAiAppUsageReportService`). Kaynak → uygulama
   eşlemesi `AiRequestSources.AppCodeOf`; **yeni AI kaynağı eklenince buraya da yazılır** (yoksa "Diğer" görünür). Maliyet
   alanları ve şirket dökümü yalnız Sistem Yöneticisi'ne dolu gelir, şirket kullanıcısına null / boş döner.
@@ -1546,7 +1550,12 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   karşılığı `MarketplaceQuestionAiSetting.AnswerFooter`'dır (ayrı kurallar: pazaryeri bağlantı / telefon kabul etmez).
 - **Temalar** (`Migrations/Storefront/2026-12-13/AddStorefrontTheme.sql`, API'den önce çalıştırılır): `StorefrontWidgets.ThemeCode`
   `classic` (Klasik, varsayılan) / `boutique` (Butik: düz başlık, keskin köşe, ince yazı, simgesiz) / `soft` (Yumuşak) / `dark`
-  (Koyu). `save` isteğinde verilmezse kayıtlı değer korunur, bilinmeyen değer `STOREFRONT_040`. Renk `AccentColor`'dan gelir; koyu
+  (Koyu) / `glass` (Cam: buzlu cam pencere, renkli başlık yok; kolonda CHECK yok, yeni tema SQL istemez). `save` isteğinde
+  verilmezse kayıtlı değer korunur, bilinmeyen değer `STOREFRONT_040`.
+  - **Açılıştaki ürün kartları** yalnız `WidgetThemes.ShowsFeaturedProducts` doğru olan temada (Cam) ve ürün gösterilen sitede
+    `config.featuredProducts`'ta döner (`StorefrontFeaturedProducts`): dizinde aktif, stokta (son senkron), görseli olan en yeni 12
+    üründen her istekte rastgele 2 (ad + görsel); aday liste eklenti başına 30 dk önbellekte. Widget yeni sohbetin başında
+    (`sf-hero`) fotoğraf kartı çizer, basınca ürünü adıyla sorar (`ask`); tıklama sayılmaz. Renk `AccentColor`'dan gelir; koyu
   temada zeminde okunmayan renk widget'ta açılır (`applyAccent`). Yeni tema dört yerde tanımlanır: `StorefrontCodes.WidgetThemes`,
   widget.js `THEMES` + `sf-theme-*` stilleri, panelde `storefront-widget-themes.ts` ve küçük örneğin biçimi
   (`storefront-theme-picker.scss`). Widget'a yeni kart / öğe eklenince dört temada da bakılır; sabit renk yerine `--sf-*`
@@ -2045,7 +2054,9 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   `STOREFRONT_ASSISTANT`; widget'ta model seçilmez); log `AiRequestSources.StorefrontChat` + `SourceRecordId` = oturum. Talimat: kurallar + aktif
   ödeme yöntemleri + Bilgi Bankası (`IKnowledgeBaseService.GetPromptEntriesAsync`, uygulama `STOREFRONT_ASSISTANT`, genel +
   şirket kayıtları: politikalar en başta (kuralların da önünde), talimatlar "EK TALİMATLAR", bilgiler "MAĞAZA BİLGİLERİ";
-  son ikisi toplam `MaxKnowledgeLength`, 30.000 karakter; sığmayan kayıt AI'a verilmez; metni ve sınır hesabını `StorefrontKnowledgePrompt` kurar, Bilgi Bankası ekranındaki doluluk göstergesi `KnowledgeBase/capacity` → `IKnowledgeBaseCapacityCalculator` aynı hesabı kullanır). Araçlar yalnız okur (tek istisna `notify_operator`, bkz. Yetkiliye bildirme): `search_products`,
+  son ikisi toplam `MaxKnowledgeLength`, 30.000 karakter; sığmayan kayıt baştan verilmez, başlığı "BİLGİ BANKASININ DİĞER KONULARI"
+  listesine yazılır ve asistan onu `read_knowledge` aracıyla konu numarasından ya da kelimeyle okur (`StorefrontKnowledgeSearchTool`;
+  araç yalnız sığmayan kayıt varken verilir, sığmayan kayıtları ekranda "kullanılmıyor" diye yazma); metni ve sınır hesabını `StorefrontKnowledgePrompt` kurar, Bilgi Bankası ekranındaki doluluk göstergesi `KnowledgeBase/capacity` → `IKnowledgeBaseCapacityCalculator` aynı hesabı kullanır). Araçlar yalnız okur (tek istisna `notify_operator`, bkz. Yetkiliye bildirme): `search_products`,
   `get_product_details`, `find_similar_products`, `show_products` (ürün kartı, en fazla `MaxProductCards`), `view_cart`; en fazla
   `MaxToolRounds` tur.
   Kumaş, kalıp, ölçü gibi sorular `get_product_details` → `description` ile cevaplanır: Ticimax `UrunKarti.Aciklama`,
@@ -2267,11 +2278,15 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   asistanın ve ziyaretçinin sözü doğrulanmış bilgi sayılmaz. İstek kaynağı `storefront-knowledge`; `SourceRecordId`
   yazılmaz (yazılırsa sohbet başına harcama sınırından düşer).
   **Bilgi Bankası'nı siteden doldurma** (client Bilgi Bankası → "AI ile Yap"): `POST api/StorefrontSiteKnowledge/suggest`
-  `{url}` (`IStorefrontSiteKnowledgeService`) yazılan sayfayı, sitenin bilgi sayfalarını (en fazla 14) ve ana sayfayı okuyup
-  AI'a kayıt hazırlatır; hiçbir şey kaydetmez, onaylananlar `KnowledgeBase/create` ile eklenir. Kod `SiteKnowledge/` klasöründedir:
-  - `StorefrontSiteReader` sayfaları menüden ve site haritasından bulur; hangi sayfanın okunacağı
-    `StorefrontSitePageRules.Topics`'tedir (yeni konu oraya eklenir). Site yalnız `StorefrontPublicHttpHandler`'lı istemciyle açılır;
-    okuma en çok 40 sn sürer, süre dolunca o ana kadar okunanlarla devam edilir.
+  `{url}` (`IStorefrontSiteKnowledgeService`) yazılan sayfayı, sitenin bilgi sayfalarını ve ana sayfayı okuyup AI'a kayıt
+  hazırlatır; hiçbir şey kaydetmez, onaylananlar `KnowledgeBase/create` ile eklenir. Kod `SiteKnowledge/` klasöründedir:
+  - **Okuma asistanın çalışma şekline göredir** (`StorefrontSiteReadProfile.For(widget.AssistantMode)`): mağaza 18 sayfa / 20 kayıt,
+    hizmet ve yazılım 30 sayfa / 30 kayıt. Talimatın konusu ve aranan bilgiler `StorefrontSiteKnowledgePrompt.Subjects`'tedir; sayfa
+    metni sayfalara eşit paylaştırılır (kısa sayfa bütün kalır).
+  - `StorefrontSiteReader` sayfaları menüden ve site haritasından bulur (`/sitemap.xml` boşsa robots.txt'teki `Sitemap:` satırları,
+    sonra `/sitemap_index.xml`); hangi sayfanın okunacağı `StorefrontSitePageRules`'tedir (mağaza `StoreTopics`, hizmet / yazılım
+    `BusinessTopics`; yeni konu oraya eklenir). Site yalnız `StorefrontPublicHttpHandler`'lı istemciyle açılır; okuma en çok 45 sn
+    sürer, süre dolunca o ana kadar okunanlarla devam edilir. Yalnız tarayıcıda çizilen (SPA) sitede metin az çıkar.
   - `StorefrontSitePageParser` menü satırlarını (yalnız bağlantı) atar, telefon / e-posta bağlantısını ve Cloudflare'in gizlediği
     e-postayı metne yazar. Üst ve alt bölüm yalnız ana sayfanın metninde kalır.
   - Asistanın canlı okuduğu ya da ayardan aldığı bilgi (fiyat, stok, ödeme yöntemi, kapıda ödeme ücreti, IBAN) ve süreli kampanya
@@ -2739,15 +2754,33 @@ müşteriye özel hediye çeki eklenir. Katmanlar `Core/CartReminder.Domain`, `C
 `Infrastructure/CartReminder.Persistance` (`CartReminderDbContext`, `AddCartReminderServices(connectionString)`); uygulama kodu
 `CART_REMINDER`, hatalar `CartReminderErrors` (`CARTREMINDER_0xx`), sabitler `CartReminderCodes`.
 
-- **Site katmanı:** siparişi `ICartReminderOrderSource`, çeki `ICartReminderVoucherProvider` okur / açar; bugün yalnız Ticimax vardır
-  (`Concretes/Sources`), ikas ve Shopify sonra eklenecek (kullanıcı kararı, 2026-12-17). Yeni site = iki sınıf + DI; gönderim,
-  ayar ve ekran kodu değişmez, site listesinde kendiliğinden çıkar. Çek açamayan sitede çek uyarlayıcısı yazılmaz, çek açılamaz.
+- **Site katmanı:** siparişi `ICartReminderOrderSource`, çeki `ICartReminderVoucherProvider` okur / açar (`Concretes/Sources`):
+  Ticimax, ikas, Shopify. Yeni site = iki sınıf + DI; gönderim, ayar ve ekran kodu değişmez, site listesinde kendiliğinden çıkar.
+  Çek açamayan sitede çek uyarlayıcısı yazılmaz, çek açılamaz.
+  - **Sitenin özellikleri panele `Features` ile gider** (`CartReminderSiteFeatures`, site seçeneklerinde): sipariş numarası var mı
+    (`HasOrderNumber`), numarayla gönderilir mi (`CanSendByNumber`), çekin hangi seçenekleri sitede vardır (`VoucherOptions`,
+    `CartReminderCodes.VoucherOptions`) ve ürün grubunun adı (`CategoryLabel`: Kategori / Koleksiyon). Sitede olmayan seçenek
+    siteye gönderilmez, kaydedilmez (Shopify'da marka); geçerli yer denetimi yalnız Ticimax'te.
+  - **Kaydın anahtarı `OrderNumber`'dır, ekranda `DisplayNumber` görünür.** ikas ve Shopify'da sipariş ödeme tamamlanınca açılır;
+    kayıt yarım kalan ödemedir (checkout), anahtarı onun kimliğidir. `DisplayNumber`: Ticimax sipariş no, Shopify "#123…", ikas
+    null. Müşterinin bildiği numara yalnız Ticimax'te olduğundan `{OrderNumber}` yalnız orada dolar; öteki sitede şablondaki
+    "{OrderNumber} numaralı" sözü kendiliğinden çıkar. `GET unpaid-orders` anahtarı `reference` ile döner, `POST send` onu da kabul
+    eder; ikas'ta numarayla gönderilmez.
 - **Bir siparişe yalnız bir SMS gider (kullanıcı isteği):** kayıt `dbo.CartReminderMessages`'ta şirket + site + sipariş no ile
   tekildir; gönderimden önce tek sorguyla ayrılır (`CartReminderSender.TryClaimAsync`), aynı anda çalışan ikinci tur ya da panel onu
   alamaz. SMS firmasından cevap gelmezse (`SMS_HTTP`) kayıt "sonuç bilinmiyor" ile kapanır, **bir daha gönderilmez**; firma
   SMS'i açıkça reddederse en çok 3 kez denenir. Ayrıca aynı numaraya `PhoneCooldownDays` (varsayılan 7) içinde ikinci SMS gitmez.
 - **Ödemesiz sipariş (Ticimax):** durumu ön sipariş (0) ya da ödeme bekliyor (3), onaylı ödemesi yok, ödenen tutarı 0. Havale,
   kapıda ödeme, cari, mağazada öde gibi sonradan ödenenler, pazaryeri siparişleri ve iptal / iade / silinenler sayılmaz.
+- **ikas:** `listAbandonedCheckouts` (kurtarılmamış; tarihi müşterinin son hareketi), `IIkasCheckoutService`. Devam adresi
+  `{mağaza}/checkout?id=…&step=info` (`@ikas/storefront`'tan doğrulandı). Çeki `IIkasCouponService` açar: kupon kampanyaya bağlıdır,
+  aynı gün aynı ayarla açılan kuponlar tek kampanyada toplanır ("Sepet Hatırlatma · %10 · son gün …"); kupon yalnız o müşteriye.
+  v1 / v2 GraphQL farkı (`api_version`) serviste. İzin: siparişler, müşteriler, kampanyalar (okuma / yazma).
+- **Shopify:** `abandonedCheckouts` (açık, kurtarılmamış), `IShopifyCheckoutService`; devam adresi (`abandonedCheckoutUrl`) yalnız
+  tek kayıt okunurken istenir, korumalı müşteri izni yoksa adressiz okunur ve SMS mağaza adresiyle gider. Çeki
+  `IShopifyCouponService` açar (`discountCodeBasicCreate`, yalnız o müşteriye; ürün grubu koleksiyondur). İzin: `read_orders`,
+  `read_customers`, `write_discounts`, `read_products`.
+- ikas ve Shopify'da müşteri kaydı olmayan (misafir) ödemeye SMS izni sayılmaz, çek açılmaz; sonraki sipariş e-postayla da aranır.
   Gönderimden hemen önce sipariş siteden yeniden okunur; bu arada ödendiyse ya da müşteri yeni sipariş verdiyse SMS gitmez.
 - **İş `CART_REMINDER_DISPATCH`** (varsayılan 300 sn): her şirkette siparişler okunur, kayıt açılır, süresi gelenler gönderilir.
   Uygulama açılmadan önceki siparişlere (`ActivatedDate`) kendiliğinden SMS gitmez. SMS yalnız `SendStart`–`SendEnd` (Türkiye saati)
@@ -2769,7 +2802,8 @@ müşteriye özel hediye çeki eklenir. Katmanlar `Core/CartReminder.Domain`, `C
   siparişleri), `POST messages/send` (kayıttan), `POST send` (sipariş numarasıyla). Elle gönderim de aynı tek SMS kuralına uyar.
 - **Bildirim** `CART_REMINDER_FAILED` (mail de gidebilir): SMS'ler gönderilemediğinde, turda bir kez.
 - **Scriptler** `Migrations/CartReminder/2026-12-17/`: `AddCartReminder.sql` (tablolar; gömülü, API açılırken kurulur),
-  `AddCartReminderMenus.sql` (menüler, rol, uygulama kaydı, "Hepsi Birlikte" ve deneme lisansı; client yayınından sonra elle).
+  `AddCartReminderMenus.sql` (menüler, rol, uygulama kaydı, "Hepsi Birlikte" ve deneme lisansı; client yayınından sonra elle),
+  `AddCartReminderDisplayNumber.sql` (`DisplayNumber` kolonu; gömülü).
 
 ---
 

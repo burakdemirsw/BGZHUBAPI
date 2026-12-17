@@ -4,8 +4,9 @@ using System.Collections.Generic;
 namespace Storefront.Application.DTOs.SiteKnowledge;
 
 /// <summary>
-/// Bilgi Bankası'nın doldurulacağı site. Url: mağazanın adresi ("www.ornek.com" yeter) ya da doğrudan bir bilgi sayfası;
-/// verilen sayfa her durumda okunur. Şirket oturumdaki kullanıcıdan çözülür.
+/// Bilgi Bankası'nın doldurulacağı site. Url: firmanın sitesi ("www.ornek.com" yeter) ya da doğrudan bir bilgi sayfası;
+/// verilen sayfa her durumda okunur. Şirket oturumdaki kullanıcıdan, hangi sayfaların okunacağı asistanın çalışma şeklinden
+/// çözülür.
 /// </summary>
 public record SuggestStorefrontSiteKnowledgeRequest(string? Url);
 

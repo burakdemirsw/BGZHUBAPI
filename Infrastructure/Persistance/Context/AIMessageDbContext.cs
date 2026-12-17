@@ -287,14 +287,17 @@ namespace Persistance.Context
                 entity.Property(r => r.Content).IsRequired();
                 entity.HasIndex(r => new { r.Target, r.Version }).IsUnique();
             });
-            // Tablo: Migrations/2026-12-12/AddSiteReferences.sql
+            // Tablo: Migrations/2026-12-12/AddSiteReferences.sql, iş ortakları: Migrations/2026-12-17/AddSiteReferencePartners.sql
             modelBuilder.Entity<SiteReference>(entity =>
             {
                 entity.ToTable("SiteReferences");
+                entity.Property(r => r.Kind).IsRequired().HasMaxLength(20);
                 entity.Property(r => r.Name).IsRequired().HasMaxLength(100);
+                entity.Property(r => r.PartnerTitle).HasMaxLength(60);
+                entity.Property(r => r.PartnerTitleEn).HasMaxLength(60);
                 entity.Property(r => r.SiteUrl).HasMaxLength(500);
                 entity.Property(r => r.LogoUrl).HasMaxLength(500);
-                entity.HasIndex(r => r.Name).IsUnique();
+                entity.HasIndex(r => new { r.Kind, r.Name }).IsUnique();
             });
             // Tablo: Migrations/2026-12-14/AddCannedAnswers.sql
             modelBuilder.Entity<CannedAnswer>(entity =>

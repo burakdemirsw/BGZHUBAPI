@@ -246,8 +246,13 @@ public static class StorefrontCodes
         public const string Soft = "soft";
         /// <summary>Koyu zemin.</summary>
         public const string Dark = "dark";
+        /// <summary>Buzlu cam pencere, renkli başlık yok; açılışta mağazanın ürünleri fotoğraf kartı olarak durur.</summary>
+        public const string Glass = "glass";
 
-        public static readonly string[] All = [Classic, Boutique, Soft, Dark];
+        public static readonly string[] All = [Classic, Boutique, Soft, Dark, Glass];
+
+        /// <summary>Tema sohbetin açılışında mağazanın ürünlerini gösterir (config → FeaturedProducts).</summary>
+        public static bool ShowsFeaturedProducts(string? themeCode) => themeCode == Glass;
     }
 
     /// <summary>Sohbetin altındaki "Powered by" bağlantısı (dbo.StorefrontWidgets.IsPoweredByEnabled / PoweredByUrl).</summary>

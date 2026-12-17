@@ -156,6 +156,8 @@ namespace Domain.Exceptions
         public static AppException SiteReferenceNameInvalid(int maxLength) => new("SITEREF_003", $"Firma adı boş olamaz ve en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
         public static AppException SiteReferenceSiteUrlInvalid => new("SITEREF_004", "Site adresi http:// ya da https:// ile başlayan geçerli bir adres olmalı.", (int)HttpStatusCode.BadRequest);
         public static AppException SiteReferenceLogoUrlInvalid => new("SITEREF_005", "Logo adresi https:// ile başlayan geçerli bir adres olmalı.", (int)HttpStatusCode.BadRequest);
+        public static AppException SiteReferenceKindInvalid => new("SITEREF_006", "Tür referans ya da iş ortağı olmalı.", (int)HttpStatusCode.BadRequest);
+        public static AppException SiteReferencePartnerTitleInvalid(int maxLength) => new("SITEREF_007", $"İş ortağının yazısı boş olamaz ve en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
 
         // ── SocialMedia ──
         public static AppException SocialMediaAccountNotFound => new("SOCIALMEDIA_001", "Sosyal medya hesabı bulunamadı.", (int)HttpStatusCode.NotFound);

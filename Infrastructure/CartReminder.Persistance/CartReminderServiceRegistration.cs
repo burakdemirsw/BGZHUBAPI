@@ -29,9 +29,13 @@ public static class CartReminderServiceRegistration
         services.AddScoped(typeof(ICartReminderRepository<>), typeof(CartReminderRepository<>));
         services.AddScoped<ICartReminderReferenceRepository, CartReminderReferenceRepository>();
 
-        // E-ticaret sitesi katmanı: site başına bir sipariş kaynağı ve bir çek sağlayıcısı. ikas ve Shopify buraya ikişer satırla eklenir.
+        // E-ticaret sitesi katmanı: site başına bir sipariş kaynağı ve bir çek sağlayıcısı. Yeni site buraya ikişer satırla eklenir.
         services.AddScoped<ICartReminderOrderSource, TicimaxCartReminderOrderSource>();
         services.AddScoped<ICartReminderVoucherProvider, TicimaxCartReminderVoucherProvider>();
+        services.AddScoped<ICartReminderOrderSource, IkasCartReminderOrderSource>();
+        services.AddScoped<ICartReminderVoucherProvider, IkasCartReminderVoucherProvider>();
+        services.AddScoped<ICartReminderOrderSource, ShopifyCartReminderOrderSource>();
+        services.AddScoped<ICartReminderVoucherProvider, ShopifyCartReminderVoucherProvider>();
         services.AddScoped<CartReminderSourceResolver>();
 
         services.AddScoped<ICartReminderSettingService, CartReminderSettingService>();

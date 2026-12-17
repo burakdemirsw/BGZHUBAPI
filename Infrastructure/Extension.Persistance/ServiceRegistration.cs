@@ -135,10 +135,14 @@ namespace Extension.Persistance
             services.AddScoped<ITicimaxGiftVoucherIssuer, TicimaxGiftVoucherIssuer>();
             services.AddScoped<IIdeasoftService, IdeasoftService>();
             services.AddScoped<IIkasService, IkasService>();
+            services.AddScoped<IIkasCheckoutService, IkasCheckoutService>();
+            services.AddScoped<IIkasCouponService, IkasCouponService>();
             services.AddScoped<McpHttpClient>();
             services.AddScoped<IIkasMcpService, IkasMcpService>();
             services.AddScoped<IShopifyService, ShopifyService>();
             services.AddScoped<IShopifyOrderService, ShopifyOrderService>();
+            services.AddScoped<IShopifyCheckoutService, ShopifyCheckoutService>();
+            services.AddScoped<IShopifyCouponService, ShopifyCouponService>();
             services.AddScoped<IHepsiburadaService, HepsiburadaService>();
             services.AddScoped<ICicekSepetiService, CicekSepetiService>();
             services.AddScoped<IModanisaService, ModanisaService>();

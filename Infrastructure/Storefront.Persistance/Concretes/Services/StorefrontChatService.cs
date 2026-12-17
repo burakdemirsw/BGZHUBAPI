@@ -20,6 +20,7 @@ using Storefront.Domain.Constants;
 using Storefront.Domain.Entities;
 using Storefront.Domain.Exceptions;
 using Storefront.Persistance.Concretes.Services.CartReminder;
+using Storefront.Persistance.Concretes.Services.Catalog;
 using Storefront.Persistance.Concretes.Services.Chat;
 using Storefront.Persistance.Concretes.Services.Checkout;
 using Storefront.Persistance.Concretes.Services.Common;
@@ -67,6 +68,7 @@ public class StorefrontChatService(
     IAiCreditService aiCreditService,
     StorefrontOrderGatewayResolver gatewayResolver,
     StorefrontProductScope productScope,
+    StorefrontFeaturedProducts featuredProducts,
     IOptions<StorefrontChatOptions> options,
     ILogger<StorefrontChatService> logger) : IStorefrontChatService
 {
@@ -105,7 +107,10 @@ public class StorefrontChatService(
             widget.LogoUrl, widget.Subtitle, widget.LauncherDelaySeconds, widget.IsRatingEnabled, widget.IsFeedbackEnabled,
             widget.IsTeaserShortcutsEnabled, widget.IsPoweredByEnabled, widget.PoweredByUrl ?? StorefrontCodes.PoweredBy.DefaultUrl,
             widget.IsPrivacyConsentRequired && widget.PrivacyNoticeUrl is not null,
-            hasProducts);
+            hasProducts,
+            hasProducts && StorefrontCodes.WidgetThemes.ShowsFeaturedProducts(widget.ThemeCode)
+                ? await featuredProducts.GetAsync(widget, cancellationToken)
+                : []);
     }
 
     /// <summary>Mağaza fotoğrafla aramayı kapatmadı ve sunucuda resimle arama çalışıyor.</summary>

@@ -19,6 +19,7 @@ namespace Persistance.Concretes.Services
     {
         private const int MaxNameLength = 100;
         private const int MaxUrlLength = 500;
+        private const int MaxPartnerTitleLength = 60;
 
         private readonly ISiteReferenceRepository _siteReferenceRepository;
         private readonly IHomeContentService _homeContentService;
@@ -44,37 +45,51 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.SiteReferenceNameInvalid(MaxNameLength);
             string? siteUrl = NormalizeUrl(request.SiteUrl, allowHttp: true);
             string? logoUrl = NormalizeUrl(request.LogoUrl, allowHttp: false);
+            string kind = string.IsNullOrWhiteSpace(request.Kind) ? SiteReferenceKinds.Reference : request.Kind.Trim().ToLowerInvariant();
+            if (!SiteReferenceKinds.All.Contains(kind))
+                throw AppErrors.SiteReferenceKindInvalid;
+            bool isPartner = kind == SiteReferenceKinds.Partner;
+            string? partnerTitle = isPartner ? NormalizePartnerTitle(request.PartnerTitle, required: true) : null;
+            string? partnerTitleEn = isPartner ? NormalizePartnerTitle(request.PartnerTitleEn, required: false) : null;
 
-            List<SiteReference> references = await OrderedQuery(tracking: true).ToListAsync(cancellationToken);
-            if (references.Any(r => r.Id != request.Id && string.Equals(r.Name, name, StringComparison.CurrentCultureIgnoreCase)))
+            // Sıra ve ad tekliği tür içindedir: aynı firma hem referans hem iş ortağı olabilir
+            List<SiteReference> all = await OrderedQuery(tracking: true).ToListAsync(cancellationToken);
+            if (all.Any(r => r.Id != request.Id && r.Kind == kind && string.Equals(r.Name, name, StringComparison.CurrentCultureIgnoreCase)))
                 throw AppErrors.SiteReferenceAlreadyExists;
 
             DateTime now = DateTime.UtcNow;
             SiteReference? reference;
-            int currentIndex;
+            int? currentIndex = null;
             if (request.Id is Guid id)
             {
-                reference = references.FirstOrDefault(r => r.Id == id) ?? throw AppErrors.SiteReferenceNotFound;
-                currentIndex = references.IndexOf(reference);
-                references.RemoveAt(currentIndex);
+                reference = all.FirstOrDefault(r => r.Id == id) ?? throw AppErrors.SiteReferenceNotFound;
+                if (reference.Kind == kind)
+                    currentIndex = SameKind(all, kind).IndexOf(reference);
+                else
+                    Renumber(SameKind(all, reference.Kind).Where(r => r != reference).ToList(), now); // eski türünde boşluk kalmasın
             }
             else
             {
                 reference = new SiteReference { Id = Guid.NewGuid(), CreatedDate = now };
-                currentIndex = references.Count;
                 await _siteReferenceRepository.AddAsync(reference);
             }
 
+            List<SiteReference> siblings = SameKind(all, kind).Where(r => r != reference).ToList();
+            reference.Kind = kind;
             reference.Name = name;
+            reference.PartnerTitle = partnerTitle;
+            reference.PartnerTitleEn = partnerTitleEn;
             reference.SiteUrl = siteUrl;
             reference.LogoUrl = logoUrl;
             reference.IsLogoLight = request.IsLogoLight;
             reference.IsActive = request.IsActive;
             reference.UpdatedDate = now;
 
-            int targetIndex = request.OrderIndex is int order ? Math.Clamp(order - 1, 0, references.Count) : currentIndex;
-            references.Insert(targetIndex, reference);
-            Renumber(references, now);
+            int targetIndex = request.OrderIndex is int order
+                ? Math.Clamp(order - 1, 0, siblings.Count)
+                : Math.Min(currentIndex ?? siblings.Count, siblings.Count);
+            siblings.Insert(targetIndex, reference);
+            Renumber(siblings, now);
 
             await _siteReferenceRepository.SaveChangesAsync();
             _homeContentService.Invalidate();
@@ -84,19 +99,29 @@ namespace Persistance.Concretes.Services
         /// <inheritdoc />
         public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
         {
-            List<SiteReference> references = await OrderedQuery(tracking: true).ToListAsync(cancellationToken);
-            SiteReference reference = references.FirstOrDefault(r => r.Id == id) ?? throw AppErrors.SiteReferenceNotFound;
+            List<SiteReference> all = await OrderedQuery(tracking: true).ToListAsync(cancellationToken);
+            SiteReference reference = all.FirstOrDefault(r => r.Id == id) ?? throw AppErrors.SiteReferenceNotFound;
 
-            references.Remove(reference);
             _siteReferenceRepository.Remove(reference);
-            Renumber(references, DateTime.UtcNow);
+            Renumber(SameKind(all, reference.Kind).Where(r => r != reference).ToList(), DateTime.UtcNow);
 
             await _siteReferenceRepository.SaveChangesAsync();
             _homeContentService.Invalidate();
         }
 
         private IQueryable<SiteReference> OrderedQuery(bool tracking) =>
-            _siteReferenceRepository.GetAll(tracking).OrderBy(r => r.OrderIndex).ThenBy(r => r.Name);
+            _siteReferenceRepository.GetAll(tracking).OrderBy(r => r.Kind).ThenBy(r => r.OrderIndex).ThenBy(r => r.Name);
+
+        private static List<SiteReference> SameKind(List<SiteReference> all, string kind) =>
+            all.Where(r => r.Kind == kind).ToList();
+
+        private static string? NormalizePartnerTitle(string? value, bool required)
+        {
+            string title = (value ?? string.Empty).Trim();
+            if (title.Length > MaxPartnerTitleLength || (required && title.Length == 0))
+                throw AppErrors.SiteReferencePartnerTitleInvalid(MaxPartnerTitleLength);
+            return title.Length == 0 ? null : title;
+        }
 
         private static void Renumber(List<SiteReference> references, DateTime now)
         {
@@ -126,6 +151,7 @@ namespace Persistance.Concretes.Services
 
         private static SiteReferenceResponse MapToResponse(SiteReference reference) =>
             new(reference.Id, reference.Name, reference.SiteUrl, reference.LogoUrl, reference.IsLogoLight,
-                reference.OrderIndex, reference.IsActive, reference.CreatedDate, reference.UpdatedDate);
+                reference.OrderIndex, reference.IsActive, reference.CreatedDate, reference.UpdatedDate,
+                reference.Kind, reference.PartnerTitle, reference.PartnerTitleEn);
     }
 }

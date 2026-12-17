@@ -27,7 +27,7 @@ internal static class CartReminderMessageMapper
 
     public static CartReminderMessageResponse ToResponse(CartReminderMessage message) => new(
         message.Id,
-        message.OrderNumber,
+        message.DisplayNumber,
         message.OrderDate,
         message.OrderAmount,
         message.CurrencyCode,

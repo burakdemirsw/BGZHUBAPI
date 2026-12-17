@@ -77,10 +77,38 @@ public static class CartReminderCodes
         public const string Percent = "percent";
     }
 
-    /// <summary>E-ticaret sitesi (dbo.ExtensionDefinitions.Code, küçük harf). ikas ve Shopify kendi kaynaklarıyla eklenir.</summary>
+    /// <summary>E-ticaret sitesi (dbo.ExtensionDefinitions.Code, küçük harf). Yeni site kendi kaynağı ve çek sağlayıcısıyla eklenir.</summary>
     public static class SourceProviders
     {
         public const string Ticimax = "ticimax";
+        public const string Ikas = "ikas";
+        public const string Shopify = "shopify";
+    }
+
+    /// <summary>
+    /// Hediye çekinin site başına değişen seçenekleri. Sitenin çek sağlayıcısı karşılığı olanları bildirir; panel olmayanı göstermez,
+    /// çek açılırken olmayan seçenek siteye gönderilmez.
+    /// </summary>
+    public static class VoucherOptions
+    {
+        /// <summary>En az alışveriş tutarı.</summary>
+        public const string MinimumAmount = "minimumAmount";
+
+        /// <summary>Kullanım sayısı.</summary>
+        public const string UsageCount = "usageCount";
+
+        /// <summary>İndirimli ürünlerde de geçsin.</summary>
+        public const string DiscountedProducts = "discountedProducts";
+
+        /// <summary>Başka kampanyalarla birleşebilsin.</summary>
+        public const string Combinable = "combinable";
+
+        public const string FreeShipping = "freeShipping";
+        public const string Category = "category";
+        public const string Brand = "brand";
+
+        /// <summary>Çekin geçtiği yerler (site, mobil site, Android, iOS).</summary>
+        public const string Platforms = "platforms";
     }
 
     /// <summary>ISmsSenderService'in gönderebildiği SMS terminalleri (dbo.ExtensionDefinitions.Code, küçük harf).</summary>

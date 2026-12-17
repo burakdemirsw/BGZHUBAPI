@@ -26,8 +26,32 @@ public sealed class TicimaxCartReminderVoucherProvider(
     /// <summary>Kategori ağacında izlenecek en fazla üst kategori; kendini gösteren bozuk kayıtta döngü olmasın.</summary>
     private const int MaxCategoryDepth = 10;
 
+    /// <summary>Ticimax'in hediye çeki bütün seçenekleri taşır.</summary>
+    private static readonly string[] SupportedOptions =
+    [
+        CartReminderCodes.VoucherOptions.MinimumAmount,
+        CartReminderCodes.VoucherOptions.UsageCount,
+        CartReminderCodes.VoucherOptions.DiscountedProducts,
+        CartReminderCodes.VoucherOptions.Combinable,
+        CartReminderCodes.VoucherOptions.FreeShipping,
+        CartReminderCodes.VoucherOptions.Category,
+        CartReminderCodes.VoucherOptions.Brand,
+        CartReminderCodes.VoucherOptions.Platforms,
+    ];
+
     /// <inheritdoc />
     public string ProviderCode => CartReminderCodes.SourceProviders.Ticimax;
+
+    /// <inheritdoc />
+    public IReadOnlyCollection<string> Options => SupportedOptions;
+
+    /// <inheritdoc />
+    public string CategoryLabel => CartReminderCustomerCoupons.Category;
+
+    /// <inheritdoc />
+    public string Note =>
+        "İlk çekten önce sitenizde kodu DENEME ile başlayan bir çek açılabilir: çekin doğru indirimle açıldığı böyle denetlenir. "
+        + "Yalnız o gün geçerlidir ve en az 1.000.000 TL'lik alışveriş ister.";
 
     /// <inheritdoc />
     public Task<string> IssueAsync(Guid companyId, CartReminderVoucherIssue issue, CancellationToken cancellationToken = default)

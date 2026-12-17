@@ -30,7 +30,7 @@ public sealed class CartReminderMessageService(
         var query = messageRepository.GetWhere(m => m.CompanyId == companyId, tracking: false);
 
         if (CartReminderText.TrimToNull(request.SearchTerm) is { } term)
-            query = query.Where(m => m.OrderNumber.Contains(term)
+            query = query.Where(m => (m.DisplayNumber != null && m.DisplayNumber.Contains(term))
                                      || (m.CustomerName != null && m.CustomerName.Contains(term))
                                      || (m.VoucherCode != null && m.VoucherCode.Contains(term)));
 

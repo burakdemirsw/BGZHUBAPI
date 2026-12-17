@@ -11,7 +11,7 @@ internal static class CartReminderReasonTexts
     {
         [CartReminderCodes.Reasons.Paid] = "Müşteri ödemesini tamamladı ya da sipariş mağazada işleme alındı.",
         [CartReminderCodes.Reasons.OfflinePayment] = "Sipariş havale ya da kapıda ödeme gibi sonradan ödenecek bir yöntemle verilmiş.",
-        [CartReminderCodes.Reasons.Closed] = "Sipariş iptal edilmiş, silinmiş ya da pazaryerinden gelmiş.",
+        [CartReminderCodes.Reasons.Closed] = "Sipariş iptal edilmiş, silinmiş, sitede kapanmış ya da pazaryerinden gelmiş.",
         [CartReminderCodes.Reasons.OrderedAgain] = "Müşteri bu siparişten sonra yeni bir sipariş verdi.",
         [CartReminderCodes.Reasons.OrderNotFound] = "Sipariş e-ticaret sitesinde bulunamadı.",
         [CartReminderCodes.Reasons.PhoneMissing] = "Siparişte geçerli bir cep telefonu yok.",

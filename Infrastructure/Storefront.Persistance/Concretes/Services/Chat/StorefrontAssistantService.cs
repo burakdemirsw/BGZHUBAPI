@@ -40,7 +40,8 @@ namespace Storefront.Persistance.Concretes.Services.Chat;
 /// düğmeleriyle yapılır, modelin elinde bu araçlar yoktur; sipariş alınamayan platformda (ikas) asistan yalnız ürün danışmanıdır
 /// ve ziyaretçiyi ürünün sayfasına yönlendirir. Ürün gösterilmeyen sitede (hizmet, yazılım, "Kendi Sitem") ürün araçları verilmez,
 /// cevap yalnız Bilgi Bankası'na dayanır (StorefrontAdvisoryPrompt). Mağaza bilgileri ve ek talimatlar ortak Bilgi Bankası'ndan
-/// (dbo.KnowledgeBaseEntries, uygulama STOREFRONT_ASSISTANT) okunur; model uygulamanın AI Ayarları'ndan gelir
+/// (dbo.KnowledgeBaseEntries, uygulama STOREFRONT_ASSISTANT) okunur; talimata sığmayan bilgilerin başlıkları verilir, model
+/// içeriğini gerekince okur (StorefrontKnowledgeSearchTool). Model uygulamanın AI Ayarları'ndan gelir
 /// (dbo.AiAppModelSettings: şirketin seçimi → genel varsayılan → ilk aktif sağlayıcı).
 /// </summary>
 public class StorefrontAssistantService(
@@ -294,10 +295,15 @@ public class StorefrontAssistantService(
         AppendWorkingHours(builder, turn);
         StorefrontPageTrail.Append(builder, await GetPageCardsAsync(session.Id, cancellationToken));
 
-        // Bilgi Bankası'ndaki talimatlar ve bilgiler toplam sınırı aşmayacak kadar eklenir; talimatlar önce gelir.
+        // Bilgi Bankası'ndaki talimatlar ve bilgiler toplam sınırı aşmayacak kadar eklenir; talimatlar önce gelir. Sığmayan
+        // bilgilerin yalnız başlıkları yazılır, model içeriğini gerekince okur.
         var knowledge = StorefrontKnowledgePrompt.Build(entries, _options.MaxKnowledgeLength);
+        var knowledgeHeading = turn.HasProducts ? "MAĞAZA BİLGİLERİ" : StorefrontAdvisoryPrompt.KnowledgeHeading;
         AppendEntries(builder, "EK TALİMATLAR", knowledge.Instructions);
-        AppendEntries(builder, turn.HasProducts ? "MAĞAZA BİLGİLERİ" : StorefrontAdvisoryPrompt.KnowledgeHeading, knowledge.Knowledge);
+        AppendEntries(builder, knowledgeHeading, knowledge.Knowledge);
+        turn.KnowledgeOverflow = knowledge.Overflow;
+        if (knowledge.Overflow.Count > 0)
+            StorefrontKnowledgeSearchTool.AppendTopics(builder, knowledge.Overflow, knowledgeHeading);
 
         return builder.ToString();
     }
@@ -787,6 +793,8 @@ public class StorefrontAssistantService(
             tools.Add(StorefrontOperatorRequestTool.Definition);
         if (turn.CanCollectLead)
             tools.Add(StorefrontLeadTool.Definition);
+        if (turn.KnowledgeOverflow.Count > 0)
+            tools.Add(StorefrontKnowledgeSearchTool.Definition);
         tools.Add(StorefrontComplaintTool.Definition(turn.ComplaintTypes));
         if (turn.Coupon.CanOffer)
             tools.Add(StorefrontCouponTool.Definition);
@@ -958,6 +966,7 @@ public class StorefrontAssistantService(
                 StorefrontOperatorRequestTool.Name when turn.CanNotifyOperator => await NotifyOperatorAsync(
                     GetString(args, "reason"), IsTrue(args, "is_confirmed"), turn, cancellationToken),
                 StorefrontLeadTool.Name when turn.CanCollectLead => ShowLeadForm(GetString(args, "topic"), turn),
+                StorefrontKnowledgeSearchTool.Name when turn.KnowledgeOverflow.Count > 0 => StorefrontKnowledgeSearchTool.Read(args, turn.KnowledgeOverflow),
                 StorefrontComplaintTool.Name => await RecordComplaintAsync(GetString(args, "type"), GetString(args, "description"), turn, cancellationToken),
                 StorefrontCouponTool.Name when turn.Coupon.CanOffer => await OfferCouponAsync(turn, cancellationToken),
                 ShowStockAlertTool when turn.CanAlertStock => await ShowStockAlertAsync(GetString(args, "product_id"), turn, cancellationToken),
@@ -1534,6 +1543,8 @@ public class StorefrontAssistantService(
         public bool CanNotifyOperator { get; set; }
         /// <summary>Firma sohbetten talep (teklif, demo, görüşme) topluyor.</summary>
         public bool CanCollectLead { get; set; }
+        /// <summary>Talimata sığmayan Bilgi Bankası bilgileri; model başlıklarını görür, içeriğini araçla okur.</summary>
+        public IReadOnlyList<KnowledgeBasePromptEntry> KnowledgeOverflow { get; set; } = [];
         /// <summary>Mağaza tahmini görseli açmış ve sunucuda görsel üretme çalışıyor.</summary>
         public bool CanTryOn { get; set; }
         /// <summary>Mağaza kombin önerisini açmış ve sitesinin kombinleri okunabiliyor.</summary>

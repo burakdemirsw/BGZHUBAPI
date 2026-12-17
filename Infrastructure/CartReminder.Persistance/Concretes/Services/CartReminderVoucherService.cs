@@ -36,7 +36,10 @@ public sealed class CartReminderVoucherService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var companyId = await referenceRepository.ResolveCompanyIdAsync(userId, cancellationToken);
-        var codePrefix = Validate(request);
+        // Site seçilmemişse bütün seçenekler denetlenir; seçiliyse yalnız sitede karşılığı olanlar.
+        var site = await sourceResolver.FindSelectedSiteAsync(companyId, cancellationToken);
+        var options = site is null ? null : sourceResolver.GetFeatures(site.Code)?.VoucherOptions;
+        var codePrefix = Validate(request, options);
 
         var now = DateTime.UtcNow;
         var setting = await voucherRepository.GetWhere(v => v.CompanyId == companyId).FirstOrDefaultAsync(cancellationToken);
@@ -46,7 +49,7 @@ public sealed class CartReminderVoucherService(
             await voucherRepository.AddAsync(setting);
         }
 
-        await ApplyScopesAsync(companyId, setting, request, cancellationToken);
+        await ApplyScopesAsync(companyId, setting, request, options, cancellationToken);
 
         setting.IsEnabled = request.IsEnabled;
         setting.DiscountType = request.DiscountType;
@@ -74,7 +77,8 @@ public sealed class CartReminderVoucherService(
     }
 
     /// <summary>İsteği denetler; kodun başını temizlenmiş hâliyle döner.</summary>
-    private static string Validate(SaveCartReminderVoucherRequest request)
+    /// <param name="siteOptions">Seçili sitenin çek seçenekleri; site seçilmemişse null (hepsi denetlenir).</param>
+    private static string Validate(SaveCartReminderVoucherRequest request, IReadOnlyCollection<string>? siteOptions)
     {
         if (request.DiscountType is not (CartReminderCodes.DiscountTypes.Amount or CartReminderCodes.DiscountTypes.Percent))
             throw CartReminderErrors.DiscountTypeInvalid;
@@ -96,18 +100,23 @@ public sealed class CartReminderVoucherService(
         if (codePrefix.Length is 0 or > CartReminderCodes.Voucher.MaxCodePrefixLength || !codePrefix.All(char.IsAsciiLetterOrDigit))
             throw CartReminderErrors.CodePrefixInvalid(CartReminderCodes.Voucher.MaxCodePrefixLength);
 
-        if (request is { IsWebActive: false, IsMobileActive: false, IsAndroidActive: false, IsIosActive: false })
+        if (Supports(siteOptions, CartReminderCodes.VoucherOptions.Platforms)
+            && request is { IsWebActive: false, IsMobileActive: false, IsAndroidActive: false, IsIosActive: false })
             throw CartReminderErrors.VoucherPlatformRequired;
 
         return codePrefix;
     }
 
-    /// <summary>Değişen kategori / marka siteden doğrulanır ve adı saklanır; değişmediyse siteye gidilmez.</summary>
+    /// <summary>
+    /// Değişen kategori / marka siteden doğrulanır ve adı saklanır; değişmediyse siteye gidilmez. Sitede karşılığı olmayan seçim
+    /// (Shopify'da marka) saklanmaz.
+    /// </summary>
     private async Task ApplyScopesAsync(
-        Guid companyId, CartReminderVoucherSetting setting, SaveCartReminderVoucherRequest request, CancellationToken cancellationToken)
+        Guid companyId, CartReminderVoucherSetting setting, SaveCartReminderVoucherRequest request,
+        IReadOnlyCollection<string>? siteOptions, CancellationToken cancellationToken)
     {
-        var categoryCode = CartReminderText.TrimToNull(request.CategoryCode);
-        var brandCode = CartReminderText.TrimToNull(request.BrandCode);
+        var categoryCode = Supports(siteOptions, CartReminderCodes.VoucherOptions.Category) ? CartReminderText.TrimToNull(request.CategoryCode) : null;
+        var brandCode = Supports(siteOptions, CartReminderCodes.VoucherOptions.Brand) ? CartReminderText.TrimToNull(request.BrandCode) : null;
         var isCategoryNew = categoryCode is not null && categoryCode != setting.CategoryCode;
         var isBrandNew = brandCode is not null && brandCode != setting.BrandCode;
 
@@ -122,6 +131,9 @@ public sealed class CartReminderVoucherService(
         setting.CategoryName = categoryCode is null ? null : setting.CategoryName;
         setting.BrandName = brandCode is null ? null : setting.BrandName;
     }
+
+    private static bool Supports(IReadOnlyCollection<string>? siteOptions, string option)
+        => siteOptions is null || siteOptions.Contains(option);
 
     private static string? FindName(List<CartReminderVoucherScope> scopes, string code)
         => CartReminderText.Fit((scopes.FirstOrDefault(s => s.Code == code) ?? throw CartReminderErrors.VoucherScopeInvalid).Name, 300);

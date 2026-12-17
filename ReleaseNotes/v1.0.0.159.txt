@@ -1,0 +1,17 @@
+Sürüm 1.0.0.159 - 17.12.2026 23:12
+
+Sepet Hatırlatma
+- ikas ve Shopify mağazaları da eklendi: ödemesini tamamlamadan çıkan müşteriye hatırlatma SMS'i gider, istenirse yalnız o
+  müşterinin kullanabileceği indirim kodu açılır.
+- ikas ve Shopify'da müşterinin bildiği bir sipariş numarası olmadığından SMS'teki "… numaralı" sözü kendiliğinden çıkarılır.
+
+Web Sitesi AI Asistanı
+- Bilgi Bankası'nın doluluk sınırına sığmayan kayıtları asistan artık kullanıyor: ziyaretçinin sorusu o konulardan birindeyse
+  kaydı başlığından ya da kelimeyle arayıp okuyor, sonra cevaplıyor.
+- "AI ile Yap" hizmet ve yazılım sitelerinde daha çok sayfa okuyor (30'a kadar): hizmetler, özellikler, fiyatlar, süreç,
+  referanslar, kılavuzlar ve firmanın kendi işine dair blog yazıları. Her hizmet ayrı kayıt olarak hazırlanıyor.
+- Ürün satan mağazalarda da okunan sayfa sayısı arttı (18'e kadar); site haritası olmayan sitelerde sayfalar başka yollarla da
+  bulunuyor.
+- Sohbet penceresine Cam teması eklendi: pencere sitenin üstünde buzlu cam gibi durur. Sohbetin açılışında mağazanın stokta
+  olan yeni ürünlerinden ikisi fotoğraf kartı olarak görünür; ziyaretçi karta basınca o ürün asistana sorulur. Sohbet düğmesi
+  çubuk biçimindeyse simgesi yazının solunda, köşeleri yuvarlak olur.

@@ -8,8 +8,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace Api.Controllers;
 
 /// <summary>
-/// Ana sayfadaki referans firmaların yönetimi (dbo.SiteReferences); yalnız Sistem Yöneticisi. Ana sayfanın okuduğu
-/// giriş istemeyen uç HomeContentController'dadır.
+/// Herkese açık sayfalardaki referans firmaların ve iş ortaklarının yönetimi (dbo.SiteReferences, <c>Kind</c>); yalnız
+/// Sistem Yöneticisi. Ana sayfanın okuduğu giriş istemeyen uç HomeContentController'dadır.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [SystemAdminRequired]
@@ -24,7 +24,7 @@ public class SiteReferencesController : ControllerBase
         _siteReferenceService = siteReferenceService;
     }
 
-    /// <summary>Bütün referanslar, ana sayfadaki sırasıyla (pasifler dahil).</summary>
+    /// <summary>Bütün referanslar ve iş ortakları, türe ve sıraya göre (pasifler dahil).</summary>
     [HttpPost("list")]
     public async Task<ActionResult<ApiResponse<List<SiteReferenceResponse>>>> GetListAsync(CancellationToken cancellationToken)
     {
@@ -32,7 +32,7 @@ public class SiteReferencesController : ControllerBase
         return Ok(ApiResponse<List<SiteReferenceResponse>>.Success(data, data.Count));
     }
 
-    /// <summary>Referans ekler (Id boş) ya da düzeltir; OrderIndex verilirse o sıraya yerleştirir.</summary>
+    /// <summary>Referans / iş ortağı ekler (Id boş) ya da düzeltir; OrderIndex verilirse türü içinde o sıraya yerleştirir.</summary>
     [HttpPost("save")]
     public async Task<ActionResult<ApiResponse<SiteReferenceResponse>>> SaveAsync([FromBody] SaveSiteReferenceRequest request, CancellationToken cancellationToken)
     {

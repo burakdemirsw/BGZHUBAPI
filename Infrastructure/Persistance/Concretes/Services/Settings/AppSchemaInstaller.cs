@@ -83,6 +83,8 @@ namespace Persistance.Concretes.Services.Settings
             "MarketplaceQuestionAlwaysSend.Fields.sql",
             "MarketplaceQuestionAnswerFooter.Fields.sql",
             "CartReminder.Tables.sql",
+            // CartReminder.Tables'tan sonra: kolon tabloya eklenir.
+            "CartReminderDisplayNumber.Fields.sql",
         ];
 
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);

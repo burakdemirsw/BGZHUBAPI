@@ -6,10 +6,12 @@ using Ai.Application.DTOs.KnowledgeBase;
 using Ai.Application.Services;
 using Application.DTOs.Billing;
 using Application.Services;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Storefront.Application.DTOs.SiteKnowledge;
 using Storefront.Application.Repositories;
 using Storefront.Application.Services;
+using Storefront.Domain.Entities;
 using Storefront.Domain.Exceptions;
 
 namespace Storefront.Persistance.Concretes.Services.SiteKnowledge;
@@ -17,6 +19,7 @@ namespace Storefront.Persistance.Concretes.Services.SiteKnowledge;
 /// <inheritdoc />
 public sealed class StorefrontSiteKnowledgeService(
     IStorefrontReferenceRepository referenceRepository,
+    IStorefrontRepository<StorefrontWidget> widgetRepository,
     IStorefrontSiteReader siteReader,
     IKnowledgeBaseService knowledgeBaseService,
     IAiAppModelService appModelService,
@@ -37,7 +40,14 @@ public sealed class StorefrontSiteKnowledgeService(
         var model = await appModelService.ResolveAsync(KnowledgeBaseApps.StorefrontAssistant, companyId, cancellationToken)
             ?? throw StorefrontErrors.KnowledgeSuggestionModelMissing;
 
-        var pages = await siteReader.ReadAsync(address, cancellationToken);
+        // Asistan henüz kaydedilmediyse ürün satan site sayılır (ayarlardaki varsayılan).
+        var mode = await widgetRepository
+            .GetWhere(w => w.CompanyId == companyId, tracking: false)
+            .Select(w => w.AssistantMode)
+            .FirstOrDefaultAsync(cancellationToken);
+        var profile = StorefrontSiteReadProfile.For(mode);
+
+        var pages = await siteReader.ReadAsync(address, profile.Mode, cancellationToken);
         if (pages.Count == 0)
             throw StorefrontErrors.KnowledgeSiteEmpty;
 
@@ -51,8 +61,8 @@ public sealed class StorefrontSiteKnowledgeService(
             .ToList();
 
         var result = await openAiClient.SendChatCompletionAsync(
-            StorefrontSiteKnowledgePrompt.Instructions,
-            [new OpenAiInputItem { Role = "user", Content = StorefrontSiteKnowledgePrompt.BuildMessage(existing, types, pages) }],
+            StorefrontSiteKnowledgePrompt.Instructions(profile),
+            [new OpenAiInputItem { Role = "user", Content = StorefrontSiteKnowledgePrompt.BuildMessage(existing, types, pages, profile) }],
             tools: null,
             logContext: new AiRequestLogContext(companyId, userId, Source: AiRequestSources.StorefrontSiteKnowledge),
             modelCandidates: model.ModelCodes,
@@ -71,7 +81,7 @@ public sealed class StorefrontSiteKnowledgeService(
         var items = suggestions
             .Where(s => s.Conflict is not null || !existingTitles.Contains(s.Title))
             .DistinctBy(s => s.Title, StringComparer.CurrentCultureIgnoreCase)
-            .Take(StorefrontSiteKnowledgePrompt.MaxItems)
+            .Take(profile.MaxItems)
             .ToList();
         return new SuggestStorefrontSiteKnowledgeResponse(
             pages.Select(p => new StorefrontSitePageResponse(p.Title, p.Url)).ToList(),

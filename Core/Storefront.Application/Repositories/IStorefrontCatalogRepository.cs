@@ -26,4 +26,13 @@ public interface IStorefrontCatalogRepository
 
     /// <summary>Eklentinin aktif ürün sayısı.</summary>
     Task<int> CountActiveAsync(Guid companyExtensionId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sohbetin açılışında gösterilebilecek ürünler: aktif, stokta (son senkrona göre), görseli olan; dizine en son
+    /// eklenenler önce. Yalnız ad ve görsel döner.
+    /// </summary>
+    Task<IReadOnlyList<StorefrontCatalogShowcaseRow>> GetShowcaseAsync(Guid companyExtensionId, int take, CancellationToken cancellationToken = default);
 }
+
+/// <summary>Açılışta gösterilecek ürünün adı ve görseli.</summary>
+public record StorefrontCatalogShowcaseRow(string Name, string ImageUrl);

@@ -40,6 +40,8 @@ public record StorefrontChatConfigRequest(string PublicKey);
 /// IsRatingEnabled: sohbetin sonunda puan istenir ve başlıkta yıldız durur. IsFeedbackEnabled: cevabın altında Yeterli / Yetersiz durur.
 /// IsPoweredByEnabled: sohbetin altında "Powered by" bağlantısı durur; PoweredByUrl bağlantının adresidir (mağaza yazmadıysa hazır
 /// adres), yazısı adresin alan adıdır.
+/// FeaturedProducts: sohbetin açılışında fotoğraf kartı olarak duran ürünler; yalnız bunu gösteren temada
+/// (StorefrontCodes.WidgetThemes.ShowsFeaturedProducts) ve ürün gösterilen sitede dolar, yoksa boş.
 /// </summary>
 public record StorefrontChatConfigResponse(
     string Title,
@@ -71,7 +73,11 @@ public record StorefrontChatConfigResponse(
     bool IsPoweredByEnabled = true,
     string? PoweredByUrl = null,
     bool IsPrivacyConsentRequired = false,
-    bool HasProducts = true);
+    bool HasProducts = true,
+    IReadOnlyList<StorefrontFeaturedProductResponse>? FeaturedProducts = null);
+
+/// <summary>Açılıştaki ürün kartı: ziyaretçi karta basınca asistana bu ürün sorulur (adıyla).</summary>
+public record StorefrontFeaturedProductResponse(string Name, string ImageUrl);
 
 /// <summary>Sohbet oturumu açar; tarayıcıda saklanan token verilirse ve geçerliyse aynı oturum sürdürülür.</summary>
 public record StartStorefrontChatSessionRequest(string PublicKey, string? SessionToken);
