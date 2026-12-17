@@ -132,6 +132,7 @@ namespace Extension.Persistance
             services.AddScoped<IBoynerService, BoynerService>();
             services.AddScoped<IN11Service, N11Service>();
             services.AddScoped<ITicimaxService, TicimaxService>();
+            services.AddScoped<ITicimaxGiftVoucherIssuer, TicimaxGiftVoucherIssuer>();
             services.AddScoped<IIdeasoftService, IdeasoftService>();
             services.AddScoped<IIkasService, IkasService>();
             services.AddScoped<McpHttpClient>();

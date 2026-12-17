@@ -71,7 +71,10 @@ public partial class TicimaxService
         if (query.Status is int status && !Enum.IsDefined(typeof(WebSiparisDurumlari), status))
             throw AppErrors.TicimaxInvalidOrderStatus(status.ToString());
 
-        var filter = BuildSelectOrderFilter(new TicimaxOrderQuery(StartDate: query.StartDate, EndDate: query.EndDate), query.IncludeItems);
+        var filter = BuildSelectOrderFilter(
+            new TicimaxOrderQuery(OrderNumber: query.OrderNumber, StartDate: query.StartDate, EndDate: query.EndDate), query.IncludeItems);
+        if (query.OnlyIncompletePayment)
+            filter.OdemeTamamlandi = 0;
         filter.SiparisDurumu = query.Status ?? -1;
         filter.UyeID = query.CustomerId is > 0 ? query.CustomerId.Value : -1;
         var paging = BuildSelectOrderPaging(new TicimaxOrderQuery(Page: query.Page, PageSize: query.PageSize));

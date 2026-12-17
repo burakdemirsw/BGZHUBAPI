@@ -6,6 +6,7 @@ namespace Application.DTOs.Billing;
 public static class AppCodes
 {
     public const string AiChat = "AI_CHAT";
+    public const string CartReminder = "CART_REMINDER";
     public const string MarketplaceQuestions = "MARKETPLACE_QUESTIONS";
     public const string OrderSms = "ORDER_SMS";
     public const string OrderTracking = "ORDER_TRACKING";
@@ -19,6 +20,7 @@ public static class AppCodes
     public static string? NameOf(string? appCode) => appCode switch
     {
         AiChat => "AI Sohbet",
+        CartReminder => "Sepet Hatırlatma",
         MarketplaceQuestions => "Soru & Cevap Merkezi",
         OrderSms => "E-Ticaret SMS",
         OrderTracking => "Sipariş Takip & İade",

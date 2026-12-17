@@ -80,6 +80,7 @@ namespace Persistance.Concretes.Services.Settings
             "AiCreditLoadUsd.Fields.sql",
             "MarketplaceQuestionAlwaysSend.Fields.sql",
             "MarketplaceQuestionAnswerFooter.Fields.sql",
+            "CartReminder.Tables.sql",
         ];
 
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);

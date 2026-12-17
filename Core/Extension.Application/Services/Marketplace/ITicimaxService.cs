@@ -146,7 +146,18 @@ public interface ITicimaxService
 
     /// <summary>
     /// Hediye çeki açar (HediyeCekiOlustur) ve sitedeki kodunu döner. Sitenin çeki nasıl kaydettiği
-    /// <see cref="GetGiftVoucherAsync"/> ile ayrıca okunmalıdır.
+    /// <see cref="GetGiftVoucherAsync"/> ile ayrıca okunmalıdır; uygulamalar doğrudan bunu değil
+    /// <see cref="ITicimaxGiftVoucherIssuer"/>'ı kullanır.
     /// </summary>
     Task<string> CreateGiftVoucherAsync(Guid companyId, WebHediyeCekiOlusturRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sitede tanımlı bütün kategoriler. Servis hatası yutulmaz (<c>TICIMAX_API</c> fırlatılır).
+    /// </summary>
+    Task<List<TicimaxCategory>> GetCategoriesAsync(Guid companyId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sitede tanımlı bütün markalar. Servis hatası yutulmaz (<c>TICIMAX_API</c> fırlatılır).
+    /// </summary>
+    Task<List<TicimaxBrand>> GetBrandsAsync(Guid companyId, CancellationToken cancellationToken = default);
 }

@@ -26,6 +26,7 @@ using Storefront.Persistance;
 using Inbox.Persistance;
 using OrderSms.Persistance;
 using SmartAlerts.Persistance;
+using CartReminder.Persistance;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Api.Common.Models;
@@ -152,6 +153,9 @@ builder.Services.AddOrderSmsServices(connectionString, builder.Configuration);
 
 // Akıllı Uyarılar: kanallardan sipariş, stok ve fiyat okuyup uyarı verir; okuyucuları WMS ve Storefront kayıtlarından gelir.
 builder.Services.AddSmartAlertsServices(connectionString, builder.Configuration);
+
+// Sepet Hatırlatma: sitedeki ödemesi bulunmayan siparişlere SMS ve hediye çeki gönderir; ayrı DbContext ve kayıt merkezi.
+builder.Services.AddCartReminderServices(connectionString);
 
 // Mesaj Merkezi (Inbox): bütün kanalların ortak gelen kutusu; pazaryeri soruları ve site sohbetini adaptörlerle okur.
 builder.Services.AddInboxServices(connectionString, builder.Configuration);

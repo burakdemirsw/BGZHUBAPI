@@ -10,6 +10,8 @@ namespace Extension.Application.DTOs.Marketplace;
 /// <param name="Status">Sipariş durumu (WebSiparisDurumlari değeri); boşsa tüm durumlar.</param>
 /// <param name="CustomerId">Ticimax üye ID'si; boşsa tüm üyeler.</param>
 /// <param name="IncludeItems">true ise ürün ve ödeme satırları da getirilir (yavaştır).</param>
+/// <param name="OrderNumber">Sipariş numarası; boşsa bütün siparişler.</param>
+/// <param name="OnlyIncompletePayment">true ise yalnız ödemesi tamamlanmamış siparişler istenir (OdemeTamamlandi = 0).</param>
 public sealed record TicimaxOrderSearchQuery(
     DateTime? StartDate = null,
     DateTime? EndDate = null,
@@ -17,7 +19,9 @@ public sealed record TicimaxOrderSearchQuery(
     int? CustomerId = null,
     bool IncludeItems = false,
     int Page = 1,
-    int PageSize = 25);
+    int PageSize = 25,
+    string? OrderNumber = null,
+    bool OnlyIncompletePayment = false);
 
 /// <summary>
 /// Sitede açılan sipariş.

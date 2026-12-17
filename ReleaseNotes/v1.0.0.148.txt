@@ -1,0 +1,9 @@
+Sürüm 1.0.0.148 - 17.12.2026 18:06
+
+Sepet Hatırlatma
+- Yeni uygulama: ödeme adımında yarım kalan siparişlerin (sitenizde "ödemesi bulunmayan siparişler") müşterisine kendiliğinden
+  hatırlatma SMS'i gider. Şimdilik Ticimax siteleri içindir.
+- Her siparişe yalnız bir SMS gider. Bu arada ödeme yapan ya da yeni sipariş veren müşteriye SMS gitmez; havale ve kapıda ödeme
+  siparişleri ile pazaryeri siparişleri kapsam dışıdır.
+- İsterseniz SMS'e o müşteriye özel hediye çeki eklenir: tutar (TL) ya da oran (%), en az alışveriş tutarı, geçerlilik süresi,
+  kullanım sayısı, kategori ya da marka ve öteki koşulları siz belirlersiniz; çek sitenizde kendiliğinden açılır.

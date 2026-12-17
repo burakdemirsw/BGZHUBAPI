@@ -20,6 +20,7 @@ public static class BackgroundJobCodes
     public const string StorefrontProductPairs = "STOREFRONT_PRODUCT_PAIRS";
     public const string StorefrontOperatorWait = "STOREFRONT_OPERATOR_WAIT";
     public const string StorefrontOrderMatch = "STOREFRONT_ORDER_MATCH";
+    public const string CartReminderDispatch = "CART_REMINDER_DISPATCH";
     public const string AiReportMail = "AI_REPORT_MAIL";
     public const string InboxSync = "INBOX_SYNC";
     public const string MailDispatch = "MAIL_DISPATCH";
@@ -36,6 +37,7 @@ public static class BackgroundJobCodes
         StorefrontCatalogSync or StorefrontImageIndex
             or StorefrontPriceAlert or StorefrontTransferFollowUp or StorefrontCartReminder or StorefrontProductPairs
             or StorefrontOperatorWait or StorefrontOrderMatch => BackgroundJobApps.StorefrontAssistant,
+        CartReminderDispatch => BackgroundJobApps.CartReminder,
         WmsOrderSync => BackgroundJobApps.Wms,
         AiReportMail => BackgroundJobApps.AiChat,
         ExchangeRateSync or InboxSync or MailDispatch or SubscriptionMail or AppLogCleanup => BackgroundJobApps.Shared,
@@ -48,6 +50,7 @@ public static class BackgroundJobApps
 {
     public const string MarketplaceQuestions = "MARKETPLACE_QUESTIONS";
     public const string StorefrontAssistant = "STOREFRONT_ASSISTANT";
+    public const string CartReminder = "CART_REMINDER";
     public const string Wms = "WMS";
     public const string AiChat = "AI_CHAT";
 

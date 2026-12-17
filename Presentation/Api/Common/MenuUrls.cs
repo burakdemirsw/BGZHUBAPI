@@ -15,6 +15,12 @@ public static class MenuUrls
     /// <summary>Akıllı Uyarılar → Otomasyonlar (otomasyonlar ve yakaladıkları olaylar, yani gerçekleşen uyarılar).</summary>
     public const string SmartAlerts = "/smart-alerts";
 
+    /// <summary>Sepet Hatırlatma → Hatırlatmalar (gönderilen, bekleyen ve gönderilmeyen SMS'ler).</summary>
+    public const string CartReminder = "/cart-reminder";
+
+    /// <summary>Sepet Hatırlatma → Ayarlar (site, SMS terminali, gönderim kuralları, hediye çeki, SMS metni, durum).</summary>
+    public const string CartReminderSettings = "/cart-reminder/settings";
+
     /// <summary>E-Ticaret SMS → Ayarlar.</summary>
     public const string OrderSmsSettings = "/order-sms/settings";
 
