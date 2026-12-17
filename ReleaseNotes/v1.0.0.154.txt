@@ -1,0 +1,5 @@
+Sürüm 1.0.0.154 - 17.12.2026 20:19
+
+Web Sitesi AI Asistanı
+- "Bedenimi Bul" sonucunda önerilen beden stoktaysa asistan müşteriyi karttan sepete eklemeye çağırır; önceden yalnız soru sormaya
+  çağırıyordu.

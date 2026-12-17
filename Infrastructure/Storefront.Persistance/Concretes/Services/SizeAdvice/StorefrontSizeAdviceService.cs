@@ -14,6 +14,7 @@ using Storefront.Application.Services;
 using Storefront.Domain.Entities;
 using Storefront.Domain.Exceptions;
 using Storefront.Persistance.Concretes.Services.Chat;
+using Storefront.Persistance.Concretes.Services.Checkout;
 using Storefront.Persistance.Concretes.Services.Common;
 
 namespace Storefront.Persistance.Concretes.Services.SizeAdvice;
@@ -23,6 +24,7 @@ public class StorefrontSizeAdviceService(
     IStorefrontProductService productService,
     IStorefrontRepository<StorefrontCatalogProduct> productRepository,
     StorefrontAssistantMessageWriter messageWriter,
+    StorefrontOrderGatewayResolver gatewayResolver,
     IOptions<SizeAdviceOptions> options) : IStorefrontSizeAdviceService
 {
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
@@ -35,6 +37,8 @@ public class StorefrontSizeAdviceService(
     private const string PageRequestText = "Bedenimi bulmak istiyorum.";
     /// <summary>Sonucun ardından ziyaretçiyi sohbete devam etmeye çağırır; sonraki soruyu asistan cevaplar.</summary>
     private const string ContinueText = "Kumaş, stok ya da teslimat gibi merak ettiklerinizi buradan yazabilirsiniz.";
+    /// <summary>Önerilen beden stoktaysa <see cref="ContinueText"/> yerine yazılır: ziyaretçiyi karttaki "Sepete ekle"ye çağırır.</summary>
+    private const string AddToCartText = "Beğendiyseniz aşağıdaki karttan sepetinize ekleyebilirsiniz; merak ettiğiniz bir şey varsa buradan yazın.";
 
     /// <inheritdoc />
     public async Task<StorefrontSizeAdvice> AdviseAsync(
@@ -144,12 +148,17 @@ public class StorefrontSizeAdviceService(
 
         var input = request.Size ?? new StorefrontSizeInput();
         var advice = await AdviseAsync(widget, request.ProductId, input, cancellationToken);
-        if (advice.Card is not StorefrontSizeResultCard)
+        if (advice.Card is not StorefrontSizeResultCard result)
             return new StorefrontActionResult(advice.Summary, advice.Card!);
 
         var measures = DescribeInput(input) is { } text ? await messageWriter.AddVisitorAsync(session, text, []) : null;
-        return new StorefrontActionResult($"{advice.Summary} {ContinueText}", advice.Card, measures);
+        var nextStep = await CanAddToCartAsync(widget, result, cancellationToken) ? AddToCartText : ContinueText;
+        return new StorefrontActionResult($"{advice.Summary} {nextStep}", result, measures);
     }
+
+    /// <summary>Önerilen beden karttan sepete eklenebiliyor: beden stokta ve mağaza sohbetten sipariş alıyor.</summary>
+    private async Task<bool> CanAddToCartAsync(StorefrontWidget widget, StorefrontSizeResultCard card, CancellationToken cancellationToken)
+        => card is { IsInStock: true, Product: not null } && await gatewayResolver.FindForOrderingAsync(widget, cancellationToken) is not null;
 
     /// <summary>
     /// "Bedenimi Bul": ziyaretçinin isteği, baktığı ürünle birlikte sohbete yazılır ve form gösterilir. Formu doldurmadan giden

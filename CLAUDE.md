@@ -1924,6 +1924,8 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   - Beden önerilemeyen ürün (aksesuar, ayakkabı) `STOREFRONT_158`, geçersiz boy / kilo `STOREFRONT_157`. Forma yazılan ölçüler
     sohbete ziyaretçinin mesajı olarak yazılır ("Boyum 165 cm, kilom 60 kg."): asistan sonraki üründe yeniden sormaz, temsilci
     görür. Başka yerde saklanmaz.
+  - Formun sonucu sıradaki adımla biter: önerilen beden stoktaysa karttan sepete eklemeye çağırır (`AddToCartText`), değilse ya da
+    sohbetten sipariş alınmıyorsa soru sormaya (`ContinueText`). Bu metin AI'dan gelmez, Bilgi Bankası talimatı onu değiştirmez.
   - **Ürün sayfasındaki "Bedenimi Bul"** (`StorefrontWidget.IsSizeFinderEnabled`, varsayılan açık;
     `Migrations/Storefront/2026-12-14/AddStorefrontSizeFinder.sql`) "Ürün sayfasındaki düğme"nin ilk aracıdır (aşağıda).
     - **Müşterinin sohbete aktarılıp aktarılmayacağını mağaza seçer** (`StorefrontWidget.IsSizeFinderInChat`, varsayılan açık; kullanıcı
