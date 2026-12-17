@@ -51,6 +51,7 @@ public static class OrderSmsServiceRegistration
         services.AddScoped<IOrderSmsMessageService, OrderSmsMessageService>();
         services.AddScoped<IOrderSmsWebhookEventService, OrderSmsWebhookEventService>();
         services.AddScoped<IOrderSmsReportService, OrderSmsReportService>();
+        services.AddScoped<global::Application.Services.ICompanyReportSource, OrderSmsCompanyReportSource>();
 
         // Şirket başına takip turu kendi kapsamında çalışır (OrderSmsDispatchService yeni scope açıp bunu çözer).
         services.AddScoped<OrderSmsCompanyDispatcher>();

@@ -4,16 +4,18 @@ using System.Collections.Generic;
 namespace Extension.Application.DTOs.MarketplaceQuestions;
 
 // ══════════════════════════════════════════════════════════════
-// Soru & Cevap raporu (şirket token'daki kullanıcıdan)
+// Soru & Cevap raporu (şirket token'daki kullanıcıdan; başka şirketi yalnız Sistem Yöneticisi açar)
 // ══════════════════════════════════════════════════════════════
 
 /// <summary>
 /// Rapor isteği: soru tarihi aralığı (boşsa son 30 gün, en fazla 366 gün) ve isteğe bağlı pazaryeri.
 /// </summary>
+/// <param name="CompanyId">Boşsa kullanıcının şirketi; başka şirketi yalnız Sistem Yöneticisi isteyebilir.</param>
 public sealed record MarketplaceQuestionReportRequest(
     DateTime? StartDate = null,
     DateTime? EndDate = null,
-    string? ProviderCode = null);
+    string? ProviderCode = null,
+    Guid? CompanyId = null);
 
 /// <summary>Aralıktaki soruların cevaplanma performansı, cevap kaynakları, konular, günlük seyir ve en çok soru alan ürünler.</summary>
 /// <param name="AnsweredCount">Reddedilmemiş en az bir cevabı olan soru.</param>

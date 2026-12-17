@@ -1,0 +1,6 @@
+Sürüm 1.0.0.151 - 17.12.2026 19:23
+
+Şirket Raporları (Sistem Yöneticisi)
+- Bütün uygulamaların şirket şirket kullanımı tek raporda toplanır: sayılar, önceki döneme göre değişim, lisans ve son hareket.
+- Uygulamaların ayrıntılı raporları Sistem Yöneticisi için başka bir şirketin verileriyle de açılır; öteki kullanıcılar yalnız kendi
+  şirketini görür.

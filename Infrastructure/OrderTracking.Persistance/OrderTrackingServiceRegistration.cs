@@ -65,6 +65,7 @@ public static class OrderTrackingServiceRegistration
         services.AddScoped<IOrderTrackingSiteSelectionService, WmsOrderTrackingSiteSelectionService>();
         services.AddScoped<IWmsReturnClaimService, WmsReturnClaimService>();
         services.AddScoped<IWmsReturnClaimReportService, WmsReturnClaimReportService>();
+        services.AddScoped<global::Application.Services.ICompanyReportSource, WmsReturnClaimCompanyReportSource>();
         services.AddScoped<IWmsReturnClaimListService, WmsReturnClaimListService>();
         // İade kuralları (şirket bazında, varsayılan kapalı): değişim, fotoğraf, hediye çeki, otomatik onay.
         services.AddScoped<IWmsReturnClaimPolicyService, WmsReturnClaimPolicyService>();

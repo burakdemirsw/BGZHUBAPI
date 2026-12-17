@@ -79,6 +79,7 @@ namespace Domain.Exceptions
         // ── Company ──
         public static AppException CompanyNotFound => new("COMPANY_001", "Şirket bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException CompanyAccessDenied => new("COMPANY_002", "Bu şirketin kayıtlarına erişim yetkiniz yok.", (int)HttpStatusCode.Forbidden);
+        public static AppException CompanyReportRangeInvalid(int maxDays) => new("COMPANY_REPORT_001", $"Başlangıç tarihi bitiş tarihinden sonra olamaz ve dönem en fazla {maxDays} gün olabilir.", (int)HttpStatusCode.BadRequest);
         /// <summary>Şirketin firma veritabanı durdurulmuş (bakım / taşıma); ana veritabanına düşülmez.</summary>
         public static AppException CompanyDatabaseSuspended => new("COMPANY_003", "Firmanızın verileri şu an bakımda. Lütfen biraz sonra tekrar deneyin.", (int)HttpStatusCode.ServiceUnavailable);
         /// <summary>Şirketin aktif firma veritabanı yok: WMS verisi yalnız firma veritabanında durur.</summary>

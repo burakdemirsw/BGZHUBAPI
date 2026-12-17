@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using global::Application.Services;
 using Microsoft.EntityFrameworkCore;
 using Storefront.Application.DTOs.Report;
 using Storefront.Application.Repositories;
@@ -25,7 +26,8 @@ public class StorefrontReportService(
     IStorefrontRepository<StorefrontChatSession> sessionRepository,
     IStorefrontRepository<StorefrontWidget> widgetRepository,
     IStorefrontRepository<StorefrontReportSetting> settingRepository,
-    StorefrontReportSalesReader salesReader) : IStorefrontReportService
+    StorefrontReportSalesReader salesReader,
+    ICompanyAccessService companyAccess) : IStorefrontReportService
 {
     /// <summary>Dönem verilmezse bugünle birlikte son bu kadar gün.</summary>
     private const int DefaultDays = 30;
@@ -46,7 +48,7 @@ public class StorefrontReportService(
     /// <inheritdoc />
     public async Task<StorefrontReportResponse> GetReportAsync(Guid userId, StorefrontReportRequest request, CancellationToken cancellationToken = default)
     {
-        var companyId = await RequireCompanyIdAsync(userId, cancellationToken);
+        var companyId = await ResolveCompanyIdAsync(userId, request.CompanyId, cancellationToken);
         var (start, end) = ResolveRange(request.StartDate, request.EndDate);
         var period = StorefrontPanelPeriod.Create(start, end);
 
@@ -94,7 +96,7 @@ public class StorefrontReportService(
     /// <inheritdoc />
     public async Task<StorefrontReportSalesOrdersResponse> GetSalesOrdersAsync(Guid userId, StorefrontReportRequest request, CancellationToken cancellationToken = default)
     {
-        var companyId = await RequireCompanyIdAsync(userId, cancellationToken);
+        var companyId = await ResolveCompanyIdAsync(userId, request.CompanyId, cancellationToken);
         var (start, end) = ResolveRange(request.StartDate, request.EndDate);
         var orders = await salesReader.GetOrdersAsync(companyId, StorefrontPanelPeriod.Create(start, end), cancellationToken);
         return new StorefrontReportSalesOrdersResponse(start, end, orders);
@@ -184,6 +186,16 @@ public class StorefrontReportService(
         if (start > end || (end - start).Days + 1 > MaxDays)
             throw StorefrontErrors.ReportRangeInvalid(MaxDays);
         return (start, end);
+    }
+
+    /// <summary>Raporun şirketi: istenen şirket (başka şirketi yalnız Sistem Yöneticisi açar), boşsa kullanıcının şirketi.</summary>
+    private async Task<Guid> ResolveCompanyIdAsync(Guid userId, Guid? requestedCompanyId, CancellationToken cancellationToken)
+    {
+        if (requestedCompanyId is not { } requested)
+            return await RequireCompanyIdAsync(userId, cancellationToken);
+
+        await companyAccess.EnsureCanAccessCompanyAsync(userId, requested, cancellationToken);
+        return requested;
     }
 
     private async Task<Guid> RequireCompanyIdAsync(Guid userId, CancellationToken cancellationToken)

@@ -204,6 +204,7 @@ namespace Ai.Persistance
             services.AddScoped<IAiRequestLogRepository, AiRequestLogRepository>();
             services.AddScoped<IAiRequestLogService, AiRequestLogService>();
             services.AddScoped<IAiAppUsageReportService, AiAppUsageReportService>();
+            services.AddScoped<ICompanyReportSource, AiChatCompanyReportSource>();
         }
     }
 }

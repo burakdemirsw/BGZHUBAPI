@@ -154,6 +154,9 @@ namespace Persistance
             services.AddSingleton<IPresenceTracker, PresenceTracker>();
             services.AddScoped<IActiveUserService, ActiveUserService>();
 
+            // Şirket Raporları: sayıları her uygulama kendi katmanındaki ICompanyReportSource ile verir.
+            services.AddScoped<ICompanyReportService, CompanyReportService>();
+
             services.AddScoped<IPlanRepository, PlanRepository>();
             services.AddScoped<IPlanService, Persistance.Concretes.Services.Subscription.PlanService>();
             services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();

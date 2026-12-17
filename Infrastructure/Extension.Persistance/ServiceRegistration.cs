@@ -228,6 +228,7 @@ namespace Extension.Persistance
             services.AddScoped<IMarketplaceQuestionKnowledgeSourceService, MarketplaceQuestionKnowledgeSourceService>();
             // Soru & Cevap raporu (cevap süresi, cevap kaynağı, konular, en çok soru alan ürünler)
             services.AddScoped<IMarketplaceQuestionReportService, MarketplaceQuestionReportService>();
+            services.AddScoped<ICompanyReportSource, MarketplaceQuestionCompanyReportSource>();
 
             // Ortak liste (yalnız Sistem Yöneticisi yönetir): pazaryeri başına AI modeli. Bilgi tipleri ortak bilgi bankasında.
             services.AddScoped<IMarketplaceQuestionAiModelMappingRepository, MarketplaceQuestionAiModelMappingRepository>();

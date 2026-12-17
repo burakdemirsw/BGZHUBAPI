@@ -6,9 +6,11 @@ namespace Storefront.Application.DTOs.Report;
 /// <summary>
 /// Panel: asistanın Raporlar ekranı. Tarihler Türkiye günüdür, ikisi de dahildir; boşsa son 30 gün, en fazla 366 gün.
 /// </summary>
+/// <param name="CompanyId">Boşsa kullanıcının şirketi; başka şirketi yalnız Sistem Yöneticisi isteyebilir.</param>
 public sealed record StorefrontReportRequest(
     DateTime? StartDate = null,
-    DateTime? EndDate = null);
+    DateTime? EndDate = null,
+    Guid? CompanyId = null);
 
 /// <summary>
 /// Dönemin toplamı. Conversations dönemde ziyaretçinin yazdığı sohbet sayısıdır; mesaj sayıları dönemde yazılanlardır.

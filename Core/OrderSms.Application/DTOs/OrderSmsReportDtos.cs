@@ -7,9 +7,11 @@ namespace OrderSms.Application.DTOs;
 /// Gönderim raporu aralığı (Türkiye günü, ikisi de dahil). Boşsa son 30 gün; aralık en fazla 366 gündür.
 /// Kayıtlar açıldıkları güne göre sayılır.
 /// </summary>
+/// <param name="CompanyId">Boşsa kullanıcının şirketi; başka şirketi yalnız Sistem Yöneticisi isteyebilir.</param>
 public sealed record OrderSmsReportRequest(
     DateTime? StartDate = null,
-    DateTime? EndDate = null);
+    DateTime? EndDate = null,
+    Guid? CompanyId = null);
 
 /// <summary>Aralıktaki kayıtların duruma göre sayıları.</summary>
 /// <param name="Pending">Gönderiliyor, takip numarası ya da sessiz saatin bitmesini bekleyen kayıtlar.</param>

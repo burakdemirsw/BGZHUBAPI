@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Ai.Application.Services;
 using Application.Repositories;
+using Application.Services;
 using Domain.Exceptions;
 using Extension.Application.DTOs.MarketplaceQuestions;
 using Extension.Application.Repositories;
@@ -23,7 +24,8 @@ public sealed class MarketplaceQuestionReportService(
     IMarketplaceQuestionRepository questionRepository,
     IMarketplaceQuestionAiDraftRepository aiDraftRepository,
     IMarketplaceQuestionAiAttemptRepository aiAttemptRepository,
-    IUserRepository userRepository) : IMarketplaceQuestionReportService
+    IUserRepository userRepository,
+    ICompanyAccessService companyAccess) : IMarketplaceQuestionReportService
 {
     private const int DefaultRangeDays = 30;
     private const int MaxRangeDays = 366;
@@ -39,7 +41,7 @@ public sealed class MarketplaceQuestionReportService(
     public async Task<MarketplaceQuestionReportResponse> GetReportAsync(MarketplaceQuestionReportRequest request, Guid userId, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var companyId = await GetCompanyIdAsync(userId, cancellationToken);
+        var companyId = await ResolveCompanyIdAsync(userId, request.CompanyId, cancellationToken);
 
         var utcNow = DateTime.UtcNow;
         var end = request.EndDate ?? utcNow;
@@ -283,8 +285,14 @@ public sealed class MarketplaceQuestionReportService(
         return sorted.Count % 2 == 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
     }
 
-    private async Task<Guid> GetCompanyIdAsync(Guid userId, CancellationToken cancellationToken)
+    private async Task<Guid> ResolveCompanyIdAsync(Guid userId, Guid? requestedCompanyId, CancellationToken cancellationToken)
     {
+        if (requestedCompanyId is { } requested)
+        {
+            await companyAccess.EnsureCanAccessCompanyAsync(userId, requested, cancellationToken);
+            return requested;
+        }
+
         var companyId = await userRepository
             .GetWhere(u => u.Id == userId, tracking: false)
             .Select(u => u.CompanyId)

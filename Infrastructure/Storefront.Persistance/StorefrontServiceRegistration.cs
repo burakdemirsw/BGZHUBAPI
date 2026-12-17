@@ -131,6 +131,7 @@ public static class StorefrontServiceRegistration
         // Panel: Raporlar ekranı (sohbet mesajlarından özet + şirketin kazanç varsayımları).
         services.AddScoped<StorefrontReportSalesReader>();
         services.AddScoped<IStorefrontReportService, StorefrontReportService>();
+        services.AddScoped<global::Application.Services.ICompanyReportSource, StorefrontCompanyReportSource>();
         // Sohbetten gelen satış: widget ve sitenin (Ticimax, ikas) sipariş bildirimi siparişi sıraya yazar, zamanlanmış iş siteden
         // okuyup telefonu, üyesi ve ürünleriyle sohbete bağlar.
         services.AddScoped<IStorefrontAttributionService, StorefrontAttributionService>();

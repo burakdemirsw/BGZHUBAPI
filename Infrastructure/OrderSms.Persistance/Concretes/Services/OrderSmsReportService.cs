@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using global::Application.Services;
 using Microsoft.EntityFrameworkCore;
 using OrderSms.Application.DTOs;
 using OrderSms.Application.Repositories;
@@ -17,7 +18,8 @@ namespace OrderSms.Persistance.Concretes.Services;
 /// <inheritdoc />
 public sealed class OrderSmsReportService(
     IOrderSmsReferenceRepository referenceRepository,
-    IOrderSmsRepository<OrderSmsMessage> messageRepository) : IOrderSmsReportService
+    IOrderSmsRepository<OrderSmsMessage> messageRepository,
+    ICompanyAccessService companyAccess) : IOrderSmsReportService
 {
     /// <summary>Aralık verilmezse son bu kadar gün (bugün dahil).</summary>
     private const int DefaultDays = 30;
@@ -30,7 +32,7 @@ public sealed class OrderSmsReportService(
     public async Task<OrderSmsReportResponse> GetAsync(Guid userId, OrderSmsReportRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var companyId = await referenceRepository.ResolveCompanyIdAsync(userId, cancellationToken);
+        var companyId = await ResolveCompanyIdAsync(userId, request.CompanyId, cancellationToken);
 
         var today = OrderSmsTime.UtcToTurkey(DateTime.UtcNow).Date;
         var end = (request.EndDate ?? today).Date;
@@ -121,5 +123,14 @@ public sealed class OrderSmsReportService(
                 .OrderByDescending(p => p.Total)
                 .Select(p => new OrderSmsReportProviderRow(p.Code, p.Total, p.Sent, p.Failed))
                 .ToList());
+    }
+
+    private async Task<Guid> ResolveCompanyIdAsync(Guid userId, Guid? requestedCompanyId, CancellationToken cancellationToken)
+    {
+        if (requestedCompanyId is not { } requested)
+            return await referenceRepository.ResolveCompanyIdAsync(userId, cancellationToken);
+
+        await companyAccess.EnsureCanAccessCompanyAsync(userId, requested, cancellationToken);
+        return requested;
     }
 }
