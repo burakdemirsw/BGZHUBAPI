@@ -25,5 +25,8 @@ public sealed record AiChatVoiceClip(byte[] Audio, int DurationSeconds);
 /// <summary>Canlı sesli sohbeti başlatma: tarayıcının WebRTC bağlantı teklifi (SDP) ve seçtiği ses (boşsa varsayılan).</summary>
 public sealed record StartAiChatLiveVoiceRequest(string? Sdp, string? Voice);
 
-/// <summary>Başlayan görüşme: kimliği (kapatmak için), OpenAI'ın bağlantı cevabı (SDP) ve en uzun süresi (dakika).</summary>
-public sealed record AiChatLiveVoiceCall(string CallId, string Sdp, int MaxMinutes);
+/// <summary>
+/// Başlayan görüşme: kimliği (kapatmak için), OpenAI'ın bağlantı cevabı (SDP) ve en uzun süresi (dakika). IsTranscribed:
+/// kullanıcının sözü yazıya dökülüyor; ekran AI Sohbet'e ses modelinin yazdığı soruyu değil bu yazıyı gönderir.
+/// </summary>
+public sealed record AiChatLiveVoiceCall(string CallId, string Sdp, int MaxMinutes, bool IsTranscribed);

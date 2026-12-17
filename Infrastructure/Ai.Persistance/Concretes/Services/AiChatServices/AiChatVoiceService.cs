@@ -89,13 +89,13 @@ public sealed class AiChatVoiceService(
 
         var voice = live.GetVoices().FirstOrDefault(v => string.Equals(v.Id, request.Voice, StringComparison.OrdinalIgnoreCase))?.Id
             ?? live.DefaultVoice;
-        var session = AiChatLiveVoiceSession.Build(live.Model, voice, live.TurnDetection);
+        var session = AiChatLiveVoiceSession.Build(live, voice);
         var call = await realtimeClient.CreateCallAsync(companyId, userId, live.Model, sdp, session, cancellationToken)
             ?? throw AppErrors.AiChatLiveVoiceUnavailable;
 
         var maxMinutes = MaxMinutes(live);
         liveVoiceMonitor.Watch(new AiChatLiveVoiceWatch(call, companyId, userId, live.Model, maxMinutes));
-        return new AiChatLiveVoiceCall(call.CallId, call.Sdp, maxMinutes);
+        return new AiChatLiveVoiceCall(call.CallId, call.Sdp, maxMinutes, live.Transcription.IsEnabled);
     }
 
     /// <inheritdoc />

@@ -31,8 +31,8 @@ public sealed record AiChatLiveVoiceWatch(
     int MaxMinutes);
 
 /// <summary>
-/// Açık canlı sesli görüşmeleri izler: görüşmeye sunucudan bağlanır (OpenAI "sideband"), her cevabın harcamasını loglar
-/// (AI kredisinden düşer), kredi bitince ya da süre dolunca görüşmeyi kapatır. İzlenemeyen görüşme açık bırakılmaz;
+/// Açık canlı sesli görüşmeleri izler: görüşmeye sunucudan bağlanır (OpenAI "sideband"), her cevabın ve yazıya dökülen her
+/// sözün harcamasını loglar (AI kredisinden düşer), kredi bitince ya da süre dolunca görüşmeyi kapatır. İzlenemeyen görüşme açık bırakılmaz;
 /// uygulama kapanırken açık görüşmeler kapatılır. Ses bu bağlantıdan geçmez, konuşma metni saklanmaz.
 /// </summary>
 public interface IAiChatLiveVoiceMonitor
@@ -52,9 +52,15 @@ public sealed class AiChatLiveVoiceMonitor(
 {
     private const int ConnectAttempts = 4;
     private const int ReceiveBufferSize = 16 * 1024;
+    private const string TranscriptionCompletedType = "conversation.item.input_audio_transcription.completed";
+    private const string TranscriptionFailedType = "conversation.item.input_audio_transcription.failed";
+    /// <summary>Kullanıcının sesi 100 ms'de bir token sayılır (OpenAI).</summary>
+    private const decimal AudioTokensPerSecond = 10m;
     private static readonly TimeSpan ConnectRetryDelay = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan HangupTimeout = TimeSpan.FromSeconds(10);
     private static readonly byte[] ResponseDoneMarker = Encoding.UTF8.GetBytes("\"response.done\"");
+    private static readonly byte[] TranscriptionCompletedMarker = Encoding.UTF8.GetBytes($"\"{TranscriptionCompletedType}\"");
+    private static readonly byte[] TranscriptionFailedMarker = Encoding.UTF8.GetBytes($"\"{TranscriptionFailedType}\"");
     private static readonly byte[] ErrorMarker = Encoding.UTF8.GetBytes("\"type\":\"error\"");
 
     private readonly ConcurrentDictionary<string, WatchedCall> _calls = new();
@@ -169,6 +175,8 @@ public sealed class AiChatLiveVoiceMonitor(
 
             if (payload.AsSpan().IndexOf(ResponseDoneMarker) >= 0 && !await HandleResponseDoneAsync(payload, watch))
                 return false;
+            if (payload.AsSpan().IndexOf(TranscriptionCompletedMarker) >= 0 || payload.AsSpan().IndexOf(TranscriptionFailedMarker) >= 0)
+                await HandleTranscriptionAsync(payload, watch);
             if (payload.AsSpan().IndexOf(ErrorMarker) >= 0)
                 logger.LogWarning("Canlı sesli görüşmede OpenAI hatası. CallId={CallId} Event={Event}",
                     watch.Call.CallId, Truncate(Encoding.UTF8.GetString(payload)));
@@ -188,6 +196,58 @@ public sealed class AiChatLiveVoiceMonitor(
         var isFailed = status == "failed";
         var (inputTokens, outputTokens, costUsd) = Price(usage, options.Value.Live.Prices);
 
+        await LogUsageAsync(watch, watch.Model, new { callId = watch.Call.CallId, responseId = Text(response, "id") }, new CallUsage(
+            usage.GetRawText(),
+            isFailed,
+            isFailed && response.TryGetProperty("status_details", out var details) ? Truncate(details.GetRawText()) : null,
+            inputTokens,
+            outputTokens,
+            costUsd));
+
+        await using var scope = scopeFactory.CreateAsyncScope();
+        try
+        {
+            return await scope.ServiceProvider.GetRequiredService<IAiCreditService>().HasCreditAsync(watch.CompanyId, AppCodes.AiChat);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Canlı sesli görüşmede kredi okunamadı. CallId={CallId}", watch.Call.CallId);
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Kullanıcının yazıya dökülen sözünün harcamasını, dökülemeyen sözün nedenini loglar. Konuşma metni loga yazılmaz.
+    /// </summary>
+    private async Task HandleTranscriptionAsync(byte[] payload, AiChatLiveVoiceWatch watch)
+    {
+        using var document = JsonDocument.Parse(payload);
+        var root = document.RootElement;
+        var isFailed = Text(root, "type") == TranscriptionFailedType;
+        if (!isFailed && Text(root, "type") != TranscriptionCompletedType)
+            return;
+
+        var transcription = options.Value.Live.Transcription;
+        var usage = Child(root, "usage");
+        var error = Child(root, "error");
+        await LogUsageAsync(watch, transcription.Model, new { callId = watch.Call.CallId, itemId = Text(root, "item_id") }, new CallUsage(
+            usage.ValueKind == JsonValueKind.Object ? usage.GetRawText() : null,
+            isFailed,
+            isFailed && error.ValueKind == JsonValueKind.Object ? Truncate(error.GetRawText()) : null,
+            Number(usage, "input_tokens"),
+            Number(usage, "output_tokens"),
+            SpeechSeconds(usage) / 60m * transcription.UsdPerMinute));
+    }
+
+    /// <summary>Sözün süresi: OpenAI modele göre saniyeyi ya da ses token'ını yazar.</summary>
+    private static decimal SpeechSeconds(JsonElement usage)
+        => usage.ValueKind == JsonValueKind.Object && usage.TryGetProperty("seconds", out var value) && value.TryGetDecimal(out var seconds)
+            ? seconds
+            : Number(Child(usage, "input_token_details"), "audio_tokens") / AudioTokensPerSecond;
+
+    /// <summary>Harcamayı AI istek loguna yazar (kredi düşer); yazılamazsa görüşme sürer.</summary>
+    private async Task LogUsageAsync(AiChatLiveVoiceWatch watch, string model, object request, CallUsage usage)
+    {
         await using var scope = scopeFactory.CreateAsyncScope();
         try
         {
@@ -197,32 +257,22 @@ public sealed class AiChatLiveVoiceMonitor(
                 ConversationId: null,
                 AssistantId: null,
                 Endpoint: watch.Call.SidebandUrl,
-                Model: watch.Model,
-                RequestBody: JsonSerializer.Serialize(new { callId = watch.Call.CallId, responseId = Text(response, "id") }),
-                ResponseBody: usage.GetRawText(),
+                Model: model,
+                RequestBody: JsonSerializer.Serialize(request),
+                ResponseBody: usage.Body,
                 StatusCode: null,
-                IsSuccess: !isFailed,
-                ErrorMessage: isFailed && response.TryGetProperty("status_details", out var details) ? Truncate(details.GetRawText()) : null,
-                InputTokens: inputTokens,
-                OutputTokens: outputTokens,
-                TotalTokens: inputTokens + outputTokens,
-                CostUsd: Math.Round(costUsd, 6),
+                IsSuccess: !usage.IsFailed,
+                ErrorMessage: usage.Error,
+                InputTokens: usage.InputTokens,
+                OutputTokens: usage.OutputTokens,
+                TotalTokens: usage.InputTokens + usage.OutputTokens,
+                CostUsd: Math.Round(usage.CostUsd, 6),
                 DurationMs: null,
                 Source: AiRequestSources.AiChatVoice));
         }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Canlı sesli görüşmenin harcaması loglanamadı. CallId={CallId}", watch.Call.CallId);
-        }
-
-        try
-        {
-            return await scope.ServiceProvider.GetRequiredService<IAiCreditService>().HasCreditAsync(watch.CompanyId, AppCodes.AiChat);
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Canlı sesli görüşmede kredi okunamadı. CallId={CallId}", watch.Call.CallId);
-            return true;
         }
     }
 
@@ -294,6 +344,9 @@ public sealed class AiChatLiveVoiceMonitor(
             : null;
 
     private static string Truncate(string text) => text.Length > 500 ? text[..500] : text;
+
+    /// <summary>Loglanacak harcama: OpenAI'ın usage'ı, varsa hatası, token sayıları ve tutarı.</summary>
+    private sealed record CallUsage(string? Body, bool IsFailed, string? Error, int InputTokens, int OutputTokens, decimal CostUsd);
 
     private sealed class WatchedCall(AiChatLiveVoiceWatch watch, CancellationTokenSource cancellation)
     {

@@ -76,6 +76,9 @@ public sealed class AiChatLiveVoiceOptions
     /// <summary>Model fiyatı, 1 milyon token başına USD (OpenAI fiyat listesi).</summary>
     public AiChatLiveVoicePrices Prices { get; set; } = new();
 
+    /// <summary>Kullanıcının sözünü yazıya dökme; AI Sohbet'e giden soru bu yazıdır.</summary>
+    public AiChatLiveVoiceTranscription Transcription { get; set; } = new();
+
     public static IReadOnlyList<AiChatLiveVoiceOption> DefaultVoices { get; } =
     [
         new() { Id = "marin", Name = "Marin (kadın)" },
@@ -87,6 +90,38 @@ public sealed class AiChatLiveVoiceOptions
     ];
 
     public IReadOnlyList<AiChatLiveVoiceOption> GetVoices() => Voices.Count > 0 ? Voices : DefaultVoices;
+}
+
+/// <summary>
+/// appsettings → "AiChatVoice:Live:Transcription". Kullanıcının sözü görüşme sırasında yazıya dökülür ve AI Sohbet'e olduğu
+/// gibi gider; ses modelinin yazdığı soru kullanılmaz (model kullanıcının söylemediği ayrıntıları ekliyor).
+/// </summary>
+public sealed class AiChatLiveVoiceTranscription
+{
+    /// <summary>
+    /// "gpt-transcribe" ailesinden model (Language ve Keywords'ü yalnız o destekler); adı OpenAI'ın canlı model listesinden
+    /// seçilir. Boşsa söz yazıya dökülmez, AI Sohbet'e ses modelinin yazdığı soru gider.
+    /// </summary>
+    public string Model { get; set; } = "gpt-transcribe";
+
+    /// <summary>Konuşmanın dili (ISO 639-1).</summary>
+    public string Language { get; set; } = "tr";
+
+    /// <summary>Doğru yazılması istenen özel adlar; boşsa <see cref="DefaultKeywords"/>.</summary>
+    public List<string> Keywords { get; set; } = [];
+
+    /// <summary>Dakikanın USD fiyatı (OpenAI fiyat listesi).</summary>
+    public decimal UsdPerMinute { get; set; } = 0.0045m;
+
+    public bool IsEnabled => !string.IsNullOrWhiteSpace(Model);
+
+    public static IReadOnlyList<string> DefaultKeywords { get; } =
+    [
+        "BGZHUB", "Nebim", "Ticimax", "ikas", "Shopify", "Trendyol", "Hepsiburada", "Beymen", "Boyner", "RAFTAKİP", "Excel",
+        "AI Sohbet", "sipariş", "iptal", "iade", "fatura", "irsaliye", "stok", "barkod",
+    ];
+
+    public IReadOnlyList<string> GetKeywords() => Keywords.Count > 0 ? Keywords : DefaultKeywords;
 }
 
 /// <summary>Canlı sesli sohbette seçilebilen ses.</summary>

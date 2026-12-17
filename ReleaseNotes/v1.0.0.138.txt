@@ -1,0 +1,5 @@
+Sürüm 1.0.0.138 - 17.12.2026 15:16
+
+AI Sohbet
+- Sesli sohbette söyledikleriniz görüşme sırasında yazıya dökülür ve soru olarak aynen kullanılır. Nebim, Ticimax, Trendyol
+  gibi adlar daha doğru yazılır. Yazıya dökme, konuştuğunuz süreye göre AI kredisinden düşer.
