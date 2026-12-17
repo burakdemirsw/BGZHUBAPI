@@ -1,0 +1,6 @@
+Sürüm 1.0.0.135 - 17.12.2026 12:45
+
+AI Sohbet
+- Mağazaya / depolar arası transfer soruları (örn. "ürünler mağazaya ilk ne zaman gönderildi?") artık irsaliyeyle yapılan
+  transferleri de sayar; önceden yalnız depo transfer fişlerine bakılıyordu. İrsaliye listesinde transferin hedef deposu da
+  görünür.

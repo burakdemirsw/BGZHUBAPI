@@ -1,5 +1,7 @@
 -- İrsaliyeler, yeniden eskiye: tarih, cari, depo, ürün, sipariş ya da fatura numarasına göre. Sayfalı.
 -- Bütün filtreler isteğe bağlıdır; hiçbiri verilmezse en son irsaliyeler gelir.
+-- Depolar arası / mağazaya transfer irsaliyesinde ToWarehouseCode hedef depodur, diğerlerinde boştur. @WarehouseCode çıkış ya da
+-- hedef depoyla eşleşir: transferi iki depo da görür.
 -- Bağlantı: trInvoiceLine.ShipmentLineID → trShipmentLine.ShipmentLineID, trShipmentLine.OrderLineID → trOrderLine.OrderLineID
 -- Çıkan ShippingNumber: ai_get_shipment_lines, ai_get_linked_documents
 CREATE OR ALTER PROCEDURE [dbo].[ai_get_shipments]
@@ -39,6 +41,7 @@ BEGIN
                h.CurrAccTypeCode,
                h.CurrAccCode,
                h.WarehouseCode,
+               ToWarehouseCode = NULLIF(h.ToWarehouseCode, ''),
                h.Description,
                TotalCount = COUNT(*) OVER (),
            TotalPages = CAST(CEILING(COUNT(*) OVER () * 1.0 / @Take) AS INT)
@@ -46,7 +49,7 @@ BEGIN
         WHERE (@From IS NULL OR h.ShippingDate >= @From)
               AND (@To IS NULL OR h.ShippingDate <= @To)
               AND (@CurrAccCode IS NULL OR h.CurrAccCode = @CurrAccCode)
-              AND (@WarehouseCode IS NULL OR h.WarehouseCode = @WarehouseCode)
+              AND (@WarehouseCode IS NULL OR h.WarehouseCode = @WarehouseCode OR h.ToWarehouseCode = @WarehouseCode)
               AND (
                       @ItemCode IS NULL
                       OR EXISTS (SELECT 1 FROM trShipmentLine AS l WITH (NOLOCK)
@@ -81,6 +84,8 @@ BEGIN
            d.CurrAccDescription,
            r.WarehouseCode,
            wd.WarehouseDescription,
+           r.ToWarehouseCode,
+           ToWarehouseDescription = twd.WarehouseDescription,
            t.LineCount,
            t.TotalQty,
            inv.InvoiceNumbers,
@@ -99,6 +104,9 @@ BEGIN
         LEFT JOIN cdWarehouseDesc AS wd WITH (NOLOCK)
             ON wd.WarehouseCode = r.WarehouseCode
                AND wd.LangCode = 'TR'
+        LEFT JOIN cdWarehouseDesc AS twd WITH (NOLOCK)
+            ON twd.WarehouseCode = r.ToWarehouseCode
+               AND twd.LangCode = 'TR'
         OUTER APPLY
     (
         SELECT LineCount = COUNT(*),

@@ -1395,9 +1395,9 @@ DECLARE @Json NVARCHAR(MAX) = N'[
  {
   "ToolName": "get_shipments",
   "ProcedureName": "ai_get_shipments",
-  "ToolDescription": "İrsaliyeler, yeniden eskiye: tarih, cari / tedarikçi, depo, ürün, sipariş ya da fatura numarasına göre; filtreler isteğe bağlı. Çıkan ShippingNumber ile get_shipment_lines.",
+  "ToolDescription": "İrsaliyeler, yeniden eskiye: tarih, cari / tedarikçi, depo, ürün, sipariş ya da fatura numarasına göre; filtreler isteğe bağlı. Depolar arası / mağazaya transfer irsaliyeleri de buradadır: ToWarehouseCode hedef depodur. Çıkan ShippingNumber ile get_shipment_lines.",
   "ExamplePrompt": "Bu hafta 1-0-1 deposuna gelen irsaliyeler",
-  "SchemaJson": "{\"type\":\"object\",\"properties\":{\"ShippingNumber\":{\"type\":\"string\"},\"ShippingDate\":{\"type\":\"string\"},\"ShippingTime\":{\"type\":\"string\"},\"ShipmentType\":{\"type\":\"string\"},\"CurrAccCode\":{\"type\":\"string\"},\"CurrAccDescription\":{\"type\":\"string\"},\"WarehouseCode\":{\"type\":\"string\"},\"WarehouseDescription\":{\"type\":\"string\"},\"LineCount\":{\"type\":\"integer\"},\"TotalQty\":{\"type\":\"number\"},\"InvoiceNumbers\":{\"type\":\"string\"},\"OrderNumbers\":{\"type\":\"string\"},\"Description\":{\"type\":\"string\"}}}",
+  "SchemaJson": "{\"type\":\"object\",\"properties\":{\"ShippingNumber\":{\"type\":\"string\"},\"ShippingDate\":{\"type\":\"string\"},\"ShippingTime\":{\"type\":\"string\"},\"ShipmentType\":{\"type\":\"string\"},\"CurrAccCode\":{\"type\":\"string\"},\"CurrAccDescription\":{\"type\":\"string\"},\"WarehouseCode\":{\"type\":\"string\"},\"WarehouseDescription\":{\"type\":\"string\"},\"ToWarehouseCode\":{\"type\":\"string\"},\"ToWarehouseDescription\":{\"type\":\"string\"},\"LineCount\":{\"type\":\"integer\"},\"TotalQty\":{\"type\":\"number\"},\"InvoiceNumbers\":{\"type\":\"string\"},\"OrderNumbers\":{\"type\":\"string\"},\"Description\":{\"type\":\"string\"}}}",
   "IsActive": 1,
   "Categories": [
    "Shipment",
@@ -1436,7 +1436,7 @@ DECLARE @Json NVARCHAR(MAX) = N'[
     "ParameterName": "WarehouseCode",
     "JsonName": "WarehouseCode",
     "DataType": "string",
-    "Description": "Depo kodu, örn. 1-0-1. Boşsa bütün depolar",
+    "Description": "Depo kodu, örn. 1-0-1; çıkış ya da hedef depo. Boşsa bütün depolar",
     "IsRequired": 0,
     "SortOrder": 4
    },

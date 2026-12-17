@@ -118,7 +118,7 @@ yayınlanana kadar silinmezler.
 | [ai_get_ordernumber_by_curacccode](procedures/siparis/ai_get_ordernumber_by_curacccode.sql) | siparis | düzenlendi | Carinin siparişleri, yeniden eskiye. Sayfalı. |
 | [ai_get_orders_by_startdate_enddate](procedures/siparis/ai_get_orders_by_startdate_enddate.sql) | siparis | düzenlendi | Tarih aralığındaki siparişler, yeniden eskiye. En fazla 7 gün. Sayfalı. |
 | [ai_get_shipment_lines](procedures/irsaliye/ai_get_shipment_lines.sql) | irsaliye | yeni | İrsaliyenin satırları: ürün, renk, beden, barkod, adet; bağlı sipariş ve fatura numaralarıyla. Sayfalı. |
-| [ai_get_shipments](procedures/irsaliye/ai_get_shipments.sql) | irsaliye | yeni | İrsaliyeler, yeniden eskiye: tarih, cari, depo, ürün, sipariş ya da fatura numarasına göre. Sayfalı. |
+| [ai_get_shipments](procedures/irsaliye/ai_get_shipments.sql) | irsaliye | yeni | İrsaliyeler, yeniden eskiye: tarih, cari, depo (çıkış ya da hedef), ürün, sipariş ya da fatura numarasına göre. Transferde hedef depo `ToWarehouseCode`. Sayfalı. |
 | [ai_get_invoice_by_curracccode](procedures/fatura/ai_get_invoice_by_curracccode.sql) | fatura | düzenlendi | Carinin faturaları, yeniden eskiye. Sayfalı. |
 | [ai_get_invoice_by_customerCode](procedures/fatura/ai_get_invoice_by_customerCode.sql) | fatura | düzenlendi | Carinin faturaları tutar ve PDF bağlantısıyla, yeniden eskiye. Her fatura tek satırdır. Sayfalı. |
 | [ai_get_invoice_by_itemCode](procedures/fatura/ai_get_invoice_by_itemCode.sql) | fatura | düzenlendi | Ürünün geçtiği faturalar, yeniden eskiye. Aynı ürün faturada birden çok satırdaysa fatura tek satırdır. Sayfalı. |

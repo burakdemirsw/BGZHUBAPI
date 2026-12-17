@@ -43,6 +43,8 @@ trOrderHeader ─ trOrderLine ──OrderLineID──► trShipmentLine ─ trSh
   (`Invoi` → `InvoiceLineID`, `Shipm` → `ShipmentLineID`, `Inner` → `InnerLineID`).
 - `AllProductStock`: raf stoğu (`WarehouseCode`, `ShelfNo`, `Quantity`). Depo stoğundan farklı olabilir.
 - `trInnerHeader` / `trInnerLine`: sayım ve transferler (`InnerProcessCode`: WT transfer, CI / CO sayım).
+- **Depolar arası / mağazaya transfer iki yerdedir:** iç işlem fişi (`trInnerHeader`, WT, `OperationDate`) ve `ToWarehouseCode`'u dolu
+  irsaliye (`trShipmentHeader`, `ShippingDate`). Firma yalnız birini kullanıyor olabilir; Void mağazaya irsaliyeyle gönderir.
 
 ## Cari
 
