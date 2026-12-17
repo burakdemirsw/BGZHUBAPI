@@ -2607,11 +2607,19 @@ Firmanın kurduğu otomasyon sitede bir olay yakalayınca uyarı açılır, tele
   (`SmartAlertAutomationValues`, anahtar başına bir satır) + ürün seçimi (`OnlySelectedProducts`, `SmartAlertAutomationProducts`) + müşteri
   listesi (`SmartAlertBlacklistCustomers.AutomationId`). Şirket aynı olaya birden çok otomasyon kurar (en çok 50). Otomasyon yalnız
   bundan sonraki değişikliğe bakar; kapatılan ya da silinen otomasyonun süren uyarıları sona erer.
+- **Başlangıç ve bitiş tarihi** (2026-12-17, kullanıcı isteği; `StartDate` / `EndDate`, `DATE`, ikisi de isteğe bağlı): günler Türkiye
+  günüdür, bitiş günü dahildir; yorumu yalnız `SmartAlertSchedule`'dadır (yanıtta `scheduleStatus`: `active` / `upcoming` / `ended`).
+  Zamanlanmış iş yoktur: tarih, bildirim işlenirken bakılır. Bitişi geçen otomasyon okunmaz, süren uyarılarını `SmartAlertExpiry`
+  kapatır; `IsEnabled` değişmez (bitiş ileri alınınca yeniden çalışır), açık otomasyon sayısına katılmaz. Başlamamış otomasyon okunur
+  ama değerlendirilmez (`HasStarted`): ürün ve sipariş kaydı o beklerken de güncel kalır, yoksa başladığı gün eski değişiklikler yeni
+  sanılır. Yeni yazılan bitiş geçmiş gün olamaz.
 - **Ürün grupları** (2026-12-16, kullanıcı isteği: "Çok Satanlar grubu kurup ona stok azaldı diyebilmeliyim"): şirket ürünlerini
   adlandırdığı gruplarda toplar (`SmartAlertProductGroups`, ad şirkette tekil, en çok 50; `SmartAlertProductGroupItems`, grup başına en çok
   1.000 ürün; `SmartAlertProductGroupService`). Ürüne bakan otomasyon tek tek ürünle birlikte grup da seçer
   (`SmartAlertAutomationProductGroups`, `SaveSmartAlertAutomationRequest.ProductGroupIds`). Seçim kopyalanmaz: `SmartAlertAutomationReader`
   her değerlendirmede grubun o anki ürünlerini seçili ürünlere katar, gruba eklenen ürün onu kullanan otomasyonlara hemen yansır.
+  Ekrandaki seçenekler (bütün ürünler / ürün grubu / tek tek ürün) `SmartAlertProductSelectionDefinition`'dadır; ayrı kolon yoktur:
+  grubu olan seçim "ürün grubu"dur, yanına tek tek ürün de eklenebilir.
   **Otomasyonda kullanılan grup silinmez** (servis `SMARTALERT_029`, FK `NO ACTION`); grup boş kaydedilmez. Ekran: Otomasyonlar sayfasının
   Ürün Grupları sekmesi (`/smart-alerts?tab=groups`).
 - **Olaylar** (`SmartAlertTriggerCatalog`; konu, ad, açıklama, ikon, sınırların anahtarı / varsayılanı / alt-üst değeri, ürün seçimi, müşteri
@@ -2652,7 +2660,8 @@ Firmanın kurduğu otomasyon sitede bir olay yakalayınca uyarı açılır, tele
   zildeki bildirimleri, bildirim tipleri (`SA_BEST_SELLER_*`, `SA_SHIP_DEADLINE`, `SA_ORDER_FLOW_STOPPED`, `SA_RETURN_RATE`) ve kural
   tabloları (`SmartAlertRuleSettings`, `…RuleValues`, `…RuleProducts`) silinir; tablolar artık kurulmaz, kalmışsa
   `AddSmartAlertAutomations.sql` açılışta kaldırır. `2026-12-16/AddSmartAlertProductGroups.sql`: ürün grubu tabloları (gömülü,
-  `SmartAlertProductGroups.Tables.sql`; API açılırken kurulur).
+  `SmartAlertProductGroups.Tables.sql`; API açılırken kurulur). `2026-12-17/AddSmartAlertAutomationDates.sql`: otomasyonun tarih
+  kolonları (gömülü, `SmartAlertAutomationDates.Fields.sql`).
   - **Koddan kalkan bildirim tipi tabloda kalır** (`SyncTypesAsync` yalnız ekler / günceller, silmez; eski bir API açılırsa yeni tipleri
     silmesin diye): olay kaldırılınca `SA_<kod>` satırı scriptle silinir, yoksa Bildirimler bölümünde boşuna görünür.
 

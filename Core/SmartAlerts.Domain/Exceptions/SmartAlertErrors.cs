@@ -39,4 +39,6 @@ public static class SmartAlertErrors
     public static AppException TooManyGroupProducts(int max) => new("SMARTALERT_028", $"Bir gruba en fazla {max} ürün eklenebilir.", (int)HttpStatusCode.BadRequest);
     public static AppException ProductGroupInUse(string automationNames) => new("SMARTALERT_029", $"Bu grup şu otomasyonlarda kullanılıyor: {automationNames}. Silmeden önce otomasyonlardan çıkarın.", (int)HttpStatusCode.Conflict);
     public static AppException ProductGroupEmpty => new("SMARTALERT_030", "Gruba en az bir ürün ekleyin.", (int)HttpStatusCode.BadRequest);
+    public static AppException EndDateBeforeStart => new("SMARTALERT_031", "Bitiş tarihi başlangıç tarihinden önce olamaz.", (int)HttpStatusCode.BadRequest);
+    public static AppException EndDatePassed => new("SMARTALERT_032", "Bitiş tarihi geçmiş bir gün olamaz.", (int)HttpStatusCode.BadRequest);
 }

@@ -177,7 +177,8 @@ public sealed class SmartAlertSettingService(
 
         var automations = automationRepository.GetWhere(a => a.CompanyId == companyId, tracking: false);
         var automationCount = await automations.CountAsync(cancellationToken);
-        var enabledCount = await automations.CountAsync(a => a.IsEnabled, cancellationToken);
+        var today = SmartAlertTime.Today();
+        var enabledCount = await automations.CountAsync(a => a.IsEnabled && (a.EndDate == null || a.EndDate >= today), cancellationToken);
 
         var alerts = alertRepository.GetWhere(a => a.CompanyId == companyId, tracking: false);
         var openCount = await alerts.CountAsync(a => a.ResolvedDate == null && a.DismissedDate == null, cancellationToken);
@@ -218,7 +219,7 @@ public sealed class SmartAlertSettingService(
             .Select(s => $"{s.Name} bağlantısı test edilmemiş ya da testi geçmemiş; bu sitenin bildirimleri işlenmiyor.")
             .ToList();
         if (enabledAutomationCount == 0)
-            warnings.Add("Açık otomasyon yok; Otomasyonlar bölümünden bir otomasyon kurun.");
+            warnings.Add("Açık otomasyon yok; Otomasyonlar ekranından bir otomasyon kurun, kapalı olanı açın ya da süresi dolanın bitiş tarihini ileri alın.");
         return warnings;
     }
 }

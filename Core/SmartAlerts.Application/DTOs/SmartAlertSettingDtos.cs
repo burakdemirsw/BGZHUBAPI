@@ -4,6 +4,7 @@ using System.Collections.Generic;
 namespace SmartAlerts.Application.DTOs;
 
 /// <summary>Uygulamanın durumu: açık mı, izlenen siteler, otomasyon ve uyarı sayıları, eksikler.</summary>
+/// <param name="EnabledAutomationCount">Açık otomasyonlar; bitiş tarihi geçen sayılmaz, başlangıcı gelmeyen sayılır.</param>
 /// <param name="Warnings">Uyarıların çalışmasını engelleyen eksikler, müşterinin diliyle.</param>
 public sealed record SmartAlertOverviewResponse(
     bool IsEnabled,

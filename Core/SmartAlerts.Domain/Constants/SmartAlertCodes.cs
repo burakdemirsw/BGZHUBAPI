@@ -45,6 +45,19 @@ public static class SmartAlertCodes
         public const byte Cancelled = 3;
     }
 
+    /// <summary>Otomasyonun tarih aralığının bugünkü durumu (API'de metin olarak gider); açık / kapalı anahtarından ayrıdır.</summary>
+    public static class ScheduleStatuses
+    {
+        /// <summary>Tarih aralığının içinde ya da tarihi yok.</summary>
+        public const string Active = "active";
+
+        /// <summary>Başlangıç tarihi gelmedi.</summary>
+        public const string Upcoming = "upcoming";
+
+        /// <summary>Bitiş tarihi geçti.</summary>
+        public const string Ended = "ended";
+    }
+
     /// <summary>Uyarının ekrandaki durumu (API'de metin olarak gider).</summary>
     public static class AlertStatuses
     {

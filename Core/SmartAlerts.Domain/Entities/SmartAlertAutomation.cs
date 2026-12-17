@@ -22,6 +22,12 @@ public class SmartAlertAutomation : BaseEntity
 
     /// <summary>Yalnız elle seçilen ürünlere (<see cref="SmartAlertAutomationProduct"/>) bakılsın mı.</summary>
     public bool OnlySelectedProducts { get; set; }
+
+    /// <summary>Çalışmaya başladığı gün (Türkiye günü); null ise kurulunca başlar.</summary>
+    public DateOnly? StartDate { get; set; }
+
+    /// <summary>Çalıştığı son gün (Türkiye günü, dahil); null ise kapatılana kadar çalışır.</summary>
+    public DateOnly? EndDate { get; set; }
 }
 
 /// <summary>Otomasyonun bir sınırının değeri (ör. "kaç adedin altına inince"); satırı yoksa olayın varsayılanı geçer.</summary>

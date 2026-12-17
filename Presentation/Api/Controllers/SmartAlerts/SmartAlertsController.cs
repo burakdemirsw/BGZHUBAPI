@@ -74,7 +74,7 @@ public class SmartAlertsController(
         => Ok(ApiResponse<SmartAlertCatalogResponse>.Success(automationService.GetCatalog()));
 
     /// <summary>Şirketin otomasyonları, kurulma sırasıyla.</summary>
-    [AiAction("smart_alerts.list_automations", AiAppActionKind.Read, "Şirketin kurduğu otomasyonlar: olay, açık / kapalı, sınırlar, seçili ürünler ve müşteri listesi, süren uyarı sayısı.", MenuUrl = MenuUrls.SmartAlerts)]
+    [AiAction("smart_alerts.list_automations", AiAppActionKind.Read, "Şirketin kurduğu otomasyonlar: olay, açık / kapalı, sınırlar, seçili ürünler ve müşteri listesi, başlangıç / bitiş tarihi (scheduleStatus: active, upcoming = başlamadı, ended = süresi doldu), süren uyarı sayısı.", MenuUrl = MenuUrls.SmartAlerts)]
     [HttpGet("automations")]
     public async Task<ActionResult<ApiResponse<List<SmartAlertAutomationResponse>>>> GetAutomationsAsync(CancellationToken cancellationToken)
     {
@@ -83,7 +83,7 @@ public class SmartAlertsController(
     }
 
     /// <summary>Otomasyonu kurar ya da düzenler (kimlik varsa); düzenlemede olay değişmez.</summary>
-    [AiAction("smart_alerts.save_automation", AiAppActionKind.Change, "Otomasyon kurar (id boş) ya da düzenler (id dolu; olay değişmez). Olay kodunu ve sınırları önce smart_alerts.get_catalog ile oku; ürün seçilecekse ürün kimliklerini smart_alerts.list_products ile, ürün grubu (ör. Çok Satanlar) seçilecekse grup kimliklerini (productGroupIds) smart_alerts.list_product_groups ile bul. Düzenlemede ürün, grup ve müşteri listesinin tamamı gönderilir.", CurrentValueAction = "smart_alerts.list_automations")]
+    [AiAction("smart_alerts.save_automation", AiAppActionKind.Change, "Otomasyon kurar (id boş) ya da düzenler (id dolu; olay değişmez). Olay kodunu ve sınırları önce smart_alerts.get_catalog ile oku; ürün seçilecekse ürün kimliklerini smart_alerts.list_products ile, ürün grubu (ör. Çok Satanlar) seçilecekse grup kimliklerini (productGroupIds) smart_alerts.list_product_groups ile bul. startDate ve endDate (yyyy-MM-dd, bitiş günü dahil) isteğe bağlıdır: boşsa hemen başlar, kapatılana kadar çalışır. Düzenlemede ürün, grup ve müşteri listesinin tamamı ve tarihler de gönderilir; gönderilmeyen tarih kalkar.", CurrentValueAction = "smart_alerts.list_automations")]
     [HttpPost("automations/save")]
     [MenuAccessRequired(MenuUrls.SmartAlerts)]
     public async Task<ActionResult<ApiResponse<SmartAlertAutomationResponse>>> SaveAutomationAsync(

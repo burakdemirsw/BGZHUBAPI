@@ -38,10 +38,14 @@ public sealed record SmartAlertTriggerDefinition(
 /// <summary>Olayın baktığı müşteri listesinin ekrandaki adı ve açıklaması.</summary>
 public sealed record SmartAlertCustomerListDefinition(string Label, string Description);
 
-/// <summary>Ürüne bakan olayda hangi ürünlere bakılacağının iki seçeneği; adları ve açıklamaları ekranda görünür.</summary>
+/// <summary>Ürüne bakan olayda hangi ürünlere bakılacağının seçenekleri; adları ve açıklamaları ekranda görünür.</summary>
 /// <param name="Default">Bütün ürünler (ya da bütün siparişler).</param>
-/// <param name="OnlySelected">Yalnız elle seçilen ürünler (ya da onları içeren siparişler).</param>
-public sealed record SmartAlertProductSelectionDefinition(SmartAlertProductOption Default, SmartAlertProductOption OnlySelected);
+/// <param name="Groups">Şirketin ürün grupları (ya da onların ürünlerini içeren siparişler); yanına tek tek ürün de eklenebilir.</param>
+/// <param name="OnlySelected">Yalnız tek tek seçilen ürünler (ya da onları içeren siparişler).</param>
+public sealed record SmartAlertProductSelectionDefinition(
+    SmartAlertProductOption Default,
+    SmartAlertProductOption Groups,
+    SmartAlertProductOption OnlySelected);
 
 /// <summary>Ürün seçiminin ekrandaki bir seçeneği.</summary>
 public sealed record SmartAlertProductOption(string Label, string Description);

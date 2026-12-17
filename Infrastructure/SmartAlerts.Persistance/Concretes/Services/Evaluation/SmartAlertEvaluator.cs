@@ -19,7 +19,7 @@ namespace SmartAlerts.Persistance.Concretes.Services.Evaluation;
 /// <summary>
 /// Değişen ürün ve siparişleri şirketin açık otomasyonlarına verir: olay gerçekleştiyse uyarı açar ve bildirir (telefon, açıksa mail), süren
 /// uyarının metnini yeniler, düzeleni kapatır. Kullanıcının kapattığı uyarı, durum düzelene kadar yeniden bildirilmez. Bir
-/// otomasyonun aynı anda bulduğu uyarılar tek bildirimde gider.
+/// otomasyonun aynı anda bulduğu uyarılar tek bildirimde gider. Başlangıç tarihi gelmemiş otomasyon atlanır.
 /// </summary>
 public sealed class SmartAlertEvaluator(
     ISmartAlertRepository<SmartAlert> alertRepository,
@@ -35,7 +35,7 @@ public sealed class SmartAlertEvaluator(
         var pending = new List<Pending>();
         foreach (var automation in automations)
         {
-            if (automation.Trigger is not ISmartAlertProductTrigger trigger)
+            if (!automation.HasStarted || automation.Trigger is not ISmartAlertProductTrigger trigger)
                 continue;
 
             foreach (var change in changes)
@@ -57,7 +57,7 @@ public sealed class SmartAlertEvaluator(
         var pending = new List<Pending>();
         foreach (var automation in automations)
         {
-            if (automation.Trigger is not ISmartAlertOrderTrigger trigger)
+            if (!automation.HasStarted || automation.Trigger is not ISmartAlertOrderTrigger trigger)
                 continue;
 
             var isCovered = automation.Definition.ProductSelection is null || automation.Products.CoversAny(productIds);

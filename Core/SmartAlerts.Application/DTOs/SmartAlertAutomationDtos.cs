@@ -36,6 +36,9 @@ public sealed record SmartAlertTriggerResponse(
 /// <param name="Products">Elle seçilen ürünler, ada göre.</param>
 /// <param name="ProductGroups">Seçilen ürün grupları, ada göre; grubun o anki ürünleri de izlenir.</param>
 /// <param name="Customers">Müşteri listesi, ada göre; listeye bakmayan olayda boş.</param>
+/// <param name="StartDate">Çalışmaya başladığı gün (Türkiye günü); null ise kurulunca başlar.</param>
+/// <param name="EndDate">Çalıştığı son gün (dahil); null ise kapatılana kadar çalışır.</param>
+/// <param name="ScheduleStatus">Tarih aralığının bugünkü durumu: active, upcoming (başlamadı), ended (süresi doldu).</param>
 /// <param name="OpenAlertCount">Otomasyonun süren uyarıları.</param>
 /// <param name="LastAlertDate">Otomasyonun en son uyarı açtığı an (UTC).</param>
 public sealed record SmartAlertAutomationResponse(
@@ -52,6 +55,9 @@ public sealed record SmartAlertAutomationResponse(
     List<SmartAlertProductResponse> Products,
     List<SmartAlertProductGroupRef> ProductGroups,
     List<SmartAlertCustomerResponse> Customers,
+    DateOnly? StartDate,
+    DateOnly? EndDate,
+    string ScheduleStatus,
     int OpenAlertCount,
     DateTime? LastAlertDate,
     DateTime CreatedDate);
@@ -69,6 +75,8 @@ public sealed record SmartAlertCustomerResponse(Guid Id, string FullName, string
 /// Seçilen ürün gruplarının tamamı (ürüne bakan olayda); listede olmayan grup seçimden çıkar. Ürünler ve gruplar birlikte
 /// seçilebilir, yalnız seçilenlere bakılırken en az biri dolu olmalıdır.
 /// </param>
+/// <param name="StartDate">Çalışmaya başlayacağı gün (yyyy-MM-dd, Türkiye günü); boşsa hemen başlar.</param>
+/// <param name="EndDate">Çalışacağı son gün (yyyy-MM-dd, dahil); boşsa kapatılana kadar çalışır. Yeni yazılan bitiş geçmiş gün olamaz.</param>
 public sealed record SaveSmartAlertAutomationRequest(
     Guid? Id,
     string? Name,
@@ -78,7 +86,9 @@ public sealed record SaveSmartAlertAutomationRequest(
     bool OnlySelectedProducts = false,
     List<Guid>? ProductIds = null,
     List<SaveSmartAlertCustomer>? Customers = null,
-    List<Guid>? ProductGroupIds = null);
+    List<Guid>? ProductGroupIds = null,
+    DateOnly? StartDate = null,
+    DateOnly? EndDate = null);
 
 /// <summary>Listedeki müşteri; telefon ya da e-postadan en az biri yazılır.</summary>
 /// <param name="Id">Listedeki kaydı; yeni eklenen müşteride null, yeni kayıt açılır.</param>

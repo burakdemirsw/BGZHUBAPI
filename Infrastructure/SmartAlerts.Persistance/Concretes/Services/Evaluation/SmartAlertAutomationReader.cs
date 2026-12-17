@@ -24,10 +24,16 @@ public sealed class SmartAlertAutomationReader(
     ISmartAlertRepository<SmartAlertProductGroupItem> groupItemRepository,
     ISmartAlertRepository<SmartAlertBlacklistCustomer> customerRepository)
 {
-    /// <summary>Şirketin açık otomasyonları; olayı artık tanımlı olmayan otomasyon gelmez.</summary>
+    /// <summary>
+    /// Şirketin açık, bitiş tarihi geçmemiş otomasyonları; olayı artık tanımlı olmayan otomasyon gelmez. Başlamamış otomasyon da
+    /// gelir (<see cref="SmartAlertAutomationState.HasStarted"/> false): ürün ve siparişlerin son hâli o beklerken de kaydedilir,
+    /// başladığı gün önceki değişiklikler yeni sanılmaz.
+    /// </summary>
     internal async Task<List<SmartAlertAutomationState>> GetEnabledAsync(Guid companyId, CancellationToken cancellationToken)
     {
-        var automations = (await automationRepository.GetWhere(a => a.CompanyId == companyId && a.IsEnabled, tracking: false)
+        var today = SmartAlertTime.Today();
+        var automations = (await automationRepository
+                .GetWhere(a => a.CompanyId == companyId && a.IsEnabled && (a.EndDate == null || a.EndDate >= today), tracking: false)
                 .ToListAsync(cancellationToken))
             .Where(a => SmartAlertTriggerCatalog.Find(a.TriggerCode) is not null)
             .ToList();
@@ -64,7 +70,8 @@ public sealed class SmartAlertAutomationReader(
                     trigger,
                     ValuesOf(trigger.Definition, values[a.Id]),
                     new SmartAlertProductScope(a.OnlySelectedProducts, products[a.Id].Concat(groupProducts[a.Id]).ToHashSet()),
-                    customers.Contains(a.Id) ? new SmartAlertCustomerList(customers[a.Id]) : SmartAlertCustomerList.Empty);
+                    customers.Contains(a.Id) ? new SmartAlertCustomerList(customers[a.Id]) : SmartAlertCustomerList.Empty,
+                    SmartAlertSchedule.IsRunning(a, today));
             })
             .ToList();
     }

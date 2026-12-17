@@ -5,7 +5,7 @@ using SmartAlerts.Domain.Entities;
 namespace SmartAlerts.Persistance.Context.Configurations;
 
 // Kolon boyları Migrations/SmartAlerts script'leriyle (2026-12-14/AddSmartAlerts.sql, 2026-12-15/AddSmartAlertBlacklist.sql,
-// 2026-12-15/AddSmartAlertAutomations.sql, 2026-12-16/AddSmartAlertProductGroups.sql) aynıdır; biri değişirse diğeri de değişir. Tablolarda eski okuma işinden kalan kolonlar
+// 2026-12-15/AddSmartAlertAutomations.sql, 2026-12-16/AddSmartAlertProductGroups.sql, 2026-12-17/AddSmartAlertAutomationDates.sql) aynıdır; biri değişirse diğeri de değişir. Tablolarda eski okuma işinden kalan kolonlar
 // (SmartAlertSources'ın sipariş okuma kolonları, SmartAlertOrders.ShipByDate / BlacklistCustomerId) boş geçilebilir ya da
 // varsayılanlıdır; eşlenmez.
 

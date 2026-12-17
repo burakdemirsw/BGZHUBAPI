@@ -29,6 +29,9 @@ internal static class SmartAlertText
     public static string Money(decimal value, string? currencyCode)
         => $"{value.ToString("N2", TurkishCulture)} {(currencyCode is null or "TRY" ? "TL" : currencyCode)}";
 
+    /// <summary>Günün yazılışı ("20.12.2026").</summary>
+    public static string Date(DateOnly date) => date.ToString("dd.MM.yyyy", TurkishCulture);
+
     /// <summary>UTC anın Türkiye saatiyle yazılışı ("14.12 18:30").</summary>
     public static string DateTime(DateTime utc) => SmartAlertTime.UtcToTurkey(utc).ToString("dd.MM HH:mm", TurkishCulture);
 }

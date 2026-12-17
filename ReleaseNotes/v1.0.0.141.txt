@@ -1,0 +1,6 @@
+Sürüm 1.0.0.141 - 17.12.2026 16:19
+
+Akıllı Uyarılar
+- Otomasyonlara başlangıç ve bitiş tarihi verilebilir; tarihi gelmeyen ya da süresi dolan otomasyon haber vermez. AI Sohbet'ten
+  otomasyon kurarken de tarih söyleyebilirsiniz.
+- Ürün grubuyla çalışan otomasyonun özetinde artık "Ürün grubu: Çok Satanlar" yazar.

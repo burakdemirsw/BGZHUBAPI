@@ -86,6 +86,8 @@ public sealed class SmartAlertAutomationService(
         var productIds = await ValidateProductsAsync(companyId, definition, request, cancellationToken);
         var groupIds = await ValidateGroupsAsync(companyId, definition, request, productIds.Count, cancellationToken);
         var customers = ValidateCustomers(definition, request.Customers);
+        var today = SmartAlertTime.Today();
+        ValidateSchedule(request, automation, today);
 
         var now = DateTime.UtcNow;
         var isNew = automation is null;
@@ -104,6 +106,8 @@ public sealed class SmartAlertAutomationService(
         automation.Name = SmartAlertText.Clean(request.Name, SmartAlertColumnLengths.AutomationName) ?? definition.Name;
         automation.IsEnabled = request.IsEnabled;
         automation.OnlySelectedProducts = definition.ProductSelection is not null && request.OnlySelectedProducts;
+        automation.StartDate = request.StartDate;
+        automation.EndDate = request.EndDate;
         automation.UpdatedDate = now;
 
         await SaveValuesAsync(automation.Id, values, now, cancellationToken);
@@ -111,7 +115,8 @@ public sealed class SmartAlertAutomationService(
         await SaveGroupsAsync(automation.Id, groupIds, now, cancellationToken);
         if (customers is not null)
             await SaveCustomersAsync(companyId, automation.Id, customers, now, cancellationToken);
-        if (!automation.IsEnabled)
+        // Kapatılan ya da tarihi bugünü kapsamayan otomasyonun süren uyarıları sona erer.
+        if (!SmartAlertSchedule.IsRunning(automation, today))
             await ResolveOpenAlertsAsync(automation.Id, now, cancellationToken);
 
         await automationRepository.SaveChangesAsync();
@@ -180,6 +185,15 @@ public sealed class SmartAlertAutomationService(
         }
 
         return definition.Parameters.ToDictionary(p => p.Key, p => values?.GetValueOrDefault(p.Key, p.DefaultValue) ?? p.DefaultValue);
+    }
+
+    /// <summary>Bitiş başlangıçtan önce olamaz; yeni yazılan bitiş geçmiş gün olamaz (süresi dolan otomasyonun öbür bilgileri düzeltilebilir).</summary>
+    private static void ValidateSchedule(SaveSmartAlertAutomationRequest request, SmartAlertAutomation? automation, DateOnly today)
+    {
+        if (request.EndDate < request.StartDate)
+            throw SmartAlertErrors.EndDateBeforeStart;
+        if (request.EndDate < today && request.EndDate != automation?.EndDate)
+            throw SmartAlertErrors.EndDatePassed;
     }
 
     private async Task<List<Guid>> ValidateProductsAsync(
@@ -402,6 +416,7 @@ public sealed class SmartAlertAutomationService(
             ? new Dictionary<Guid, SmartAlertProductResponse>()
             : (await productRepository.GetSummariesAsync(companyId, productIds, cancellationToken))
                 .ToDictionary(p => p.Id, p => SmartAlertProductService.Map(p, siteNames.GetValueOrDefault(p.CompanyExtensionId)));
+        var today = SmartAlertTime.Today();
 
         return automations
             .Select(a =>
@@ -420,12 +435,15 @@ public sealed class SmartAlertAutomationService(
                     definition.Name,
                     definition.Icon,
                     a.IsEnabled,
-                    Summarize(definition, automationValues, a.OnlySelectedProducts, selected.Count, selectedGroups, list.Count),
+                    Summarize(a, definition, automationValues, selected.Count, selectedGroups, list.Count),
                     automationValues,
                     a.OnlySelectedProducts,
                     selected,
                     selectedGroups,
                     list,
+                    a.StartDate,
+                    a.EndDate,
+                    SmartAlertSchedule.StatusOf(a, today),
                     stats?.OpenCount ?? 0,
                     stats?.LastDate,
                     a.CreatedDate);
@@ -434,11 +452,11 @@ public sealed class SmartAlertAutomationService(
     }
 
     /// <summary>
-    /// Koşulların kısa yazılışı: sınırlar, ürün seçimi, müşteri listesi ("Stok sınırı: 5 adet · Bütün ürünler", "… · Yalnız seçtiğim
-    /// ürünler: Çok Satanlar, 3 ürün").
+    /// Koşulların kısa yazılışı: sınırlar, ürün seçimi, müşteri listesi, tarihler ("Stok sınırı: 5 adet · Bütün ürünler", "… · Ürün
+    /// grubu: Çok Satanlar, 3 ürün · Başlangıç: 20.12.2026 · Bitiş: 31.12.2026").
     /// </summary>
     private static string Summarize(
-        SmartAlertTriggerDefinition definition, Dictionary<string, int> values, bool onlySelected, int productCount,
+        SmartAlertAutomation automation, SmartAlertTriggerDefinition definition, Dictionary<string, int> values, int productCount,
         List<SmartAlertProductGroupRef> groups, int customerCount)
     {
         var parts = definition.Parameters
@@ -447,9 +465,15 @@ public sealed class SmartAlertAutomationService(
                 : $"{p.Label}: {SmartAlertText.Count(values[p.Key])} {p.Unit}")
             .ToList();
         if (definition.ProductSelection is { } selection)
-            parts.Add(onlySelected ? $"{selection.OnlySelected.Label}: {SelectionText(productCount, groups)}" : selection.Default.Label);
+            parts.Add(automation.OnlySelectedProducts
+                ? $"{(groups.Count > 0 ? selection.Groups : selection.OnlySelected).Label}: {SelectionText(productCount, groups)}"
+                : selection.Default.Label);
         if (definition.CustomerList is not null)
             parts.Add($"{SmartAlertText.Count(customerCount)} müşteri");
+        if (automation.StartDate is { } startDate)
+            parts.Add($"Başlangıç: {SmartAlertText.Date(startDate)}");
+        if (automation.EndDate is { } endDate)
+            parts.Add($"Bitiş: {SmartAlertText.Date(endDate)}");
         return string.Join(Separator, parts);
     }
 

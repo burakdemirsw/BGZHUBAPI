@@ -33,11 +33,13 @@ internal static class SmartAlertTriggerCatalog
 
     internal static readonly SmartAlertProductSelectionDefinition AllProducts = new(
         new("Bütün ürünler", "Sitenizdeki her ürün izlenir."),
-        new("Yalnız seçtiğim ürünler", "Yalnız seçtiğiniz ürünler için haber verilir."));
+        new("Ürün grubu", "Yalnız seçtiğiniz gruptaki ürünler izlenir (örn. Çok Satanlar)."),
+        new("Yalnız seçtiğim ürünler", "Ürünleri tek tek seçersiniz, yalnız onlar izlenir."));
 
     /// <summary>Siparişe bakan olayda ürün seçimi: sipariş, satırlarından biri seçilen ürünse izlenir.</summary>
     internal static readonly SmartAlertProductSelectionDefinition OrderProducts = new(
         new("Bütün siparişler", "Her sipariş için haber verilir."),
+        new("Ürün grubumdaki ürünleri içeren siparişler", "Yalnız seçtiğiniz gruptaki ürünlerden birini içeren siparişler için haber verilir (örn. Çok Satanlar)."),
         new("Seçtiğim ürünleri içeren siparişler", "Yalnız seçtiğiniz ürünlerden birini içeren siparişler için haber verilir."));
 
     public static IReadOnlyList<SmartAlertSubjectDefinition> Subjects { get; } =

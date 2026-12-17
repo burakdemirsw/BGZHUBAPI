@@ -110,12 +110,14 @@ internal sealed record SmartAlertOrderChange(
 }
 
 /// <summary>Şirketin açık otomasyonu, sınırlarının geçerli değerleri, izlenen ürünleri ve müşteri listesi.</summary>
+/// <param name="HasStarted">Başlangıç tarihi geldi (ya da yok); gelmediyse olaylara bakılmaz.</param>
 internal sealed record SmartAlertAutomationState(
     SmartAlertAutomation Automation,
     ISmartAlertTrigger Trigger,
     IReadOnlyDictionary<string, int> Values,
     SmartAlertProductScope Products,
-    SmartAlertCustomerList Customers)
+    SmartAlertCustomerList Customers,
+    bool HasStarted)
 {
     public SmartAlertTriggerDefinition Definition => Trigger.Definition;
 

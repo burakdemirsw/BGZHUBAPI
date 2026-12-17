@@ -13,6 +13,10 @@ internal static class SmartAlertTime
     public static DateTime TurkeyToUtc(DateTime turkeyLocal)
         => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(turkeyLocal, DateTimeKind.Unspecified), Turkey);
 
+    /// <summary>Türkiye saatine göre bugün.</summary>
+    public static DateOnly Today()
+        => DateOnly.FromDateTime(UtcToTurkey(DateTime.UtcNow));
+
     /// <summary>Türkiye saatine göre bugünün başlangıcı (UTC).</summary>
     public static DateTime TodayStartUtc()
         => TurkeyToUtc(UtcToTurkey(DateTime.UtcNow).Date);
