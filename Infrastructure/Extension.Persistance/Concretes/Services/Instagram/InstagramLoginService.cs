@@ -60,6 +60,9 @@ public sealed class InstagramLoginService(
             ["config_id"] = app.LoginConfigId,
             ["response_type"] = "code",
             ["override_default_response_type"] = "true",
+            // Pencerede Facebook'un yanında "Instagram ile giriş" de çıkar: firma Facebook hesabı olmadan Instagram'la girebilir
+            // (Meta, Instagram API with Unified login). Bu uygulamada yalnız Instagram'la giriş (Instagram Login) kurulumu kapalı.
+            ["prompt"] = "login",
         };
         var url = $"https://www.facebook.com/{options.CurrentValue.GraphApiVersion}/dialog/oauth?"
             + string.Join('&', query.Select(pair => $"{pair.Key}={Uri.EscapeDataString(pair.Value)}"));

@@ -1,0 +1,5 @@
+Sürüm 1.0.0.161 - 17.12.2026 23:38
+
+Eklenti Ayarları
+- "Instagram ile bağlan" penceresinde Facebook'un yanında Instagram ile giriş seçeneği de çıkıyor: Facebook hesabı olmadan
+  Instagram kullanıcı adı ve şifresiyle bağlanılabiliyor.
