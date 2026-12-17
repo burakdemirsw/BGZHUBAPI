@@ -80,6 +80,10 @@ public class StorefrontSizeAdviceService(
     }
 
     /// <inheritdoc />
+    public bool CanAdvise(string name, string? category, string searchText)
+        => GarmentType.Of(name, category) != GarmentKind.Unsupported && HasSizes(searchText);
+
+    /// <inheritdoc />
     public async Task<StorefrontSizeFormCard?> FindPageFormAsync(StorefrontWidget widget, string? productId, CancellationToken cancellationToken = default)
         => await FindPageProductAsync(widget, productId, cancellationToken) is { } product
             ? await ToFormAsync(widget, product, cancellationToken)
@@ -109,9 +113,7 @@ public class StorefrontSizeAdviceService(
             .GetWhere(p => p.CompanyExtensionId == widget.CompanyExtensionId && p.ExternalProductId == id && p.IsActive, tracking: false)
             .Select(p => new PageProduct(id, p.Name, p.Category, p.ImageUrl, p.ProductUrl, p.SearchText))
             .FirstOrDefaultAsync(cancellationToken);
-        return product is null || GarmentType.Of(product.Name, product.Category) == GarmentKind.Unsupported || !HasSizes(product.SearchText)
-            ? null
-            : product;
+        return product is not null && CanAdvise(product.Name, product.Category, product.SearchText) ? product : null;
     }
 
     private async Task<StorefrontSizeFormCard> ToFormAsync(StorefrontWidget widget, PageProduct product, CancellationToken cancellationToken)
@@ -156,17 +158,13 @@ public class StorefrontSizeAdviceService(
     private async Task<StorefrontActionResult> StartFromPageAsync(
         StorefrontWidget widget, StorefrontChatSession session, string? productId, CancellationToken cancellationToken)
     {
-        if (StorefrontPhoneRequestRules.IsContactMissing(session))
-            throw StorefrontErrors.PhoneRequiredBeforeChat;
+        StorefrontPhoneRequestRules.EnsureContact(session);
 
         var product = await FindPageProductAsync(widget, productId, cancellationToken)
             ?? throw StorefrontErrors.SizeAdviceUnavailable(UnsupportedText);
         var form = await ToFormAsync(widget, product, cancellationToken);
         var request = await messageWriter.AddVisitorAsync(session, PageRequestText,
-        [
-            new StorefrontViewedProductCard(product.Id, product.Name, form.ImageUrl,
-                StorefrontDomainRules.ResolveSiteUrl(product.ProductUrl, widget.AllowedDomains), IsPage: true),
-        ]);
+            [StorefrontProductCards.CreatePageView(product.Id, product.Name, product.ImageUrl, product.ProductUrl, widget.AllowedDomains)]);
         return new StorefrontActionResult(NeedsInputText, form, request);
     }
 

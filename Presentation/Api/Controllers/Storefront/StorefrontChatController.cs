@@ -81,6 +81,21 @@ public class StorefrontChatController(IStorefrontChatService chatService) : Cont
     }
 
     /// <summary>
+    /// Ürün sayfasındaki düğmede bu ürün için sırayla dönecek araçlar (size, stock_alert, try_on). Araç sohbette başlar (action:
+    /// recommend_size, create_stock_alert, create_try_on; isProductPage); sohbet oturumu gerekmez.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("page-tools")]
+    [EnableRateLimiting(BackgroundRateLimitPolicyName)]
+    public async Task<ActionResult<ApiResponse<StorefrontPageToolsResponse>>> GetPageToolsAsync(
+        [FromBody] StorefrontPageToolsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await chatService.GetPageToolsAsync(request, GetClientContext(), cancellationToken);
+        return Ok(ApiResponse<StorefrontPageToolsResponse>.Success(data));
+    }
+
+    /// <summary>
     /// Ürün sayfasındaki "Bedenimi Bul": ölçü verilmezse ürüne beden önerilebiliyorsa formu döner (oturum gerekmez), verilirse bedeni
     /// söyler (sayfadaki pencere; ad soyad ve telefon alınmış oturum ister). Müşteriyi sohbete aktaran mağazada beden sohbettedir
     /// (action: recommend_size).

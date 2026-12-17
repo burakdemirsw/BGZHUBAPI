@@ -59,6 +59,12 @@ public sealed class StorefrontTryOnService(
     private const string PendingText = "Görseliniz hazırlanıyor, bir dakika kadar sürebilir. Hazır olunca burada göreceksiniz; bu sırada alışverişe devam edebilirsiniz.";
     private const string ReadyText = "Tahmini görseliniz hazır. Görsel yapay zekâyla oluşturuldu; ürünün üzerinizdeki gerçek duruşu farklı olabilir.";
     private const string FailedText = "Görseli şu anda oluşturamadım. Biraz sonra yeniden deneyebilirsiniz.";
+    /// <summary>Ürün sayfasındaki "Üzerimde Gör"e basan ziyaretçinin sohbete yazılan isteği.</summary>
+    private const string PageRequestText = "Bu ürünü üzerimde görmek istiyorum.";
+    private const string PagePhotoText =
+        "Boydan bir fotoğrafınızı seçin, ürünün üzerinizde nasıl duracağını gösterelim. Görsel yapay zekâyla hazırlanır; gerçek duruş farklı olabilir.";
+    private const string PageModelText =
+        "Fotoğrafınızı seçin ya da ölçülerinizi yazın, ürünün nasıl duracağını gösterelim. Görsel yapay zekâyla hazırlanır; gerçek duruş farklı olabilir.";
     private const string PhotoMissingText = "Lütfen boydan bir fotoğrafınızı seçin.";
     private const string PhotoNotAllowedText = "Bu üründe fotoğrafınız kullanılamıyor; ölçülerinizle bir model üzerinde deneyebilirsiniz.";
 
@@ -72,6 +78,14 @@ public sealed class StorefrontTryOnService(
     /// <inheritdoc />
     public async Task<bool> IsEnabledAsync(StorefrontWidget widget, CancellationToken cancellationToken = default)
         => widget.IsTryOnEnabled && await imageService.IsAvailableAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<bool> CanOfferAsync(StorefrontWidget widget, string productName, string? productCategory, CancellationToken cancellationToken = default)
+        => IsWearable(productName, productCategory)
+            && (!widget.IsTryOnPhotoRequired || StorefrontTryOnRules.AllowsVisitorPhoto(productName, productCategory))
+            && await IsEnabledAsync(widget, cancellationToken)
+            && await CountTodayAsync(widget.CompanyId, cancellationToken) < widget.TryOnDailyLimit
+            && await aiCreditService.HasCreditAsync(widget.CompanyId, AppCodes.StorefrontAssistant, cancellationToken);
 
     /// <inheritdoc />
     public Task<int> CountTodayAsync(Guid companyId, CancellationToken cancellationToken = default)
@@ -128,11 +142,15 @@ public sealed class StorefrontTryOnService(
             || !await aiCreditService.HasCreditAsync(widget.CompanyId, AppCodes.StorefrontAssistant, cancellationToken)
             || await IsChatCostLimitReachedAsync(widget, session, cancellationToken))
             throw StorefrontErrors.TryOnUnavailable;
+        if (request.IsProductPage)
+            StorefrontPhoneRequestRules.EnsureContact(session);
 
         var productId = request.ProductId?.Trim();
         var product = string.IsNullOrEmpty(productId) ? null : await productService.GetProductAsync(widget, productId, cancellationToken);
         if (product is not { IsActive: true })
             throw StorefrontErrors.ProductNotFound;
+        if (request.IsProductPage)
+            return await StartFromPageAsync(widget, session, product, cancellationToken);
 
         var form = await CreateFormAsync(widget, session, product, request.TryOn ?? new StorefrontTryOnInput(), cancellationToken);
         var input = StorefrontTryOnRules.Normalize(request.TryOn ?? new StorefrontTryOnInput(), form.Sizes);
@@ -213,6 +231,22 @@ public sealed class StorefrontTryOnService(
             input.Size,
             ExpiresAt: now + StorefrontTryOnRules.PendingLifetime,
             UsesPhoto: photoUrl is not null), photoMessage);
+    }
+
+    /// <summary>
+    /// "Üzerimde Gör": ziyaretçinin isteği, baktığı ürünle birlikte sohbete yazılır ve form gösterilir; görsel ancak form gönderilince
+    /// hazırlanır. Sınır dolduysa form hiç gösterilmez (ziyaretçi boşuna fotoğraf seçmesin).
+    /// </summary>
+    private async Task<StorefrontActionResult> StartFromPageAsync(
+        StorefrontWidget widget, StorefrontChatSession session, StorefrontCatalogProductModel product, CancellationToken cancellationToken)
+    {
+        if (await CountTodayAsync(widget.CompanyId, cancellationToken) >= widget.TryOnDailyLimit)
+            throw StorefrontErrors.TryOnDailyLimitReached;
+
+        var form = await CreateFormAsync(widget, session, product, new StorefrontTryOnInput(), cancellationToken);
+        var request = await messageWriter.AddVisitorAsync(session, PageRequestText,
+            [StorefrontProductCards.CreatePageView(product.ExternalProductId, product.Name, product.ImageUrl, product.ProductUrl, widget.AllowedDomains)]);
+        return new StorefrontActionResult(form.PhotoRequired ? PagePhotoText : PageModelText, form, request);
     }
 
     /// <summary>
@@ -455,9 +489,12 @@ public sealed class StorefrontTryOnService(
     /// <summary>Ayakkabı, aksesuar ve çocuk ürününde görsel üretilmez: boy ve kiloya göre duruşu gösterilecek bir giysi değildir.</summary>
     private static void EnsureWearable(StorefrontCatalogProductModel product)
     {
-        if (GarmentType.Of(product.Name, product.Category) == GarmentKind.Unsupported)
+        if (!IsWearable(product.Name, product.Category))
             throw StorefrontErrors.TryOnProductUnsupported;
     }
+
+    private static bool IsWearable(string productName, string? productCategory)
+        => GarmentType.Of(productName, productCategory) != GarmentKind.Unsupported;
 
     private static void Complete(StorefrontTryOnImage record, byte status, string? url)
     {

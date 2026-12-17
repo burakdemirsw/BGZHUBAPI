@@ -263,6 +263,10 @@ public static class StorefrontCodes
         public const string ProductSite = "product_site";
         /// <summary>Ürün sayfasındaki "Bedenimi Bul".</summary>
         public const string ProductSize = "product_size";
+        /// <summary>Ürün sayfasındaki "Gelince Haber Ver".</summary>
+        public const string ProductAlert = "product_alert";
+        /// <summary>Ürün sayfasındaki "Üzerimde Gör".</summary>
+        public const string ProductTryOn = "product_try_on";
         /// <summary>Sohbetin altındaki "Powered by bogazicisoft.com" bağlantısı.</summary>
         public const string PoweredBy = "powered_by";
     }
@@ -284,7 +288,7 @@ public static class StorefrontCodes
         public const string ProductSheet = "product_sheet";
         /// <summary>Sohbetin ve "Mesajlar" ekranının altı; burada yalnız "Powered by" bağlantısı durur.</summary>
         public const string Footer = "footer";
-        /// <summary>Sitenin ürün sayfası ("Bedenimi Bul" düğmesi).</summary>
+        /// <summary>Sitenin ürün sayfası (araçların sırayla döndüğü düğme, <see cref="PageTools"/>).</summary>
         public const string ProductPage = "product_page";
         /// <summary>"Sepetinize eklendi" kartındaki birlikte alınan ürün.</summary>
         public const string CartAdded = "cart_added";
@@ -294,6 +298,17 @@ public static class StorefrontCodes
         public const string CartTeaser = "cart_teaser";
         /// <summary>Sohbetin başlığındaki yönlendirme simgesi (örn. WhatsApp).</summary>
         public const string Header = "header";
+    }
+
+    /// <summary>Sitenin ürün sayfasındaki düğmede sırayla dönen araçlar; her biri sohbette kendi formunu açar.</summary>
+    public static class PageTools
+    {
+        /// <summary>"Bedenimi Bul".</summary>
+        public const string Size = "size";
+        /// <summary>"Gelince Haber Ver"; sayfadaki ürünün tükenen seçeneği varsa gösterilir (widget bakar).</summary>
+        public const string StockAlert = "stock_alert";
+        /// <summary>"Üzerimde Gör": tahmini görsel.</summary>
+        public const string TryOn = "try_on";
     }
 
     /// <summary>dbo.StorefrontWidgets.PageTeasersJson → page: balonun kendiliğinden açıldığı sayfa.</summary>

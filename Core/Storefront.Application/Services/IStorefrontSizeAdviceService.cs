@@ -17,6 +17,12 @@ public interface IStorefrontSizeAdviceService
     Task<StorefrontSizeAdvice> AdviseAsync(StorefrontWidget widget, StorefrontCatalogProductModel product, StorefrontSizeInput input, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Ürüne boy ve kilodan beden önerilebilir mi (aksesuar, ayakkabı ve tek beden üründe hayır). Dizindeki bilgiden anlaşılır;
+    /// searchText: dizindeki arama metni, varyant değerlerini de taşır.
+    /// </summary>
+    bool CanAdvise(string name, string? category, string searchText);
+
+    /// <summary>
     /// Sitenin ürün sayfası için form; ürün dizinde yoksa ya da boy ve kilodan beden önerilemiyorsa (aksesuar, tek beden) null.
     /// Her sayfa açılışında çağrıldığı için yalnız ürün dizinine bakılır, site okunmaz.
     /// </summary>

@@ -128,6 +128,7 @@
     <EmbeddedResource Include="Migrations\Storefront\2026-12-16\AddStorefrontAttributedOrders.sql" LogicalName="StorefrontAttributedOrders.Tables.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-16\AddStorefrontPrivacyConsent.sql" LogicalName="StorefrontPrivacyConsent.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-17\AddStorefrontCombinations.sql" LogicalName="StorefrontCombinations.Fields.sql" />
+    <EmbeddedResource Include="Migrations\Storefront\2026-12-17\AddStorefrontPageToolClicks.sql" LogicalName="StorefrontPageToolClicks.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-17\AddStorefrontOrderChecks.sql" LogicalName="StorefrontOrderChecks.Tables.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-17\AddStorefrontOrderCancelStatuses.sql" LogicalName="StorefrontOrderCancelStatuses.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-17\AddStorefrontSizeFinderInChat.sql" LogicalName="StorefrontSizeFinderInChat.Fields.sql" />

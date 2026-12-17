@@ -47,6 +47,7 @@ public class StorefrontChatService(
     IStorefrontReturnService returnService,
     IStorefrontSizeAdviceService sizeAdviceService,
     IStorefrontTryOnService tryOnService,
+    IStorefrontPageToolService pageToolService,
     IStorefrontOperatorRequestService operatorRequestService,
     IStorefrontMemberLookupQueue memberLookupQueue,
     IStorefrontBlockedPhoneService blockedPhoneService,
@@ -92,6 +93,7 @@ public class StorefrontChatService(
             widget.PrivacyNoticeUrl, canOrder,
             await CanSendVoiceAsync(widget, cancellationToken), _options.MaxVoiceSeconds,
             widget.LauncherStyle, widget.IsSizeFinderEnabled, widget.IsSizeFinderInChat,
+            await pageToolService.HasAnyAsync(widget, cancellationToken),
             canOrder && StorefrontAdvertSmsConsent.IsAsked(widget),
             StorefrontPageTeasers.GetActive(widget),
             widget.LogoUrl, widget.Subtitle, widget.LauncherDelaySeconds, widget.IsRatingEnabled, widget.IsFeedbackEnabled,
@@ -290,6 +292,13 @@ public class StorefrontChatService(
 
         return new StorefrontReturnVariantsResponse(
             await orderStatusService.GetReturnVariantsAsync(widget, session, request.OrderNumber, request.LineIds ?? [], cancellationToken));
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontPageToolsResponse> GetPageToolsAsync(StorefrontPageToolsRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
+    {
+        var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
+        return new StorefrontPageToolsResponse(await pageToolService.FindToolsAsync(widget, request.ProductId, cancellationToken));
     }
 
     /// <inheritdoc />

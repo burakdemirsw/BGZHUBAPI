@@ -21,6 +21,12 @@ public interface IStorefrontTryOnService
     /// <summary>Mağaza açmış ve sunucuda çalışıyor (asistanın aracı yalnız o zaman verilir).</summary>
     Task<bool> IsEnabledAsync(StorefrontWidget widget, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Ürün sayfasında "Üzerimde Gör" gösterilsin mi: özellik açık, ürün giyilebilir bir giysi, bugünün sınırı dolmamış ve kredi var.
+    /// Dizindeki bilgiyle karar verir, site okunmaz.
+    /// </summary>
+    Task<bool> CanOfferAsync(StorefrontWidget widget, string productName, string? productCategory, CancellationToken cancellationToken = default);
+
     /// <summary>Bugün (Türkiye günü) günlük sınıra sayılan görsel sayısı.</summary>
     Task<int> CountTodayAsync(Guid companyId, CancellationToken cancellationToken = default);
 
@@ -36,8 +42,9 @@ public interface IStorefrontTryOnService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Form gönderildi: sınıra ve krediye bakar, işi sıraya alır ve "hazırlanıyor" kartını döner. Kapalıysa STOREFRONT_202,
-    /// günlük sınır dolduysa 203, aynı sohbette görsel hazırlanıyorsa 204 fırlatır.
+    /// create_try_on işlemi. Ürün sayfasındaki "Üzerimde Gör"den gelen istekte (IsProductPage) formu gösterir; ziyaretçinin adı ya da
+    /// telefonu yoksa STOREFRONT_129 fırlatır. Form gönderildiyse sınıra ve krediye bakar, işi sıraya alır ve "hazırlanıyor" kartını
+    /// döner. Kapalıysa STOREFRONT_202, günlük sınır dolduysa 203, aynı sohbette görsel hazırlanıyorsa 204 fırlatır.
     /// </summary>
     Task<StorefrontActionResult> HandleAsync(
         StorefrontWidget widget, StorefrontChatSession session, StorefrontChatActionRequest request, CancellationToken cancellationToken = default);

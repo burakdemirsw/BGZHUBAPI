@@ -10,6 +10,14 @@ internal static class StorefrontProductCards
     /// <summary>Ürün kartının galerisindeki en fazla görsel (kart her mesajla birlikte saklanır).</summary>
     private const int MaxCardImages = 10;
 
+    /// <summary>Ziyaretçi sitede bu ürünün sayfasındayken aracın düğmesine bastı: isteğin hangi ürün için olduğu.</summary>
+    public static StorefrontViewedProductCard CreatePageView(
+        string productId, string name, string? imageUrl, string? productUrl, string allowedDomains)
+        => new(productId, name,
+            StorefrontDomainRules.ResolveSiteUrl(imageUrl, allowedDomains),
+            StorefrontDomainRules.ResolveSiteUrl(productUrl, allowedDomains),
+            IsPage: true);
+
     /// <summary>Ürün kartı; fiyatı olmayan ürün gösterilmez. Kartın fiyatı stoktaki ilk varyantınkidir.</summary>
     public static StorefrontProductCard? Create(StorefrontCatalogProductModel product, string allowedDomains)
     {

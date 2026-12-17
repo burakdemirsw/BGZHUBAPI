@@ -4,7 +4,8 @@ using System.Collections.Generic;
 namespace Storefront.Application.DTOs.Widget;
 
 /// <summary>
-/// Ziyaretçinin tıklaması (müşteriye açık). ProductAction: ürün düğmesi (product_details / product_cart / product_site / product_size),
+/// Ziyaretçinin tıklaması (müşteriye açık). ProductAction: ürün düğmesi (product_details / product_cart / product_site / product_size /
+/// product_alert / product_try_on),
 /// ProductId: o ürünün sitedeki numarası.
 /// Url / Message: o adresi / hazır soruyu taşıyan yönlendirme. Üçü de boşsa sohbeti açmıştır; Placement footer ise
 /// "Powered by" bağlantısına tıklamıştır. VisitorId: widget'ın
@@ -15,7 +16,7 @@ public sealed record StorefrontClickRequest(string PublicKey, Guid VisitorId, st
 /// <summary>
 /// Panel: dönemin tıklamaları (Türkiye günü). StartDate / EndDate verilirse o günler (ikisi de dahil, en fazla 366 gün);
 /// verilmeyen bitiş bugündür, verilmeyen başlangıç bitişle birlikte son Days gündür. ExcludedTypes: rapora katılmayacak
-/// tıklama türleri (chat_open, product_details, product_cart, product_site, product_size, powered_by ya da yönlendirme
+/// tıklama türleri (chat_open, product_details, product_cart, product_site, product_size, product_alert, product_try_on, powered_by ya da yönlendirme
 /// türleri order_tracking, link, message); toplamlar, liste ve en çok tıklanan ürünler onlarsız hesaplanır, çıkarılan tür
 /// listede satır olarak gelmez.
 /// </summary>
@@ -46,7 +47,8 @@ public sealed record StorefrontClickItemResponse(
 
 /// <summary>
 /// Düğmelerine tıklanan ürün; ad, adres ve görsel ürün dizininden gelir. Details: "Ürünü İncele", Cart: "Sepete ekle",
-/// Site: "Sitede aç", Size: ürün sayfasındaki "Bedenimi Bul" tıklamaları. ClickCount hepsinin toplamıdır.
+/// Site: "Sitede aç", Size / Alert / TryOn: ürün sayfasındaki "Bedenimi Bul", "Gelince Haber Ver" ve "Üzerimde Gör" tıklamaları.
+/// ClickCount hepsinin toplamıdır.
 /// </summary>
 public sealed record StorefrontClickProductResponse(
     string Name,
@@ -57,7 +59,9 @@ public sealed record StorefrontClickProductResponse(
     int DetailsClickCount,
     int CartClickCount,
     int SiteClickCount,
-    int SizeClickCount);
+    int SizeClickCount,
+    int AlertClickCount,
+    int TryOnClickCount);
 
 /// <summary>
 /// Dönemin tıklamaları. Total: hepsi, Shortcuts: yalnız yönlendirmeler (birden çok yere tıklayan kişi toplamlarda bir kez

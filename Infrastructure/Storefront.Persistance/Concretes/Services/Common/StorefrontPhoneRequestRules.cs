@@ -1,4 +1,5 @@
 using Storefront.Domain.Entities;
+using Storefront.Domain.Exceptions;
 
 namespace Storefront.Persistance.Concretes.Services.Common;
 
@@ -24,11 +25,18 @@ internal static class StorefrontPhoneRequestRules
         => session.OperatorRequestedDate is null && IsAskedAfterAnswer(widget, session);
 
     /// <summary>
-    /// Ürün sayfasındaki "Bedenimi Bul": mağazanın telefon ayarı ne olursa olsun ad soyad ve telefon alınmadan beden sorulmaz.
-    /// Siparişte müşteri kaydı açıldıysa ikisi de bellidir.
+    /// Ürün sayfasındaki düğme ("Bedenimi Bul", "Gelince Haber Ver", "Üzerimde Gör"): mağazanın telefon ayarı ne olursa olsun ad soyad
+    /// ve telefon alınmadan araç kullanılmaz. Siparişte müşteri kaydı açıldıysa ikisi de bellidir.
     /// </summary>
     public static bool IsContactMissing(StorefrontChatSession session)
         => session.CustomerId is null && (string.IsNullOrWhiteSpace(session.VisitorName) || !HasPhone(session));
+
+    /// <summary>Adı ya da telefonu alınmamış ziyaretçide STOREFRONT_129 fırlatır; widget formu gösterip işlemi yineler.</summary>
+    public static void EnsureContact(StorefrontChatSession session)
+    {
+        if (IsContactMissing(session))
+            throw StorefrontErrors.PhoneRequiredBeforeChat;
+    }
 
     /// <summary>Telefon başta girilmemiş olsa da sipariş durumunda doğrulanmış ya da sipariş bilgilerinde yazılmış olabilir.</summary>
     private static bool HasPhone(StorefrontChatSession session)

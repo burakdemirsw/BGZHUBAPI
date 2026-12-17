@@ -1,0 +1,48 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Storefront.Application.Repositories;
+using Storefront.Application.Services;
+using Storefront.Domain.Constants;
+using Storefront.Domain.Entities;
+
+namespace Storefront.Persistance.Concretes.Services.PageTool;
+
+/// <inheritdoc />
+public sealed class StorefrontPageToolService(
+    IStorefrontRepository<StorefrontCatalogProduct> productRepository,
+    IStorefrontSizeAdviceService sizeAdviceService,
+    IStorefrontStockAlertService stockAlertService,
+    IStorefrontTryOnService tryOnService) : IStorefrontPageToolService
+{
+    /// <inheritdoc />
+    public async Task<bool> HasAnyAsync(StorefrontWidget widget, CancellationToken cancellationToken = default)
+        => widget.IsSizeFinderEnabled || stockAlertService.IsEnabled(widget) || await tryOnService.IsEnabledAsync(widget, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> FindToolsAsync(StorefrontWidget widget, string? productId, CancellationToken cancellationToken = default)
+    {
+        var id = productId?.Trim();
+        if (string.IsNullOrEmpty(id))
+            return [];
+
+        var product = await productRepository
+            .GetWhere(p => p.CompanyExtensionId == widget.CompanyExtensionId && p.ExternalProductId == id && p.IsActive, tracking: false)
+            .Select(p => new { p.Name, p.Category, p.SearchText, p.TotalStock })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (product is null)
+            return [];
+
+        var tools = new List<string>();
+        if (widget.IsSizeFinderEnabled && sizeAdviceService.CanAdvise(product.Name, product.Category, product.SearchText))
+            tools.Add(StorefrontCodes.PageTools.Size);
+        if (stockAlertService.IsEnabled(widget))
+            tools.Add(StorefrontCodes.PageTools.StockAlert);
+        // Günlük görsel sınırı satın alınamayan üründe harcanmaz.
+        if (product.TotalStock > 0 && await tryOnService.CanOfferAsync(widget, product.Name, product.Category, cancellationToken))
+            tools.Add(StorefrontCodes.PageTools.TryOn);
+        return tools;
+    }
+}

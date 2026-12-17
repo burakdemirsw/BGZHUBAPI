@@ -11,6 +11,7 @@ using Storefront.Application.Services;
 using Storefront.Domain.Constants;
 using Storefront.Domain.Entities;
 using Storefront.Domain.Exceptions;
+using Storefront.Persistance.Concretes.Services.Chat;
 using Storefront.Persistance.Concretes.Services.Common;
 using Rules = Storefront.Persistance.Concretes.Services.ProductAlert.StorefrontProductAlertRules;
 
@@ -19,10 +20,17 @@ namespace Storefront.Persistance.Concretes.Services.StockAlert;
 /// <inheritdoc />
 public class StorefrontStockAlertService(
     IStorefrontRepository<StorefrontStockAlert> alertRepository,
-    IStorefrontProductService productService) : IStorefrontStockAlertService
+    IStorefrontProductService productService,
+    StorefrontAssistantMessageWriter messageWriter) : IStorefrontStockAlertService
 {
     private const int MaxCardVariants = 30;
     private const int MaxVariantLabelLength = 200;
+    /// <summary>Ürün sayfasındaki "Gelince Haber Ver"e basan ziyaretçinin sohbete yazılan isteği.</summary>
+    private const string PageRequestText = "Bu ürün gelince haber almak istiyorum.";
+    private const string ChooseVariantText = "Beklediğiniz seçeneği seçin; yeniden satışa girince telefonunuza SMS ile haber verelim.";
+    private const string ConfirmText = "Aşağıdaki düğmeye basın; ürün yeniden satışa girince telefonunuza SMS ile haber verelim.";
+    private const string RegisteredText =
+        "Kaydettim. Ürün yeniden satışa girince size SMS ile haber vereceğiz. Beklerken stoktaki benzer ürünleri görmek isterseniz buradan yazabilirsiniz.";
 
     /// <inheritdoc />
     public bool IsEnabled(StorefrontWidget widget)
@@ -49,6 +57,8 @@ public class StorefrontStockAlertService(
             throw StorefrontErrors.StockAlertUnavailable;
         if (string.IsNullOrWhiteSpace(request.ProductId))
             throw StorefrontErrors.ProductNotFound;
+        if (request.IsProductPage)
+            return await StartFromPageAsync(widget, session, request.ProductId, cancellationToken);
         if (string.IsNullOrWhiteSpace(request.VariantId))
             throw StorefrontErrors.VariantRequired;
 
@@ -67,8 +77,27 @@ public class StorefrontStockAlertService(
 
         var label = string.IsNullOrWhiteSpace(variant.Label) ? null : variant.Label;
         return new StorefrontActionResult(
-            "Kaydettim. Ürün yeniden satışa girince size SMS ile haber vereceğiz.",
+            RegisteredText,
             ToCard(widget, product, [new StorefrontStockAlertCardVariant(variantId, label ?? string.Empty)], phone, isRegistered: true));
+    }
+
+    /// <summary>
+    /// "Gelince Haber Ver": ziyaretçinin isteği, baktığı ürünle birlikte sohbete yazılır ve tükenen seçeneklerin kartı gösterilir.
+    /// Seçmeden giden ziyaretçi de adı, telefonu ve ürünüyle Sohbetler'de görünür.
+    /// </summary>
+    private async Task<StorefrontActionResult> StartFromPageAsync(
+        StorefrontWidget widget, StorefrontChatSession session, string productId, CancellationToken cancellationToken)
+    {
+        StorefrontPhoneRequestRules.EnsureContact(session);
+
+        var product = await productService.GetProductAsync(widget, productId, cancellationToken);
+        if (product is not { IsActive: true })
+            throw StorefrontErrors.ProductNotFound;
+        var card = CreateCard(widget, session, product) ?? throw StorefrontErrors.StockAlertAlreadyInStock;
+
+        var request = await messageWriter.AddVisitorAsync(session, PageRequestText,
+            [StorefrontProductCards.CreatePageView(product.ExternalProductId, product.Name, product.ImageUrl, product.ProductUrl, widget.AllowedDomains)]);
+        return new StorefrontActionResult(card.Variants.Count == 1 ? ConfirmText : ChooseVariantText, card, request);
     }
 
     private async Task SaveAsync(

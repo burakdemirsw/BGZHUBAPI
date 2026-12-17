@@ -1,0 +1,7 @@
+Sürüm 1.0.0.144 - 17.12.2026 17:35
+
+E-Ticaret AI Asistanı
+- Ürün sayfasındaki "Bedenimi Bul" düğmesinde artık üç araç sırayla döner: Bedenimi Bul, Gelince Haber Ver ve Üzerimde Gör.
+  Müşteri hangisi yazıyorsa onu açar; önce adını ve telefonunu yazar.
+- "Gelince Haber Ver" yalnız tükenen bedeni ya da rengi olan üründe çıkar; ürün tamamen tükendiyse ilk o görünür.
+- "Üzerimde Gör" tahmini görsel açıksa çıkar; günlük görsel sınırı dolunca o gün düğmeden kalkar.

@@ -27,8 +27,10 @@ public record StorefrontChatConfigRequest(string PublicKey);
 /// IsPrivacyConsentRequired: aynı formlarda metin zorunlu onay kutusuyla istenir (yalnız PrivacyNoticeUrl doluyken true).
 /// LauncherStyle: sohbet düğmesinin biçimi (StorefrontCodes.LauncherStyles); çubukta Title yazar, logoda LogoUrl durur.
 /// CanOrder: sohbetten sepete ekleme ve sipariş yapılabilir; değilse ürün kartında "Sepete ekle" yerine ürün sayfası açılır.
-/// IsSizeFinderEnabled: widget ürün sayfasına "Bedenimi Bul" düğmesini koyar (ürün uygunsa; storefront-chat/size-advice söyler).
-/// IsSizeFinderInChat: düğme sohbeti açar; değilse beden sayfadaki pencerede söylenir (storefront-chat/size-advice).
+/// IsSizeFinderEnabled: yalnız önbellekte kalmış eski widget okur; yenisi HasPageTools'a bakar.
+/// IsSizeFinderInChat: "Bedenimi Bul" sohbeti açar; değilse beden sayfadaki pencerede söylenir (storefront-chat/size-advice).
+/// HasPageTools: ürün sayfasına konan düğmede dönecek en az bir araç açık ("Bedenimi Bul", "Gelince Haber Ver", "Üzerimde Gör");
+/// üründe hangilerinin çıkacağını storefront-chat/page-tools söyler.
 /// AsksAdvertSms: sohbet başındaki telefon kartında kampanya ve hatırlatma SMS'i izni sorulur (sepet hatırlatması açık).
 /// PageTeasers: ürün sayfasında ve sepette ziyaretçi bir süre kalınca açılan balonlar (yalnız açık olanlar).
 /// LogoUrl: asistanın simgesi yerine görünen logo (yoksa null). Subtitle: başlığın altındaki yazı (yoksa null, widget hazır metni yazar).
@@ -55,6 +57,7 @@ public record StorefrontChatConfigResponse(
     string? LauncherStyle = null,
     bool IsSizeFinderEnabled = false,
     bool IsSizeFinderInChat = true,
+    bool HasPageTools = false,
     bool AsksAdvertSms = false,
     IReadOnlyList<StorefrontPageTeaserResponse>? PageTeasers = null,
     string? LogoUrl = null,
@@ -223,10 +226,12 @@ public record StorefrontMessageChange(Guid Id, string? Text, DateTime? EditedDat
 /// Kart düğmesinin işlemi. Fiyat istekte gelmez; dış sistemden canlı okunur.
 /// Sepet: add_to_cart (ProductId, VariantId, Quantity; adet verilmezse 1), view_cart,
 /// update_cart_quantity (LineId, Quantity; 0 satırı çıkarır), remove_from_cart (LineId).
+/// Ürün sayfasındaki düğme (IsProductPage): recommend_size, create_stock_alert ya da create_try_on yalnız ProductId ile gelir ve
+/// aracın formunu açar; ad soyad ve telefon alınmadan form açılmaz.
 /// Gelince haber ver: create_stock_alert (ProductId, VariantId; oturumda telefon yoksa Phone).
 /// Fiyatı düşünce haber ver: create_price_alert (ProductId; oturumda telefon yoksa Phone).
-/// Beden önerisi: recommend_size (ProductId, Size). Size verilmezse form gelir; IsProductPage: ziyaretçi sitenin ürün sayfasındaki
-/// "Bedenimi Bul"a bastı, ad soyad ve telefon alınmadan form açılmaz.
+/// Beden önerisi: recommend_size (ProductId, Size). Size verilmezse form gelir.
+/// Tahmini görsel: create_try_on (ProductId, TryOn).
 /// Sipariş durumu: request_order_code (Phone oturumdakinden farklıysa, OrderNumber), resend_order_code (OrderNumber),
 /// verify_order_code (Code, OrderNumber); IsCancel / IsReturn: ziyaretçi siparişini iptal etmek / iade etmek için bakıyor.
 /// cancel_order (OrderNumber). İade / değişim: start_return (OrderNumber; form gelir), create_return (OrderNumber, Return).

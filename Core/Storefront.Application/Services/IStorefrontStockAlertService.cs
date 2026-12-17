@@ -16,7 +16,9 @@ public interface IStorefrontStockAlertService
     StorefrontStockAlertCard? CreateCard(StorefrontWidget widget, StorefrontChatSession session, StorefrontCatalogProductModel product);
 
     /// <summary>
-    /// Ziyaretçinin isteğini kaydeder (kart düğmesi). Numara oturumdakidir, oturumda yoksa istekten alınır. Aynı numara aynı
+    /// create_stock_alert işlemi. Ürün sayfasındaki "Gelince Haber Ver"den gelen istekte (IsProductPage) kartı gösterir: ziyaretçinin
+    /// adı ya da telefonu yoksa STOREFRONT_129, ürünün bütün seçenekleri stoktaysa STOREFRONT_155 fırlatır. Kartın düğmesinden
+    /// gelende isteği kaydeder. Numara oturumdakidir, oturumda yoksa istekten alınır. Aynı numara aynı
     /// varyantı zaten bekliyorsa yeni kayıt açılmaz.
     /// </summary>
     Task<StorefrontActionResult> RegisterAsync(

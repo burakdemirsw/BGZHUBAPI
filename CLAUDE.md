@@ -1427,7 +1427,7 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   anahtar yanlış / widget pasif / site izinsiz durumlarında aynı `STOREFRONT_101` döner. CORS: ayrı politika
   (`StorefrontWidget`: her Origin, yalnız POST, çerezsiz); istek sınırı IP başına dakikada (aşımda 429 + ApiResponse), üç ayrı
   sayaç: ziyaretçinin işlemleri (`storefront-chat`, 60; yeni uç yazılmazsa buna girer), widget'ın kendiliğinden attığı istekler
-  (`storefront-chat-background`, 600: `config`, `history`, `typing`, `address-options`, `link-preview`) ve `size-advice` (60).
+  (`storefront-chat-background`, 600: `config`, `history`, `typing`, `address-options`, `link-preview`, `page-tools`) ve `size-advice` (60).
   Widget'ın kendiliğinden / aralıklı attığı yeni uç `[EnableRateLimiting(BackgroundRateLimitPolicyName)]` alır; işlemlerle aynı
   sayaçta olursa aynı ağdaki birkaç açık sohbet (mobil operatörde IP ortaktır) herkesin mesajını engeller.
   Diğer sınırlar `StorefrontChat` ayar bölümünde (`MaxMessageLength`, `MaxMessagesPerSession`, `HistoryLimit`).
@@ -1559,7 +1559,7 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     durumu sorulunca sipariş takip düğmesi, firma düğmeyi listeden kaldırmış olsa da gösterilir.
 - **Tıklama verileri** (`Migrations/Storefront/2026-12-13/AddStorefrontClicks.sql`, sonra `AddStorefrontPoweredByClicks.sql`, API'den önce çalıştırılır; `IStorefrontClickService`):
   widget sohbet düğmesine, balona, yönlendirmelere, ürün düğmelerine ve alttaki "Powered by" bağlantısına her tıklamayı `POST storefront-chat/click` ile bildirir
-  (`dbo.StorefrontClicks`: `ClickType` `chat_open`, `product_details` / `product_cart` / `product_site`, `product_size`, `powered_by` ya da yönlendirmenin
+  (`dbo.StorefrontClicks`: `ClickType` `chat_open`, `product_details` / `product_cart` / `product_site`, `product_size` / `product_alert` / `product_try_on`, `powered_by` ya da yönlendirmenin
   türü, `Placement` `launcher` / `teaser` / `chat` / `assistant` / `product_card` / `product_sheet` / `footer` / `product_page` / `cart_added` / `product_teaser` / `cart_teaser` / `header`; `footer`'da yalnız
   "Powered by" bağlantısı durur). Yeni tür / yer tablodaki CHECK kısıtlarına da eklenir. Ürün düğmesinde
   `Target` ürünün sitedeki numarasıdır (`ExternalProductId`, ürün dizininde aranır; bulunamazsa boş); panel en çok tıklanan
@@ -1677,6 +1677,8 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     tüketici dakikada bir `SendDueAsync` ile bildirim göndermeyen sitelerin (dizini tarama günceller) ve hata alan SMS'lerin
     haberini tamamlar.
   - Sitede 1 adet olması yeter: kritik stok yalnız sohbetteki satışı sınırlar, SMS siteye götürür (`GetSiteProductAsync`).
+  - Ürün sayfasındaki düğmeden de başlar (bkz. "Ürün sayfasındaki düğme"): `create_stock_alert` + `IsProductPage` kayıt açmaz,
+    tükenen seçeneklerin kartını gösterir.
   - Kayıt gönderimden önce koşullu güncellemeyle üstlenilir (`Waiting` → `Sending`, `StorefrontProductAlertDispatcher`):
     bildirim ve iş aynı anda çalışsa da SMS bir kez gider.
   - Durum gönderimden önce `Sending` yazılır; yarıda kalan gönderim tekrarlanmaz. Hata 10 dk arayla 3 kez denenir. SMS'te
@@ -1719,7 +1721,7 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   - **Sayfanın türüne widget bakar** (`CART_PAGES`, `PRODUCT_PAGES`; yeni platform oraya eklenir). Ticimax'ta sepet `/Sepetim` ya da
     `/checkout`'un ilk adımıdır; adres / ödeme adımında ve sepet boşken balon çıkmaz. Ürün sayfası Ticimax'ta sayfanın
     değişkeninden, diğer sitelerde `og:type` / JSON-LD `Product` bilgisinden anlaşılır.
-  - Beden önerilebilen üründe "Bedeninizi bulalım mı?" yazar ve Bedenimi Bul'u başlatır; diğerlerinde sohbeti açar. Sohbeti açan
+  - Beden önerilebilen üründe (`page-tools` → `size`) "Bedeninizi bulalım mı?" yazar ve Bedenimi Bul'u başlatır; diğerlerinde sohbeti açar. Sohbeti açan
     balonun yazısı ziyaretçinin ilk mesajıyla (`message` → `pageTeaser`, yalnız sayfa adı gelir) asistanın mesajı olarak
     kaydedilir; "evet" gibi cevabın neye verildiği böyle bilinir. Yazı istekten alınmaz, ayardan bulunur.
   - Her balon ziyarette (sekmede) bir kez çıkar, o sayfada karşılama balonunun yerine geçer; sohbet açılınca ya da balon
@@ -1891,24 +1893,36 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   - Beden önerilemeyen ürün (aksesuar, ayakkabı) `STOREFRONT_158`, geçersiz boy / kilo `STOREFRONT_157`. Forma yazılan ölçüler
     sohbete ziyaretçinin mesajı olarak yazılır ("Boyum 165 cm, kilom 60 kg."): asistan sonraki üründe yeniden sormaz, temsilci
     görür. Başka yerde saklanmaz.
-  - **Ürün sayfasındaki "Bedenimi Bul"** (`Migrations/Storefront/2026-12-14/AddStorefrontSizeFinder.sql`, API'den önce çalıştırılır;
-    `StorefrontWidget.IsSizeFinderEnabled`, varsayılan açık): widget düğmeyi sitenin beden seçeneklerinin altına koyar.
+  - **Ürün sayfasındaki "Bedenimi Bul"** (`StorefrontWidget.IsSizeFinderEnabled`, varsayılan açık;
+    `Migrations/Storefront/2026-12-14/AddStorefrontSizeFinder.sql`) "Ürün sayfasındaki düğme"nin ilk aracıdır (aşağıda).
     - **Müşterinin sohbete aktarılıp aktarılmayacağını mağaza seçer** (`StorefrontWidget.IsSizeFinderInChat`, varsayılan açık; kullanıcı
       kararı, 2026-12-17). Açıksa düğme sohbeti açar ve formu sohbete getirir (`recommend_size`, `IsProductPage`). Kapalıysa form ve
-      sonuç ürün sayfasındaki pencerededir (`size-advice`, `AdvisePageAsync`): sohbet açılmaz, sohbete bir şey yazılmaz.
-    - **Ad soyad ve telefon alınmadan beden söylenmez** (kullanıcı kararı, 2026-12-17): mağazanın telefon ayarı ne olursa olsun
-      istenir (`StorefrontPhoneRequestRules.IsContactMissing`, `STOREFRONT_129`). İstek ürünüyle birlikte ziyaretçinin mesajı olarak
-      yazılır; formu doldurmadan giden de Sohbetler'de adı, telefonu ve ürünüyle görünür. Pencerede yazılan ad ve telefon da oturuma
-      kaydedilir, müşteri Sohbetler'de "Telefonunu bıraktı, henüz yazmadı" diye listelenir.
-    - `storefront-chat/size-advice` ölçüsüz çağrılınca düğmenin o üründe çıkıp çıkmayacağını söyler: ürün dizinine bakar
-      (`FindPageFormAsync`; her sayfa açılışında çağrılır, site okunmaz); aksesuar, ayakkabı ve tek beden üründe düğme çıkmaz.
-    - Ürün sayfası tanıma ve düğmenin yeri platforma göre `widget.js` → `PRODUCT_PAGES`'tadır (bugün yalnız Ticimax);
-      yeni platform oraya eklenir. Tıklaması `product_size` / `product_page` olarak sayılır.
+      sonuç ürün sayfasındaki pencerededir (`size-advice`, `AdvisePageAsync`): sohbet açılmaz, sohbete bir şey yazılmaz. Öteki araçlar
+      her zaman sohbettedir.
+    - Pencerede yazılan ad ve telefon da oturuma kaydedilir, müşteri Sohbetler'de "Telefonunu bıraktı, henüz yazmadı" diye
+      listelenir. Önbellekte kalmış eski widget düğmeyi `size-advice` ile (ölçüsüz, `FindPageFormAsync`) sorar.
+- **Ürün sayfasındaki düğme: araçlar tek düğmede sırayla döner** (kullanıcı isteği, 2026-12-17; `Services/PageTool`,
+  `StorefrontCodes.PageTools`, `widget.js` → `PAGE_TOOLS`): "Bedenimi Bul" (`size`), "Gelince Haber Ver" (`stock_alert`), "Üzerimde
+  Gör" (`try_on`). Widget düğmeyi sitenin beden seçeneklerinin altına koyar; basılınca o anda yazan araç sohbette kendi işlemiyle
+  başlar (`recommend_size`, `create_stock_alert`, `create_try_on` + `IsProductPage`): yalnız formu gelir, kayıt ya da görsel oluşmaz.
+  - **Yeni araç ayrı düğme olarak eklenmez, bu düğmeye eklenir:** `PageTools`, `StorefrontPageToolService`, `PAGE_TOOLS`, tıklama türü
+    (`ClickTypes` + `CK_StorefrontClicks_ClickType`) ve panelde Tıklama Verileri.
+  - **Ad soyad ve telefon alınmadan aracın formu gelmez** (kullanıcı kararı, 2026-12-17): mağazanın telefon ayarı ne olursa olsun
+    istenir (`StorefrontPhoneRequestRules.EnsureContact`, `STOREFRONT_129`). İstek ürünüyle birlikte ziyaretçinin mesajı olarak
+    yazılır (`StorefrontProductCards.CreatePageView`); formu doldurmadan giden de Sohbetler'de adı, telefonu ve ürünüyle görünür.
+  - Hangi araçların döneceğini `storefront-chat/page-tools` söyler. Her sayfa açılışında çağrılır: yalnız ürün dizinine bakılır, site
+    okunmaz. `size` aksesuar, ayakkabı ve tek beden üründe; `try_on` ürün tükendiyse, günlük görsel sınırı dolduysa ya da kredi yoksa
+    çıkmaz.
+  - `stock_alert` mağazada açık olması demektir; tükenen seçenek olup olmadığına widget sayfanın canlı stoğundan bakar (`soldOut`):
+    yoksa çıkmaz, bütün seçenekler tükendiyse ilk sırada durur.
+  - Ürün sayfası tanıma, stok ve düğmenin yeri platforma göre `widget.js` → `PRODUCT_PAGES`'tadır (bugün yalnız Ticimax); yeni
+    platform oraya eklenir. Tıklamaları `product_page` yerinde `product_size` / `product_alert` / `product_try_on` olarak sayılır.
 - **Tahmini görsel** (`Services/TryOn`; `Migrations/Storefront/2026-12-15/AddStorefrontTryOn.sql`, gömülü, `AppSchemaInstaller` kurar):
   ziyaretçi bir giysinin kendisinde nasıl duracağını görür. Mağaza Ayarlar → Görünüm → Sohbet araçları'ndan açar
   (`StorefrontWidget.IsTryOnEnabled`, **varsayılan kapalı**) ve günlük sınırı belirler (`TryOnDailyLimit`, 1-500, varsayılan 20).
   - **Sınır firma başınadır, kişi başına değil:** bugün (Türkiye günü) `Ready` olanlar + süresi (`PendingLifetime`, 5 dk) geçmemiş
     `Pending` olanlar sayılır (`dbo.StorefrontTryOnImages`); oluşturulamayan sayılmaz. Sohbette aynı anda tek görsel hazırlanır.
+  - Form ürün sayfasındaki düğmeden de açılır (`IsProductPage`, bkz. "Ürün sayfasındaki düğme"); sınır dolduysa açılmaz (`203`).
   - Asistan `show_try_on_form` aracıyla `try_on_form` kartını gösterir (sohbette yazılan boy / kilo / beden / vücut yapısıyla dolu);
     görsel yalnız ziyaretçi formu gönderince (`action: create_try_on`) üretilir. İşlem işi bellekteki sıraya yazar
     (`StorefrontTryOnQueue` → `StorefrontTryOnWorker`) ve `try_on_image` kartını `pending` döner; işçi görseli üretip saklar

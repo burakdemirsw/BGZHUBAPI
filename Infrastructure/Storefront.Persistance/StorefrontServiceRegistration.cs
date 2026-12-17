@@ -28,6 +28,7 @@ using Storefront.Persistance.Concretes.Services.Order;
 using Storefront.Persistance.Concretes.Services.OrderStatus;
 using Storefront.Persistance.Concretes.Services.Push;
 using Storefront.Persistance.Concretes.Services.SiteKnowledge;
+using Storefront.Persistance.Concretes.Services.PageTool;
 using Storefront.Persistance.Concretes.Services.SizeAdvice;
 using Storefront.Persistance.Concretes.Services.Sms;
 using Storefront.Persistance.Concretes.Services.StockAlert;
@@ -161,6 +162,8 @@ public static class StorefrontServiceRegistration
         services.AddScoped<IStorefrontCartService, StorefrontCartService>();
         services.AddScoped<IStorefrontAssistantService, StorefrontAssistantService>();
         services.AddScoped<IStorefrontSizeAdviceService, StorefrontSizeAdviceService>();
+        // Ürün sayfasındaki düğmede sırayla dönen araçlar (Bedenimi Bul, Gelince Haber Ver, Üzerimde Gör).
+        services.AddScoped<IStorefrontPageToolService, StorefrontPageToolService>();
         // Tahmini görsel: düğme işi sıraya yazar, işçi görseli üretip sohbete yazar (ziyaretçi beklemez). Ürün görseli sitenin
         // adresinden indirildiği için yalnız internetteki adreslere bağlanan istemci kullanılır.
         services.AddScoped<IStorefrontTryOnService, StorefrontTryOnService>();
