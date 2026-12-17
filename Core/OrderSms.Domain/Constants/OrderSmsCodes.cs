@@ -63,7 +63,7 @@ public static class OrderSmsCodes
         public const string TimeFormat = "HH:mm";
     }
 
-    /// <summary>Ticimax bildirimi (webhook).</summary>
+    /// <summary>Sitenin bildirimi (webhook; Ticimax, ikas).</summary>
     public static class Webhook
     {
         /// <summary>Bildirim kayıtları bu kadar gün saklanır.</summary>
@@ -84,6 +84,9 @@ public static class OrderSmsCodes
     public static class SourceProviders
     {
         public const string Ticimax = "ticimax";
+
+        /// <summary>ikas: durum kodları paket durumudur (<c>orderPackageStatus</c>), bkz. <c>IkasOrderSmsStatus</c>.</summary>
+        public const string Ikas = "ikas";
     }
 
     /// <summary>ISmsSenderService'in gönderebildiği SMS terminalleri (dbo.ExtensionDefinitions.Code, küçük harf).</summary>

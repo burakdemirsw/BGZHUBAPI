@@ -20,8 +20,9 @@ namespace OrderTracking.Application.Services
         Task<OrderTrackingSiteSelection> GetAsync(Guid companyId, CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Site uygulamada kapatılmışsa <c>AppErrors.OrderTrackingSiteNotInUse</c>, seçim yapılmış şirkette
-        /// extension yoksa <c>AppErrors.OrderTrackingExtensionNotFound</c> fırlatır.
+        /// Site uygulamada kapatılmışsa <c>AppErrors.OrderTrackingSiteNotInUse</c>, uygulama o sitede hiç çalışmıyorsa
+        /// (Shopify) <c>AppErrors.OrderTrackingProviderNotSupported</c>, extension yoksa
+        /// <c>AppErrors.OrderTrackingExtensionNotFound</c> fırlatır.
         /// </summary>
         Task EnsureInUseAsync(Guid companyId, Guid extensionId, CancellationToken cancellationToken = default);
     }

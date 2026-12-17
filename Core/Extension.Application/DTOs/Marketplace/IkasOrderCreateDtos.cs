@@ -69,6 +69,9 @@ public sealed record IkasCreatedOrder(
     decimal? TotalPrice,
     OrderPaymentStatusEnum? PaymentStatus);
 
+/// <summary>İptal edilecek sipariş satırı. UnitPrice: satırın indirimli birim fiyatı (KDV dahil).</summary>
+public sealed record IkasCancelOrderLine(string LineId, int Quantity, decimal UnitPrice);
+
 /// <summary>
 /// ikas isteği işlemeden reddetti (hatalı alan, izin yok, oturum geçersiz): hiçbir şey yazılmamıştır, yeniden denenebilir.
 /// Zaman aşımı ya da sunucu hatası bu türden değildir; orada işlemin yapılıp yapılmadığı bilinmez.

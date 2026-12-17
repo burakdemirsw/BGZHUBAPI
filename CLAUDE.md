@@ -472,7 +472,7 @@ ayrı üç projede yaşar. Yeni bir sağlayıcı eklemek çekirdek Domain/Applic
 - **Eklenti bildirimleri (webhook)** (`Migrations/Extension/2026-12-12/AddExtensionWebhooks.sql`): adres
   `POST api/integrations/{provider}/webhook/{resource}/{token}` (`IntegrationWebhooksController`, `[AllowAnonymous]`), ör.
   `ticimax/webhook/order/…`, `ticimax/webhook/product/…`. Desteklenen sağlayıcı / tür `ExtensionWebhookCodes.SupportedResources`
-  (bugün ticimax: order, order-created, product, payment, transfer-notice); yeni tür = koda eklemek + işleyen. Bildirim kimliği **şirketin eklenti bağlantısına**
+  (bugün ticimax: order, order-created, product, payment, transfer-notice; ikas: order, product, stock); yeni tür = koda eklemek + işleyen. Bildirim kimliği **şirketin eklenti bağlantısına**
   aittir, uygulamaya değil: `dbo.CompanyExtensionWebhooks` (bağlantı başına tek; `Token` 40 karakter ve `UserName` bütün
   şirketlerde tekil, şifrenin yalnız SHA-256 özeti; bağlantı silinince cascade). Bağlantı adresteki anahtardan bulunur;
   gövdede `user` / `pass` gelirse onlar da tutmalıdır (Ticimax'in gövde biçimi belgelenmemiş). Gövde
@@ -493,6 +493,16 @@ ayrı üç projede yaşar. Yeni bir sağlayıcı eklemek çekirdek Domain/Applic
   bilgi yanıtında `oldPassword` (`validUntil`, `lastUsedDate`) döner, kart uyarır; şirket erişimi
   serviste `ICompanyAccessService` ile. Client'ta ortak kart: `app-extension-webhook-card` (adresler client'ta dış API
   adresiyle kurulur, `environment.publicApiBaseUrl`).
+  - **Adresi sitenin API'sinden kendimiz kaydeden sağlayıcı (bugün ikas, `ExtensionWebhookCodes.AutoRegisteredProviders`;
+    2026-12-16):** müşteri panelde bir şey yapmaz, kullanıcı adı / şifre yoktur (kimlik yalnız adresteki anahtar). Uygulama
+    `IExtensionWebhookService.SubscribeAsync(companyId, companyExtensionId, resources)` çağırır: anahtar yoksa oluşur, adresler
+    dış API adresiyle kurulur (`ExtensionWebhooks:PublicApiBaseUrl`, yoksa `https://hubapi.raftakip.com/api`; yerel API'den
+    çağrılsa da canlının adresi, veritabanı ortak) ve sağlayıcının `IExtensionWebhookSubscriber`'ına verilir
+    (`IkasWebhookSubscriber`: `listWebhook` ile bakar, eksik scope'ları `saveWebhook` ile ekler, sonra yeniden okuyup doğrular;
+    order → `store/order/created|updated`, product → `store/product/created|updated`, stock → `store/stock/created|updated`).
+    Site reddederse `EXTENSION_037` (502). Bilgi yanıtında `isAutoRegistered` true döner; kart adres / şifre göstermez.
+    ikas'ın gövde biçimi belgelenmemiştir: `data` JSON metni olarak gelir, `WebhookRequestReader` açar; ikas 200 dışı yanıtta
+    3 kez yeniden dener. Yeni sağlayıcı = `AutoRegisteredProviders` + `SupportedResources` + subscriber.
 - `CompanyExtensionsController`'da bütün şirketlerde ortak olan kayıtları (kategori, tip, ayar kategorisi, tanım, ayar alanı,
   AI aracı) değiştiren uçlar `[SystemAdminRequired]`; okuma uçları oturumlu herkese açık. Şirketin kendi eklenti kaydı ve
   ayarları `EnsureCompanyAccessAsync` ile o şirketin kullanıcısına açıktır. Yeni ortak tanım ucu eklenirse attribute konur.
@@ -740,6 +750,7 @@ Yeni entity/CRUD eklerken **tam sıra**:
 | `RoleUsersController` | `RoleUserService`, `RoleAssignmentAccessService` | RoleUser | Rol-Kullanıcı ilişkisi; kim rol verebilir: bkz. "Auth Kuralları" → Rol ve menü değiştirme |
 | `ItemsController` | `ItemService` | Item | by-application filtresi |
 | `AddressesController` | `AddressService` | Country, City, District | Birleşik servis |
+| `AppSetupController` (`api/AppSetup`) | `AppSetupService` | - | Biten kurulum sihirbazı (`POST completed`, `AppCode`): şirketin yöneticilerine uygulama başına bir kez mail |
 | `AppsController` | `AppService` | App (`dbo.Applications`), AppUser (`dbo.ApplicationUsers`) | Birleşik servis; entity adı `App`, çünkü `Application` kök namespace ile çakışır. Bağlar `{applicationId}/users`, `by-user/{userId}`, `users/*`. Login bu bağı kontrol eder. Migration: `Migrations/2026-09-22/AddApplications.sql` |
 | `MailSettingsController` | `MailSettingService` | MailSetting | CRUD + mail gönderme (`/send`); bütün uçlar yalnız Sistem Yöneticisi'ne açık |
 | `CustomerMailsController` (`api/CustomerMails`) | `MailTemplateService`, `MailCampaignService`, `MailAudienceService`, `MailDeliveryService` | MailTemplate, MailCampaign, MailDelivery | Müşteri Mailleri: şablonlar, toplu gönderim, giden mailler; `[SystemAdminRequired]`, hepsi POST (bkz. "Müşteri Mailleri") |
@@ -752,7 +763,7 @@ Yeni entity/CRUD eklerken **tam sıra**:
 | `AiAppAnswerSettingsController` (`api/AiAppAnswerSettings`) | `AiAppAnswerSettingService` | AiAppAnswerSetting | Uygulamanın cevap ayarları: internette arama, sınırlar, düşünme düzeyi (bugün yalnız AI Sohbet). Uçlar `POST`, gövdede `{appCode}`: `get` (genel + şirketin değerleri, geçerli olan ve düzeylerin özeti), `save` `{appCode, isGeneral, values}` (`values` boşsa satır silinir; genel satırı yalnız Sistem Yöneticisi değiştirir), `efforts` (soru kutusundaki kaydırıcının seçenekleri). Hatalar `AI_051` / `AI_052`. Tablo: `Migrations/Ai/2026-12-15/AddAiAppAnswerSettings.sql` (gömülü, `AiCostSchemaInstaller` kurar). Bkz. "AI Chat Yük Mimarisi" → Düşünme düzeyi, İnternette arama |
 | `AiChatAttachmentsController` (`api/AiChatAttachments`) | `AiChatAttachmentService` | AiChatAttachment (`dbo.AiChatAttachments`) | AI Sohbet'in dosyaları: `POST upload` (multipart `File`), `POST delete/{id}` (yalnız gönderilmemiş olan, yalnız yükleyen), `GET download/{id}` (soruya eklenen ya da AI'nın hazırladığı dosya, base64). Hatalar `AI_053`…`AI_055`, `AI_068`. Bkz. "AI Chat Yük Mimarisi" → Soruya eklenen dosyalar |
 | `AiChatMailsController` (`api/AiChatMails`) | `AiChatMailService`, `AiChatMailer` | AiChatMail (`dbo.AiChatMails`) | AI Sohbet cevabını mail atma ("Mail ile gönder"): `POST send` (sohbet, mesaj, alıcılar, konu, not, `AllowExternal`). Metin mesajın kaydından okunur, liste Excel eklenir; günlük sınır raporlarla ortak. Hatalar `AI_059`…`AI_061`. Bkz. "AI Sohbet'ten mail" |
-| `AiChatVoiceController` (`api/AiChatVoice`) | `AiChatVoiceService`, `OpenAiRealtimeClient`, `AiChatLiveVoiceMonitor` | — | AI Sohbet'te ses. **Sesli sohbet canlıdır (ChatGPT gibi, OpenAI Realtime + WebRTC):** `POST live` `{sdp, voice}` tarayıcının SDP teklifini OpenAI'a (`/v1/realtime/calls`, multipart `sdp` + `session`) iletir, `{callId, sdp, maxMinutes}` döner; tarayıcıya anahtar verilmez. Anahtar `ICompanyAiKeyRouter` ile seçilir, görüşmeyi açan anahtarla izlenir / kapatılır. `AiChatLiveVoiceMonitor` (singleton + hosted) görüşmeye sunucudan bağlanır (sideband `wss://…/realtime?call_id=`), her `response.done`'ın `usage`'ını fiyatlayıp `AiRequestLogs`'a yazar (kaynak `ai-chat-voice`, kredi düşer); kredi bitince, süre (`MaxMinutes`) dolunca, izlenemezse ya da uygulama kapanırken görüşmeyi kapatır (`/hangup`). Kullanıcının tek görüşmesi olur. `POST live/{callId}/end` kendi görüşmesini kapatır. Oturum ayarı ve talimat `AiChatLiveVoiceSession`'dadır: tek araç `ask_assistant` (client çalıştırır: soruyu AI Sohbet'e `isVoice` ile gönderir). **Giden soru ses modelinin yazdığı cümle değil, kullanıcının yazıya dökülen sözüdür** (kullanıcı kararı, 2026-12-17; model söylenmeyen ayrıntı ekliyordu): oturumda `audio.input.transcription` açıktır (`AiChatVoice:Live:Transcription`, varsayılan `gpt-transcribe`, özel adlar `Keywords`), `POST live` `isTranscribed` döner, client OpenAI'ın yazıya dökme olayını kullanır; izleyici yazıya dökmenin harcamasını da loglar (konuşma metni loga yazılmaz). `Model` boş verilirse kapanır ve aracın `question`'ı gider. Model / ses / süre / fiyat `AiChatVoice:Live` (varsayılan `gpt-realtime-2.1-mini`, `marin`). `GET status` sesle yazma + canlı ses ayarlarını döner; `POST transcribe` sesle yazmadır. Hatalar `AI_056`…`AI_058`, `AI_062` (kapalı), `AI_063` (OpenAI kabul etmedi). |
+| `AiChatVoiceController` (`api/AiChatVoice`) | `AiChatVoiceService`, `OpenAiRealtimeClient`, `AiChatLiveVoiceMonitor` | — | AI Sohbet'te ses. **Sesli sohbet canlıdır (ChatGPT gibi, OpenAI Realtime + WebRTC):** `POST live` `{sdp, voice}` tarayıcının SDP teklifini OpenAI'a (`/v1/realtime/calls`, multipart `sdp` + `session`) iletir, `{callId, sdp, maxMinutes}` döner; tarayıcıya anahtar verilmez. Anahtar `ICompanyAiKeyRouter` ile seçilir, görüşmeyi açan anahtarla izlenir / kapatılır. `AiChatLiveVoiceMonitor` (singleton + hosted) görüşmeye sunucudan bağlanır (sideband `wss://…/realtime?call_id=`), her `response.done`'ın `usage`'ını fiyatlayıp `AiRequestLogs`'a yazar (kaynak `ai-chat-voice`, kredi düşer); kredi bitince, süre (`MaxMinutes`) dolunca, izlenemezse ya da uygulama kapanırken görüşmeyi kapatır (`/hangup`). Kullanıcının tek görüşmesi olur. `POST live/{callId}/end` kendi görüşmesini kapatır. Oturum ayarı ve talimat `AiChatLiveVoiceSession`'dadır: tek araç `ask_assistant` (client çalıştırır: soruyu AI Sohbet'e `isVoice` ile gönderir). **Giden soru ses modelinin yazdığı cümle değil, kullanıcının yazıya dökülen sözüdür** (kullanıcı kararı, 2026-12-17; model söylenmeyen ayrıntı ekliyordu): oturumda `audio.input.transcription` açıktır (`AiChatVoice:Live:Transcription`, varsayılan `gpt-transcribe`, özel adlar `Keywords`), `POST live` `isTranscribed` döner, client OpenAI'ın yazıya dökme olayını kullanır; izleyici yazıya dökmenin harcamasını da loglar (konuşma metni loga yazılmaz). `Model` boş verilirse kapanır ve aracın `question`'ı gider. Model / ses / süre / fiyat `AiChatVoice:Live` (varsayılan `gpt-realtime-2.1-mini`, `marin`). `GET status` kullanıcının şirketinde sesle yazma + canlı ses açık mı, ses ve süreyle döner; `POST transcribe` sesle yazmadır. **Şirketin ses ayarı** `dbo.AiChatVoiceSettings`'tedir (şirket başına tek satır, `AiChatVoiceSettingService`; AI Sohbet Ayarları → Sesli Sohbet): sesli sohbet / sesle yazma aç-kapa, kullanıcı kendi sesini seçmediyse konuşan ses, görüşmenin en uzun süresi (genelden uzun olamaz). Satır yoksa ikisi açık, ses / süre `AiChatVoice:Live`'dan. `GET settings`, `POST settings/save` (yalnız Şirket Yöneticisi / Sistem Yöneticisi; `[AiAction]` `ai_chat_voice_settings.*`, "Yapay Zekâ Ayarları"). Tablo: `Migrations/Ai/2026-12-16/AddAiChatVoiceSettings.sql` (gömülü, `AiCostSchemaInstaller` kurar). Hatalar `AI_056`…`AI_058`, `AI_062` (sunucuda kapalı), `AI_063` (OpenAI kabul etmedi), `AI_064` (ayarı değiştiremez), `AI_065` (geçersiz ses / süre), `AI_066` / `AI_067` (sesli sohbet / sesle yazma şirkette kapalı). |
 | `CompanyAiKeysController` (`api/CompanyAiKeys/{companyId}`) | `CompanyAiKeyService`, `CompanyAiKeyRouter`, `OpenAiAdminClient` | CompanyAiKey | Şirkete özel OpenAI anahtarı, sınıf `[SystemAdminRequired]`; uçlar `POST`: `get`, `create` `{monthlyLimitUsd}`, `renew`, `set-enabled` `{isEnabled}`, `delete`, `usage`, `set-limit`. OpenAI yönetim API'siyle şirket adına proje + servis hesabı (`BGZHUB`) ve anahtarı açılır; OpenAI'da harcama proje bazında ayrılır. Proje silinemez: anahtar silinince satır ve `OpenAiProjectId` kalır, yeniden açılınca aynı proje kullanılır (arşivlendiyse yenisi açılır). Anahtar `dbo.CompanyAiKeys.EncryptedApiKey`'de `SecretCipher` (AES-GCM, ana anahtar `Token:SecurityKey`) ile şifrelidir, hiçbir yanıtta / logda açık yer almaz; `Token:SecurityKey` değişirse anahtarlar çözülemez ve yenilenmelidir. **OpenAI'a giden her istek anahtarını `ICompanyAiKeyRouter.SendAsync` ile seçer** (`OpenAiClientService`, `OpenAiSpeechToTextService`): şirketin anahtarı açıksa o, değilse ortak anahtar (`AiProviderSettings`); şirketin anahtarı yalnız `api.openai.com`'a gönderilir. OpenAI anahtarı 401 ile reddederse istek ortak anahtarla yinelenir, `LastRejectedDate` yazılır ve 5 dk denenmez; limit dolması gibi diğer hatalarda ortak anahtara geçilmez. `usage` bu ayın (UTC) OpenAI maliyetini, aynı dönemin `AiRequestLogs` maliyetini ve proje limitini döner; limit veritabanında tutulmaz, OpenAI'dan okunur. Yönetici anahtarı `OpenAiAdmin:ApiKey`'dir (repoya yazılmaz, sunucuda `OpenAiAdmin__ApiKey` ortam değişkeni); boşsa `AI_040`, AI ortak anahtarla çalışır. Tablo: `Migrations/Ai/2026-12-13/AddCompanyAiKeys.sql` (gömülü, `AiCostSchemaInstaller` kurar). Client: `/admin/companies/:id` → AI Anahtarı. |
 | `CompanyClaudeWorkspacesController` (`api/CompanyClaudeWorkspaces/{companyId}`) | `CompanyClaudeWorkspaceService`, `CompanyClaudeRouter`, `AnthropicAdminClient` | CompanyClaudeWorkspace | Şirketin Claude'daki kendi alanı (workspace), sınıf `[SystemAdminRequired]`; uçlar `POST`: `get`, `create`, `set-enabled` `{isEnabled}`, `usage`. Anthropic'te anahtar API'den açılamaz; bunun yerine şirket adına çalışma alanı açılır ve bütün istekler tek kuruluş anahtarıyla (`AnthropicAdmin:ApiKey`, repoya yazılmaz) `anthropic-workspace-id` başlığıyla şirketin alanına gider. Yönetim isteklerine bu başlık konmaz (reddedilir). Sıra: şirketin alanı → alan reddedilirse (401 / 403 / 404) ortak Claude anahtarı ve alan 5 dk denenmez → Claude cevap veremezse OpenAI. Ortak anahtar bir çalışma alanına bağlı olmalıdır. Harcama limiti API'den konamaz, yalnız Claude panelinden. Harcama `analytics/cost`'tan okunur, genellikle 4 saat geriden gelir. Arşivlenen alan geri açılamaz, yenisi açılır. Tablo `AddCompanyClaudeWorkspaces.sql` ile API açılışında kurulur |
 | `AiReportsController` (`api/AiReports`) | `AiReportService`, `AiReportMailService` | AiReport, AiReportSchedule, AiReportDelivery | AI Sohbet'ten kaydedilen özel raporlar: `message/draft`, `message/excel`, `save`, `list`, `get/{id}`, `update/{id}`, `delete/{id}`, `run/{id}`, `excel/{id}`; kısayol: `shortcuts`, `command/{id}`; mail: `recipients`, `send/{id}`, `deliveries/{id}`, `schedule/{id}`, `schedule/delete/{id}/{scheduleId}`. Tablolar `Migrations/Ai/2026-12-12/AddAiReports.sql` (API açılırken kurulur), menü `Migrations/2026-12-12/AddAiReportsMenu.sql`. Bkz. §12 "AI Sohbet'te özel rapor" |
@@ -760,14 +771,14 @@ Yeni entity/CRUD eklerken **tam sıra**:
 | `ExtensionToolPermissionsController` (`api/ExtensionToolPermissions`) | `ExtensionToolPermissionService` | ExtensionFunctionTool (`ToolType`, `IsAllowedByDefault`, `DisplayName`), CompanyExtensionToolPermission | AI Sohbet Araç İzinleri: eklentilerin AI tool'ları (okuma / yazma) ve sohbette kullanılabilenler. `GET` kullanıcının şirketi için liste (Sistem Yöneticisi bütün eklentileri, diğerleri şirketinde açık olanları görür; tool adı yalnız Sistem Yöneticisi'ne döner), `set` şirketin izni (şirket token'daki kullanıcıdan; genel kapalı tool açılamaz, `EXTENSION_036`), `global` tool'u bütün şirketler için aç / kapa + varsayılan (`[SystemAdminRequired]`). |
 | `NebimCustomQueriesController` (`api/NebimCustomQueries`) | `NebimCustomQueryService` | NebimCustomQuery (`dbo.NebimCustomQueries`) | AI Sohbet Özel Sorgular: AI'ın Nebim soruları için yazdığı, kullanıcının sohbette kaydettirdiği sorgular; liste, sorgu metni, sohbette aç / kapat, sil (`{id}/delete`; özel raporun kullandığı sorgu silinmez, `NEBIM_004`). Şirket token'daki kullanıcıdan alınır |
 | `NotificationInboxController` (`api/NotificationInbox`) | `NotificationInboxService` | NotificationInboxItem | Zil simgesindeki bildirim listesi, kullanıcı token'dan; `POST` `list` (son 50 + okunmamış sayısı), `mark-read`, `mark-all-read`. Kayıtları yalnız `PushNotificationPublisher` yazar: bildirim tipin menüsüne yetkili bütün aktif kullanıcıların listesine girer (cihazında bildirim açık olmasa da; cihaza yalnız açık olanlara gider) ve `PresenceHub` kullanıcı grubuna içeriksiz `NotificationReceived` olayı gönderilir, aynı etiketli okunmamış öncekinin yerine geçer, 30 günden eskisi yazarken silinir; liste yazılamazsa bildirim cihaza yine gider. Yeni bildirim için ayrıca kod yazılmaz. Tablo `Migrations/2026-12-13/AddNotificationInbox.sql` (gömülü, `PushNotificationSchemaInstaller` kurar). Eski `NotificationsController` (`Notifications` / `NotificationUsers`) ekranda kullanılmaz. |
-| `KnowledgeBaseController` (`api/KnowledgeBase`) | `KnowledgeBaseService` | KnowledgeBaseType, KnowledgeBaseEntry | Ortak Bilgi Bankası: AI uygulamalarının bilgi ve talimatları tek tabloda (`dbo.KnowledgeBaseEntries`), uygulama başına tablo açılmaz. Kayıt `AppCode` (`KnowledgeBaseApps`: `AI_CHAT`, `MARKETPLACE_QUESTIONS`, `STOREFRONT_ASSISTANT`) + `CompanyId` (boş = genel, bütün şirketlerde geçer) + `TypeId` + opsiyonel `ExtensionId` (yalnız o eklentiyle sorulan soruda) + `Condition` (yalnız talimatta; uygulamanın koşulları `AppConditions`'ta, AI_CHAT: `no_tool`) + `SortOrder` (boşsa 10'ar arayla sona). Tip (`dbo.KnowledgeBaseTypes`, `AppCode` boşsa bütün uygulamalarda): `Usage` knowledge / instruction / policy (`KnowledgeBaseUsages`); sistem tipleri "Bilgi", "Talimat" ve "Politika". **Politika** (platform politikası): Sistem Yöneticisi'nin uygulama için yazdığı kural; kayıt hep geneldir (`create` `IsGeneral`'ı zorlar, şirket kaydı politikaya çevrilemez), şirket kullanıcısı `list`'te salt okunur görür. Her uygulamada AI'a **en başta**, talimat ve bilgilerden önce aynı başlıkla verilir (`KnowledgeBasePolicyPrompt`; çelişirse politika geçerlidir): AI Sohbet `AiAssistantBaseKnowledgeBuilder`, E-Ticaret AI Asistanı `BuildInstructionsAsync` (kuralların da önünde, `MaxKnowledgeLength`'e sayılmaz), Soru & Cevap `MarketplaceQuestionAiPromptBuilder.BuildInstructions` (`GetActivePoliciesAsync`; JSON çıktı bölümü yine en sonda). Platform kuralı yeni uygulamada da buraya politika olarak yazılır; koda sabit kural yazılmaz (eski `dbo.Prompts` / `PromptAiAssistants` / `PromptTypes` yapısı kaldırıldı; menüleri `Migrations/2026-12-12/RemovePromptMenus.sql`, tabloları `Migrations/2026-12-12/DropReplacedTables.sql`). Uçlar hep `POST`, uygulama gövdede: `meta` `{appCode}` (tipler — talimat tipi yalnız Sistem Yöneticisi'ne —, koşullar, seçilebilen eklentiler, `IsSystemAdmin`), `list` `{appCode}` (genel + kullanıcının şirketinin kayıtları; satırda `CanEdit`), `create` (`IsGeneral` ile genel kayıt), `update`, `delete` `{id}`. Şirket token'daki kullanıcıdan; başka şirketin kaydı bulunamadı (`KNOWLEDGE_001`) sayılır. Genel kayıtları ve talimatları yalnız `RoleNames.SystemAdmin` değiştirir (`SystemAdminRequired`); diğer kullanıcı yalnız şirketinin bilgi kayıtlarını yönetir. AI Sohbet ve E-Ticaret AI Asistanı `GetPromptEntriesAsync` ile aktif tipteki aktif kayıtları okur (önce genel, sonra `SortOrder`); Soru & Cevap kayıtlarını kendi servisi (`MarketplaceQuestionKnowledgeSourceService`: şirket kayıtları + uygulamanın politikaları) yönetir ve okur. Yeni uygulama bilgi bankasına geçerken: koduna `KnowledgeBaseApps`'e, koşul / eklenti filtresi gerekiyorsa `AppConditions` / `AppExtensionFilters`'a eklenir; client'ta aynı sayfa (`views/knowledge-base`) route'un `data.appCode`'u ile kullanılır. Eski `AiKnowledge` yapısı kaldırıldı (tabloları `Migrations/2026-12-12/DropReplacedTables.sql`). Tablolar + 10 genel AI_CHAT talimatı: `Migrations/Ai/2026-12-12/AddKnowledgeBase.sql` (gömülü, `AiCostSchemaInstaller` kurar; uygulamanın hiç kaydı yoksa ekler, şirkete taşınan kayıt geri gelmez); Soru & Cevap (`MarketplaceQuestionKnowledgeSources` / `Types`) ve E-Ticaret AI Asistanı (`StorefrontKnowledgeEntries`) kayıtları bir kerelik buraya taşındı (`Migrations/Ai/2026-12-12/MoveAppKnowledgeToKnowledgeBase.sql`, gömülü, tablolardan sonra; taşınan tabloya `MovedToKnowledgeBase` genişletilmiş özelliği yazılır, bir daha taşınmaz; eski tablolar `Migrations/2026-12-12/DropReplacedTables.sql` ile silinir, yoksa taşıma adımı atlanır). Kolonun eski adı `ModuleCode`'du; `Migrations/2026-12-12/RenameModuleCodeToAppCode.sql` (gömülü `AppCode.Rename.sql`, idempotent `sp_rename`) `KnowledgeBaseTypes`, `KnowledgeBaseEntries` ve `PushNotificationTypes`'taki kolonu, kısıtı ve indeksi `AppCode` adına çevirir; `AiCostSchemaInstaller` ve `PushNotificationSchemaInstaller` tablo scriptlerinden önce çalıştırır. Menü: `Migrations/2026-12-12/AddAiChatKnowledgeBaseMenu.sql`, `Migrations/2026-12-12/AddKnowledgeTypeMenus.sql` (üç uygulamanın menü düzeni; AI Ayarları sonradan Ayarlar oldu: `Migrations/2026-12-15/SplitAiSettingsMenusByApp.sql`). Client: `/ai-chat/knowledge`, `/storefront/knowledge` (aynı sayfa), `/marketplace-questions/knowledge-sources` (Soru & Cevap'ın kendi sayfası). |
+| `KnowledgeBaseController` (`api/KnowledgeBase`) | `KnowledgeBaseService` | KnowledgeBaseType, KnowledgeBaseEntry | Ortak Bilgi Bankası: AI uygulamalarının bilgi ve talimatları tek tabloda (`dbo.KnowledgeBaseEntries`), uygulama başına tablo açılmaz. Kayıt `AppCode` (`KnowledgeBaseApps`: `AI_CHAT`, `MARKETPLACE_QUESTIONS`, `STOREFRONT_ASSISTANT`) + `CompanyId` (boş = genel, bütün şirketlerde geçer) + `TypeId` + opsiyonel `ExtensionId` (yalnız o eklentiyle sorulan soruda) + `Condition` (yalnız talimatta; uygulamanın koşulları `AppConditions`'ta, AI_CHAT: `no_tool`) + `SortOrder` (boşsa 10'ar arayla sona). Tip (`dbo.KnowledgeBaseTypes`, `AppCode` boşsa bütün uygulamalarda): `Usage` knowledge / instruction / policy (`KnowledgeBaseUsages`); sistem tipleri "Bilgi", "Talimat" ve "Politika". **Politika** (platform politikası): Sistem Yöneticisi'nin uygulama için yazdığı kural; kayıt hep geneldir (`create` `IsGeneral`'ı zorlar, şirket kaydı politikaya çevrilemez), şirket kullanıcısı `list`'te salt okunur görür. Her uygulamada AI'a **en başta**, talimat ve bilgilerden önce aynı başlıkla verilir (`KnowledgeBasePolicyPrompt`; çelişirse politika geçerlidir): AI Sohbet `AiAssistantBaseKnowledgeBuilder`, E-Ticaret AI Asistanı `BuildInstructionsAsync` (kuralların da önünde, `MaxKnowledgeLength`'e sayılmaz), Soru & Cevap `MarketplaceQuestionAiPromptBuilder.BuildInstructions` (`GetActivePoliciesAsync`; JSON çıktı bölümü yine en sonda). Platform kuralı yeni uygulamada da buraya politika olarak yazılır; koda sabit kural yazılmaz (eski `dbo.Prompts` / `PromptAiAssistants` / `PromptTypes` yapısı kaldırıldı; menüleri `Migrations/2026-12-12/RemovePromptMenus.sql`, tabloları `Migrations/2026-12-12/DropReplacedTables.sql`). Uçlar hep `POST`, uygulama gövdede: `meta` `{appCode}` (tipler — talimat tipi yalnız Sistem Yöneticisi'ne —, koşullar, seçilebilen eklentiler, `IsSystemAdmin`), `list` `{appCode}` (genel + kullanıcının şirketinin kayıtları; satırda `CanEdit`), `create` (`IsGeneral` ile genel kayıt), `update`, `delete` `{id}`, `draft` ("AI ile Yaz", `IKnowledgeBaseDraftService`: `{appCode, typeId, title, content, topic, entryId}` → `{content}`; kaydın metnini başlıktan uygulamanın modeline yazdırır, hiçbir şey kaydetmez; tip `meta`'dakilerden olmalı (talimat / politika yalnız Sistem Yöneticisi), `content` doluysa not sayılır, aktif kayıtlar örnek verilir, bilinmeyen değer `[gün sayısı]` gibi bırakılır; kredi `EnsureCreditAsync`, kaynak `AiRequestSources.KnowledgeDraftOf` (`ai-chat-kb-draft` / `mq-kb-draft` / `storefront-kb-draft`); model yoksa `KNOWLEDGE_006`, cevap yoksa `KNOWLEDGE_007`, başlık uygun değilse `KNOWLEDGE_008`; talimat `KnowledgeBaseDraftPrompt`). Şirket token'daki kullanıcıdan; başka şirketin kaydı bulunamadı (`KNOWLEDGE_001`) sayılır. Genel kayıtları ve talimatları yalnız `RoleNames.SystemAdmin` değiştirir (`SystemAdminRequired`); diğer kullanıcı yalnız şirketinin bilgi kayıtlarını yönetir. AI Sohbet ve E-Ticaret AI Asistanı `GetPromptEntriesAsync` ile aktif tipteki aktif kayıtları okur (önce genel, sonra `SortOrder`); Soru & Cevap kayıtlarını kendi servisi (`MarketplaceQuestionKnowledgeSourceService`: şirket kayıtları + uygulamanın politikaları) yönetir ve okur. Yeni uygulama bilgi bankasına geçerken: koduna `KnowledgeBaseApps`'e, koşul / eklenti filtresi gerekiyorsa `AppConditions` / `AppExtensionFilters`'a eklenir; client'ta aynı sayfa (`views/knowledge-base`) route'un `data.appCode`'u ile kullanılır. Eski `AiKnowledge` yapısı kaldırıldı (tabloları `Migrations/2026-12-12/DropReplacedTables.sql`). Tablolar + 10 genel AI_CHAT talimatı: `Migrations/Ai/2026-12-12/AddKnowledgeBase.sql` (gömülü, `AiCostSchemaInstaller` kurar; uygulamanın hiç kaydı yoksa ekler, şirkete taşınan kayıt geri gelmez); Soru & Cevap (`MarketplaceQuestionKnowledgeSources` / `Types`) ve E-Ticaret AI Asistanı (`StorefrontKnowledgeEntries`) kayıtları bir kerelik buraya taşındı (`Migrations/Ai/2026-12-12/MoveAppKnowledgeToKnowledgeBase.sql`, gömülü, tablolardan sonra; taşınan tabloya `MovedToKnowledgeBase` genişletilmiş özelliği yazılır, bir daha taşınmaz; eski tablolar `Migrations/2026-12-12/DropReplacedTables.sql` ile silinir, yoksa taşıma adımı atlanır). Kolonun eski adı `ModuleCode`'du; `Migrations/2026-12-12/RenameModuleCodeToAppCode.sql` (gömülü `AppCode.Rename.sql`, idempotent `sp_rename`) `KnowledgeBaseTypes`, `KnowledgeBaseEntries` ve `PushNotificationTypes`'taki kolonu, kısıtı ve indeksi `AppCode` adına çevirir; `AiCostSchemaInstaller` ve `PushNotificationSchemaInstaller` tablo scriptlerinden önce çalıştırır. Menü: `Migrations/2026-12-12/AddAiChatKnowledgeBaseMenu.sql`, `Migrations/2026-12-12/AddKnowledgeTypeMenus.sql` (üç uygulamanın menü düzeni; AI Ayarları sonradan Ayarlar oldu: `Migrations/2026-12-15/SplitAiSettingsMenusByApp.sql`). Client: `/ai-chat/knowledge`, `/storefront/knowledge` (aynı sayfa), `/marketplace-questions/knowledge-sources` (Soru & Cevap'ın kendi sayfası). |
 | `ExcelSheetsController` (`api/ExcelSheets`) | `ExcelSheetService` | — | Ekranlardaki "Excel'den Aktar" için ortak uçlar; kolonların anlamını bilmez, hiçbir şey kaydetmez (kaydı ekran kendi ekleme ucuyla yapar). `POST template` `{sheetName, columns}` boş şablon (seçim listeleri gizli sayfada, açıklama ve örnekler ikinci sayfada), `POST read` (form, `File`) ilk görünen sayfanın başlıkları ve dolu satırları metin olarak. Yalnız .xlsx; en fazla 5 MB, 500 satır, 30 kolon (`EXCEL_001`). Client: `components/excel-import`; ilk kullanan Bilgi Bankası. |
 | `KnowledgeBaseTypesController` (`api/KnowledgeBaseTypes`) | `KnowledgeBaseTypeService` | KnowledgeBaseType | Bilgi Bankası tipleri, bütün şirketler için ortak. Uçlar `POST`: `list` `{appCode}` (uygulamanın tipleri + ortak tipler, pasifler dahil; `appCode` boşsa bütün uygulamaların tipleri; `AppCode`, `IsShared`; `RecordCount` = tipteki kayıt sayısı bütün şirket ve uygulamalarda, yalnız Sistem Yöneticisi'ne dolu), `[SystemAdminRequired]` `create` (`AppCode` + `IsShared`: true ise `AppCode`'a bakılmaz, boş yazılır; bütün uygulamalarda geçer), `update` (uygulama / ortaklık değişmez), `delete` `{id}`. Ad tipin geçtiği uygulamalarda benzersiz; `IsSystem` tipler (Bilgi, Talimat, Politika) silinmez, kullanımı değişmez, pasif olmaz; kaydı olan tipin kullanımı değişmez, silinmez (`KNOWLEDGE_002`; bulunamadı `KNOWLEDGE_004`). Kayıt değişince `IKnowledgeBaseCacheSignal.Changed()`. Client: `/admin/knowledge-types` (Yönetim menüsünde tek kayıt, yalnız Sistem Yöneticisi; `views/knowledge-base/knowledge-types`, uygulama `?app=` ile süzülür). Uygulamaların eski `/xxx/knowledge-types` adresleri buraya yönlenir. |
 | `CannedAnswersController` (`api/CannedAnswers`) | `CannedAnswerService` | CannedAnswer (`dbo.CannedAnswers`) | Ortak Hazır Cevaplar: cevap alanında "/" + kısayolla eklenen metinler, bütün uygulamalarda tek tablo (`AppCode` + `CompanyId`; `ShortCode` şirketin aynı uygulamasında tekil). `POST list` `{appCode}`, `create`, `update`, `delete`; şirket token'dan, uygulamanın lisansı controller'da değil serviste denetlenir (`AppErrors.AppNotInPlan`). Uygulamalar ve en kısa cevap uzunluğu `CannedAnswerApps`'ta (`MARKETPLACE_QUESTIONS` 10, `STOREFRONT_ASSISTANT` 1); yeni uygulama yalnız oraya eklenir, ayrı tablo / servis yazılmaz. Script `Migrations/2026-12-14/AddCannedAnswers.sql` API açılırken çalışır (`AppSchemaInstaller`) ve eski `MarketplaceQuestionCannedAnswers` ile `StorefrontQuickReplies` kayıtlarını taşır; eski iki tablo yedek olarak durur, koddan kullanılmaz. Menü: `Migrations/Storefront/2026-12-14/AddStorefrontCannedAnswersMenu.sql` (client yayınından sonra) |
 | `AiToolGapsController` | `AiToolGapService` | AiToolGap, AiToolGapReason | Tool yetersizlik kayıtları (`paged`, çözüm işaretleme) + tür kataloğu (`reasons/*`, IsActive ile kayıt aç/kapa) |
 | `ExtensionRequestLogsController` | `ExtensionRequestLogService` | ExtensionRequestLog (okuma) | Extension yazma çağrılarının logu (okumalar yazılmaz, bkz. "Eklenti istek logu"): `paged` (şirket/sağlayıcı/tool/başarı/konuşma/tarih filtresi), `by-conversation`, `failed`, `reports/usage` (sağlayıcı/tool/gün kırılımı, SQL'de gruplanır; JSON gövdeleri yalnızca `GET {id}`'de döner) |
 | `MarketplaceQuestionController` (`Controllers/MarketplaceQuestions/`) | `MarketplaceQuestionService`, `MarketplaceQuestionSyncService`, `MarketplaceQuestionAnswerService`, `MarketplaceQuestionAiSettingService`, `MarketplaceQuestionKnowledgeSourceService`, `MarketplaceQuestionAiModelMappingService` | MarketplaceQuestion(+Answer/Status/StatusMapping/SyncState/AiSetting/AiChannelSetting/AiDraft/AiModelMapping), KnowledgeBaseEntry / KnowledgeBaseType (uygulama `MARKETPLACE_QUESTIONS`) | Pazaryeri müşteri soruları (Trendyol, Hepsiburada) — yalnızca kendi tablolarımız; sağlayıcıya canlı giden soru uçları `ExtensionController`'da kalır. Soru & Cevap Merkezi ekranı: `by-company/{companyId}/platforms` (platform + açık/toplam sayı), `paged` (ProviderCode / IsOpen / StatusCode sekmeleri), `{id}`, `statuses`, `providers?companyId=` (adaptörü olan sağlayıcılar); `sync` (şirket bazlı elle tetikleme), `sync-states/paged` + `PUT sync-states/{companyExtensionId}` (şirket bazında aç/kapa, aralık). Arka plan: `MarketplaceQuestionSyncJob` (`dbo.BackgroundJobs` → `MARKETPLACE_QUESTION_SYNC`, varsayılan kapalı) zamanı gelen hedefleri kilitleyip sınırlı paralellikle tarar; ham durum `MarketplaceQuestionStatusMappings` ile çevrilir. Cevaplama (`MarketplaceQuestionAnswerService`): `POST ai-draft` (`{questionId, tone}` → taslak + kategori + `needsReview`; sorunun son taslağı olarak `MarketplaceQuestionAiDrafts`e yazılır, soru detayı `aiDraft` ile döner) ve `POST answer` (`{questionId, text}` → pazaryerine gönderir, `AnsweredByUserId` ile kaydeder, durumu ANSWERED yapar); ikisi de soruyu kullanıcının `Users.CompanyId`'sine göre sınırlar (`MPQUESTION_006`). Sağlayıcıya özgü işler adaptörlerde: `IMarketplaceQuestionAnswerSender` (Trendyol, Hepsiburada), `IMarketplaceQuestionProductContextProvider` (Trendyol: onaylı ürün içeriği + V2 stok → açıklama, özellik, renk/beden stokta/tükendi; beden hesabı için aynı ürünü yapılandırılmış da döner. Hepsiburada: sorudaki kod tek seçeneğin (renk + beden) satıcı SKU'sudur. Hepsiburada seçenekten öteki bedenlere giden uç vermez (katalog yalnız barcode / merchantSku / hbSku ile süzer, `variantGroupId` filtresini yok sayar; 2026-12-16 denendi), bu yüzden bedenler soru başına canlı ve dolaylı bulunur: kod sayıysa ±15 komşu kod tek listing isteğiyle okunur, aynı `productId`'yi (HB ürün numarası) taşıyanlar aynı sayfanın bedenleridir ve stokları o yanıttan gelir, bedeni katalogdan kod kod okunur (soru başına ~8 istek). Blok pencerenin kenarına dayanırsa, kod sayı değilse ya da okuma başarısızsa `IsVariantInfoComplete = false` döner ve stok / beden cevabı "Otomatik gönder"e rağmen onaya kalır. Yerel katalog kopyası tutulmaz (kullanıcı kararı: soru başına canlı). Açıklama `description` alanından (yoksa `UrunAciklamasi`), kargo ağırlığı (kg / desi) ve birimsiz garanti süresi AI'a verilmez, kod adlı kategori özelliğinin ("00000HP") yalnız değeri yazılır, sorudaki seçeneğin bedeni müşterinin bedeni sayılmaz). Beden hesabı (`MarketplaceQuestionSizeAdviceService`; SQL ve ek AI çağrısı yok): sorudaki boy / kilo / ölçü `MarketplaceQuestionBodyText` ile okunur (eksik kalan aynı müşterinin aynı üründeki önceki sorusundan), beden ortak `SizeAdvisor` ile hesaplanır, AI'a `BEDEN HESABI` bölümü olarak verilir; nasıl kullanılacağı sabit talimattadır. Emin okunamayan soruda (iki kişi, hamilelik, yalnız kilo) ve ürün sağlayıcısı olmayan pazaryerinde hesap yapılmaz, akış değişmez. Güven düşükse, uygun beden yoksa ya da cevap başka beden yazıyorsa `FindReviewReason` taslağı kontrole düşürür. Sonuç `ai-draft` ve `test/answer` yanıtında `SizeAdvice`, kalıcı izi AI Geçmişi'ndeki gerekçenin başındadır. Yeni yazım biçimi okuyucuya eklenince gerçek sorularla (`dbo.MarketplaceQuestions`) denenir. AI talimatı `MarketplaceQuestionAiPromptBuilder`'da (kişiye özel beden önerisi, uydurma yasağı, şikâyet/sipariş sorunu → `needsReview`): talimatın başında uygulamanın platform politikaları durur (genel kayıt, `Usage` `policy`, `GetActivePoliciesAsync`; ekranda şirkete salt okunur), gövde şirkete özel bölümlerden oluşur: Bilgi Bankası'nda (`dbo.KnowledgeBaseEntries`, uygulama `MARKETPLACE_QUESTIONS`, şirket kayıtları) tipinin `Usage`'ı `instruction` olan kayıtlar (aktif olanlar `SortOrder` sırasıyla `ComposeInstructions` ile birleşir; hiç aktif bölüm yoksa `DefaultInstructions`). Şirketin hiç talimat kaydı yoksa `GET knowledge` `DefaultInstructionSections`'ı (10'ar arayla sıralı, aktif) ekler. Talimat ve politika kaydını eklemek / değiştirmek / silmek ya da bir kaydı talimata çevirmek yalnız `RoleNames.SystemAdmin` (servis `AppErrors.SystemAdminRequired` atar; client `GET access` → `isSystemAdmin` ile salt okunur gösterir). Ton + uzunluk + JSON çıktı bölümü (`BuildFixedInstructions`) her zaman koddan eklenir ve değiştirilemez (cevap bu biçimden okunur). Cevap uzunluğu tondan ayrıdır: `DefaultLength` (short / medium / long, varsayılan medium = eski 2-4 cümle / 600 karakter) şirket ayarında, `Length` taslak ve test isteğinde; eski `short` tonu `ResolveStyle` ile samimi + kısa sayılır. Talimat pazaryerinin sınırını (`MinAnswerLength` 10, gönderenin `MaxAnswerLength` 2000) da yazar; sınır dışı / bağlantı / e-posta / telefon içeren taslak `FindRuleViolation` ile kontrole düşer, otomatik gönderilmez. Şirket ayarı `MarketplaceQuestionAiSettings`te (şirket başına tek satır; `GET/POST ai-settings`, şirket token'daki kullanıcıdan): yalnız varsayılan ton ve uzunluk (model şirkette seçilmez); yanıtta salt okunur `FixedInstructions`. Mağaza bilgisi ayrı alan değildir, bilgi kaynağıdır. Pazaryeri ayarı `MarketplaceQuestionAiChannelSettings`te (`CompanyExtensionId` başına tek satır; aynı uçlarda `Channels` listesi, `HasAiModel` ile): otomatik cevaplama + konu başına gönderim (`MarketplaceQuestionAiCategories.AutoAnswerable`): konu `AutoAnswerCategories` + `AlwaysSendCategories`'teyse AI emin olmasa da gönderilir, yalnız `AutoAnswerCategories`'teyse emin olunmayan cevap, hiçbirinde değilse her cevap onay bekler (konu seçilmemesi geçerlidir). Kararı `MarketplaceQuestionAutoSendPolicy` verir (otomatik cevaplama ve Test Alanı ortak). Ürün / mağaza bilgisi alınamayan ya da kurala uymayan cevap (`IsReviewMandatory`) her durumda bekler; order_issue / complaint / other asla otomatik gitmez; otomatik cevaplama cevap gönderici ya da kullanılabilir modeli olmayan pazaryerinde açılamaz). Model önce `MarketplaceQuestionAiModelMappings`ten gelir (istisna; `ExtensionId` başına tek satır, tüm şirketler için ortak; `[SystemAdminRequired]` `GET ai-models` (şirket / otomatik cevaplama sayılarıyla), `POST ai-models/save` (sağlayıcı boşsa eşleştirme silinir), seçenekler `GET ai-settings/models`; model boşsa sağlayıcının öncelik sırası). Eşleştirme yoksa uygulamanın AI Ayarları'ndaki model kullanılır (`IAiAppModelService.ResolveAsync(MARKETPLACE_QUESTIONS)`); eşleştirmenin modeli pasifse ya da hiç model yoksa `ResolveAsync` `MarketplaceQuestionAiModelNotFound` atar, otomatik cevaplama o pazaryerini atlar. `HasAiModel` = eşleştirme var ya da uygulamanın modeli çözülüyor. Client: `/marketplace-questions/ai-models` (AI Model Eşleştirme, yalnız Sistem Yöneticisi menüsü). Client'ta Soru & Cevap Ayarları'nın bölümü: Cevaplama (`/marketplace-questions/settings?section=answers`). Test Alanı (`?section=test`; yetkisi gizli `/marketplace-questions/test` menüsünden): `POST test/answer` müşteri gibi sorulan soruyu kayıtlı soruyla aynı çekirdekten (`RunDraftAsync`: ürün bilgisi, bilgi kaynakları, talimat bölümleri, pazaryerinin modeli) geçirir, hiçbir şey kaydetmez / göndermez; otomatik cevaplamanın göndereceğini mi bekleteceğini (`ExplainAutoSendAsync`, `AutoAnswerQuestionAsync` ile aynı kural) ve AI'a verilen ürün bilgisini döner; AI'a giden talimat + mesaj ve ham cevap (`Log`) yalnız `RoleNames.SystemAdmin`'e doludur. `History` (sohbetteki önceki sorular, son 3) müşteri geçmişinin yerine geçer; `AiProviderId` / `AiModelId` yalnız Sistem Yöneticisi verebilir (diğerine `SystemAdminRequired`); verilirse yalnız o test için `IMarketplaceQuestionAiModelResolver.ResolveExplicitAsync` ile o model kullanılır (ayar değişmez). `GET test/products` şirketin sorularında geçen ürünler. Rapor: `POST report` (`MarketplaceQuestionReportService`; `{startDate, endDate, providerCode}`, boşsa son 30 gün, en fazla 366 gün; şirket kullanıcıdan): cevap süresi (ortalama / medyan / 24 saatte cevaplanan), cevap kaynağı (otomatik, AI destekli + taslak değiştirilmeden, elle, pazaryeri paneli), AI konuları, günlük seyir (Türkiye günü), en çok soru alan 20 ürün, ret nedenleri. Liste (`paged`) ayrıca `IsUrgent`, `ProductCode`, `ExternalCustomerId`, `ExcludeQuestionId`, `SortBy` (`deadline`) alır; platform paneli `UrgentCount` döner. Acil = açık ve son tarihi 24 saatte dolan ya da son tarihi yokken 24 saatten uzun bekleyen (`MarketplaceQuestionUrgency`, sorgu `MarketplaceQuestionQueries.WhereUrgent`); Trendyol resmî cevaplama süresi yayımlamadığı için soruya tahmini `ExpireDate` yazılmaz (son tarihi geçen soru cevaplanamaz). Menü: `Migrations/2026-12-11/AddMarketplaceQuestionReportMenu.sql`. Otomatik cevaplama: `MarketplaceQuestionAutoAnswerJob` (`MARKETPLACE_QUESTION_AUTO_ANSWER`, varsayılan 300 sn, iş açık; pazaryeri ayarı varsayılan kapalı) otomatik cevaplaması açık en az bir pazaryeri olan şirketleri gezer, önce sorularını senkronlar, yalnız açık pazaryerlerindeki taslağı olmayan açık soruları (son tarihi en yakın önce) işler; gönderim ayarına uyan taslak (`MarketplaceQuestionAutoSendPolicy`) gönderilir (`AnsweredByUserId` boş, taslak `IsAutoSent`), diğerleri `PENDING_REVIEW` kalır, hata `FAILED` (yeniden denenmez). Pazaryeri ayarında `IsTestMode` (test modu) açıksa gönderilecek cevap pazaryerine gitmez: taslak `PENDING_REVIEW` + `IsTestMode`, deneme `held` / `test_mode`, Test Alanı "gönderilmez" der; elle gönderim etkilenmez. Bekleyen test cevabı (`MarketplaceQuestionQueries.WhereTestDraftPending`: açık, son tarihine 2 dk'dan fazla kalan): `paged` `HasTestDraft` süzgeci + satırda `HasTestDraft`, platform paneli `TestDraftCount`, AI ayarı kanalında `PendingTestDraftCount`; `POST ai-settings/test-drafts/send` `{companyExtensionId}` (test modu kapatılırken kullanıcı onayıyla) bir çağrıda en fazla 20'sini `ai_auto` kaynağı + onaylayan kullanıcıyla gönderir, gönderilemeyen taslak `FAILED`, `Remaining` döner. Model seçimi ortak: `IMarketplaceQuestionAiModelResolver`. Tipler ortak Bilgi Kaynağı Tipleri'ndendir (`KnowledgeBaseTypesController`; uygulamanın tipleri + ortak tipler; sistem tipleri "Bilgi", "Talimat", "Politika"); pasif tipin kayıtları AI'a verilmez. Bilgi Bankası kayıtları (`dbo.KnowledgeBaseEntries`, `AppCode` = `MARKETPLACE_QUESTIONS`, `CompanyId` dolu, yalnız politika genel; yanıtta `IsGeneral`; `Category`, `ProductCode`, `IsAiSuggested` bu uygulamada kullanılır; `TypeId` → tip; `GET knowledge`, `POST knowledge/create|update|delete` gövdede id, istekte opsiyonel `typeId` (boşsa sistem "Bilgi" tipi) ve `sortOrder` (0-99999), `POST knowledge/generate` `{lookbackDays}`): kullanımı knowledge olup aktif olanlar taslak mesajına "MAĞAZA BİLGİ KAYNAKLARI" olarak girer (`ProductCode` doluysa yalnız o ürünün sorusunda); `generate` dönemin reddedilmemiş cevaplarını (aynı metinler tek örnek, en fazla 120 örnek / 60k karakter) mevcut bilgi kaynaklarıyla (talimat bölümleri hariç) AI'a verir, öneriler `IsActive=0, IsAiSuggested=1` eklenir (kullanıcı aktif eder; ürün kodu yalnız incelenen cevaplarda geçiyorsa kabul). Menü: `Migrations/2026-12-11/AddMarketplaceQuestionMenus.sql` ("Soru & Cevap Merkezi" başlığı; güncel sıra `Migrations/2026-12-12/AddKnowledgeTypeMenus.sql`: Sorular, Hazır Cevaplar, Test Alanı, Raporlar, Arka Plan Servisleri = `/marketplace-questions/background-jobs` (`Migrations/2026-12-15/SplitBackgroundJobsMenuByApp.sql`), Ayarlar, AI Model Eşleştirme, Bilgi Bankası, Bilgi Kaynağı Tipleri, Kurulum). AI'a pazaryerinden gelen kalıp cevaplar değil, yalnızca panelden verilmiş cevaplar örnek gösterilir. Senkron, panelden gönderilmiş kimliksiz cevabı aynı metinli (boşluk farkı yok sayılır; bizdeki reddedilmemiş cevap sağlayıcıda reddedilmiş görünse de) sağlayıcı cevabıyla eşler (kopya eklemez, kaynak ve kullanıcı korunur). Cevap kaynağı `MarketplaceQuestionAnswers.Source` (`MarketplaceQuestionAnswerSources`: manual / ai_assisted / ai_auto / marketplace) + `IsAiDraftUnchanged` gönderildiği anda yazılır (gönderilmemiş taslak varsa ai_assisted); rapor ve liste filtresi (`paged` `AnswerSource`: app = manual + ai_assisted) bu kolondan okur, tahmin yapılmaz. AI Geçmişi: her AI denemesi (`ai-draft`, otomatik cevaplama; Test Alanı hariç) `MarketplaceQuestionAiAttempts`e yazılır (gördükleri: ürün bilgisi, bilgi kaynağı / müşteri geçmişi / onaylı cevap sayısı, ton, uzunluk; cevap, kategori, `reasoning` (modelin JSON'daki kısa gerekçesi), sonuç `Outcome` draft / sent / auto_sent / held / failed + `OutcomeReason` `MarketplaceQuestionAiHoldReasons`); `GET {id}/ai-history` kullanıcının şirketinin sorusu için döner, ham istek / cevap (`AiRequestLogs`, `SourceRecordId` = soru, deneme `StartedDate`-`CreatedDate` ± 5 sn aralığıyla eşlenir) yalnız `RoleNames.SystemAdmin`'e. Migration: `Migrations/Extension/2026-09-22/AddMarketplaceQuestions.sql`, `Migrations/Extension/2026-12-11/AddMarketplaceQuestionAiAutoAnswer.sql`, `Migrations/Extension/2026-12-11/AddMarketplaceQuestionKnowledgeTypesAndAiModels.sql`, `Migrations/Extension/2026-12-12/AddMarketplaceQuestionAnswerSourceAndAiAttempts.sql`, `Migrations/Extension/2026-12-12/AddMarketplaceQuestionAiTestMode.sql` (API'den önce); yönetici menüleri `Migrations/2026-12-11/AddMarketplaceQuestionAdminMenus.sql` |
-| `SmartAlertsController` (`Controllers/SmartAlerts/`) | `SmartAlertSettingService`, `SmartAlertAutomationService`, `SmartAlertProductService`, `SmartAlertService` | SmartAlert(Setting/Source/Automation/AutomationValue/AutomationProduct/BlacklistCustomer/Order/OrderLine/Product) | Akıllı Uyarılar uygulaması; ayrıntı: 10. bölüm "Akıllı Uyarılar — SmartAlerts uygulaması" |
+| `SmartAlertsController` (`Controllers/SmartAlerts/`) | `SmartAlertSettingService`, `SmartAlertAutomationService`, `SmartAlertProductService`, `SmartAlertProductGroupService`, `SmartAlertService` | SmartAlert(Setting/Source/Automation/AutomationValue/AutomationProduct/AutomationProductGroup/ProductGroup/ProductGroupItem/BlacklistCustomer/Order/OrderLine/Product) | Akıllı Uyarılar uygulaması; ayrıntı: 10. bölüm "Akıllı Uyarılar — SmartAlerts uygulaması" |
 | `OrderSmsController` (`Controllers/OrderSms/`) | `OrderSmsSettingService`, `OrderSmsTemplateService`, `OrderSmsCargoMappingService`, `OrderSmsMessageService`, `OrderSmsDispatchService`, `OrderSmsReportService` | OrderSms(ProviderStatus/Setting/Template/CargoMapping/SyncState/Message) | E-Ticaret SMS uygulaması; ayrıntı: 10. bölüm "E-Ticaret SMS — OrderSms uygulaması" |
 | `BackgroundJobsController` | `BackgroundJobService` | BackgroundJob, BackgroundJobSettingDefinition, BackgroundJobSetting | Zamanlanmış işlerin SQL'den yönetimi: `GET`, `GET {code}`, `PUT {code}` (aç/kapa, aralık, paralellik, kilit süresi), `PUT/DELETE {code}/settings/{key}` (parametre değeri), `{code}/setting-definitions` CRUD (`GET`, `GET {key}`, `POST`, `PUT {key}` varsayılan/sınır/aktiflik, `DELETE {key}` — değer ve extension bağları cascade silinir; kodda seed'i olan tanım açılışta geri eklenir, kalıcı kapatmak için `IsActive=false`), `POST {code}/run-now`, `GET access` (`CanManage`). İşler tüm şirketleri etkilediği için değiştiren uçlar (PUT/POST/DELETE, `BackgroundJobExtensionSettingsController`'ın POST/DELETE'i dahil) `[SystemAdminRequired]` (`Api/Common`) ile yalnız `RoleNames.SystemAdmin` ("Sistem Yöneticisi", `RoleDescription` eşleşmesi) rolüne açıktır, diğerleri 403 `AUTH_007` alır; okuma uçları menüsü olan herkese açık. Yeni yazma ucu eklenirse bu attribute konur. |
 | `ExchangeRatesController` (`Controllers/Settings/`, `api/exchange-rates`) | `ExchangeRateService` | ExchangeRate | Döviz kurları (`dbo.ExchangeRates`), sınıf `[SystemAdminRequired]`: `GET` (`currencyCode`, `startDate` / `endDate` bülten tarihi; boşsa son 30 gün, en fazla 366 gün, `EXCHANGE_RATE_001/002`), `GET currencies`. Kurları `EXCHANGE_RATE_SYNC` işi (`ExchangeRateSyncJob`, saatte bir) TCMB bülteninden yazar; çekilen dövizler işin `Currencies` parametresidir (varsayılan `USD,EUR,GBP`, USD her zaman). Kurlar ve AI maliyeti yerel para birimiyle tutulur: `CurrencyCodes.LocalCurrencyCode` = `"TRY"` → `ExchangeRates.LocalCurrencyCode` (tekil anahtar Source + CurrencyCode + LocalCurrencyCode + RateDate), `AiRequestLogs.LocalCurrencyCode` / `ExchangeRate` (1 USD) / `LocalCost` (= `CostUsd * ExchangeRate`); raporlarda `TotalLocalCost` + `LocalCurrencyCode`. Kur yokken yazılan logu iş sonradan doldurur (`FillMissingLocalCostsAsync`). Elle çekme `BackgroundJobsController` `run-now`. Tablo / kolonlar: `Migrations/Ai/2026-12-11/AddAiLocalCost.sql` (API açılırken `AiCostSchemaInstaller` kurar); menü: `Migrations/2026-12-12/AddExchangeRatesMenu.sql`. Client: `/admin/exchange-rates` (Döviz Kurları). |
@@ -967,11 +978,12 @@ süresi) ve `return-claims/report/rate` (iade oranı; sipariş sayısı siteden 
 nedeni satırında döner). Client `/otp/reports`. Günler Türkiye saatiyledir, iptal edilen talep orana girmez. Kolonlar
 `AddReturnClaimReportFields.sql` (gömülü): satırda ürün / beden / tutar, belgede `DecidedDate` (onay ya da ret anı); önceki taleplerde
 boştur. Yeni menü kayıtları `AddOrderTrackingFeatureMenus.sql` iledir ve elle çalıştırılır.
-Sipariş okuması **Ticimax** ve **ikas** (`OrderTrackingProviderCodes.Supported`) için vardır: `IOrderTrackingOrderReader`
+Uygulama **Ticimax** ve **ikas** sitelerinde kullanılır (`OrderTrackingProviderCodes.Supported`); **Shopify** siparişi yalnız okunur
+(`Readable`: E-Ticaret AI Asistanı'nda sipariş durumu ve iptal), sitelerde seçilemez ve iade talebi alınmaz. `IOrderTrackingOrderReader`
 extension'ı doğrular ve siparişi koduna göre bir `IOrderTrackingOrderProvider`'dan (`OrderTracking.Persistance/Concretes/Services/Providers/`:
 `TicimaxOrderTrackingProvider` → `ITicimaxService`, `IkasOrderTrackingProvider` → `IIkasService.GetOrderByOrderNumberAsync`) sağlayıcıdan
 bağımsız `OrderTrackingProviderOrder` olarak okur; `OrderTrackingService` (takip ekranı, iade kuralları, maskeleme, SMS) ve
-`OrderShipmentSourceService` (sipariş gönderisi) yalnızca bu modeli kullanır. Yeni sağlayıcı: provider sınıfı + DI kaydı + `Supported`'a kod.
+`OrderShipmentSourceService` (sipariş gönderisi) yalnızca bu modeli kullanır. Yeni sağlayıcı: provider sınıfı + DI kaydı + `Supported`'a (yalnız okunacaksa `Readable`'a) kod.
 `ExtensionDefinitions.Code` Türkçe büyük harfle yazılmış olabilir (ikas'ın kodu `İkas`): veritabanı `Turkish_CI_AS` olduğu için SQL'de
 `ikas` ile eşleşir, ama .NET `ToLowerInvariant` "İ"yi küçültmez — C#'ta kod karşılaştırması `OrderTrackingProviderCodes.Normalize` ile yapılır.
 Sağlayıcı durumu `OrderTrackingOrderState`'e indirger (Received / InProgress / Delivered / Cancelled / Refunded / ReturnRequested). Ticimax: durum adı boş
@@ -982,6 +994,12 @@ sipariş kapanmaz, iptal / iade (talebi) olan satırın iade edilebilir adedi 0'
 (`finalPrice`), KDV hariç tutar satırın `taxValue` oranından geri hesaplanır; ikas görsel adresi ve fatura tarihi / adresi vermez (boş döner).
 `CanRequestReturn` iki koşulla hesaplanır (`OrderTrackingService.EvaluateReturnEligibility`): sipariş Received, Cancelled ya da Refunded olmamalı (sipariş henüz hazırlanmaya başlamamışsa, iptal ya da iade edilmişse iade edilecek bir şey yoktur; kapıda ödemede ve şirket `return_claim_requires_delivery` ayarını açtıysa — Ayarlar → Müşteri paneli, "Yalnız teslim edilen siparişe" — her ödeme tipinde sipariş Delivered ya da ReturnRequested olmalı; E-Ticaret AI Asistanı'nın İade düğmesi de bu ayara bakar) **ve** sipariş tarihinden bu yana şirket ayarındaki gün sayısı geçmemiş olmalıdır (`CompanySettings` → `return_claim_request_day_limit`, varsayılan 30, 0 = sınırsız; talep açıldıktan sonraki geçerlilik süresi ayrı ayardır: `return_claim_valid_day_limit`). Kargo takip numarası koşulu yoktur. Siparişin iade edilebilir tüm adetleri talep edilmişse de sipariş iadeye kapanır
 ("Siparişteki tüm ürünler için iade talebi oluşturulmuş."). Engel varsa gerekçeler müşteriye gösterilmek üzere `ReturnBlockReasons` (metin listesi) ile hem özet hem detay yanıtında döner; `CanRequestReturn` true ise liste boştur.
+**İade edilemeyen ürünler** (Ayarlar → İade Talebi; `dbo.WmsReturnClaimExcludedProducts`, `IWmsReturnClaimExcludedProductService`,
+panel ayarlarıyla birlikte kaydedilir): stok kodu / barkodu listedeki koda eşit ya da adında listedeki kelime geçen satırın
+(`OrderReturnExclusion`) `IsReturnable`'ı false, `ReturnableQuantity`'si 0 döner; iade formu, sohbetten iade ve değişim bu adede
+baktığından kendiliğinden uyar, `WmsReturnClaimService.CreateAsync` de böyle satırı reddeder (`WMS_RETURNCLAIM_031`). Siparişte
+iade edilebilen satır kalmazsa sipariş iadeye kapanır. Yeni iade akışı ürünün iade edilebilirliğini kendisi hesaplamaz, bu
+alanlara bakar.
 
 **İade kargosu** — `IWmsReturnClaimCargoService` (OrderTracking katmanı, `OrderTracking.Persistance/Concretes/Services/Return/`): talebe istinaden
 kargo firmasında gönderi açar, sonucu `dbo.WmsReturnClaimCargos`'a yazar ve talebin `CargoExtensionId` +
@@ -1307,21 +1325,37 @@ Sistem Yöneticisi'ne atanır (menü script'i `Wms/2026-12-14/MergeOrderTracking
 - **Uygulama işleri: sohbetten ayar / kayıt okuma ve değiştirme** (2026-12-16; `Api/Common/AiActionAttribute.cs`,
   `Api/Services/AiActions/`, `IAiAppActionGateway`, sohbet aracı `AppActionChatTool`): bir uygulamanın işini AI Sohbet'e açmak
   için **ayrı araç yazılmaz**, ucuna `[AiAction("uygulama.is_adi", AiAppActionKind.Read|Change, "müşterinin diliyle açıklama",
-  MenuUrl = …, CurrentValueAction = …)]`, sınıfına `[AiActionApp("Uygulamanın adı")]` yazılır. Model dört araç görür:
-  `app_list_actions` → `app_get_action` (şema + `CurrentValueAction`'ın okuduğu bugünkü hâl) → `app_read` / `app_change`
-  (onay kapılı, `AiChatActionApproval`: ilk çağrı yalnız özet, iş kullanıcının sonraki mesajındaki onayla bir kez yapılır).
+  MenuUrl = …, CurrentValueAction = …, Guidance = …, HiddenFields = …)]`, sınıfına `[AiActionApp("Uygulamanın adı")]` yazılır.
+  Model dört araç görür: `app_list_actions` (uygulama verilmezse yalnız iş adları, `app` ile açıklamalar) → `app_get_action`
+  (şema, `Guidance` uyarısı, `CurrentValueAction`'ın okuduğu bugünkü hâl; o iş kaydın kimliğini istiyorsa yalnız adı) →
+  `app_read` / `app_change` (onay kapılı, `AiChatActionApproval`: ilk çağrı yalnız özet, iş kullanıcının sonraki mesajındaki
+  onayla bir kez yapılır). Açıklama kısa tutulur; alanların anlamı ve yan etki uyarısı `Guidance`'a yazılır.
   - **Uç soranın adına ve ağa çıkmadan çalışır** (`AiActionInvoker`: MVC çağırıcısı, her çağrıda ayrı scope): sınıfın ve ucun
     filtreleri (`AppAccessRequired`, `MenuAccessRequired`, `SystemAdminRequired` …) ve model doğrulaması ekrandaki gibi
     uygulanır; `[Authorize]` ve hız sınırı ara katmanda olduğu için çalışmaz. Ucun kendi `MenuAccessRequired`'ı yoksa
-    `MenuUrl` yazılır (`MenuUrls`); lisansı ya da menüsü olmayan kullanıcıya iş listelenmez, çalıştırılmaz da. İstekteki
-    `CompanyId` sohbetin şirketiyle doldurulur ve modele gösterilmez. Rotasında parametre olan uç açılmaz.
+    `MenuUrl` yazılır (`MenuUrls`); lisansı ya da menüsü olmayan kullanıcıya iş listelenmez, çalıştırılmaz da. Alanlar gövdeden,
+    rotadan (`{id}`) ve sorgudan (`[FromQuery]` nesnesi dahil) gelir; nesne olmayan gövde `body` alanındadır. Gövdedeki, rotadaki
+    ve sorgudaki `companyId` sohbetin şirketiyle doldurulur ve modele gösterilmez.
+  - **Şirket denetimi yapmayan uç açılmaz:** yalnız kimlikle (`{id}`, gövdede `Id`) kayıt okuyan / değiştiren uç, kaydın şirketini
+    denetlemiyorsa sohbete açılmaz (ör. `MarketplaceQuestion` `GET {id}`, `sync-states`; `Conversations` ve `Tags` uçları).
+    Yanıtta modele gitmemesi gereken alan (IBAN, bağlantı adresi, site anahtarı, fatura bilgisi) `HiddenFields`'a yazılır.
   - **İşaretlenmez:** silme, ödeme, şifre / anahtar / bağlantı bilgisi, kullanıcı / rol / yetki, müşteriye ya da pazaryerine
     giden işler (SMS, cevap, iade onayı; ayrı onay kuralı gelene kadar) ve Sistem Yöneticisi'nin bütün şirketleri etkileyen
     tanımları.
   - Araç İzinleri'nde yer almaz (yetki ekranınkidir). Müşteri kaydına bağlı sohbette sunulmaz; internetten sayfa okunan soruda
     yalnız okuyanlar çalışır. Kayıt sohbetin kendisidir (soran, onaylanan özet, sonuç `AiMessages`'ta); ayrıca loglanır.
+  - **`@` listesindeki BGZHUB satırı (`@bgzhub`) eklenti değildir** (`AiChatAppsMention`): araçlar seçilmeden de her soruda
+    sunulur; etiket mesajdaysa (`AiChatTurnSetup.IsAppsSelected`) talimata "soru uygulamalarla ilgili, önce `app_list_actions`"
+    eklenir. Satır yalnız `AiChatAppActions/apps` (kullanıcının iş yapabildiği uygulamalar, okuma / değişiklik sayısıyla) boş
+    değilse görünür; "Neler yapabilirim?" paneli de ondan kurulur. `ExtensionDefinitions`'a BGZHUB kaydı açılmaz, etiket
+    client'taki `utils/ai-chat-apps-mention` ile aynı kalır.
   - Açık olanlar: Akıllı Uyarılar (ayarlar, otomasyonlar, ürünler, uyarılar), E-Ticaret SMS (ayarlar, metinler, kargo eşleme,
-    sipariş kaynakları, gönderim kayıtları, rapor), Sipariş Takip & İade (Ayarlar, iade kuralları).
+    sipariş kaynakları, gönderim kayıtları, rapor), Sipariş Takip & İade (Ayarlar, iade kuralları, iade talepleri ve raporları,
+    sipariş bağlantıları, kargo gönderileri), Soru & Cevap Merkezi (sorular, rapor, AI cevaplama ayarı, soru çekme), Sohbetler
+    (liste, ayrıntı, atama, okundu / arşiv / sabitleme, AI'yı durdurma, cevap taslağı), E-Ticaret AI Asistanı (siparişler,
+    taslaklar, iptaller, haber bekleyenler, müşteriler, ürünler, ayarlar, ödeme yöntemleri, engelli numaralar, sohbet etiketleri),
+    Hazır Cevaplar, Bilgi Bankası, Yapay Zekâ Ayarları (AI Sohbet'in cevap kuralları ve sesli sohbet ayarları), Bildirimler, Abonelik ve Kredi, AI Kullanımı,
+    Eklentiler (liste, bağlantı testi), RAFTAKİP (WMS) (müşteri, ürün, sipariş, depo okuma).
 - **Canlı adımlar ve durdurma** (`IAiChatRunTracker`, singleton, sunucunun belleğinde): her adım SignalR `AiChatStep` olayıyla
   soran kullanıcıya gider; `messages` yanıtında süren cevabın adımları `progress`, biten cevabınki `summary`'dedir (cevapla
   saklanır). Adımın metni `AiChatStepDescriber`'dadır, araç adı / ham hata yazılmaz; modelin araç çağrısına yazdığı kısa not
@@ -1360,7 +1394,7 @@ Sistem Yöneticisi'ne atanır (menü script'i `Wms/2026-12-14/MergeOrderTracking
 - **DB**: `AddDbContextPool` kullanılır. Yük testinde `ConnectionStrings:DefaultConnection` içine `Max Pool Size` (örn. 300) eklenmesi ve `MaxConcurrentChats` ile uyumlu tutulması gerekir.
 
 ### Site Chatbotu — Storefront uygulaması (2026-12-12)
-E-ticaret sitesine (Ticimax; ikas'ta sipariş alma kapalı gelir, bkz. "ikas ve ürün danışmanı") script ile gömülen müşteri sohbeti: ürün bilgisi, firmanın ön bilgileriyle
+E-ticaret sitesine (Ticimax; ikas'ta sipariş alma kapalı gelir, bkz. "ikas ve ürün danışmanı"; Shopify'da sipariş sitenin ödeme sayfasında verilir, bkz. "Shopify") script ile gömülen müşteri sohbeti: ürün bilgisi, firmanın ön bilgileriyle
 cevap, sohbet içinde butonlu kartlarla sepet / müşteri / adres onayı ve sipariş. **Ayrı uygulamadır**: WMS gibi kendi üç projesi
 (`Core/Storefront.Domain`, `Core/Storefront.Application`, `Infrastructure/Storefront.Persistance`) ve kendi bağlamı
 (`StorefrontDbContext`, aynı veritabanı) vardır; AI sohbet (`Conversations` / `Messages`) ve WMS tablolarını kullanmaz
@@ -1413,8 +1447,12 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
 - **KVKK aydınlatma metni** (`Migrations/Storefront/2026-12-13/AddStorefrontPrivacyNotice.sql`, API'den önce çalıştırılır):
   `StorefrontWidgets.PrivacyNoticeUrl` (yalnız https, en fazla 500; geçersizse `STOREFRONT_046`). `save` isteğinde verilmezse
   kayıtlı değer korunur, boş metin kaldırır. `config` cevabında döner; widget başlangıç kartında ve siparişteki iletişim
-  formunda bağlantıyı gösterir (`privacyNotice`). Onay kutusu değildir, onay kaydı tutulmaz. Kişisel bilgi isteyen yeni
-  form da bu satırı alır.
+  formunda bağlantıyı gösterir (`privacyNotice`). Kişisel bilgi isteyen yeni form da bu satırı alır.
+  - **Zorunlu onay kutusu** (`2026-12-16/AddStorefrontPrivacyConsent.sql`, gömülü): `StorefrontWidgets.IsPrivacyConsentRequired`
+    (varsayılan 0; `save`'de verilmezse korunur, adres boşken açılamaz: `STOREFRONT_210`). `config`'te yalnız adres doluyken
+    `IsPrivacyConsentRequired` true döner; o zaman `privacyNotice` işaretsiz onay kutusu (`privacyConsent`) olur ve form
+    göndermeden `checkPrivacyConsent`'e sorar (`formCard` kendiliğinden sorar; kendi gönderimini yazan form çağırır). Onay
+    sohbet başına tarayıcıda hatırlanır, sunucuya gitmez, onay kaydı tutulmaz.
 - **Sitedeki üyeyi tanıma** (`Migrations/Storefront/2026-12-13/AddStorefrontMemberRecognition.sql`; `IStorefrontMemberService`):
   telefon girilince numara sitedeki üyelerde aranır (`IStorefrontOrderGateway.FindMemberByPhoneAsync`; hata sohbeti
   durdurmaz). **`phone` isteği aramayı beklemez**: site 8-10 sn'de cevap veriyor, bekleyen ziyaretçi sohbete
@@ -1478,6 +1516,16 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   `isPoweredByEnabled` + çözülmüş `poweredByUrl` döner; widget bağlantıyı sohbetin ve "Mesajlar" ekranının altına koyar
   (`footnote`), yazısı adresin `www`'siz alan adıdır. Panel hazır adresi ayar ekranının cevabındaki (`GET api/StorefrontWidgets`) `DefaultPoweredByUrl`'den okur;
   adres koda (client) yazılmaz.
+- **Mesaj sonu** (`Migrations/Storefront/2026-12-16/AddStorefrontMessageFooter.sql`, gömülü, `AppSchemaInstaller` kurar;
+  `Common/StorefrontMessageFooterRules`): `StorefrontWidgets.MessageFooter` (kelime, cümle ya da emoji; tek satıra indirilir, en
+  fazla 200, uzunsa `STOREFRONT_207`) asistanın her cevabının sonuna **kaydedilirken** eklenir: tek satırlık cevapta bir boşlukla,
+  çok satırlıda alt satıra; yazısız (yalnız kart) mesaja ve zaten onunla biten mesaja eklenmez. Asistan mesajı yazan her yer
+  `StorefrontAssistantMessageWriter.AddAsync(..., footer: widget.MessageFooter)` verir; ziyaretçinin bastığı sayfa balonunun
+  yazısı ve bilgi mesajları (mesai dışı, "ekibimiz yazacak") almaz (içerikleriyle tekrar denetlenirler). AI'a yazdırılmaz;
+  geçmişte (`BuildHistoryAsync`) silinerek verilir. `AddFooterToOperatorMessages` (varsayılan 0) açıksa temsilcinin Sohbetler'den
+  yazdığı mesaja da gönderilirken eklenir; detay `OperatorMessageFooter` ile döner, panel yazı kutusunun altında gösterir.
+  Temsilcinin mesajı düzenlemesi metni yeniden eklemez. `save` isteğinde verilmeyen korunur, boş metin kaldırır. Soru & Cevap'taki
+  karşılığı `MarketplaceQuestionAiSetting.AnswerFooter`'dır (ayrı kurallar: pazaryeri bağlantı / telefon kabul etmez).
 - **Temalar** (`Migrations/Storefront/2026-12-13/AddStorefrontTheme.sql`, API'den önce çalıştırılır): `StorefrontWidgets.ThemeCode`
   `classic` (Klasik, varsayılan) / `boutique` (Butik: düz başlık, keskin köşe, ince yazı, simgesiz) / `soft` (Yumuşak) / `dark`
   (Koyu). `save` isteğinde verilmezse kayıtlı değer korunur, bilinmeyen değer `STOREFRONT_040`. Renk `AccentColor`'dan gelir; koyu
@@ -1512,7 +1560,7 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
 - **Tıklama verileri** (`Migrations/Storefront/2026-12-13/AddStorefrontClicks.sql`, sonra `AddStorefrontPoweredByClicks.sql`, API'den önce çalıştırılır; `IStorefrontClickService`):
   widget sohbet düğmesine, balona, yönlendirmelere, ürün düğmelerine ve alttaki "Powered by" bağlantısına her tıklamayı `POST storefront-chat/click` ile bildirir
   (`dbo.StorefrontClicks`: `ClickType` `chat_open`, `product_details` / `product_cart` / `product_site`, `product_size`, `powered_by` ya da yönlendirmenin
-  türü, `Placement` `launcher` / `teaser` / `chat` / `assistant` / `product_card` / `product_sheet` / `footer` / `product_page` / `cart_added` / `product_teaser` / `cart_teaser`; `footer`'da yalnız
+  türü, `Placement` `launcher` / `teaser` / `chat` / `assistant` / `product_card` / `product_sheet` / `footer` / `product_page` / `cart_added` / `product_teaser` / `cart_teaser` / `header`; `footer`'da yalnız
   "Powered by" bağlantısı durur). Yeni tür / yer tablodaki CHECK kısıtlarına da eklenir. Ürün düğmesinde
   `Target` ürünün sitedeki numarasıdır (`ExternalProductId`, ürün dizininde aranır; bulunamazsa boş); panel en çok tıklanan
   10 ürünü (`TopProducts`) bundan çıkarır. Panel `POST api/StorefrontWidgets/click-stats` `{days}` ile okur (kişi = ayrı `VisitorId`, gün Türkiye günü).
@@ -1576,7 +1624,8 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
       kaydın durumunu yazar, iç numarayı `SiparisNo`'ya çevirir; yalnız `order-created` yeni siparişi sıraya yazar. Bildirimde
       telefon / ürün yoktur, `Tutar` **KDV hariçtir** (yazılmaz), yeni siparişte durum hep 0'dır (yazılmaz) ve bildirim **eski
       siparişler için de gelir**: karar okunan siparişin tarihine göredir. Pazaryeri siparişi (`TY-…`, `HB-…`) atlanır. Sonra
-      tarayıcı bildirirse kayıt `site`'a döner. ikas / Shopify bildirimi bağlı değildir (yalnız tarayıcı yolu).
+      tarayıcı bildirirse kayıt `site`'a döner. ikas (`IkasStorefrontAttributionWebhookHandler`) tutarı KDV dahil verir; durumu
+      Ticimax ölçeğine çevrilir. Shopify'ın bildirimi bağlı değildir (yalnız tarayıcı yolu).
     - Durumu 0 / 8 / 9 / 10 / 12 / 13 / 14 (ön sipariş, iptal, iade, silindi, iade ulaştı, iade ödendi, teslim öncesi iptal) olan
       sayılmaz (`ExcludedTicimaxStatuses`, yanıtta `cancelled`). Sohbette verilen sipariş iki kez sayılmaz.
 - **Sohbet başına harcama sınırı** (`Migrations/Storefront/2026-12-13/AddStorefrontMaxAiCostPerChat.sql`): widget ayarı
@@ -1614,7 +1663,9 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   - Sıra bellektedir (`StorefrontProductNoticeQueue`, tüketici `StorefrontProductNoticeWorker`): aynı ürün bir kez, ~10 sn
     gecikmeyle işlenir, hata 3 kez denenir. Bir sitede 300'den çok ürün birikirse tek tek okunmaz, tam tarama istenir (en çok
     saatte bir). API kapanınca kaybolan bildirimi gece taraması tamamlar; bu yüzden tam tarama kaldırılmaz. ikas bildirim
-    göndermez, aralıklı taranır. Bildirim gönderen yeni platform = `IStorefrontProductLookupProvider` + işleyen.
+    gönderebilir (adres API'den kaydedilir, bkz. 5.6 "Eklenti bildirimleri") ama E-Ticaret AI Asistanı onu henüz dinlemez,
+    aralıklı taranır; `IkasStorefrontCatalogProvider` ürün okuyucusunu (`IStorefrontProductLookupProvider`) Akıllı Uyarılar için
+    zaten uygular. Bildirim gönderen yeni platform = `IStorefrontProductLookupProvider` + işleyen.
 - **Gelince haber ver** (`Migrations/Storefront/2026-12-13/AddStorefrontStockAlerts.sql`, API'den önce; `Services/StockAlert`):
   stokta olmayan varyant yeniden satışa girince ziyaretçiye **yalnız SMS** gider. Ayar widget'tadır (`IsStockAlertEnabled`,
   varsayılan kapalı; açıkken `StockAlertSmsCompanyExtensionId` zorunlu: NetGSM / Telsam bağlantısı, `STOREFRONT_074`). Asistan
@@ -1683,6 +1734,16 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     bakılır. Sepetteki ve tükenen ürün önerilmez; fiyat ve stok siteden canlı okunur (en çok 3 sn beklenir, yetişmezse kart
     önerisiz döner; öneri sepete eklemeyi hiçbir durumda engellemez).
   - Öneriden tıklama `Placement` `cart_added` olarak sayılır. Asistan kartta hangi ürünlerin önerildiğini görür.
+- **Kombin ürünler** (`Migrations/Storefront/2026-12-17/AddStorefrontCombinations.sql`, API açılırken kendisi kurar;
+  `Services/Combination`): mağazanın sitesinde tanımladığı kombinler önerilir, kombini asistan kurmaz. Ayar `IsCombinationEnabled`
+  (varsayılan kapalı), yalnız kombini okunabilen sitede (Ticimax, `UrunServis.SelectKombinUrun`); sohbetten sipariş alınması
+  gerekmez. Yeni platform `IStorefrontCombinationReader` ile eklenir.
+  - İki yerde kullanılır: asistanın `get_combination_products` aracı ("bununla ne giyilir?") ve sepete ekleme kartı
+    (`StorefrontCartAddedCard.IsCombination`, başlık "Kombini tamamlayın"). Kartta kombin birlikte alınanların yerine geçer, ikisi
+    karışmaz; kombini olmayan üründe birlikte alınanlara bakılır.
+  - Kombin saklanmaz, siteden okunur (tanım 10 dk önbellekte, fiyat ve stok canlı). Tanım iki yönlü okunur: ürün kombinin sahibi
+    de (`KombinUrunKartiId`) parçası da (`UrunKartiId`) olabilir.
+  - `SaveTamamlayiciUrun` kombin için kullanılmaz: Ticimax'te tamamlayıcı ürün sepete kendiliğinden eklenen zorunlu üründür.
 - **Kurala bağlı indirim kuponu** (`Migrations/Storefront/2026-12-14/AddStorefrontCoupons.sql`, API açılırken kendisi kurar;
   `Services/Coupon`, `dbo.StorefrontCouponOffers`): asistan, mağazanın kendi sitesinde açtığı kuponu verir; kupon burada açılmaz.
   Ayar `IsCouponEnabled` (varsayılan kapalı), yalnız sohbetten sipariş alınan ve kuponu okunabilen sitede (Ticimax). Yeni platform
@@ -1706,7 +1767,7 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     oturumun `VerifiedPhone`'u); SMS sağlayıcısının kodu açıkça verilir.
   - Sipariş, Sipariş Takip & İade'nin okuyucusuyla siteden canlı okunur (`IOrderTrackingOrderReader`). Ticimax'te numaradan üye
     bulunur ve üyenin siparişleri okunur (`ReadByCustomerAsync`); üye siparişlerinde olmayan sipariş numarası yalnız teslimat
-    telefonu doğrulanan numaraysa gösterilir. Telefonla üye aranamayan platformda (ikas) sipariş numarası zorunludur.
+    telefonu doğrulanan numaraysa gösterilir. Telefonla üye aranamayan platformda (ikas, Shopify) sipariş numarası zorunludur.
   - Sohbette gösterilen sipariş hatırlanır (`StorefrontShownOrderReader`, son `order_status` kartından okunur): numara verilmezse
     ve üyenin siparişi yoksa o numaralar aynı telefon kuralıyla yeniden okunur, ziyaretçiden numara yeniden istenmez. Son 10 mesajda
     gösterilen kart değişmediyse yinelenmez (araç sonucu `card_already_shown`); iptal ve iade isteğinde kart her zaman gösterilir.
@@ -1717,17 +1778,50 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     sayfayı kapatırsa kart hazır metniyle ("Siparişinizin durumu:") yine kaydedilir; kullanılan kod ikinci kez girilemez.
   - Başkasına ait siparişle var olmayan sipariş aynı cevabı alır ("bulamadım"). Karta ve modele ad, adres, telefon ve tutar girmez.
   - SMS sınırı: sohbette 3 kod; ayrıca saatte aynı numaraya 5, aynı IP'den 20 (`STOREFRONT_160`).
+  - **Kargo hareketleri** (`StorefrontCargoTrackReader`, kartta `CargoTrack`): kargodaki / teslim edilmiş siparişte takip numarası
+    varsa ve sitedeki kargo firması Kargo Eşleme'de hareket sorgusu olan kargoya eşlendiyse hareketler kargo firmasından okunur
+    (`IOrderCargoTrackingService` → `ICargoSenderService.FindShipmentMovementsAsync`; bugün yalnız DHL). Kart en yeni hareketi
+    üstte gösterir; modele ilk üçü (`cargo_movements`) gider. Teslim alan kişi ve firmanın açıklaması karta girmez. Firma 10 sn'de
+    cevap vermezse ya da hata verirse kart "şu an alınamıyor" der, sipariş durumu beklemez. Siparişler sırayla sorulur (eşleme
+    okuması isteğin veritabanı bağlamını, kargo isteği log bağlamını paylaşır; `Task.WhenAll` yapılmaz); biri başarısız olunca
+    kalanlar sorulmadan "alınamıyor" olur. Yeni kargo firmasının hareket sorgusu
+    `CargoSenderService`'e eklenince sohbet onu da kendiliğinden gösterir.
+  - **Kargo Eşleme site düzeyinde ve ortaktır:** (site, sitedeki kargo kodu — Ticimax `KargoFirmaID`) başına tek kayıt,
+    `dbo.OrderSmsCargoMappings`; ekranı E-Ticaret SMS → Ayarlar → Kargo Eşleme. Başka uygulama onu `ISiteCargoMappingReader`
+    (Extension.Application, uygulaması OrderSms.Persistance) ile okur; ikinci eşleme tablosu açılmaz. Siparişteki kod
+    `OrderTrackingProviderOrder.CargoCompanyCode`'dur (Ticimax okuyucusu doldurur, ikas'ta yok).
+  - DHL'de sitenin yazdığı numaranın gönderi numarası mı referans mı olduğu belli değildir: `FindShipmentMovementsAsync` önce
+    referansla (`trackshipment`), sonra gönderi numarasıyla (`trackshipmentByShipmentId`) sorar, hareket yoksa son durumu
+    (`getshipmentstatus…`) tek hareket olarak döner. İade kargosunun takibi (`GetShipmentMovementsAsync`, referansla) değişmedi.
+  - **Bulunamayan sipariş için 3 hak** (`StorefrontChatSessions.OrderLookupFailCount`,
+    `Migrations/Storefront/2026-12-15/AddStorefrontOrderLookupFailCount.sql`, gömülü, `AppSchemaInstaller`): doğrulanan telefonla
+    yapılan her "bulunamadı" araması sayılır (karttaki form da asistanın aracı da). Üçüncüsünde ve sonrasında sohbette sipariş
+    aranmaz, kod gönderilmez; sonuç `attempts_exceeded`, kart Sipariş Takip sayfasının düğmesidir, sayfa yoksa yetkiliye
+    bildirme kartı. İkisi de yoksa sınır uygulanmaz.
 - **Sipariş iptali** (`Migrations/Storefront/2026-12-14/AddStorefrontOrderCancel.sql`, gömülü, `AppSchemaInstaller` API açılırken
   kurar; `Services/OrderStatus/StorefrontOrderCancelService`): telefonunu doğrulayan ziyaretçi siparişini `order_status` kartından
-  iptal eder. Sipariş durumunun alt ayarıdır, onun SMS terminalini kullanır; `IsOrderCancelEnabled` varsayılan kapalıdır ve
-  `IStorefrontOrderCancelGateway`'i olmayan platformda (ikas) çalışmaz. Sitedeki her sipariş içindir; sohbetten sipariş almanın
+  iptal eder. Sipariş durumunun alt ayarıdır, onun SMS terminalini kullanır; `IsOrderCancelEnabled` varsayılan kapalıdır. Ticimax,
+  ikas ve Shopify'da çalışır (`IStorefrontOrderCancelGateway`). Sitedeki her sipariş içindir; sohbetten sipariş almanın
   (`IsOrderEnabled`) açık olması gerekmez.
   - **Model iptal edemez, aracı yoktur.** `show_order_status` `is_cancel` ile yalnız kartın yazısını değiştirir; iptal karttaki düğme
     + onaydır (`cancel_order`, `cancelMode`'u dolu siparişte görünür).
-  - `OrderCancelMode`: `cancel` siparişi sitede hemen iptal eder (stok sitenin kuralıyla döner), `request` yalnız "İptal Talebi"
-    durumuna alır (stok değişmez). `OrderCancelLimit`: `preparation` (hazırlanmaya başlayana kadar) / `shipping` (kargoya verilene
-    kadar). Hangi durumun hangi aşama sayıldığı ağ geçidindedir (`TicimaxStorefrontOrderGateway.CancelStages`); takip numarası
-    yazılmış sipariş ve pazaryeri siparişi iptal edilemez.
+  - **Hangi durumdaki siparişin iptal edilebileceğini firma seçer** (`StorefrontWidgets.OrderCancelStatusCodes`, virgülle ayrılmış
+    kodlar; null: sitenin önerilen durumları; `Migrations/Storefront/2026-12-17/AddStorefrontOrderCancelStatuses.sql`, gömülü, eski
+    `OrderCancelLimit` seçimini taşır). Seçilebilen durumlar ağ geçidinin `CancelStatuses`'undadır (kod, ad, önerilen mi, not),
+    kural `StorefrontCancelStatusRules`'ta; serviste durum koduna göre `if` yazılmaz. İptal açıkken boş seçim `STOREFRONT_251`,
+    listede olmayan kod `STOREFRONT_080`. Site değişince seçim o sitenin önerilenine döner.
+    - Panelde durumun sitedeki adı da yazar (`GET StorefrontWidgets/order-cancel-status-names`, siteden canlı; Ticimax'te ad
+      değiştirilebilir: kod 0 "Ön sipariş" Esra'da "Siparişiniz Alındı"dır).
+    - Seçilen durum hem kartta (düğme çıkmaz) hem iptal anında siteden yeniden okunan siparişte denetlenir
+      (`StorefrontGatewayCancelRequest.Restrict`). Takip numarası yazılmış sipariş ve pazaryeri siparişi hiçbir durumda iptal edilmez.
+  - `OrderCancelMode`: `cancel` siparişi sitede hemen iptal eder (stok sitenin kuralıyla döner). `request` siparişi iptal etmez:
+    Ticimax'te "İptal Talebi" durumuna alır; o durumu olmayan sitede (`HasCancelRequestStatus` false: ikas, Shopify) siteye hiçbir şey
+    yazılmaz, talep kaydedilir ve mağazaya bildirilir, aynı siparişe ikinci talep açılmaz (`RequestedOrders`).
+  - Hemen iptal açılırken bağlantının sipariş yazma izni denetlenir (`EnsureCancelReadyAsync`: `STOREFRONT_252` izin yok, `253` site
+    cevap vermiyor). İzin sonradan kalkarsa öteki ayarlar yine kaydedilir.
+  - ikas: `cancelOrderLine` ile iptal edilmemiş satırların hepsi iptal edilir; ikas'ın START planında yalnız uygulamanın kendi satış
+    kanalındaki siparişler düzenlenebilir. Shopify: `orderCancel` (para iadesi yok, stok geri eklenir, müşteriye Shopify maili gitmez)
+    sıraya alınır; ~10 sn'de bitmezse müşteriye "talebiniz iletildi" yazılır. **İkisi de gerçek mağazada denenmedi.**
   - Her iptalde sunucu yeniden denetler: numara son 30 dakikada doğrulanmış olmalıdır (`PhoneVerifiedDate`; değilse yeni kod
     gönderilir), sipariş o numaranın olmalıdır, durumu siteden yeniden okunur. Karttaki bilgiye güvenilmez.
   - Para iadesi yapılmaz, ziyaretçiye mağazanın yapacağı yazılır. Mağazaya `SF_ORDER_CANCELLED` bildirimi gider; ödenmiş ya da başka
@@ -1744,6 +1838,7 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   siparişinin ürünlerini, nedenini ve fotoğrafını sohbetteki `return_form` kartında seçer, talep Sipariş Takip & İade'de açılır.
   Sipariş durumunun alt ayarıdır; `IsOrderReturnEnabled` varsayılan kapalıdır. Şirketin Sipariş Takip & İade lisansı yoksa
   (`STOREFRONT_191`) ya da site orada kullanılmıyorsa (`STOREFRONT_192`) açılamaz. Sohbetten sipariş alınmayan sitede de çalışır.
+  Sipariş Takip & İade'de kullanılamayan altyapıda (Shopify) yoktur: panelde `CanReturnOrder` false, açık istenirse `STOREFRONT_254`.
   - **İade ve değişim ayrı ayarlardır:** `IsOrderReturnEnabled` değişim dışındaki işlemler (para iadesi, hediye çeki…),
     `IsOrderExchangeEnabled` değişim (`Migrations/Storefront/2026-12-15/AddStorefrontOrderExchange.sql`, gömülü; kolon ilk
     eklenirken iade ayarının değerini alır). Değişimi işlemin kodu belirler (`OrderReturnFormAction.IsExchange`); formda yalnız açık
@@ -1814,12 +1909,19 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   - Görsel `IImageGenerationService` ile üretilir (Ai katmanı, `OpenAiImageGenerationService`, `/images/edits`; ayar
     `ImageGeneration` bölümü, varsayılan `gpt-image-2.6-sunburst`, 1024x1536, `input_fidelity` gönderilmez). Model OpenAI'de
     kapanınca istek 400 alır, nedeni `AiRequestLogs.ErrorMessage`'a yazılır; model adı `/v1/models`'tan seçilir.
-  - **Ziyaretçi sohbete fotoğraf gönderdiyse görsel o fotoğrafta hazırlanır, yalnız ürünün giysisi değişir** (kullanıcı kararı,
-    2026-12-15): form (`PhotoUrl`) ziyaretçinin son fotoğrafını önerir, `usePhoto` ile boy / kilo sorulmaz. İlk görsel ziyaretçinin
+  - **Görsel ziyaretçinin fotoğrafında hazırlanır, yalnız ürünün giysisi değişir** (kullanıcı kararı, 2026-12-15): form
+    fotoğraf ister; sohbete gönderdiği son fotoğraf (`PhotoUrl`) seçili gelir, formdan başka fotoğraf seçilebilir
+    (`StorefrontTryOnInput.Photo`, base64). Seçilen fotoğraf sohbetin fotoğrafı gibi doğrulanır ve sınırına sayılır (resimle arama
+    kapalı olsa da kabul edilir), sohbete ziyaretçinin mesajı olarak yazılır (`StorefrontActionResult.VisitorMessage`, yanıtta
+    asistanın mesajından önce döner) ve sonraki formda seçili gelir. `usePhoto` ile boy / kilo sorulmaz. İlk görsel ziyaretçinin
     fotoğrafıdır (dosya deposundan okunur), sonrakiler ürünün fotoğrafları; tarif `BuildPhotoPrompt`, çıktı fotoğrafın oranında
-    (`PhotoOutputSize`). İç çamaşırı, mayo, gecelik ziyaretçinin fotoğrafına giydirilmez (`AllowsVisitorPhoto`), model üzerinde olur.
-  - Fotoğraf yoksa (ya da "model üzerinde" seçilirse) ürünün fotoğraflarından (ilk 2) ziyaretçinin ölçülerinde yeni bir model
-    üretilir (`BuildPrompt`); mankenin öteki kıyafetleri kopyalanmasın diye üst / ayakkabı tarifte sabittir.
+    (`PhotoOutputSize`). İç çamaşırı, mayo, gecelik ziyaretçinin fotoğrafına giydirilmez (`AllowsVisitorPhoto`; kartta `AllowsPhoto`).
+  - **Fotoğraf zorunluluğu mağaza ayarıdır: `StorefrontWidget.IsTryOnPhotoRequired`, varsayılan açık** (kullanıcı kararı,
+    2026-12-15). Açıkken fotoğrafsız görsel yoktur (model seçeneği gösterilmez, `create_try_on` fotoğrafsız `206` döner) ve
+    fotoğrafa uygulanmayan üründe görsel hazırlanmaz (`205`); asistanın kuralı da buna göre değişir (`StorefrontTryOnTool.Rule`).
+    Kapalıyken form yine önce fotoğraf ister, ziyaretçi "Fotoğrafsız, ölçülerime göre bir model üzerinde"yi seçebilir.
+  - Model seçeneğinde ürünün fotoğraflarından (ilk 2) ziyaretçinin ölçülerinde yeni bir model üretilir (`BuildPrompt`); mankenin
+    öteki kıyafetleri kopyalanmasın diye üst / ayakkabı tarifte sabittir.
   - Tarife yalnız sayılar ve sabit seçenekler girer, ziyaretçinin yazdığı metin girmez. Yalnız giysi (`GarmentType` ≠
     `Unsupported`): ayakkabı, aksesuar, çocuk ürünü `STOREFRONT_205`.
   - Maliyet `AiRequestLogs`'a `storefront-try-on` kaynağıyla yazılır (kredi oradan düşer), sohbetin harcama sınırına sayılır; işten
@@ -2127,6 +2229,14 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   kuralı `StorefrontPanelFilter`. Menü: `Migrations/Storefront/2026-12-13/AddStorefrontOrderMenus.sql`. Client'ta siparişler,
   taslaklar, iptaller ve haber bekleyenler tek ekrandadır, ayrı menü açılmaz; Taslak Siparişler ve Haber Bekleyenler menülerini
   `Migrations/Storefront/2026-12-15/MergeStorefrontOrderMenus.sql` kapatır (client yayınlandıktan sonra elle çalıştırılır).
+- **Sitedeki Sepetler** (panel, salt okunur; client `/storefront/orders?view=carts`): `StorefrontSiteCartsController` (`POST list`;
+  `IStorefrontSiteCartPanelService`) sitenin **kendi** sepetlerini döner, sohbeti kullanmayan ziyaretçilerinkiler dahil. Veritabanına
+  yazılmaz; şirketin widget'ının bağlı eklentisinin sipariş uyarlayıcısı `IStorefrontSiteCartGateway`'i uyguluyorsa (Ticimax:
+  `SiparisServis.SelectSepet`) siteden okunur, uygulamıyorsa `isSupported: false` döner. Aralık Türkiye günüdür (varsayılan son
+  7 gün, en çok 31, `STOREFRONT_208`); okuma 3 dk önbellekte durur, `fresh` (başlıktaki Yenile) yeniden okur. Siteye
+  ulaşılamazsa `STOREFRONT_209`. Ürün görseli ve bağlantısı ürün dizininden (`StorefrontCatalogProducts`) gelir, yoksa sitenin
+  görseli. Ticimax'in sayfa numarasının 0'dan mı 1'den mi başladığı belgelenmemiştir: uyarlayıcı 0'dan okur, sepetleri
+  kimliğiyle tekilleştirir, en çok 11 sayfa okur (`isTruncated`). Fiyat KDV hariç gelir, orana göre KDV eklenir.
 - **Haber Bekleyenler** (panel, salt okunur; client `/storefront/orders?view=alerts`): `StorefrontProductAlertsController`
   (`IStorefrontProductAlertPanelService`) `StorefrontStockAlerts` ve `StorefrontPriceAlerts` kayıtlarını döner; tür istekte
   `type` (`stock` / `price`). `POST list` istekler ve durum sayıları (`waiting` / `sent` / `failed` / `expired`; `sending`
@@ -2164,8 +2274,7 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     `StorefrontSourceFeatures`'tan alır; serviste ya da panelde platform koduna göre `if` yazılmaz.
   - Ayar ekranı her platformda çalışmayan ayarın yanına "Yalnız Ticimax" gibi yazar, bağlı sitede olmayanları bölümün sonunda
     listeler; ikisi de widget yanıtının `Platforms`'undan (`DescribePlatforms`) gelir. Yalnız bazı platformlarda çalışan yeni ayar
-    `StorefrontPlatformResponse`'a alan, client'ta `views/storefront/settings/platforms` tablosuna satır olarak eklenir. Shopify
-    asistana henüz bağlanamaz (`IStorefrontCatalogProvider`'ı yok).
+    `StorefrontPlatformResponse`'a alan, client'ta `views/storefront/settings/platforms` tablosuna satır olarak eklenir.
   - Açılırken `EnsureReadyAsync` ikas'ı canlı okur: sipariş yazma izni (`WRITE_ORDERS`, `STOREFRONT_193`), STOREFRONT satış kanalı
     (`194`), açık ödeme yöntemleri (`195`), ulaşılamama (`196`). Ödeme Yöntemleri'nde yeni yöntem açılırken de çalışır.
   - **ikas ödeme yöntemleri `listPaymentGateway`'den okunur** (tür `paymentMethodType`); açık yöntemlerin hepsi mağazada tanımlı
@@ -2184,6 +2293,30 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   - Gerçek mağazada ilk sipariş açıldı (2026-12-14); ödeme durumu yanlıştı (yukarıda), düzeltmeden sonraki ilk siparişte ikas
     panelinden ödeme durumu, ödeme yöntemi, toplam, kargo satırı ve adres kontrol edilir. Sipariş ikas'ta API'ye bağlı özel
     uygulamanın satış kanalıyla görünür, gönderilen `salesChannelId` geçerli olmaz.
+- **Shopify** (2026-12-16, 1. aşama; ürün okuma gerçek mağazada denendi, sohbet ve sepet denenmedi): ürün danışmanı + sepeti sitenin sepetine taşıma. **Sipariş
+  sohbette yazılmaz**; müşteri sepetini sohbette hazırlar, "Siparişi tamamla" ürünleri Shopify'ın sepetine ekleyip sitenin ödeme
+  sayfasını açar (adres, ödeme, kargo ücreti orada).
+  - Ürün okuma: `ShopifyStorefrontCatalogProvider` → `IShopifyService.ExecuteGraphQlAsync` (Admin GraphQL). Sorgu maliyeti 1000
+    puanı geçmesin diye istek başına 50 ürün (100 varyant + 20 görsel, 171 puan; 7.141 ürün ~1,5 dk) okunur, sayfa (100) birkaç istekle dolar; sonraki sayfanın
+    imleci sağlayıcı örneğinde tutulur (tarama sayfaları sırayla, tek kapsamda okur; imleç yoksa baştan yürür). Kısıtlamada
+    (`Throttled` / 429) 2-4-8-16 sn bekleyip yeniden dener. Ürün aktif ve Online Store'da yayımlıysa (`onlineStoreUrl`) satıştadır,
+    adresi `/products/{handle}`, kimlikler GID'in sayısal kısmı (widget sepete bu varyant numarasıyla ekler). KDV oranı 0 döner.
+    İzin: `read_products`, `read_inventory`.
+  - `ShopifyStorefrontOrderGateway` yalnız sitenin ödeme sayfasıdır: `SupportsSiteCheckout` açık, sipariş yazmaz
+    (`CreateOrderAsync` → `STOREFRONT_240`), üye / adres / sipariş okumaz, varsayılan kapalı (`IsEnabledByDefault`).
+    `StorefrontPaymentRules.WritesOrders(gateway)` false'tur: kartla ödeme yöntemi kendiliğinden açık gelir ve adı "Sitenin ödeme
+    sayfasında öde" olur, ödeme kartı her zaman ilk adımdır (müşteri formu, telefon doğrulama, adres sorulmaz). Asistan kargo ücreti
+    kuralını almaz, sepet hatırlatması gönderilmez (siparişin verildiği bilinmez; `SkipAsync`).
+  - Panel: `StorefrontPlatformResponse.CanWriteOrders` (sipariş sohbette yazılır) ve `CanReturnOrder` (iade / değişim talebi)
+    Shopify'da false; ayar ekranı sipariş kaynağı, kargo ücreti, telefon doğrulama, sepet hatırlatması, iade ve değişimi gizler,
+    "sitenizde olmayan ayarlar"da listeler. `SaveAsync` sipariş durumunu sorgulanamayan sitede kapalı kaydeder, açık istenirse
+    `STOREFRONT_241`.
+  - **Sipariş durumu ve iptali sohbette vardır** (2026-12-17, gerçek mağazada denenmedi): sipariş `IShopifyOrderService` ile numarasından
+    okunur (`ShopifyOrderTrackingProvider`), telefonla aranamaz. İzin: `read_orders`, hemen iptalde `write_orders`; 60 günden eski
+    sipariş için `read_all_orders`. Başka uygulamanın / pazaryerinin yazdığı sipariş (`IsFromOwnStore` false) iptal edilmez.
+  - Widget: `SITE_CARTS`'ta Shopify satırı (`window.Shopify.shop`): `cart.js` / `cart/add.js` / `cart/change.js`, kök
+    `Shopify.routes.root`; ödeme sayfası `{kök}checkout`. Tema sepet simgesini yenilemez, açık `/cart` sayfası yenilenir.
+  - Sipariş yazma (taslak sipariş, havale / kapıda ödeme) ve Sipariş Takip & İade'de Shopify kullanıcı kararı bekliyor.
 - **Durum**: Faz 1 (tablolar + uçlar), Faz 2 (AI cevabı, ürün dizini, ürün / sepet kartları, mağaza bilgileri), Faz 3
   (sohbette sipariş tamamlama, Ticimax üye / adres / sipariş yazma), Faz 4 (widget script'i) ve Faz 5 (panel ekranları,
   ödeme eşlemesi uçları, menü) tamam. Sonraki faz: Raf Takip'te uçtan uca test. Kural: fiyat ve stok her zaman Ticimax'ten okunur, modelden alınmaz;
@@ -2199,22 +2332,48 @@ Pazaryeri soruları ve site sohbetleri (ileride sosyal medya) tek listede. Ekran
 - **Aktarım:** kaynak değişince `IInboxProjectionQueue`'ya yazılır (sohbet: `StorefrontChatNotifier`, soru: `IMarketplaceQuestionChangeListener`), `InboxProjectionWorker` işler. Kaçanları ve geçmişi `INBOX_SYNC` zamanlanmış işi alır (`InboxSyncStates`). Kaynağı değiştiren kod kaydın `UpdatedDate`'ini güncellemelidir, yoksa eşitleme işi onu görmez.
 - **Yetki:** kullanıcı kanalın konuşmasını yalnız kanalın kendi menüsünü görebiliyor ve aboneliği uygulamayı kapsıyorsa görür (`InboxAccessService`). Bu menüler (`/marketplace-questions`, `/storefront/conversations`) kenar menüde gizlidir ama yetki taşıdıkları için silinmez; `/conversations` menüsü tek başına kanal açmaz.
 - **İkinci pazaryeri hesabı henüz bağlanamaz:** `CompanyExtensions` (CompanyId, ExtensionId) tekildir ve soru servisleri hesabı `companyId` ile çözer. Inbox tarafı hazırdır; eklenti katmanı ayrı iştir.
+- **Instagram (2026-12-15, kanal `instagram_direct`, tür `direct`):** mesajlar Meta webhook'uyla gelir
+  (`InstagramWebhookController`, `api/integrations/instagram/webhook`; GET doğrulama, POST `X-Hub-Signature-256` imzalı)
+  ve kendi tablolarında durur (`InstagramConversations` / `InstagramMessages`); Inbox'a `InstagramDirectInboxAdapter` aktarır.
+  Hesap eklentinin bağlantı testiyle bağlanır (`InstagramAccountService.LinkAsync`: hesap kimliği + `subscribed_apps`).
+  Meta uygulamasının ayarları `appsettings` → `Instagram` (`WebhookVerifyToken`, `AppSecrets`, `GraphApiVersion`); doğrulama
+  anahtarı boşsa ve gizli anahtarlara ek olarak `dbo.InstagramAppSettings` (tek satır, 1 dk önbellek) okunur, ikisinde de yoksa
+  webhook reddedilir. Sunucunun ayar dosyasına yayın aracı yazamadığı için değerler tabloya yazılır (gizli anahtar repoya yazılmaz). Cevap kişinin son mesajından sonra 24 saat içinde yazılır (`INSTAGRAM_003`). Script:
+  `Migrations/Extension/2026-12-15/AddInstagramDirectMessages.sql`, `2026-12-16/AddInstagramAppSettings.sql` (API'den önce).
 - Script sırası: `Migrations/Inbox/2026-12-13/CreateInboxTables.sql` (API'den önce) → API → client → `AddInboxMenu.sql`. Menülerin Sohbetler'de birleşmesi: API → client → `Inbox/2026-12-15/MergeConversationMenus.sql`.
+- **Müşteri şikâyetleri (2026-12-16) Inbox'ın kendi kaydıdır, izdüşüm değildir:** `InboxComplaints` (konuşma kimliği + tip +
+  açıklama, `IsAiRecorded`) ve şirketin tanımladığı `InboxComplaintTypes`; uçlar `InboxComplaintsController`
+  (`api/InboxComplaints`, AI Sohbet'e açık `[AiAction]`'lar; silme açılmaz). Konuşmanın türü fark etmez (sohbet, soru,
+  direct); görünürlük konuşmanınkiyle aynıdır (`InboxQueries.WhereVisible`). Durum alanı yoktur, yalnız tip + açıklama.
+  Başka katmandan (asistan, ileride kanal) şikâyet `IConversationComplaintRecorder` (core Application) ile yazılır, Inbox'a
+  doğrudan başvurulmaz. Site asistanının `record_complaint` aracı (`StorefrontComplaintTool`) her zaman açıktır, müşteriye
+  söylenmez; tip yalnız aktif tiplerin adından seçilir, aynı konuşmada aynı tipte AI'ın kaydı güncellenir, elle yazılan
+  ezilmez. Script sırası: `Inbox/2026-12-16/CreateInboxComplaintTables.sql` (API'den önce) → API → client →
+  `AddComplaintMenus.sql` (iki gruptaki Sohbetler satırının altına "Müşteri Şikâyetleri", rolleri o satırdan).
 
 ### Abonelik ve Faturalama (2026-12-13)
 
 - **Uygulamalar lisansla satılır:** `Plans` = satılan lisans (tek uygulama ya da "Hepsi Birlikte"; açtığı uygulamalar
   `PlanApps`), `Subscriptions` = şirketin lisansı. **Bir şirkette aynı anda birden çok lisans sürer, bitişleri ayrıdır**;
-  "şirketin aboneliği" diye tek satır okunmaz. AI ücreti ayrıdır: aylık hediye kredi + yüklenen kredi (`AiCreditWallets`,
-  `AiCreditTransactions`), bütün AI uygulamaları aynı krediyi harcar. Kullanıcı / site limitinde **0 = sınırsız**, aylık AI
-  kredisinde **0 = yok** (sınırsız yalnız `Plans.IsAiCreditUnlimited`). Servisler
+  "şirketin aboneliği" diye tek satır okunmaz. AI ücreti ayrıdır: yüklenen kredi (`AiCreditWallets`, `AiCreditTransactions`),
+  bütün AI uygulamaları aynı krediyi harcar. **Ücretli lisansla kredi gelmez, kredi ayrı satılır (kullanıcı kararı,
+  2026-12-16):** deneme lisansı da kredisiz başlar. `Plans.MonthlyAiCreditUsd` ve `Plans.IsAiCreditUnlimited` kullanılmaz, 0
+  tutulur; `AiCreditService` yalnız dönemi izler. Geçiş `Migrations/2026-12-16/RemoveLicenceAiCredits.sql` (ücretli lisansın o
+  dönem kalan kredisi biriken krediye aktarıldı) ve `RemoveTrialAiCredits.sql` (deneme kredisi silindi) ile yapıldı.
+  Kullanıcı / site limitinde **0 = sınırsız**. Servisler
   `Persistance/Concretes/Services/Billing`, ayarlar `appsettings` → `Billing` (KDV, uyarı günü, `EnforceAccess`,
   `GraceDays`); PayTR mağazası veritabanındadır (aşağıda).
   - Aynı lisans yeniden alınınca süresi uzar. Alınan lisans bütün uygulamalarını açtığı lisansları kapatır, kalan günlerin değeri
     yenisine gün olarak eklenir (`SubscriptionLifecycleService`); kapsanan uygulama ayrıca satılmaz. Deneme, ücretli lisansı
     kapatmaz.
-  - Tek ödemeyle birden çok lisans alınır; satırları `SubscriptionPaymentItems`'tadır (`SubscriptionPayments.PlanId` yalnız tek
-    lisansta dolu).
+  - **Tek ödeme bir sepettir: birden çok lisans (ortak dönem) ve / veya AI kredisi** (`CheckoutItemRequest`). Her ürün
+    `SubscriptionPaymentItems`'ta ayrı satırdır: ürün kodu, adı ve KDV hariç TL tutarı o anki hâliyle saklanır; kredi satırında
+    `PlanId` boştur (`SubscriptionPayments.PlanId` yalnız tek lisansta dolu). Kredi, AI kullanan lisansı süren ya da onu aynı
+    sepette alan şirkete satılır.
+  - **Satılan her ürünün kodu vardır:** lisansta `Plans.Code` (örn. `LIS-SMS`), AI kredisinde `AiCreditSettings.ProductCode`
+    (`AI-KREDI`). Biçim ve tekillik `ProductCodes`'tadır (büyük harf, rakam, tire; lisanslar ve kredi arasında tekil); kodsuz
+    kaydedilen lisans `LIS-001` biçimli sıradaki kodu alır. Script `Migrations/2026-12-16/AddProductCodes.sql` API açılırken
+    çalışır. Yeni satılan ürün türü de kod alır.
   - Uygulama kodları `AppCodes`'tadır; AI kullanan yeni uygulama `AppCodes.UsesAi`'ye eklenir (kredi alanı ve yükleme ona bakar).
   - Scriptler: `Migrations/2026-12-13/AddAppLicences.sql` API'den önce, `AddAppLicencePlans.sql` (satılan lisanslar) API ve
     client'tan sonra.
@@ -2222,8 +2381,11 @@ Pazaryeri soruları ve site sohbetleri (ileride sosyal medya) tek listede. Ekran
   gösterimdir (1 $ = `AiCreditSettings.CreditsPerUsd` kredi). Müşteri tutarı dolar seçer (`CreditAmountUsd`, KDV hariç;
   `QuoteUsdAsync`), TCMB satış kuruyla TL öder; havaleyle alınan TL'yi Sistem Yöneticisi TL yazar (`QuoteAsync`). Kâr payı
   (`MarginPercent`) düşülünce kalan dolar krediye döner. Kâr payı ve maliyet müşteriye dönen DTO'ya yazılmaz.
-  - Önce lisansların aylık kredisi (süren lisansların toplamı), sonra yüklenen kredi harcanır. Aylık kredi dönem başında
-    yenilenir, devretmez; yüklenen kredi silinmez. Dönem içinde lisans değişince harcanan korunur, yalnız hak değişir.
+  - Lisansla kredi gelmez, biriken kredi harcanır (eski kayıtta dönem kredisi kaldıysa önce o). **Kredi süresiz geçerlidir
+    (kullanıcı kararı, 2026-12-16): lisans aylık yenilenmezse biter, kredi bitmez.** Eski kayıtta kalan
+    dönem kredisinin harcanmayan kısmı dönem ya da lisans bitince biriken krediye (`AiCreditWallets.LoadedUsd`: yüklenen +
+    devreden) geçer. Lisansı biten uygulamanın AI'ı yine durur (`appCode`), kredi
+    lisans yenilenince kaldığı yerden harcanır. Dönem içinde lisans değişince harcanan korunur, yalnız hak değişir.
   - Harcamayı `AiRequestLogService` düşer (her AI isteğinin gerçek maliyeti, `IAiCreditService.ChargeAsync`): yeni AI
     uygulaması isteğini loglarsa ayrıca bir şey yazılmaz, loglamazsa bedava çalışır.
   - **Yeni AI giriş noktası isteği göndermeden krediye bakar:** kullanıcının başlattığı işte `EnsureCreditAsync` (402),
@@ -2260,18 +2422,37 @@ Pazaryeri soruları ve site sohbetleri (ileride sosyal medya) tek listede. Ekran
   ve mailleri varsayılan hesaptan (`SendFromDefaultAsync`) yollar: 3 deneme, üst üste 5 hata olunca tur biter; günlük sınır
   (`DailyLimit`) yalnız toplu maili bekletir. Servisler `Persistance/Concretes/Services/Mailing`.
 - **Uygulamanın yeni bir maili:** `MailTemplateCodes`'a kod, `MailTemplateCatalog`'a hazır metin eklenir,
-  `IMailOutbox.EnqueueAsync(new AccountMail(...))` çağrılır. Alıcı şirketin yöneticileridir (en çok 5). Bir kez gitmesi gereken
-  mailde `DedupKey` verilir. Abonelik mailleri `ISubscriptionMailer`'dadır ve transaction commit edildikten sonra çağrılır.
+  `IMailOutbox.EnqueueAsync(new AccountMail(...))` çağrılır. Alıcı şirketin yöneticileridir (en çok 5); yalnız bir kişiye giden
+  mail (kayıt, şifre) `UserMail` ile yazılır. Bir kez gitmesi gereken mailde `DedupKey` verilir; anahtar haberindir, şablonun
+  değil (aynı anahtarlı başka şablon da gitmez). Abonelik mailleri `ISubscriptionMailer`'dadır ve transaction commit
+  edildikten sonra çağrılır. Alanı boş kalan bilgi satırı (`| Ad | {{Alan}}`) mailde yazılmaz.
+- **Kendiliğinden giden mailler:** kayıt (`WELCOME`, denemesi de bu mailde), şirkete kullanıcı ekleme, şifre değişimi
+  (`IUserMailer`); lisans ve ödeme (`ISubscriptionMailer`; alınamayan kart ödemesi günde bir kez); kredi yükleme
+  (`IAiCreditLoadMailer`); kurulum bitişi (`IAppSetupService`: sihirbaz `POST api/AppSetup/completed` ile bildirir, E-Ticaret AI
+  Asistanı'nda asistan açılınca; uygulama başına bir kez); yeni otomasyon (`SmartAlertAutomationService`). Şifre mailde yazmaz.
+  Uygulamanın maildeki adı `AppCodes.NameOf`'tadır, yeni uygulama oraya da eklenir.
   HTML yazılmaz: metin düz yazıdır, çizimi `MailRenderer` yapar (paragraf, `- ` madde, `| Ad | Değer`, `**kalın**`,
   `[yazı](https://…)`); metin ve alan değerleri HTML'den arındırılır.
+- **Uygulama bildiriminin maili (2026-12-17):** uygulamaya ayrı bildirim maili ya da şablonu yazılmaz. Bildirim tipine
+  (`IPushNotificationTypeProvider`) `SupportsEmail: true` verilir; Ayarlar → Bildirimler'de o bildirimin altında mail anahtarı
+  çıkar (`CompanyPushNotificationSettings.IsEmailEnabled`, varsayılan kapalı, bildirimin anahtarından bağımsız). Maili
+  `PushNotificationPublisher` yazar: alıcı bildirimin alıcılarıdır, metin ortak `APP_NOTIFICATION` şablonundadır, düğme
+  bildirimin `Url`'ini açar.
+  - `PushNotificationMessage.EmailBody`: mailde daha uzun metin gerekiyorsa (satır sonu korunur; boşsa `Body`).
+    `EmailRepeatMinutes`: sık gelen haberde aynı tip + `Tag` için aynı kişiye bu süre içinde ikinci mail yazılmaz (ör. sohbetteki
+    yeni mesaj 60).
+  - Şirkete 24 saatte en çok `Mailing:NotificationDailyLimit` (200) bildirim maili yazılır, dolunca yalnız bildirim gider;
+    kuyrukta bildirim mailleri öteki hesap maillerinden sonra gönderilir.
+  - `PushNotificationTypeState.IsEnabled` "bildirim ya da mail açık" demektir; uygulama yayınlamadan önce ona bakar.
+  - Kolonlar: `Migrations/2026-12-17/AddNotificationEmail.sql` (gömülü, `PushNotificationSchemaInstaller` ekler).
 - Hazır metinler koddadır; panelde değiştirilen metin `dbo.MailTemplates`'e yazılır ve onun yerine geçer. Kapatılan şablonun
   maili gitmez.
 - **Tür (`MailCategories`) listeden çıkmayı belirler:** duyuru ve tanıtımda çıkma bağlantısı ve `List-Unsubscribe` başlığı
   vardır, `dbo.MailUnsubscribes`'taki adrese gitmez. Hesap maili herkese gider; tanıtım hesap türüyle gönderilmez.
 - `SUBSCRIPTION_MAIL` işi (deneme başladı, bitişe 7 / 1 gün, süresi doldu) **kapalı başlar**; Arka Plan Servisleri'nden açılınca
   müşterilere mail gider.
-- Ayarlar `appsettings` → `Mailing` (`PanelUrl`: maildeki bağlantıların adresi, boşsa `ClientApp` adresi; `SenderInfo`: duyuru
-  ve tanıtımın altındaki unvan / adres). Mail tarihleri UTC, abonelik tarihleri yereldir.
+- Ayarlar `appsettings` → `Mailing` (`PanelUrl`: maildeki bağlantıların adresi, boşsa `ClientApp` adresi; `SenderInfo`: her
+  mailin altındaki unvan / adres). Mail tarihleri UTC, abonelik tarihleri yereldir.
 - `Migrations/2026-12-13/AddCustomerMails.sql` API'den önce çalıştırılır (tablolar + `/admin/customer-mails` menüsü).
 
 ### E-Ticaret SMS — OrderSms uygulaması (2026-12-12)
@@ -2290,7 +2471,8 @@ seçer. Raf Takip'teki `OrderStatusSmsService`'in karşılığıdır. **Ayrı uy
   `LookbackHours` 1-168 varsayılan 24),
   `OrderSmsTemplates` (`SourceCompanyExtensionId + ProviderStatusCode` tekil; metin siteye bağlıdır, site değişince
   metinler o sitenin kendi satırlarıdır; satırı yoksa ya da kapalıysa o durumun SMS'i gitmez), `OrderSmsCargoMappings`
-  (sitedeki kargo kodu → `ExtensionDefinitions` kargo kategorisi, `TrackingUrlTemplate` `{TrackingNumber}` içerir),
+  (sitedeki kargo kodu → `ExtensionDefinitions` kargo kategorisi, `TrackingUrlTemplate` `{TrackingNumber}` içerir; site
+  düzeyindedir, E-Ticaret AI Asistanı da `ISiteCargoMappingReader` ile okur, bkz. Storefront "Kargo hareketleri"),
   `OrderSmsSyncStates` (site başına elle tarama penceresi), `OrderSmsMessages` (`SourceCompanyExtensionId + OrderNumber +
   ProviderStatusCode` tekil; `ProviderStatusName` o anki ad; `StatusCode` 1 gönderiliyor / 2 gönderildi / 3 başarısız /
   4 takip no bekleniyor / 5 sessiz saatin bitmesi bekleniyor). Script eski olay tablolarında (`OrderSmsEvents`, `OrderSmsStatusMappings`) veri varsa durur,
@@ -2395,18 +2577,24 @@ seçer. Raf Takip'teki `OrderStatusSmsService`'in karşılığıdır. **Ayrı uy
 
 ### Akıllı Uyarılar — SmartAlerts uygulaması (2026-12-14; otomasyon yapısı 2026-12-15)
 
-Firmanın kurduğu otomasyon sitede bir olay yakalayınca uyarı açılır ve telefon bildirimi gider. Katmanlar `Core/SmartAlerts.Domain`,
+Firmanın kurduğu otomasyon sitede bir olay yakalayınca uyarı açılır, telefon bildirimi ve firma açtıysa mail gider. Katmanlar `Core/SmartAlerts.Domain`,
 `Core/SmartAlerts.Application`, `Infrastructure/SmartAlerts.Persistance` (`SmartAlertsDbContext`,
 `AddSmartAlertsServices(connectionString, configuration)`); uygulama kodu `SMART_ALERTS`, hatalar `SmartAlertErrors`
 (`SMARTALERT_0xx`), kodlar `SmartAlertCodes`.
 
 - **Yalnız webhook ile çalışır, zamanlanmış iş yoktur** (kullanıcı kararı, 2026-12-15). Eski `SMART_ALERT_CHECK` işi ve onun uyarıları
   (çok satan tükendi / azaldı, kargoya verme süresi, sipariş akışı durdu, iade arttı) kaldırıldı; haber gelmeden anlaşılamayan durum
-  (süre doluyor, akış durdu, son N günün satışı) buraya eklenmez. Yalnız Ticimax siteleri izlenir.
+  (süre doluyor, akış durdu, son N günün satışı) buraya eklenmez. Ticimax ve ikas siteleri izlenir (kanal başına bilgiler
+  `SmartAlertChannels`; ikas 2026-12-16).
   - `TicimaxSmartAlertWebhookHandler` (`IExtensionWebhookHandler`) Ticimax'in `order`, `order-created` ve `product` bildirimlerinden
     yalnız hangi siparişin / ürünün değiştiğini okur ve `SmartAlertWebhookQueue`'ya koyar; aynı webhook adresi E-Ticaret SMS ve
     E-Ticaret AI Asistanı ile ortaktır (`ExtensionWebhookService` bildirimi bütün işleyicilere verir). Kuyruk aynı bildirimi kısa süre
     bekletip tekilleştirir, isteği bekletmez.
+  - `IkasSmartAlertWebhookHandler` ikas'ın `order`, `product` ve `stock` bildirimlerini okur (ortak kısım
+    `SmartAlertWebhookHandlerBase`). ikas adresleri panelden girilmez: site Ayarlar'da / sihirbazda seçilip kaydedilince
+    `SmartAlertSettingService.SaveAsync` kaydetmeden önce `IExtensionWebhookService.SubscribeAsync` ile ikas'a kaydeder (kanalın
+    `SubscribedResources`'ı); kayıt hata verirse ayar kaydedilmez. Kapatırken çağrılmaz. ikas'ta ürün bağlantısı uyarıda
+    gösterilmez (site adresi ayarı yok); sipariş satırının ürünü `variant.productId`'den okunur.
   - `SmartAlertWebhookWorker` (`BackgroundService`, kuyruk tüketicisi) bildirimi `SmartAlertWebhookProcessor`'a verir: sipariş ya da ürün
     siteden okunur, kaydedilir (`SmartAlertOrders` / `SmartAlertProducts`, önceki hâliyle) ve şirketin açık otomasyonlarına verilir.
     Uygulama kapalıysa, site izlenmiyorsa ya da lisans bittiyse bildirim atlanır.
@@ -2419,6 +2607,13 @@ Firmanın kurduğu otomasyon sitede bir olay yakalayınca uyarı açılır ve te
   (`SmartAlertAutomationValues`, anahtar başına bir satır) + ürün seçimi (`OnlySelectedProducts`, `SmartAlertAutomationProducts`) + müşteri
   listesi (`SmartAlertBlacklistCustomers.AutomationId`). Şirket aynı olaya birden çok otomasyon kurar (en çok 50). Otomasyon yalnız
   bundan sonraki değişikliğe bakar; kapatılan ya da silinen otomasyonun süren uyarıları sona erer.
+- **Ürün grupları** (2026-12-16, kullanıcı isteği: "Çok Satanlar grubu kurup ona stok azaldı diyebilmeliyim"): şirket ürünlerini
+  adlandırdığı gruplarda toplar (`SmartAlertProductGroups`, ad şirkette tekil, en çok 50; `SmartAlertProductGroupItems`, grup başına en çok
+  1.000 ürün; `SmartAlertProductGroupService`). Ürüne bakan otomasyon tek tek ürünle birlikte grup da seçer
+  (`SmartAlertAutomationProductGroups`, `SaveSmartAlertAutomationRequest.ProductGroupIds`). Seçim kopyalanmaz: `SmartAlertAutomationReader`
+  her değerlendirmede grubun o anki ürünlerini seçili ürünlere katar, gruba eklenen ürün onu kullanan otomasyonlara hemen yansır.
+  **Otomasyonda kullanılan grup silinmez** (servis `SMARTALERT_029`, FK `NO ACTION`); grup boş kaydedilmez. Ekran: Otomasyonlar sayfasının
+  Ürün Grupları sekmesi (`/smart-alerts?tab=groups`).
 - **Olaylar** (`SmartAlertTriggerCatalog`; konu, ad, açıklama, ikon, sınırların anahtarı / varsayılanı / alt-üst değeri, ürün seçimi, müşteri
   listesi, uyarı ömrü `Lifetime`, yeniden bildirim sessizliği `RepeatSilence` burada): Ürün → `STOCK_BELOW`, `STOCK_OUT`, `STOCK_ADDED`,
   `BACK_IN_STOCK`, `PRICE_DROP`, `ZERO_PRICE`; Sipariş → `ORDER_CREATED`, `ORDER_CANCELLED`; Müşteri → `BLACKLIST_ORDER`. Yeni olay =
@@ -2436,17 +2631,30 @@ Firmanın kurduğu otomasyon sitede bir olay yakalayınca uyarı açılır ve te
   durum düzelince ya da ömrü dolunca `ResolvedDate`. Kullanıcı kapatırsa `DismissedDate`. Sessizlik süresi içinde yeniden oluşan durum
   listede açılır ama bildirim gitmez. Otomasyonun aynı anda bulduğu uyarılar tek bildirimde toplanır; bildirim
   `/smart-alerts?automation=<id>` açar.
+- **Mail ayrı yazılmaz, ortak bildirim yapısından gider** (2026-12-17): bütün olay tipleri `SupportsEmail: true`'dur, firma olay olay
+  Ayarlar → Bildirimler'den açar (varsayılan kapalı). Alıcılar bildirimin alıcılarıdır (Otomasyonlar menüsü olan kullanıcılar).
+  Mailde yakalanan konular satır satır yazılır (`SmartAlertNotificationTexts` → `EmailBody`, en çok 50 satır); telefonda kısa metin kalır.
 - **Uçlar** (`api/SmartAlerts`, şirket kullanıcıdan): `GET overview`, `POST settings/save`, `POST products/sync`, `GET automations/catalog`,
   `GET automations`, `POST automations/save`, `POST automations/set-enabled`, `POST automations/delete`, `POST products/paged`,
-  `POST alerts/paged`, `POST alerts/dismiss`. Değiştiren uçlar `[MenuAccessRequired(MenuUrls.SmartAlertSettings)]` taşır.
-  `automations/save`'de `ProductIds` ve `Customers` listenin tamamıdır (müşteride `Id`'si tutan güncellenir, olmayan silinir, kalan eklenir).
+  `GET product-groups`, `GET product-groups/{id}`, `POST product-groups/save`, `POST product-groups/delete`,
+  `POST alerts/paged`, `POST alerts/dismiss`. Değiştiren uçlar ekranın menüsüne bağlıdır: otomasyon ve ürün grubu uçları, otomasyonda ürün
+  arama (`automations/*`, `product-groups/*`, `products/paged`) Otomasyonlar'ın (`MenuUrls.SmartAlerts`, `/smart-alerts`), uygulama ayarı ve ürün listesini okutma
+  (`settings/save`, `products/sync`) Ayarlar'ın (`MenuUrls.SmartAlertSettings`) menüsünü ister (2026-12-16: otomasyonlar Ayarlar'dan
+  Otomasyonlar sayfasına taşındı).
+  `automations/save`'de `ProductIds`, `ProductGroupIds` ve `Customers` listenin tamamıdır (müşteride `Id`'si tutan güncellenir, olmayan
+  silinir, kalan eklenir); `product-groups/save`'de `ProductIds` de öyledir.
 - **Scriptler** `Migrations/SmartAlerts/2026-12-14/`: `AddSmartAlerts.sql` (tablolar; gömülü, `AppSchemaInstaller` API açılırken kurar),
   `AddSmartAlertsMenus.sql` (menüler, rol, uygulama kaydı, "Hepsi Birlikte" ve deneme lisansı; elle). `2026-12-15/`:
   `AddSmartAlertRuleProducts.sql`, `AddSmartAlertBlacklist.sql`, `AddSmartAlertOrderCancelledDate.sql` (gömülü, eski yapı),
   `AddSmartAlertAutomations.sql` (otomasyon tabloları, `AutomationId` kolonları, eski kurallardan kalan süren uyarıları kapatır; gömülü),
   `RemoveSmartAlertCheckJob.sql` (eski işin `dbo.BackgroundJobs` kaydı; API yayınından sonra elle), `AddSmartAlertsLicence.sql` (tekil
-  lisans; elle, fiyat sonra Lisanslar ekranından değişir). Eski kural tabloları (`SmartAlertRuleSettings`, `…RuleValues`, `…RuleProducts`)
-  veritabanında durur, kod kullanmaz.
+  lisans; elle, fiyat sonra Lisanslar ekranından değişir). `2026-12-16/RemoveOldSmartAlertRules.sql` (elle): eski kuralların uyarıları,
+  zildeki bildirimleri, bildirim tipleri (`SA_BEST_SELLER_*`, `SA_SHIP_DEADLINE`, `SA_ORDER_FLOW_STOPPED`, `SA_RETURN_RATE`) ve kural
+  tabloları (`SmartAlertRuleSettings`, `…RuleValues`, `…RuleProducts`) silinir; tablolar artık kurulmaz, kalmışsa
+  `AddSmartAlertAutomations.sql` açılışta kaldırır. `2026-12-16/AddSmartAlertProductGroups.sql`: ürün grubu tabloları (gömülü,
+  `SmartAlertProductGroups.Tables.sql`; API açılırken kurulur).
+  - **Koddan kalkan bildirim tipi tabloda kalır** (`SyncTypesAsync` yalnız ekler / günceller, silmez; eski bir API açılırsa yeni tipleri
+    silmesin diye): olay kaldırılınca `SA_<kod>` satırı scriptle silinir, yoksa Bildirimler bölümünde boşuna görünür.
 
 ---
 
@@ -2652,13 +2860,16 @@ Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core
   - Son 1 saatte en az 5 hata varsa ve oran %20'ye ulaştıysa mağazaya 5 dakika istek gitmez, çağırana 429 ve açıklaması döner.
     200 ile dönen hata (GraphQL / MCP) için servis `IkasRequestLimiter.For(mağaza).ReportFailure()` çağırır.
   - Servis ayrıca tekrar denemez ve istekleri paralel dağıtmaz; kayıtlar tek tek değil toplu (`in` filtresi, 200'lük sayfa) okunur.
-  - **AI Sohbet siparişi en fazla 7 gün okur** (`IkasOrderRange.MaxDays`, kullanıcı kararı 2026-12-15; tarih verilmezse son 7 gün);
-    model uzun dönemi parçalara bölmez, dönemi kısaltmayı ya da ERP'ye sormayı önerir. Belirli sipariş ya da müşteri aranıyorsa
-    aralık gerekmez. Modelin yazdığı MCP sorgusundaki `listOrder`'ı da `IkasOrderQueryGuard` gönderilmeden denetler. Sınır araç
-    açıklamasında "en fazla 7 gün" diye yazar; özel rapor onu okuyup dönemini 7 günlük parçalarla okur. Sipariş okuyan yeni ikas
-    aracı da `IkasOrderRange.Apply`'dan geçer ve açıklamasına `IkasLongPeriodRule`'u ekler.
-  - `ikas_get_sales_summary` ilk sayfadaki toplam 2.000'i aşıyorsa kalan sayfaları okumaz, uygun parça uzunluğunu döner
-    (`IKAS_036`). Tarihe göre ürün listesi her sayfada baştan tarandığı için Excel onu tek sayfada ister.
+  - **AI Sohbet'te ikas sipariş döneminin uzunluğuna sınır yoktur** (kullanıcı kararı 2026-12-16; önceki 7 gün sınırı kalktı):
+    uzun dönemin istekleri yukarıdaki sırada bekler, kullanıcı bekletilir; dönemi kısaltma önerilmez, araç açıklamasına "en fazla
+    N gün" yazılmaz (özel rapor onu okuyup dönemi böler). Tarih verilmezse son 7 gün (`IkasOrderRange.DefaultDays`); belirli sipariş
+    ya da müşteri aranıyorsa aralık gerekmez. Modelin yazdığı MCP sorgusundaki `listOrder`'da tarih süzgeci zorunludur
+    (`IkasOrderQueryGuard`, `IKAS_034`; süzgeçsiz liste büyük mağazada zaman aşımına düşer), uzunluğu serbesttir. Sipariş okuyan
+    yeni ikas aracı da `IkasOrderRange.Apply`'dan geçer ve açıklamasına `IkasLongPeriodRule`'u ekler.
+  - `ikas_get_sales_summary` dönemin bütün siparişlerini okur (kesme yok): dönemi 31 günlük parçalara böler
+    (`IkasOrderRange.Split`, derin sayfa zaman aşımına düşmesin), sayfaları sırayla okur, sayaçları sayfa sayfa toplar (siparişler
+    bellekte tutulmaz, iki sayfada görünen sipariş bir kez sayılır). Tarihe göre ürün listesi her sayfada baştan tarandığı için
+    Excel onu tek sayfada ister.
   - Sayaç süreç içindedir: yerelde açık API canlıyla aynı mağazaya gidiyorsa ikisi ayrı sayar.
   - ikas sınırın mağaza mı uygulama mı bazında olduğunu, GraphQL hatasının orana girip girmediğini ve 429 yanıtının biçimini
     belgelemez; gelen 429'un başlıkları ve gövdesi uyarı olarak loglanır.
@@ -2707,6 +2918,7 @@ Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core
 | `idefix` | `vendor_id`, `api_key`, `api_secret` | `pim_base_url` (varsayılan `https://merchantapi.idefix.com/pim`), `oms_base_url` (varsayılan `https://merchantapi.idefix.com/oms`) |
 | `hepsiburada` | `seller_id`, `api_key`, `user_agent` | `order_base_url`, `oms_base_url`, `catalog_base_url`, `listing_base_url`, `asktoseller_base_url` |
 | `ticimax` | `siteurl`, `web_service_code` | — |
+| `instagram` | `access_token` (Meta panelinde hesap için üretilen anahtar) | — (`instagram_account_id`, `instagram_username` bağlantı testi yazar, elle girilmez) |
 | `modanisa` | `username`, `password` | `integrator_name` (boşsa `SelfIntegration`), `base_url` (varsayılan canlı) |
 | `ciceksepeti` | `api_key` | `seller_id`, `integrator_name` (User-Agent için), `base_url` (varsayılan canlı) |
 | `n11` | `api_key` (appKey), `api_secret` (appSecret) | `base_url` (varsayılan `https://api.n11.com/`), `integrator` (fiyat/stok isteğinde; boşsa `AIMessage`) |

@@ -107,26 +107,38 @@ public sealed record StorefrontGatewayOrderState(bool IsPaid, bool IsClosed, boo
 /// <summary>Siparişin iptal açısından aşaması.</summary>
 public enum StorefrontOrderCancelStage
 {
-    /// <summary>Kargoda, teslim edildi, iade sürecinde vb.; sohbetten iptal edilemez.</summary>
+    /// <summary>Kargoda, teslim edildi, iade sürecinde ya da mağaza bu durumdaki siparişin iptaline izin vermiyor.</summary>
     NotCancellable,
-    /// <summary>Mağaza siparişi hazırlamaya başlamadı.</summary>
-    AwaitingPreparation,
-    /// <summary>Hazırlanıyor ya da tedarik ediliyor; kargoya verilmedi.</summary>
-    Preparing,
+    /// <summary>Kargoya verilmedi ve mağaza bu durumdaki siparişin iptaline izin veriyor.</summary>
+    Cancellable,
     /// <summary>İptal talebi mağazada bekliyor.</summary>
     CancelRequested,
     Cancelled,
 }
 
 /// <summary>
-/// Sipariş iptali. IsRequestOnly: sipariş iptal edilmez, "iptal talebi" durumuna alınır. CanCancelWhilePreparing: mağaza
-/// hazırlanan siparişin iptaline de izin veriyor.
+/// Platformda sohbetten iptali seçilebilen sipariş durumu (kargoya verilmiş siparişin durumları listede yoktur). Code: platformun
+/// durum kodu (Ticimax "0", ikas "UNFULFILLED"). IsRecommended: mağaza seçim yapmadıysa bu durumdaki sipariş iptal edilebilir.
+/// Note: mağazanın seçerken bilmesi gereken kısıt; yoksa null.
 /// </summary>
-public sealed record StorefrontGatewayCancelRequest(string OrderNumber, bool IsRequestOnly, bool CanCancelWhilePreparing);
+public sealed record StorefrontCancelStatus(string Code, string Name, bool IsRecommended, string? Note = null);
 
 /// <summary>
-/// İptalin sonucu. Stage siparişin işlemden sonraki aşaması; IsChanged: durumu bu işlem değiştirdi (false ise sipariş zaten
-/// iptaldi ya da aşaması uygun değildi). IsPaid: tutar mağazaya ödenmişti (kapıda ödeme sayılmaz), iadesi gerekir. IsExported:
+/// Sipariş iptali. IsRequestOnly: sipariş iptal edilmez, iptal talebi olur. AllowedStatuses: mağazanın iptaline izin verdiği durum
+/// kodları (<see cref="StorefrontCancelStatus.Code"/>).
+/// </summary>
+public sealed record StorefrontGatewayCancelRequest(string OrderNumber, bool IsRequestOnly, IReadOnlySet<string> AllowedStatuses)
+{
+    /// <summary>Siteden okunan aşama; mağaza bu durumdaki siparişin iptaline izin vermiyorsa iptal edilemez.</summary>
+    public StorefrontOrderCancelStage Restrict(string statusKey, StorefrontOrderCancelStage stage)
+        => stage == StorefrontOrderCancelStage.Cancellable && !AllowedStatuses.Contains(statusKey)
+            ? StorefrontOrderCancelStage.NotCancellable
+            : stage;
+}
+
+/// <summary>
+/// İptalin sonucu. Stage siparişin işlemden sonraki aşaması; IsChanged: iptali ya da talebi bu işlem açtı (false ise sipariş zaten
+/// iptaldi ya da durumu uygun değildi). IsPaid: tutar mağazaya ödenmişti (kapıda ödeme sayılmaz), iadesi gerekir. IsExported:
 /// sipariş başka bir programa (ERP) aktarılmış, orada da iptal edilmesi gerekebilir.
 /// </summary>
 public sealed record StorefrontGatewayCancelResult(StorefrontOrderCancelStage Stage, bool IsChanged, bool IsPaid, bool IsExported);

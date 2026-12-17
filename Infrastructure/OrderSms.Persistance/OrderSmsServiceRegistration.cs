@@ -1,4 +1,5 @@
 using System;
+using Extension.Application.Services.Cargo;
 using Extension.Application.Services.Webhook;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -38,10 +39,13 @@ public static class OrderSmsServiceRegistration
 
         // E-ticaret sitesi katmanı: site başına bir kaynak; ayardaki eklentinin koduyla seçilir.
         services.AddScoped<IOrderSmsOrderSource, TicimaxOrderSmsSource>();
+        services.AddScoped<IOrderSmsOrderSource, IkasOrderSmsSource>();
 
         services.AddScoped<IOrderSmsSettingService, OrderSmsSettingService>();
         services.AddScoped<IOrderSmsTemplateService, OrderSmsTemplateService>();
         services.AddScoped<IOrderSmsCargoMappingService, OrderSmsCargoMappingService>();
+        // Kargo Eşleme site düzeyindedir; sohbetteki kargo hareketleri (Extension → IOrderCargoTrackingService) da bunu okur.
+        services.AddScoped<ISiteCargoMappingReader, OrderSmsSiteCargoMappingReader>();
         services.AddScoped<OrderSmsKnownChannelReader>();
         services.AddScoped<IOrderSmsChannelService, OrderSmsChannelService>();
         services.AddScoped<IOrderSmsMessageService, OrderSmsMessageService>();
@@ -61,6 +65,8 @@ public static class OrderSmsServiceRegistration
         services.AddScoped<IOrderSmsWebhookService, OrderSmsWebhookService>();
         // Ticimax sipariş bildirimi eklenti katmanından (api/integrations/ticimax/webhook/order/…) buraya gelir.
         services.AddScoped<IExtensionWebhookHandler, TicimaxOrderSmsWebhookHandler>();
+        // ikas'ınki …/ikas/webhook/order/… ve …/order-created/…'a gelir; adresler site seçilince ikas'a kaydedilir.
+        services.AddScoped<IExtensionWebhookHandler, IkasOrderSmsWebhookHandler>();
         services.AddSingleton<OrderSmsWebhookQueue>();
         services.AddSingleton<IOrderSmsWebhookQueue>(provider => provider.GetRequiredService<OrderSmsWebhookQueue>());
         services.AddHostedService<OrderSmsWebhookWorker>();

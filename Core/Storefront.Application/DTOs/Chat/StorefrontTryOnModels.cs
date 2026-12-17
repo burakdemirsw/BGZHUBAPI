@@ -6,8 +6,9 @@ namespace Storefront.Application.DTOs.Chat;
 /// <summary>
 /// Tahmini görsel için ziyaretçinin verdiği bilgiler (cm / kg). Size: ürünün beden seçeneği (boşsa boy ve kiloya uygun beden
 /// düşünülür). Gender: SizeGenders; boşsa üründen ve mağazadan anlaşılır. BodyShape: StorefrontCodes.BodyShapes (isteğe bağlı).
-/// UsePhoto: görsel ziyaretçinin sohbete gönderdiği son fotoğrafta hazırlanır (yalnız giysi değişir); boy ve kilo sorulmaz.
-/// Görselin tarifine yalnız bu alanlar girer; ziyaretçinin yazdığı serbest metin girmez.
+/// UsePhoto: görsel ziyaretçinin fotoğrafında hazırlanır (yalnız giysi değişir); boy ve kilo sorulmaz. Photo: ziyaretçinin formdan
+/// seçtiği fotoğraf (base64, yalnız UsePhoto ile); boşsa sohbete gönderdiği son fotoğraf kullanılır. Seçilen fotoğraf sohbete
+/// ziyaretçinin mesajı olarak yazılır. Görselin tarifine yalnız bu alanlar girer; ziyaretçinin yazdığı serbest metin girmez.
 /// </summary>
 public sealed record StorefrontTryOnInput(
     decimal? HeightCm = null,
@@ -15,13 +16,15 @@ public sealed record StorefrontTryOnInput(
     string? Size = null,
     string? Gender = null,
     string? BodyShape = null,
-    bool UsePhoto = false);
+    bool UsePhoto = false,
+    string? Photo = null);
 
 /// <summary>
 /// Tahmini görsel formu (action: create_try_on, productId ve tryOn alanıyla). Sizes ürünün satıştaki beden seçenekleridir.
 /// AsksGender: ürünü kimin giyeceği anlaşılamadı, ziyaretçi seçer. Diğer alanlar sohbette yazılanlarla dolu gelir.
-/// PhotoUrl: ziyaretçinin bu sohbete gönderdiği son fotoğraf; varsa form önce onu önerir (görselde yalnız giysi değişir). İç
-/// çamaşırı ve mayo gibi ürünlerde verilmez.
+/// PhotoUrl: ziyaretçinin bu sohbete gönderdiği son fotoğraf; varsa formda seçili gelir (görselde yalnız giysi değişir).
+/// AllowsPhoto: görsel ziyaretçinin fotoğrafında hazırlanabilir (iç giyim, mayo gibi ürünlerde hayır); form fotoğraf seçtirir.
+/// PhotoRequired: mağaza fotoğrafsız görseli kapattı; form ölçülere göre model seçeneğini göstermez.
 /// </summary>
 public sealed record StorefrontTryOnFormCard(
     string ProductId,
@@ -33,7 +36,9 @@ public sealed record StorefrontTryOnFormCard(
     decimal? WeightKg,
     string? Size,
     string? BodyShape,
-    string? PhotoUrl = null) : StorefrontChatCard;
+    string? PhotoUrl = null,
+    bool AllowsPhoto = false,
+    bool PhotoRequired = false) : StorefrontChatCard;
 
 /// <summary>
 /// Tahmini görsel. Status: StorefrontCodes.TryOnCardStatuses. Görsel arka planda hazırlanır: önce "pending" kartı gelir, hazır

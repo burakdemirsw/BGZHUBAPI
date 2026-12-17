@@ -54,6 +54,7 @@
     <EmbeddedResource Include="Migrations\2026-12-12\RenameModuleCodeToAppCode.sql" LogicalName="AppCode.Rename.sql" />
     <EmbeddedResource Include="Migrations\2026-12-12\AddPushNotifications.sql" LogicalName="PushNotifications.Tables.sql" />
     <EmbeddedResource Include="Migrations\2026-12-13\AddNotificationInbox.sql" LogicalName="NotificationInbox.Tables.sql" />
+    <EmbeddedResource Include="Migrations\2026-12-17\AddNotificationEmail.sql" LogicalName="PushNotifications.Email.sql" />
   </ItemGroup>
   <!-- AI loglarının kaynağı ve yerel para (TRY) maliyeti, kur tablosu: yoksa API açılırken AiCostSchemaInstaller kurar -->
   <ItemGroup>
@@ -84,12 +85,15 @@
     <!-- AI Sohbet'ten giden maillerin kaydı (cevap maili ve sohbette AI'ya yazdırılan mail) -->
     <EmbeddedResource Include="Migrations\Ai\2026-12-16\AddAiChatMails.sql" LogicalName="AiChatMails.Tables.sql" />
     <EmbeddedResource Include="Migrations\Ai\2026-12-16\AddAiReportCommand.sql" LogicalName="AiReports.Command.sql" />
+    <!-- AI Sohbet'te sesin şirket ayarı (AI Sohbet Ayarları → Sesli Sohbet) -->
+    <EmbeddedResource Include="Migrations\Ai\2026-12-16\AddAiChatVoiceSettings.sql" LogicalName="AiChatVoiceSettings.Tables.sql" />
     <!-- Uygulamaların kolonları / tabloları: AppSchemaInstaller API açılırken çalıştırır -->
     <EmbeddedResource Include="Migrations\Wms\2026-12-14\AddReturnClaimReportFields.sql" LogicalName="ReturnClaimReport.Fields.sql" />
     <EmbeddedResource Include="Migrations\Wms\2026-12-14\AddReturnClaimPolicies.sql" LogicalName="ReturnClaimPolicies.Tables.sql" />
     <EmbeddedResource Include="Migrations\Wms\2026-12-14\AddReturnClaimOrderStatusSettings.sql" LogicalName="ReturnClaimOrderStatus.Tables.sql" />
     <EmbeddedResource Include="Migrations\Wms\2026-12-14\AddReturnClaimSmsSwitches.sql" LogicalName="ReturnClaimSmsSwitches.Settings.sql" />
     <EmbeddedResource Include="Migrations\Wms\2026-12-14\AddOrderTrackingPromotions.sql" LogicalName="OrderTrackingPromotions.Tables.sql" />
+    <EmbeddedResource Include="Migrations\Wms\2026-12-16\AddReturnClaimExcludedProducts.sql" LogicalName="ReturnClaimExcludedProducts.Tables.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-14\AddStorefrontOrderCancellations.sql" LogicalName="StorefrontOrderCancellations.Tables.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-14\AddStorefrontOrderCancel.sql" LogicalName="StorefrontOrderCancel.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-14\AddStorefrontOperatorRequest.sql" LogicalName="StorefrontOperatorRequest.Fields.sql" />
@@ -117,10 +121,14 @@
     <EmbeddedResource Include="Migrations\Storefront\2026-12-15\AddStorefrontTeaserShortcuts.sql" LogicalName="StorefrontTeaserShortcuts.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-15\AddStorefrontPoweredBy.sql" LogicalName="StorefrontPoweredBy.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-15\AddStorefrontTryOn.sql" LogicalName="StorefrontTryOn.Tables.sql" />
+    <EmbeddedResource Include="Migrations\Storefront\2026-12-15\AddStorefrontOrderLookupFailCount.sql" LogicalName="StorefrontOrderLookupFailCount.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-16\AddStorefrontMessageFooter.sql" LogicalName="StorefrontMessageFooter.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-16\AddStorefrontReportSettings.sql" LogicalName="StorefrontReportSettings.Tables.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-16\AddStorefrontAttributedOrders.sql" LogicalName="StorefrontAttributedOrders.Tables.sql" />
+    <EmbeddedResource Include="Migrations\Storefront\2026-12-16\AddStorefrontPrivacyConsent.sql" LogicalName="StorefrontPrivacyConsent.Fields.sql" />
+    <EmbeddedResource Include="Migrations\Storefront\2026-12-17\AddStorefrontCombinations.sql" LogicalName="StorefrontCombinations.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-17\AddStorefrontOrderChecks.sql" LogicalName="StorefrontOrderChecks.Tables.sql" />
+    <EmbeddedResource Include="Migrations\Storefront\2026-12-17\AddStorefrontOrderCancelStatuses.sql" LogicalName="StorefrontOrderCancelStatuses.Fields.sql" />
     <EmbeddedResource Include="Migrations\2026-12-15\AddUserSessions.sql" LogicalName="UserSessions.Tables.sql" />
     <!-- Kartla ödemenin deneme ortamı (Lisanslar > Kartla Ödeme) -->
     <EmbeddedResource Include="Migrations\2026-12-16\AddPayTrSimulation.sql" LogicalName="PayTrSimulation.Fields.sql" />

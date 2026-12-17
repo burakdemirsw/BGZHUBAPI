@@ -28,7 +28,7 @@ public class StorefrontWidget : BaseEntity
     /// (varsayılan açık). Kapalıyken balonda yalnız yazı vardır; bilgisayardaki yelpaze ve sohbetin başındaki düğmeler sürer.
     /// </summary>
     public bool IsTeaserShortcutsEnabled { get; set; } = true;
-    /// <summary>Sitedeki sohbet düğmesinin biçimi (StorefrontCodes.LauncherStyles): yuvarlak simge ya da başlıklı çubuk.</summary>
+    /// <summary>Sitedeki sohbet düğmesinin biçimi (StorefrontCodes.LauncherStyles): yuvarlak simge, başlıklı çubuk ya da logo.</summary>
     public string LauncherStyle { get; set; } = "round";
     /// <summary>Karşılama balonunun sayfa açıldıktan kaç saniye sonra çıkacağı.</summary>
     public int LauncherDelaySeconds { get; set; } = 3;
@@ -60,6 +60,11 @@ public class StorefrontWidget : BaseEntity
     public bool IsPhoneAskedAfterAnswer { get; set; } = true;
     /// <summary>Mağazanın KVKK aydınlatma metni (https); ad / telefon istenen formlarda bağlantı olarak gösterilir. Boşsa gösterilmez.</summary>
     public string? PrivacyNoticeUrl { get; set; }
+    /// <summary>
+    /// Ad / telefon istenen formlarda KVKK aydınlatma metni zorunlu onay kutusuyla istenir; işaretlenmeden form gönderilmez.
+    /// Yalnız <see cref="PrivacyNoticeUrl"/> doluyken açılabilir (varsayılan kapalı: yalnız bağlantı gösterilir).
+    /// </summary>
+    public bool IsPrivacyConsentRequired { get; set; }
     public string? BankTransferInfo { get; set; }
     /// <summary>Siparişin gönderileceği Ticimax kargo firması (KargoFirmaId).</summary>
     public int? ShippingCompanyExternalId { get; set; }
@@ -117,6 +122,8 @@ public class StorefrontWidget : BaseEntity
     public DateTime? ProductPairsDate { get; set; }
     /// <summary>Son hesaplamada bakılan sipariş sayısı.</summary>
     public int ProductPairsOrderCount { get; set; }
+    /// <summary>Mağazanın sitesinde tanımladığı kombinler sepete eklenen ürünün yanında ve asistanın cevaplarında önerilir (varsayılan kapalı).</summary>
+    public bool IsCombinationEnabled { get; set; }
     /// <summary>Asistan, telefonunu SMS koduyla doğrulayan ziyaretçiye siparişlerinin durumunu gösterir (varsayılan kapalı).</summary>
     public bool IsOrderStatusEnabled { get; set; }
     /// <summary>Sipariş durumu için doğrulama kodunu gönderen terminal (şirketin NetGSM / Telsam eklentisi); özellik açıkken zorunludur.</summary>
@@ -133,8 +140,11 @@ public class StorefrontWidget : BaseEntity
     public bool IsOrderCancelEnabled { get; set; }
     /// <summary>İptal hemen mi yapılır, mağazaya talep olarak mı gider (<see cref="StorefrontCodes.OrderCancelModes"/>).</summary>
     public string OrderCancelMode { get; set; } = StorefrontCodes.OrderCancelModes.Cancel;
-    /// <summary>Siparişin hangi aşamaya kadar iptal edilebileceği (<see cref="StorefrontCodes.OrderCancelLimits"/>).</summary>
-    public string OrderCancelLimit { get; set; } = StorefrontCodes.OrderCancelLimits.BeforePreparation;
+    /// <summary>
+    /// Sohbetten iptal edilebilecek siparişlerin sitedeki durum kodları, virgülle ayrılmış (Ticimax "0,1,3", ikas
+    /// "WAITING_PAYMENT,UNFULFILLED"). Null: mağaza seçmedi, platformun önerdiği durumlar geçerlidir. Site değişince sıfırlanır.
+    /// </summary>
+    public string? OrderCancelStatusCodes { get; set; }
     /// <summary>
     /// Telefonunu doğrulayan ziyaretçi sohbetten iade talebi açabilir: para iadesi, hediye çeki gibi değişim dışındaki işlemler
     /// (varsayılan kapalı). Talep Sipariş Takip &amp; İade'ye düşer. Yalnız <see cref="IsOrderStatusEnabled"/> açıkken çalışır.
@@ -173,6 +183,12 @@ public class StorefrontWidget : BaseEntity
     public bool IsTryOnEnabled { get; set; }
     /// <summary>Mağazanın bir günde (Türkiye günü) oluşturulabilecek tahmini görsel sayısı; dolunca o gün yenisi oluşturulmaz.</summary>
     public int TryOnDailyLimit { get; set; } = 20;
+    /// <summary>
+    /// Tahmini görsel yalnız ziyaretçinin fotoğrafında hazırlanır (varsayılan açık): fotoğrafsız görsel, boy ve kiloya göre model
+    /// üzerinde görsel olmaz; fotoğrafa uygulanmayan ürünlerde (iç giyim, mayo) görsel hazırlanmaz. Kapalıysa form yine önce
+    /// fotoğraf ister, ziyaretçi ölçülerine göre bir model üzerinde hazırlanmasını da seçebilir.
+    /// </summary>
+    public bool IsTryOnPhotoRequired { get; set; } = true;
     /// <summary>
     /// Yönlendirmeler (JSON): balondaki ve sohbetin başındaki düğmeler ile asistanın gösterdiği sayfalar. Boşsa hiç
     /// kaydedilmemiştir (yalnız sipariş takip); "[]" firmanın bütün yönlendirmeleri kaldırdığını söyler.

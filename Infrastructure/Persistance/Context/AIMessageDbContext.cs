@@ -57,6 +57,7 @@ namespace Persistance.Context
         public DbSet<AiToolGap> AiToolGaps { get; set; }
         public DbSet<AiAppModelSetting> AiAppModelSettings { get; set; }
         public DbSet<AiAppAnswerSetting> AiAppAnswerSettings { get; set; }
+        public DbSet<AiChatVoiceSetting> AiChatVoiceSettings { get; set; }
         public DbSet<AiChatAttachment> AiChatAttachments { get; set; }
         public DbSet<CompanyAiKey> CompanyAiKeys { get; set; }
         public DbSet<CompanyClaudeWorkspace> CompanyClaudeWorkspaces { get; set; }
@@ -1573,6 +1574,26 @@ namespace Persistance.Context
                 entity.HasIndex(e => new { e.AppCode, e.CompanyId })
                     .IsUnique()
                     .HasDatabaseName("UQ_AiAppAnswerSettings_App_Company");
+            });
+
+            // Şirketin AI Sohbet'teki ses ayarı (sesli sohbet, sesle yazma, ses, görüşme süresi): şirket başına tek satır.
+            modelBuilder.Entity<AiChatVoiceSetting>(entity =>
+            {
+                entity.ToTable("AiChatVoiceSettings");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Voice).HasMaxLength(40).IsUnicode(false);
+                entity.Property(e => e.CreatedDate).IsRequired();
+                entity.Property(e => e.UpdatedDate).IsRequired();
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.CompanyId)
+                    .IsUnique()
+                    .HasDatabaseName("UQ_AiChatVoiceSettings_Company");
             });
 
             // AI Sohbet'te soruya eklenen dosya; gönderilene kadar sohbeti ve mesajı boştur.

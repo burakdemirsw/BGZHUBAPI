@@ -21,6 +21,7 @@ using Storefront.Application.Services;
 using Storefront.Domain.Constants;
 using Storefront.Domain.Entities;
 using Storefront.Persistance.Concretes.Services.Checkout;
+using Storefront.Persistance.Concretes.Services.Combination;
 using Storefront.Persistance.Concretes.Services.Common;
 using Storefront.Persistance.Concretes.Services.Complaint;
 using Storefront.Persistance.Concretes.Services.Coupon;
@@ -32,7 +33,7 @@ using Storefront.Persistance.Concretes.Services.TryOn;
 namespace Storefront.Persistance.Concretes.Services.Chat;
 
 /// <summary>
-/// Site chatbotunun AI cevabı. Modelin yazan araçları, ziyaretçinin onayıyla yetkiliye bildirmek ve mağazanın izin verdiği kuponu vermektir (kime verileceğini sunucu denetler); diğerleri yalnız okur (ürün arama, ürün ayrıntısı, benzer ürün bulma,
+/// Site chatbotunun AI cevabı. Modelin yazan araçları, ziyaretçinin onayıyla yetkiliye bildirmek, mağazanın izin verdiği kuponu vermek (kime verileceğini sunucu denetler) ve ziyaretçinin şikâyetini mağazanın şikâyet listesine kaydetmektir (iç kayıt, ziyaretçi görmez); diğerleri yalnız okur (ürün arama, ürün ayrıntısı, benzer ürün bulma, mağazanın tanımladığı kombini okuma,
 /// ürün kartı gösterme, beden önerme (hesap sunucudadır), "gelince haber ver" ve "fiyatı düşünce haber ver" kartı gösterme, telefonunu doğrulayan ziyaretçiye siparişlerinin durumunu gösterme, sepeti gösterme, firmanın tanımladığı sayfaya yönlendirme); fiyat ve stok her zaman dış sistemden canlı okunur. Ziyaretçi fotoğraf
 /// gönderdiyse mağazada fotoğrafa benzeyen ürünler aranır ve sonuç modele notla verilir (benzerlik modelin tahmini değildir). Sepete ekleme ve sipariş kart
 /// düğmeleriyle yapılır, modelin elinde bu araçlar yoktur; sipariş alınamayan platformda (ikas) asistan yalnız ürün danışmanıdır
@@ -50,6 +51,7 @@ public class StorefrontAssistantService(
     IStorefrontProductService productService,
     IStorefrontImageSearchService imageSearchService,
     IStorefrontSimilarProductService similarProductService,
+    IStorefrontCombinationService combinationService,
     IStorefrontCartService cartService,
     IStorefrontShortcutService shortcutService,
     IStorefrontStockAlertService stockAlertService,
@@ -87,6 +89,8 @@ public class StorefrontAssistantService(
     private const string ShowStockAlertTool = "show_stock_alert";
     private const string ShowPriceAlertTool = "show_price_alert";
     private const string ShowOrderStatusTool = "show_order_status";
+    /// <summary>Modele verilen en yeni kargo hareketi sayısı; hareketlerin tamamı kartta durur.</summary>
+    private const int MaxModelCargoMovements = 3;
     /// <summary>Siparişi karttaki formla bulunan ziyaretçinin bekleyen sorusu için modele verilen not.</summary>
     private const string FoundFromCardNote = "Ziyaretçi bu siparişi sohbetteki karttan kendisi sorguladı; sipariş kartı cevabınla birlikte gösteriliyor. Siparişiyle ilgili son sorusunu şimdi cevapla, sorusunu yeniden sorma. Yalnız durumunu sorduysa durumu tek cümleyle söyle.";
 
@@ -136,7 +140,9 @@ public class StorefrontAssistantService(
         var (widget, session) = (turn.Widget, turn.Session);
         try
         {
-            turn.CanOrder = await gatewayResolver.FindForOrderingAsync(widget, cancellationToken) is not null;
+            var orderGateway = await gatewayResolver.FindForOrderingAsync(widget, cancellationToken);
+            turn.CanOrder = orderGateway is not null;
+            turn.WritesOrders = orderGateway is not null && StorefrontPaymentRules.WritesOrders(orderGateway);
             if (await IsCostLimitReachedAsync(widget, session, cancellationToken))
                 return new StorefrontAssistantReply(turn.CanOrder ? CostLimitText : AdvisorCostLimitText, [], IsAnswered: false);
 
@@ -154,6 +160,7 @@ public class StorefrontAssistantService(
             turn.CanReturn = returnService.IsEnabled(widget);
             turn.CanNotifyOperator = operatorRequestService.IsEnabled(widget);
             turn.CanTryOn = await tryOnService.IsEnabledAsync(widget, cancellationToken);
+            turn.CanCombine = await combinationService.IsEnabledAsync(widget, cancellationToken);
             turn.Coupon = await couponService.GetStateAsync(widget, session, cancellationToken);
             turn.Links = await GetLinksAsync(widget, cancellationToken);
             turn.ComplaintTypes = await GetComplaintTypesAsync(widget, cancellationToken);
@@ -270,12 +277,14 @@ public class StorefrontAssistantService(
         builder.AppendLine($"- Beden, renk ya da stok sorulursa {GetProductDetailsTool} ile canlı bilgiyi al.");
         builder.AppendLine(StorefrontSizeAdviceTool.Rule);
         if (turn.CanTryOn)
-            builder.AppendLine(StorefrontTryOnTool.Rule);
+            builder.AppendLine(StorefrontTryOnTool.Rule(widget.IsTryOnPhotoRequired));
         builder.AppendLine($"- Kumaş, içerik, kalıp, ölçü, bakım gibi ürün özellikleri sorulursa {GetProductDetailsTool} çıktısındaki description alanından (mağazanın ürün açıklaması) yalnız sorulanı kısaca cevapla, açıklamayı olduğu gibi kopyalama. Orada yazmıyorsa ürün açıklamasında belirtilmediğini söyle, tahmin etme. Açıklamada geçen fiyat, stok ve kampanyayı kullanma; güncel fiyat ve stok variants alanındadır.");
         builder.AppendLine($"- Ziyaretçi mesajının sonundaki notta detayına baktığı ürün yazıyorsa \"bu\", \"bunun\" ya da ürün adı geçmeyen ürün sorusu o ürün içindir: hangi ürün olduğunu sorma, {GetProductDetailsTool} ile o product_id'yi okuyup cevapla; ürünün kartını yeniden gösterme. Mesaj başka bir konudaysa ya da başka ürün arıyorsa notu dikkate alma.");
         builder.AppendLine($"- Mesajın sonundaki notta ziyaretçinin sitede bir ürünün sayfasında olduğu yazıyorsa ürün adı geçmeyen ürün sorusu (\"bu\", \"bunun bedeni\", \"kaç lira\", \"stokta var mı\") o ürün içindir: hangi ürün olduğunu sorma, link ya da ürün adı isteme, {GetProductDetailsTool} ile o product_id'yi okuyup cevapla. Ürünü almak, sepete eklemek ya da beden / renk seçmek isterse kartını {ShowProductsTool} ile göster. Ziyaretçi sohbette konuşulan ya da kartı gösterilen başka bir ürünü kastediyorsa o ürünü esas al. Birden çok mesajda farklı sayfa yazıyorsa son mesajdaki geçerlidir; son mesajda ürün sayfası yoksa (ana sayfa, kategori) ve soru yine bir ürünü kastediyorsa sohbette en son konuşulan ya da en son sayfasında bulunduğu ürünü esas al. Mesaj ürünle ilgili değilse notu dikkate alma.");
         builder.AppendLine($"- Ziyaretçi fotoğraf gönderirse mesajın sonundaki notta mağazada fotoğrafa görsel olarak en çok benzeyen ürünler benzerlik yüzdesiyle yazar; fotoğrafı sen de görebilirsin. Fotoğraftaki ürünle aynı ya da en yakın olanları {ShowProductsTool} ile göster: benzerlik %{ProbableMatchPercent} ve üzerindeyse \"fotoğraftaki ürün bu olabilir\" de, daha düşükse \"benzer ürünler\" olarak sun; fotoğraftakiyle ilgisi olmayan ürünü gösterme. Notta ürün yoksa fotoğrafta gördüğün ürünü (tür, renk, desen) {SearchProductsTool} ile ara. Fotoğraf ürün değilse (ekran görüntüsü, belge vb.) içeriğine göre yardımcı ol. Fotoğraftaki kişiler hakkında yorum yapma, kim olduklarını söyleme.");
         builder.AppendLine($"- Ziyaretçi bir ürünün benzerlerini isterse {FindSimilarProductsTool} kullan ve bulunanları {ShowProductsTool} ile göster. Sohbette istediği beden ya da renk belliyse (örn. istediği beden tükendiği için benzer soruyorsa) araca ver, yeniden sorma. İstediği bedende benzer ürün yoksa bunu açıkça söyle; başka bedendeki ürünü uygunmuş gibi gösterme.");
+        if (turn.CanCombine)
+            builder.AppendLine(StorefrontCombinationTool.Rule(turn.CanOrder, SearchProductsTool, ShowProductsTool));
         builder.AppendLine(turn.CanAlertStock
             ? $"- Stokta olmayan ürünün ya da bedenin yeniden gelip gelmeyeceğini bilmezsin; geleceğine dair söz verme, tarih söyleme. Ziyaretçi bunu sorarsa, gelince haber verilmesini isterse ya da istediği beden / renk stokta yoksa {ShowStockAlertTool} ile \"gelince haber ver\" kartını göster ve gelirse telefonuna SMS ile haber verileceğini söyle; isterse benzer ürün de öner. İstek yalnız karttaki düğmeyle kaydedilir: \"kaydettim\" deme, telefon numarası isteme. Geçmişteki notta haber isteği kaydedildi yazıyorsa aynı ürün için kartı yeniden gösterme."
             : "- Stokta olmayan ürünün yeniden gelip gelmeyeceğini bilmezsin; geleceğine dair söz verme, haber vereceğini söyleme.");
@@ -296,7 +305,8 @@ public class StorefrontAssistantService(
         var cashOnDeliveryRules = paymentMethods.Select(StorefrontCashOnDeliveryRules.Describe).OfType<string>().ToList();
         if (cashOnDeliveryRules.Count > 0)
             builder.AppendLine($"- Kapıda ödeme ücreti ve üst limiti: {string.Join(" ", cashOnDeliveryRules)} Ücret sorulursa yalnız bunu esas al (mağaza bilgilerinde farklı yazsa da); ücret sipariş özetinde toplama kendiliğinden eklenir. Limiti aşan sepette kapıda ödeme sözü verme, diğer ödeme yöntemlerini söyle.");
-        if (turn.CanOrder && StorefrontShippingFeeRules.Describe(widget) is { } shippingFee)
+        // Siparişi sitenin kendi ödeme sayfasında veren platformda (Shopify) kargo ücretini site hesaplar.
+        if (turn.WritesOrders && StorefrontShippingFeeRules.Describe(widget) is { } shippingFee)
             builder.AppendLine($"- Sohbetten verilen siparişin kargo ücreti: {shippingFee} Kargo ücreti sorulursa yalnız bunu esas al (mağaza bilgilerinde farklı yazsa da); ücret sipariş özetinde toplama kendiliğinden eklenir.");
         if (paymentMethods.Any(p => p.Code == StorefrontCodes.PaymentMethods.CardOnline))
             builder.AppendLine("- Kartla ödeme sitenin kendi ödeme sayfasında yapılır: ziyaretçi \"Siparişi tamamla\"dan sonra kartı seçince sepetindeki ürünler sitedeki sepetine eklenir ve ödeme sayfası açılır; siparişini orada verir. Üye girişi yaptıysa ürünler üyeliğindeki sepete eklenir. Taksit ve kart kampanyalarını ödeme sayfasında göreceğini söyle, kendin bilgi verme. Orada verilen siparişi ve ödemeyi sohbette görmezsin: alındı ya da alınmadı deme.");
@@ -349,8 +359,9 @@ public class StorefrontAssistantService(
     private static void AppendOrderStatusRules(StringBuilder builder, AssistantTurn turn)
     {
         builder.AppendLine($"- Ziyaretçi verdiği siparişin ya da kargosunun durumunu, nerede olduğunu, ne zaman geleceğini ya da takip numarasını sorarsa {ShowOrderStatusTool} kullan; mağaza bilgilerinde bunun için başka bir yol yazsa da önce bu aracı dene. Sipariş numarası yazdıysa ya da geçmişteki notta siparişi gösterildiyse o numarayı order_number ile ver; ikisi de yoksa boş bırak, numara isteme. Yeni sipariş vermek isteyende kullanma.");
-        builder.AppendLine("- Sonuçtaki status \"needs_verification\" ise siparişlerini görebilmesi için karttan telefonunu SMS koduyla doğrulamasını kısaca söyle; telefon numarasını, kodu ya da sipariş numarasını mesajla isteme, kodu mesaja yazarsa karttaki kutuya yazmasını söyle. \"needs_order_number\" ise karta sipariş numarasını yazmasını söyle. \"not_found\" ise bu telefona ait sipariş bulunamadığını, karttan başka numara ya da sipariş numarası deneyebileceğini söyle. \"unavailable\" ise bilgiye şu anda ulaşılamadığını söyle.");
+        builder.AppendLine("- Sonuçtaki status \"needs_verification\" ise siparişlerini görebilmesi için karttan telefonunu SMS koduyla doğrulamasını kısaca söyle; telefon numarasını, kodu ya da sipariş numarasını mesajla isteme, kodu mesaja yazarsa karttaki kutuya yazmasını söyle. \"needs_order_number\" ise karta sipariş numarasını yazmasını söyle. \"not_found\" ise bu telefona ait sipariş bulunamadığını, karttan başka numara ya da sipariş numarası deneyebileceğini söyle. \"attempts_exceeded\" ise sipariş bu sohbette birkaç kez bulunamadı ve artık burada aranmıyor: kartta gösterilen yoldan (Sipariş Takip düğmesi ya da yetkiliye bildirme) yardım alabileceğini söyle; yeniden denemesini önerme, telefon, kod ya da sipariş numarası isteme. \"unavailable\" ise bilgiye şu anda ulaşılamadığını söyle.");
         builder.AppendLine("- \"found\" ise sorduğunu kısaca cevapla (durum, kargo firması, takip numarası); kartta görünenleri tek tek sıralama. Yalnız dönen bilgiyi söyle: teslim tarihi, kargonun konumu ya da gecikme nedeni yoksa tahmin etme. Kargoya veriliş ya da teslim süresi sorulursa mağaza bilgilerindeki genel süreyi söyle. Geçmişteki nottaki durum eskimiş olabilir; yeniden sorulursa aracı yeniden kullan.");
+        builder.AppendLine("- Siparişte cargo_movements varsa kargo firmasından okunan hareketlerdir (ilki en yeni): kargonun nerede olduğu sorulursa ilk hareketin durumunu, yerini ve zamanını söyle; hareketlerin tamamı kartta durur. Teslim tarihini hareketlerden tahmin etme. cargo_movements boş liste ise gönderi kargo firmasında henüz hareket görmedi; cargo_movements_unavailable true ise hareketler şu an kargo firmasından alınamadı, takip numarasıyla kargo firmasından bakılabileceğini söyle.");
         builder.AppendLine($"- Siparişi gösterilen ziyaretçi durumu dışında bir şey sorarsa (ön sipariş mi, not eklenir mi, adres değişir mi) aracı yeniden kullanma; notta ve mağaza bilgilerinde yazana göre sorusunu doğrudan cevapla. card_already_shown true ise kart sohbette zaten duruyor ve yeniden gösterilmedi: \"aşağıdaki kart\" deme, sorduğunu metinle cevapla.");
         if (turn.Links.ContainsKey(StorefrontCodes.ShortcutTypes.OrderTracking))
             builder.AppendLine($"- {(turn.CanReturn ? "Siparişi" : "İade / değişim işlemini sorana ya da siparişi")} bu araçla bulunamayana {ShowLinkTool} ile {StorefrontCodes.ShortcutTypes.OrderTracking} düğmesini göster. Sipariş / kargo durumu {(turn.CanReturn ? $"sorusunda ve {StorefrontReturnKinds.Name(turn.Widget)} isteğinde" : "sorusunda")} bu düğme yerine {ShowOrderStatusTool} kullanılır, ikisini birlikte gösterme.");
@@ -532,7 +543,10 @@ public class StorefrontAssistantService(
                     case StorefrontCodes.CardTypes.CartAdded:
                         notes.Add($"sepete eklendi: {GetString(card, "productName")} {GetString(card, "variantLabel")}".TrimEnd());
                         if (card.TryGetProperty("suggestions", out var suggestions) && suggestions.ValueKind == JsonValueKind.Array)
-                            notes.AddRange(suggestions.EnumerateArray().Select(s => $"yanında önerilen ürün: {GetString(s, "name")} (product_id: {GetString(s, "productId")})"));
+                        {
+                            var source = IsTrue(card, "isCombination") ? "kombini olarak önerilen ürün" : "yanında önerilen ürün";
+                            notes.AddRange(suggestions.EnumerateArray().Select(s => $"{source}: {GetString(s, "name")} (product_id: {GetString(s, "productId")})"));
+                        }
                         break;
                     case StorefrontCodes.CardTypes.Cart:
                         notes.Add($"sepet gösterildi ({GetNumber(card, "itemCount")} ürün)");
@@ -654,9 +668,24 @@ public class StorefrontAssistantService(
         var items = orders.EnumerateArray().Select(order =>
         {
             var cargo = GetString(order, "cargoTrackingNumber") is { } tracking ? $", {GetString(order, "cargoCompanyName")} takip no {tracking}" : null;
-            return $"{GetString(order, "orderNumber")} ({GetString(order, "statusName")}{cargo})";
+            return $"{GetString(order, "orderNumber")} ({GetString(order, "statusName")}{cargo}{DescribeLastCargoMovement(order)})";
         });
         return $"telefonu doğrulandı, o andaki sipariş durumu gösterildi: {string.Join(", ", items)}";
+    }
+
+    /// <summary>Karttaki en yeni kargo hareketi (", son kargo hareketi: Transfer Merkezinde, Ankara, 2026-12-15T10:20:00"); yoksa boş.</summary>
+    private static string? DescribeLastCargoMovement(JsonElement order)
+    {
+        if (!order.TryGetProperty("cargoTrack", out var track) || track.ValueKind != JsonValueKind.Object
+            || !track.TryGetProperty("movements", out var movements) || movements.ValueKind != JsonValueKind.Array)
+            return null;
+
+        var last = movements.EnumerateArray().FirstOrDefault();
+        if (last.ValueKind != JsonValueKind.Object)
+            return null;
+
+        var parts = new[] { GetString(last, "status"), GetString(last, "location"), GetString(last, "date") }.Where(p => !string.IsNullOrWhiteSpace(p));
+        return $", son kargo hareketi: {string.Join(", ", parts)}";
     }
 
     private static string OrderCardPurpose(JsonElement card) => IsTrue(card, "isCancel") ? "sipariş iptali"
@@ -714,6 +743,8 @@ public class StorefrontAssistantService(
         tools.Add(StorefrontSizeAdviceTool.Definition);
         if (turn.CanTryOn)
             tools.Add(StorefrontTryOnTool.Definition);
+        if (turn.CanCombine)
+            tools.Add(StorefrontCombinationTool.Definition);
         if (turn.CanNotifyOperator)
             tools.Add(StorefrontOperatorRequestTool.Definition);
         tools.Add(StorefrontComplaintTool.Definition(turn.ComplaintTypes));
@@ -883,6 +914,7 @@ public class StorefrontAssistantService(
                 ShowLinkTool => ShowLink(GetString(args, "page"), turn),
                 StorefrontSizeAdviceTool.Name => await RecommendSizeAsync(args, turn, cancellationToken),
                 StorefrontTryOnTool.Name when turn.CanTryOn => await ShowTryOnFormAsync(args, turn, cancellationToken),
+                StorefrontCombinationTool.Name when turn.CanCombine => await GetCombinationAsync(GetString(args, "product_id"), turn, cancellationToken),
                 StorefrontOperatorRequestTool.Name when turn.CanNotifyOperator => await NotifyOperatorAsync(
                     GetString(args, "reason"), IsTrue(args, "is_confirmed"), turn, cancellationToken),
                 StorefrontComplaintTool.Name => await RecordComplaintAsync(GetString(args, "type"), GetString(args, "description"), turn, cancellationToken),
@@ -953,6 +985,45 @@ public class StorefrontAssistantService(
                 currency = i.Variants[0].CurrencyCode,
                 in_stock_options = i.Variants.Take(MaxVariantsInToolOutput).Select(v => v.Label),
                 color_matches = i.MatchesColor,
+            }),
+        });
+    }
+
+    /// <summary>Mağazanın tanımladığı kombin; tanımsız ürünle parçaları tükenmiş kombin modele ayrı yazılır.</summary>
+    private async Task<string> GetCombinationAsync(string? productId, AssistantTurn turn, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(productId))
+            return Serialize(new { error = "product_id boş olamaz." });
+
+        var combination = await combinationService.FindAsync(turn.Widget, productId, cancellationToken);
+        if (combination.Products.Count == 0)
+        {
+            return Serialize(new
+            {
+                results = Array.Empty<object>(),
+                note = combination.IsDefined ? "Kombindeki ürünlerin hepsi tükenmiş." : "Mağaza bu ürün için kombin tanımlamamış.",
+            });
+        }
+
+        // Ürünler siteden yeni okundu; kartları gösterilirken yeniden okunmaz.
+        foreach (var product in combination.Products)
+            turn.Products[product.ExternalProductId] = product;
+
+        return Serialize(new
+        {
+            results = combination.Products.Select(p =>
+            {
+                var variants = p.ActiveVariants.Where(v => v.IsAvailable).ToList();
+                return new
+                {
+                    product_id = p.ExternalProductId,
+                    name = p.Name,
+                    brand = p.Brand,
+                    category = p.Category,
+                    price_from = variants.Min(v => v.Price),
+                    currency = variants[0].CurrencyCode,
+                    in_stock_options = variants.Take(MaxVariantsInToolOutput).Select(v => v.Label),
+                };
             }),
         });
     }
@@ -1218,7 +1289,10 @@ public class StorefrontAssistantService(
         // Her soruda aynı kart yinelenmez; iptal ve iadede düğmesi gerektiği için yeniden gösterilir.
         var isAlreadyShown = intent == StorefrontOrderIntent.View && lookup.Card is StorefrontOrderStatusCard statusCard
             && await shownOrders.IsRecentlyShownAsync(turn.Session.Id, statusCard, cancellationToken);
-        if (!isAlreadyShown)
+        // Hakkı dolana gösterilen yönlendirme (Sipariş Takip düğmesi ya da yetkiliye bildirme) aynı cevapta yinelenmez.
+        if (lookup.Card is StorefrontOperatorRequestCard operatorCard)
+            SetOperatorRequestCard(turn, operatorCard);
+        else if (!isAlreadyShown && !turn.Cards.Contains(lookup.Card))
             turn.Cards.Add(lookup.Card);
         // Siparişi bulunamayana takip düğmesini sunucu ekler: asistan "aşağıdaki düğme" deyip düğmeyi göstermeyebiliyor.
         var isTrackingButtonShown = lookup.Status == StorefrontCodes.OrderLookupStatuses.NotFound
@@ -1251,6 +1325,10 @@ public class StorefrontAssistantService(
                 can_return = turn.CanReturn ? o.CanReturn : (bool?)null,
                 cargo_company = o.CargoCompanyName,
                 tracking_number = o.CargoTrackingNumber,
+                cargo_movements = o.CargoTrack is { IsQueryFailed: false } track
+                    ? track.Movements.Take(MaxModelCargoMovements).Select(m => new { status = m.Status, date = m.Date, location = m.Location, is_delivered = m.IsDelivered })
+                    : null,
+                cargo_movements_unavailable = o.CargoTrack?.IsQueryFailed == true ? true : (bool?)null,
                 products = o.Lines.Select(l => new { name = l.ProductName, options = l.Options, quantity = l.Quantity }),
                 product_count = o.LineCount,
             }),
@@ -1329,11 +1407,22 @@ public class StorefrontAssistantService(
         {
             status = "form_shown",
             product = product.Name,
-            note = (form.PhotoUrl is null
-                    ? "Form gösterildi; ziyaretçinin fotoğrafı yok, görsel ölçülerine göre bir model üzerinde hazırlanır (kendi üzerinde görmek isterse boydan bir fotoğrafını gönderebilir). "
-                    : "Form gösterildi; ziyaretçinin gönderdiği fotoğrafı önerir: görselde fotoğrafındaki yalnız bu giysi değişir. ")
+            note = TryOnFormNote(form)
                 + "Ziyaretçiye formu doldurup \"Görseli oluştur\" düğmesine basmasını söyle; görsel bir dakika kadar içinde sohbete gelir. Görseli oluşturduğunu söyleme.",
         });
+    }
+
+    /// <summary>Gösterilen tahmini görsel formunun fotoğraf durumu (asistan ziyaretçiye ne yapacağını buna göre söyler).</summary>
+    private static string TryOnFormNote(StorefrontTryOnFormCard form)
+    {
+        if (!form.AllowsPhoto)
+            return "Form gösterildi; bu üründe fotoğraf kullanılmaz, görsel ölçülerine göre bir model üzerinde hazırlanır. ";
+        var photo = form.PhotoUrl is null
+            ? "Form gösterildi; ziyaretçi formdan boydan bir fotoğrafını seçer, görselde fotoğrafındaki yalnız bu giysi değişir. "
+            : "Form gösterildi; ziyaretçinin gönderdiği son fotoğraf seçili gelir (formdan başka fotoğraf seçebilir), görselde fotoğrafındaki yalnız bu giysi değişir. ";
+        return photo + (form.PhotoRequired
+            ? "Fotoğrafsız görsel hazırlanmaz. "
+            : "Fotoğraf vermek istemezse formda ölçülerine göre bir model üzerinde hazırlanmasını seçebilir. ");
     }
 
     /// <summary>Aynı turda aynı ürün iki kez okunmaz.</summary>
@@ -1378,6 +1467,8 @@ public class StorefrontAssistantService(
         public StorefrontChatSession Session { get; } = session;
         /// <summary>Sohbetten sipariş alınabiliyor; değilse asistan yalnız ürün danışmanıdır.</summary>
         public bool CanOrder { get; set; }
+        /// <summary>Sipariş sohbette siteye yazılır; değilse (Shopify) sepet sitenin sepetine taşınır, sipariş sitede verilir.</summary>
+        public bool WritesOrders { get; set; }
         /// <summary>Mağaza "gelince haber ver" özelliğini açmış.</summary>
         public bool CanAlertStock { get; set; }
         public bool CanAlertPrice { get; set; }
@@ -1391,6 +1482,8 @@ public class StorefrontAssistantService(
         public bool CanNotifyOperator { get; set; }
         /// <summary>Mağaza tahmini görseli açmış ve sunucuda görsel üretme çalışıyor.</summary>
         public bool CanTryOn { get; set; }
+        /// <summary>Mağaza kombin önerisini açmış ve sitesinin kombinleri okunabiliyor.</summary>
+        public bool CanCombine { get; set; }
         /// <summary>Sohbette verilen kupon ve kararsız ziyaretçiye verilip verilemeyeceği.</summary>
         public StorefrontCouponState Coupon { get; set; } = StorefrontCouponState.None;
         public List<StorefrontChatCard> Cards { get; } = [];

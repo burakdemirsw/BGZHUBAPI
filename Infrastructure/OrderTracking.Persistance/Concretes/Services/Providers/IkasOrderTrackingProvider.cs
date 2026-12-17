@@ -146,7 +146,8 @@ namespace OrderTracking.Persistance.Concretes.Services.Providers
                 ResolveCashOnDelivery(order),
                 Trim(order.Note),
                 MapAddress(order),
-                items);
+                items,
+                StatusKey: IkasOrderStatusKeys.Resolve(order));
         }
 
         /// <summary>

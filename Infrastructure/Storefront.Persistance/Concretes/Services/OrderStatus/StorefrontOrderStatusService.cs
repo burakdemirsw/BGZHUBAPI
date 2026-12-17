@@ -34,9 +34,15 @@ public class StorefrontOrderStatusService(
     IStorefrontReturnService returnService,
     StorefrontOrderGatewayResolver gatewayResolver,
     StorefrontShownOrderReader shownOrders,
+    StorefrontCargoTrackReader cargoTracks,
     ICompanySettingService companySettings,
+    IStorefrontShortcutService shortcutService,
+    IStorefrontOperatorRequestService operatorRequestService,
     ILogger<StorefrontOrderStatusService> logger) : IStorefrontOrderStatusService
 {
+    /// <summary>Sohbette siparişi bulunamayanın hakkı; dolunca yeniden aranmaz, ziyaretçi yönlendirilir.</summary>
+    public const int MaxLookupFailures = 3;
+    private const string LookupFailedReason = "Ziyaretçi siparişini sohbette bulamadı.";
     /// <summary>Üyenin siparişlerinden okunan en fazla kayıt; yazılan sipariş numarası önce bunlarda aranır.</summary>
     private const int MaxReadOrders = 10;
     private const int MaxCardOrders = 3;
@@ -68,6 +74,9 @@ public class StorefrontOrderStatusService(
     public async Task<StorefrontOrderStatusLookup> LookupAsync(
         StorefrontWidget widget, StorefrontChatSession session, string? orderNumber, StorefrontOrderIntent intent, CancellationToken cancellationToken = default)
     {
+        if (await RedirectAsync(widget, session, cancellationToken) is { } redirect)
+            return redirect;
+
         // Numarayı model yazar; okunamayan numara aramayı durdurmaz, ziyaretçi kartta düzeltir.
         var number = CleanOrderNumber(orderNumber) is { Length: <= MaxOrderNumberLength } cleaned ? cleaned : null;
 
@@ -122,6 +131,10 @@ public class StorefrontOrderStatusService(
         }
 
         var intent = request.Intent;
+        // Hakkı dolan ziyaretçiye kod gönderilmez, sipariş aranmaz.
+        if (await RedirectAsync(widget, session, cancellationToken) is { } redirect)
+            return ToResult(redirect, intent, widget);
+
         if (action == StorefrontCodes.ChatActions.VerifyOrderCode)
         {
             await phoneVerification.VerifyAsync(session, request.Code, cancellationToken);
@@ -304,7 +317,7 @@ public class StorefrontOrderStatusService(
         {
             var orders = await FindOrdersAsync(widget, session, phone, orderNumber, cancellationToken);
             if (orders.Count == 0)
-                return new StorefrontOrderStatusLookup(Statuses.NotFound, await LookupCardAsync(widget, session, orderNumber, intent, cancellationToken));
+                return await NotFoundAsync(widget, session, orderNumber, intent, cancellationToken);
 
             // Tek siparişte ziyaretçi bir kez daha düğmeye basmaz; hangisi olduğu belli değilse siparişini karttan seçer.
             if (intent == StorefrontOrderIntent.Return && orders.Count == 1 && returnService.IsEnabled(widget)
@@ -312,16 +325,68 @@ public class StorefrontOrderStatusService(
                 && await TryGetReturnFormAsync(widget, session, orders[0], cancellationToken) is { } form)
                 return ToReturnLookup(form, orders[0], widget);
 
-            var policy = await cancelService.GetPolicyAsync(widget, cancellationToken);
+            var policy = await cancelService.GetPolicyAsync(widget, cancellationToken, orders.Select(o => o.OrderNumber).ToList());
             var returnRequiresDelivery = returnService.IsEnabled(widget) && (await companySettings.GetValuesAsync(widget.CompanyId))
                 .GetBool(CompanySettingKeys.ReturnClaimRequiresDelivery, false);
+            var tracks = await cargoTracks.ReadAsync(widget, orders, cancellationToken);
             return new StorefrontOrderStatusLookup(
-                Statuses.Found, new StorefrontOrderStatusCard(orders.Select(o => ToItem(o, widget, policy, returnRequiresDelivery)).ToList()));
+                Statuses.Found, new StorefrontOrderStatusCard(orders
+                    .Select(o => ToItem(o, widget, policy, returnRequiresDelivery) with { CargoTrack = tracks.GetValueOrDefault(o.OrderNumber) })
+                    .ToList()));
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning(ex, "Sohbette sipariş durumu okunamadı. Session={SessionId}", session.Id);
             return new StorefrontOrderStatusLookup(Statuses.Unavailable, await LookupCardAsync(widget, session, orderNumber, intent, cancellationToken));
+        }
+    }
+
+    /// <summary>Bulunamayan her arama hakkından düşer; son hakta ziyaretçi yeniden denemek yerine yönlendirilir.</summary>
+    private async Task<StorefrontOrderStatusLookup> NotFoundAsync(
+        StorefrontWidget widget, StorefrontChatSession session, string? orderNumber, StorefrontOrderIntent intent, CancellationToken cancellationToken)
+    {
+        session.OrderLookupFailCount++;
+        await sessionRepository.SaveChangesAsync();
+
+        return await RedirectAsync(widget, session, cancellationToken)
+            ?? new StorefrontOrderStatusLookup(Statuses.NotFound, await LookupCardAsync(widget, session, orderNumber, intent, cancellationToken));
+    }
+
+    /// <summary>
+    /// Sipariş <see cref="MaxLookupFailures"/> kez bulunamadıysa bu sohbette yeniden aranmaz: ziyaretçi Sipariş Takip sayfasına,
+    /// sayfa yoksa yetkiliye yönlendirilir. Hak dolmadıysa ya da yönlendirilecek yer yoksa null; ziyaretçi denemeyi sürdürür.
+    /// </summary>
+    private async Task<StorefrontOrderStatusLookup?> RedirectAsync(StorefrontWidget widget, StorefrontChatSession session, CancellationToken cancellationToken)
+    {
+        if (session.OrderLookupFailCount < MaxLookupFailures)
+            return null;
+
+        if (await GetOrderTrackingLinkAsync(widget, cancellationToken) is { } link)
+            return new StorefrontOrderStatusLookup(Statuses.AttemptsExceeded, link);
+
+        if (!operatorRequestService.IsEnabled(widget))
+            return null;
+
+        // Yetkiliye zaten bildirildiyse yeniden sorulmaz.
+        var card = operatorRequestService.Offer(widget, session, LookupFailedReason)
+            ?? new StorefrontOperatorRequestCard(session.OperatorRequestReason, IsSent: true);
+        return new StorefrontOrderStatusLookup(Statuses.AttemptsExceeded, card);
+    }
+
+    /// <summary>Sipariş Takip sayfasının düğmesi (yönlendirmelerdeki adıyla); sayfa yoksa ya da okunamazsa null.</summary>
+    private async Task<StorefrontLinkCard?> GetOrderTrackingLinkAsync(StorefrontWidget widget, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var links = await shortcutService.GetAssistantLinksAsync(widget, cancellationToken);
+            return links.FirstOrDefault(l => l.Type == StorefrontCodes.ShortcutTypes.OrderTracking && l.Url is not null) is { } link
+                ? new StorefrontLinkCard(link.Label, link.Url!, link.IsPopup)
+                : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Sipariş Takip sayfası okunamadı. Widget={WidgetId}", widget.Id);
+            return null;
         }
     }
 
@@ -400,7 +465,7 @@ public class StorefrontOrderStatusService(
         return await orderReader.ReadByCustomerAsync(widget.CompanyId, extensionId, member.ExternalId, MaxReadOrders, cancellationToken);
     }
 
-    /// <summary>Üyenin siparişleri telefonuyla okunamayan platformda (ikas) sipariş yalnız numarasıyla bulunur.</summary>
+    /// <summary>Üyenin siparişleri telefonuyla okunamayan platformda (ikas, Shopify) sipariş yalnız numarasıyla bulunur.</summary>
     private async Task<bool> IsOrderNumberRequiredAsync(StorefrontWidget widget, CancellationToken cancellationToken)
         => await gatewayResolver.FindAsync(widget.CompanyExtensionId, cancellationToken) is not { CanReadMemberOrders: true };
 
@@ -441,6 +506,12 @@ public class StorefrontOrderStatusService(
             Statuses.NeedsVerification => "Siparişinizi gösterebilmem için önce telefonunuzu doğrulayın.",
             Statuses.NeedsOrderNumber => "Siparişinizi bulabilmem için sipariş numaranızı yazın.",
             Statuses.NotFound => "Bu telefon numarasına ait bir sipariş bulamadım. Siparişi başka bir numarayla verdiyseniz o numarayı, biliyorsanız sipariş numaranızı da yazıp tekrar deneyin.",
+            Statuses.AttemptsExceeded => lookup.Card switch
+            {
+                StorefrontLinkCard => $"Siparişinizi {MaxLookupFailures} denemede bulamadım. Aşağıdaki sayfadan siparişinizi sorgulayabilirsiniz.",
+                StorefrontOperatorRequestCard { IsSent: true } => $"Siparişinizi {MaxLookupFailures} denemede bulamadım. Talebiniz yetkiliye iletildi; cevabı bu sohbete yazacak.",
+                _ => $"Siparişinizi {MaxLookupFailures} denemede bulamadım. İsterseniz yetkiliye bildireyim; size bu sohbetten dönsün.",
+            },
             _ => "Sipariş bilgilerinize şu anda ulaşamıyorum. Biraz sonra tekrar deneyin.",
         },
         lookup.Card);
@@ -480,8 +551,8 @@ public class StorefrontOrderStatusService(
     private StorefrontOrderStatusItem ToItem(
         OrderTrackingProviderOrder order, StorefrontWidget widget, StorefrontOrderCancelPolicy? policy, bool returnRequiresDelivery)
     {
-        var stage = policy?.GetStage(order.StatusCode, order.CargoTrackingNumber is not null);
-        var cancelMode = stage is { } value && policy!.Allows(value) ? policy.Mode : null;
+        var stage = policy?.StageOf(order.OrderNumber.Trim(), order.ResolvedStatusKey, order.CargoTrackingNumber is not null);
+        var cancelMode = stage == StorefrontOrderCancelStage.Cancellable ? policy!.Mode : null;
         var canReturn = cancelMode is null && returnService.IsEnabled(widget) && MayReturn(order, returnRequiresDelivery)
             && stage is not (StorefrontOrderCancelStage.Cancelled or StorefrontOrderCancelStage.CancelRequested);
         return ToItem(order, widget, stage, cancelMode, canReturn);

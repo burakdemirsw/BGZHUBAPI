@@ -14,7 +14,10 @@ public class StorefrontOrderCancellation : BaseEntity
     public Guid SessionId { get; set; }
     /// <summary>Sitedeki sipariş numarası.</summary>
     public string OrderNumber { get; set; } = string.Empty;
-    /// <summary>true: sipariş iptal edilmedi, sitede "iptal talebi" durumuna alındı; mağaza sonuçlandırır.</summary>
+    /// <summary>
+    /// true: sipariş iptal edilmedi, müşteri iptalini istedi; mağaza sonuçlandırır. Ticimax'te sipariş "iptal talebi" durumuna da
+    /// alınır, ikas ve Shopify'da talep yalnız bu kayıttadır.
+    /// </summary>
     public bool IsRequest { get; set; }
     /// <summary>SMS koduyla doğrulanan telefon (5XXXXXXXXX).</summary>
     public string Phone { get; set; } = string.Empty;

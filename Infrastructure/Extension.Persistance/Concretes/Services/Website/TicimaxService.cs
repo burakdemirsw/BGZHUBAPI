@@ -32,8 +32,10 @@ public partial class TicimaxService(
     private const int MaxProductPageSize = 100;
     private const int DefaultOrderPageSize = 25;
     private const int MaxOrderPageSize = 100;
-    /// <summary>Sipariş sayarken aynı anda okunan sayfa; site servisi yorulmasın diye düşük tutulur.</summary>
-    private const int OrderCountParallelPages = 4;
+    /// <summary>Sipariş sayarken aynı anda okunan sayfa; Ticimax kısa sürede çok istek gelince 429 döndüğü için düşük tutulur.</summary>
+    private const int OrderCountParallelPages = 2;
+    /// <summary>Sayımda istek sınırına (429) takılan sayfa bu süreler beklenerek yeniden istenir; hepsi dolarsa sayım hata verir.</summary>
+    private static readonly TimeSpan[] OrderCountRetryDelays = [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15)];
     private const int MaxStockLookupResults = 10;
     private const int MaxResponseLogLength = 10000;
     private const int MaxErrorLogLength = 1000;
@@ -124,13 +126,12 @@ public partial class TicimaxService(
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            // Ürün ve ödeme detayı istenmez: yalnız kimlik ve durum gerekir.
             var pages = await Task.WhenAll(Enumerable.Range(firstPage, OrderCountParallelPages).Select(page =>
-            {
-                var query = new TicimaxOrderQuery(StartDate: startDate, EndDate: endDate, Page: page, PageSize: MaxOrderPageSize);
-                return SelectOrdersOrThrowAsync(
-                    companyId, connection, BuildSelectOrderFilter(query, includeDetails: false), BuildSelectOrderPaging(query));
-            }));
+                SelectOrderCountPageAsync(
+                    companyId,
+                    connection,
+                    new TicimaxOrderQuery(StartDate: startDate, EndDate: endDate, Page: page, PageSize: MaxOrderPageSize),
+                    cancellationToken)));
 
             orderIds.UnionWith(pages.SelectMany(p => p).Where(IsCountedOrder).Select(o => o.ID));
 
@@ -139,6 +140,31 @@ public partial class TicimaxService(
         }
 
         return null;
+    }
+
+    /// <summary>Sayımın bir sayfası; ürün ve ödeme detayı istenmez, yalnız kimlik ve durum gerekir.</summary>
+    private async Task<List<WebSiparis>> SelectOrderCountPageAsync(
+        Guid companyId,
+        (string SiteUrl, string WebServiceCode) connection,
+        TicimaxOrderQuery query,
+        CancellationToken cancellationToken)
+    {
+        var filtre = BuildSelectOrderFilter(query, includeDetails: false);
+        var sayfalama = BuildSelectOrderPaging(query);
+
+        foreach (var delay in OrderCountRetryDelays)
+        {
+            try
+            {
+                return await SelectOrdersOrThrowAsync(companyId, connection, filtre, sayfalama);
+            }
+            catch (AppException ex) when (ex.ErrorCode == AppErrors.TicimaxTooManyRequests.ErrorCode)
+            {
+                await Task.Delay(delay, cancellationToken);
+            }
+        }
+
+        return await SelectOrdersOrThrowAsync(companyId, connection, filtre, sayfalama);
     }
 
     private static bool IsCountedOrder(WebSiparis order) =>
@@ -189,11 +215,29 @@ public partial class TicimaxService(
             using var client = CreateClient(connection.SiteUrl);
             return await client.SelectSiparisAsync(connection.WebServiceCode, filtre, sayfalama) ?? [];
         }
+        catch (Exception ex) when (IsTooManyRequests(ex))
+        {
+            logger.LogWarning("Ticimax sipariş select istek sınırına (429) takıldı. CompanyId={CompanyId}", companyId);
+            throw AppErrors.TicimaxTooManyRequests;
+        }
         catch (Exception ex) when (ex is not (AppException or InvalidOperationException or OperationCanceledException))
         {
             logger.LogError(ex, "Ticimax sipariş select başarısız. CompanyId={CompanyId}", companyId);
             throw AppErrors.TicimaxApiError(ex.Message);
         }
+    }
+
+    /// <summary>Ticimax kısa sürede çok istek gelince 429 döner; WCF bunu yalnız hata metninde iletir.</summary>
+    private static bool IsTooManyRequests(Exception ex)
+    {
+        for (var current = ex; current is not null; current = current.InnerException)
+        {
+            if (current is System.Net.Http.HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests }
+                || current.Message.Contains("(429)", StringComparison.Ordinal))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>

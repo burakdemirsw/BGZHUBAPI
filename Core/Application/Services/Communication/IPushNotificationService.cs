@@ -45,7 +45,8 @@ namespace Application.Services
     /// <summary>
     /// Uygulamaların bildirim yayınladığı tek giriş noktası. Tipin sistemde ve şirkette açık olup olmadığını, alıcıları
     /// (şirketin tipin menüsüne yetkili, aktif kullanıcıları) yayıncı çözer; bildirim hepsinin uygulama içindeki
-    /// listesine (zil simgesi), ayrıca bildirimi açılmış cihazlarına gider.
+    /// listesine (zil simgesi), ayrıca bildirimi açılmış cihazlarına gider. Şirket tipin mailini açtıysa aynı haber alıcılara mail
+    /// olarak da yazılır; bildirimi kapatıp yalnız mail almak da olur.
     /// </summary>
     public interface IPushNotificationPublisher
     {
@@ -53,8 +54,9 @@ namespace Application.Services
         Task<PushNotificationTypeState> GetTypeStateAsync(Guid companyId, string typeCode, CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Bildirimi yayınlar: tip şirkette kapalıysa ya da alıcı yoksa bir şey yapmaz; yoksa gönderim kaydı yazılır,
-        /// bildirim alıcıların uygulama içindeki listesine (<see cref="INotificationInboxService"/>) eklenir ve kuyruğa girer. Alıcı sayısını döner.
+        /// Bildirimi yayınlar: tip şirkette kapalıysa ya da alıcı yoksa bir şey yapmaz; yoksa gönderim kaydı yazılır. Bildirim
+        /// açıksa alıcıların uygulama içindeki listesine (<see cref="INotificationInboxService"/>) eklenir ve kuyruğa girer, mail
+        /// açıksa mail kuyruğuna (<see cref="IMailOutbox"/>) yazılır. Alıcı sayısını döner.
         /// </summary>
         Task<int> PublishAsync(PushNotificationMessage message, CancellationToken cancellationToken = default);
 
@@ -82,7 +84,7 @@ namespace Application.Services
     }
 
     /// <summary>
-    /// Şirketin bildirim ayarları (Bildirim Ayarları ekranı): tip bazında aç / kapat ve ayar değeri. Kullanıcı kendi
+    /// Şirketin bildirim ayarları (Bildirim Ayarları ekranı): tip bazında bildirim ve mail aç / kapat, ayar değeri. Kullanıcı kendi
     /// şirketininkini, Sistem Yöneticisi her şirketinkini görür ve değiştirir.
     /// </summary>
     public interface IPushNotificationSettingService

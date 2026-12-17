@@ -202,6 +202,9 @@ namespace Domain.Exceptions
         public static AppException KnowledgeBaseAccessDenied => new("KNOWLEDGE_003", "Kullanıcının şirketi bulunamadı; bilgi bankası açılamaz.", (int)HttpStatusCode.Forbidden);
         public static AppException KnowledgeBaseTypeNotFound => new("KNOWLEDGE_004", "Bilgi bankası tipi bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException AiMemoryNotFound => new("KNOWLEDGE_005", "Hafıza kaydı bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException KnowledgeBaseDraftModelMissing => new("KNOWLEDGE_006", "AI modeli tanımlı değil; uygulamanın Ayarlar ekranındaki Yapay Zekâ bölümünden model seçilmeli.", (int)HttpStatusCode.BadRequest);
+        public static AppException KnowledgeBaseDraftFailed => new("KNOWLEDGE_007", "AI metni hazırlayamadı; biraz sonra yeniden deneyin.", (int)HttpStatusCode.BadGateway);
+        public static AppException KnowledgeBaseDraftUnclear => new("KNOWLEDGE_008", "Bu başlıktan metin yazılamadı; konuyu biraz daha açık yazın (örn. Kargo süresi).", (int)HttpStatusCode.BadRequest);
 
         // ── Hazır cevaplar (bütün uygulamalar) ──
         public static AppException CannedAnswerNotFound => new("CANNED_ANSWER_001", "Hazır cevap bulunamadı; silinmiş olabilir.", (int)HttpStatusCode.NotFound);
@@ -231,6 +234,10 @@ namespace Domain.Exceptions
         public static AppException AiChatVoiceUnavailable => new("AI_058", "Sesli sohbet şu an kullanılamıyor: konuşmayı yazıya dökecek yapay zekâ tanımlı değil.", (int)HttpStatusCode.ServiceUnavailable);
         public static AppException AiChatLiveVoiceUnavailable => new("AI_062", "Sesli sohbet şu an kullanılamıyor.", (int)HttpStatusCode.ServiceUnavailable);
         public static AppException AiChatLiveVoiceFailed => new("AI_063", "Sesli sohbet başlatılamadı. Birkaç saniye sonra yeniden deneyin.", (int)HttpStatusCode.BadGateway);
+        public static AppException AiChatVoiceSettingDenied => new("AI_064", "Sesli sohbet ayarlarını yalnız Şirket Yöneticisi değiştirebilir.", (int)HttpStatusCode.Forbidden);
+        public static AppException AiChatVoiceSettingInvalid(string message) => new("AI_065", message, (int)HttpStatusCode.BadRequest);
+        public static AppException AiChatLiveVoiceDisabled => new("AI_066", "Sesli sohbet firmanızda kapalı. AI Sohbet Ayarları → Sesli Sohbet bölümünden açılabilir.", (int)HttpStatusCode.Forbidden);
+        public static AppException AiChatDictationDisabled => new("AI_067", "Sesle yazma firmanızda kapalı. AI Sohbet Ayarları → Sesli Sohbet bölümünden açılabilir.", (int)HttpStatusCode.Forbidden);
 
         // ── AI Sohbet listesinin Excel'e aktarılması ──
         public static AppException AiChatExportNotFound => new("AI_029", "Bu yanıtta Excel'e aktarılacak bir liste yok.", (int)HttpStatusCode.NotFound);
@@ -509,6 +516,7 @@ namespace Domain.Exceptions
         public static AppException TicimaxExchangeVariantUnavailable(string? productName) => new("TICIMAX_020", $"Değişim için seçilen {(string.IsNullOrWhiteSpace(productName) ? "ürün" : $"\"{productName}\" seçeneği")} artık sitede satışta değil ya da stoğu yetmiyor.", (int)HttpStatusCode.Conflict);
         public static AppException TicimaxExchangeOrderRejected(string? reason) => new("TICIMAX_021", string.IsNullOrWhiteSpace(reason) ? "Ticimax değişim siparişini açmadı ve sebep bildirmedi. Sitede yeni sipariş olup olmadığını kontrol edin." : $"Ticimax değişim siparişini açmadı: {reason}", (int)HttpStatusCode.BadGateway);
         public static AppException TicimaxGiftVoucherNotVerified(IEnumerable<string> codes) => new("TICIMAX_022", $"Hediye çeki sitede istenen tutarla açılamadı, müşteriye kod gönderilmedi. Ticimax panelinde şu kodlu çekleri silin ve çeki elle açın: {string.Join(", ", codes)}", (int)HttpStatusCode.BadGateway);
+        public static AppException TicimaxTooManyRequests => new("TICIMAX_023", "Ticimax kısa sürede çok fazla istek aldığı için şu an cevap vermiyor; birkaç dakika sonra yeniden deneyin.", (int)HttpStatusCode.BadGateway);
 
         /// <summary>
         /// Ticimax API'den dönen dinamik hata mesajları için factory method.

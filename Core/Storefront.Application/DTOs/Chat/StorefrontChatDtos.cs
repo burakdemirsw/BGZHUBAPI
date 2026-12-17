@@ -24,7 +24,8 @@ public record StorefrontChatConfigRequest(string PublicKey);
 /// IsTeaserShortcutsEnabled: dokunmatik ekranda sohbet düğmesindeki yönlendirmeler karşılama balonunun altında durur.
 /// ThemeCode: pencerenin hazır görünümü (StorefrontCodes.WidgetThemes).
 /// PrivacyNoticeUrl: KVKK aydınlatma metni; kişisel bilgi istenen formlarda bağlantısı gösterilir (girilmediyse null).
-/// LauncherStyle: sohbet düğmesinin biçimi (StorefrontCodes.LauncherStyles); çubukta Title yazar.
+/// IsPrivacyConsentRequired: aynı formlarda metin zorunlu onay kutusuyla istenir (yalnız PrivacyNoticeUrl doluyken true).
+/// LauncherStyle: sohbet düğmesinin biçimi (StorefrontCodes.LauncherStyles); çubukta Title yazar, logoda LogoUrl durur.
 /// CanOrder: sohbetten sepete ekleme ve sipariş yapılabilir; değilse ürün kartında "Sepete ekle" yerine ürün sayfası açılır.
 /// IsSizeFinderEnabled: widget ürün sayfasına "Bedenimi Bul" düğmesini koyar (ürün uygunsa; storefront-chat/size-advice söyler).
 /// AsksAdvertSms: sohbet başındaki telefon kartında kampanya ve hatırlatma SMS'i izni sorulur (sepet hatırlatması açık).
@@ -61,7 +62,8 @@ public record StorefrontChatConfigResponse(
     bool IsFeedbackEnabled = true,
     bool IsTeaserShortcutsEnabled = true,
     bool IsPoweredByEnabled = true,
-    string? PoweredByUrl = null);
+    string? PoweredByUrl = null,
+    bool IsPrivacyConsentRequired = false);
 
 /// <summary>Sohbet oturumu açar; tarayıcıda saklanan token verilirse ve geçerliyse aynı oturum sürdürülür.</summary>
 public record StartStorefrontChatSessionRequest(string PublicKey, string? SessionToken);

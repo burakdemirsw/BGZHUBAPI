@@ -38,6 +38,7 @@ namespace Persistance.Concretes.Services
         private readonly ISubscriptionLifecycleService _subscriptionLifecycle;
         private readonly ITwoFactorLoginService _twoFactorLogin;
         private readonly IPasswordResetCodeService _passwordResetCodes;
+        private readonly IUserMailer _userMailer;
         private readonly ILogger<AuthService> _logger;
         private readonly IConfiguration _configuration;
         private readonly IPasswordHasher<User> _passwordHasher;
@@ -56,6 +57,7 @@ namespace Persistance.Concretes.Services
             ISubscriptionLifecycleService subscriptionLifecycle,
             ITwoFactorLoginService twoFactorLogin,
             IPasswordResetCodeService passwordResetCodes,
+            IUserMailer userMailer,
             ILogger<AuthService> logger,
             IConfiguration configuration)
         {
@@ -72,6 +74,7 @@ namespace Persistance.Concretes.Services
             _subscriptionLifecycle = subscriptionLifecycle;
             _twoFactorLogin = twoFactorLogin;
             _passwordResetCodes = passwordResetCodes;
+            _userMailer = userMailer;
             _logger = logger;
             _configuration = configuration;
             _passwordHasher = new PasswordHasher<User>();
@@ -184,6 +187,13 @@ namespace Persistance.Concretes.Services
 
         public async Task<(Token token, User user)> RegisterAsync(User user, string password, string? applicationCode = null)
         {
+            var result = await RegisterNewCompanyAsync(user, password, applicationCode);
+            await _userMailer.WelcomeAsync(result.user.Id);
+            return result;
+        }
+
+        private async Task<(Token token, User user)> RegisterNewCompanyAsync(User user, string password, string? applicationCode = null)
+        {
             ArgumentNullException.ThrowIfNull(user);
             if (string.IsNullOrWhiteSpace(user.Email) || string.IsNullOrWhiteSpace(password))
                 throw AppErrors.InvalidCredentials;
@@ -253,6 +263,7 @@ namespace Persistance.Concretes.Services
             };
 
             var (_, createdUser) = await RegisterWithCompanyAsync(user, request.Password, companyId);
+            await _userMailer.AddedToCompanyAsync(createdUser.Id);
             return createdUser;
         }
 
@@ -278,6 +289,7 @@ namespace Persistance.Concretes.Services
             };
 
             var (_, createdUser) = await RegisterWithCompanyAsync(user, request.Password, request.CompanyId);
+            await _userMailer.AddedToCompanyAsync(createdUser.Id);
             return createdUser;
         }
 
@@ -324,6 +336,7 @@ namespace Persistance.Concretes.Services
             await _userRepository.SaveChangesAsync();
 
             await _userSessions.CloseAllAsync(user.Id);
+            await _userMailer.PasswordChangedAsync(user.Id);
 
             // Telefon bildirimleri de kapanır: eski cihazlara şirketin bildirimleri gitmez, kullanıcı girince yeniden açar
             await _pushNotificationService.RemoveAllAsync(user.Id);
@@ -531,7 +544,8 @@ namespace Persistance.Concretes.Services
                 Gender = "Unknown"
             };
 
-            var (token, createdUser) = await RegisterAsync(user, password);
+            // Deneme hesabının adresi gerçek değildir, hoş geldiniz maili gönderilmez
+            var (token, createdUser) = await RegisterNewCompanyAsync(user, password);
             return (token, createdUser, email, password);
         }
 

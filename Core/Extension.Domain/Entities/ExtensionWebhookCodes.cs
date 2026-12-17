@@ -18,10 +18,13 @@ namespace Extension.Domain.Entities
         /// <summary>Adresteki bildirim türü.</summary>
         public static class Resources
         {
-            /// <summary>Var olan siparişteki değişiklik (Ticimax "Sipariş Durumu Değiştirildi" ve diğer sipariş işlemleri).</summary>
+            /// <summary>
+            /// Var olan siparişteki değişiklik (Ticimax "Sipariş Durumu Değiştirildi" ve diğer sipariş işlemleri; ikas
+            /// <c>store/order/updated</c>).
+            /// </summary>
             public const string Order = "order";
 
-            /// <summary>Yeni sipariş (Ticimax "Sipariş Oluştu"); site bunu durum değişikliği olarak bildirmez.</summary>
+            /// <summary>Yeni sipariş (Ticimax "Sipariş Oluştu", ikas <c>store/order/created</c>); site bunu durum değişikliği olarak bildirmez.</summary>
             public const string OrderCreated = "order-created";
 
             public const string Product = "product";
@@ -41,8 +44,9 @@ namespace Extension.Domain.Entities
             new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
             {
                 [Providers.Ticimax] = [Resources.Order, Resources.OrderCreated, Resources.Product, Resources.Payment, Resources.TransferNotice],
-                // ikas'ta yeni sipariş ve değişen sipariş aynı adrese gelir (store/order/created + updated).
-                [Providers.Ikas] = [Resources.Order, Resources.Product, Resources.Stock],
+                // ikas'ta da yeni sipariş (store/order/created) ve değişen sipariş (store/order/updated) ayrı adrese gelir: ikas'ın
+                // gövdesi hangisi olduğunu söylemiyor, uygulamalar Ticimax'teki gibi adresten anlar.
+                [Providers.Ikas] = [Resources.Order, Resources.OrderCreated, Resources.Product, Resources.Stock],
             };
 
         /// <summary>
@@ -57,7 +61,7 @@ namespace Extension.Domain.Entities
             new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
             {
                 [Resources.Order] = ["SiparisNo", "orderNumber", "SiparisID", "ID"],
-                [Resources.OrderCreated] = ["SiparisNo", "SiparisID", "ID"],
+                [Resources.OrderCreated] = ["SiparisNo", "orderNumber", "SiparisID", "ID"],
                 [Resources.Product] = ["UrunKartiID", "UrunID", "StokKodu", "ID"],
                 [Resources.Payment] = ["SiparisNo", "SiparisID", "ID"],
                 [Resources.TransferNotice] = ["SiparisNo", "SiparisID", "UyeID", "ID"],

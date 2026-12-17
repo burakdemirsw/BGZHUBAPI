@@ -19,13 +19,16 @@
  *   yazma alanı açık kalır; "Şimdi değil" denince o sohbette bir daha çıkmaz (offerPhone). Telefon gerektiren düğme (yetkiliye
  *   bildirme) STOREFRONT_129 dönerse form orada istenir ve kaydedilince işlem kendiliğinden yinelenir. Formlar PHONE_GATES'tedir.
  * - KVKK: ayarda aydınlatma metni adresi varsa (config.privacyNoticeUrl) ad / telefon istenen formlarda (başlangıç kartı,
- *   siparişteki iletişim bilgileri) bağlantısı gösterilir (privacyNotice); yeni sekmede açılır.
+ *   siparişteki iletişim bilgileri) bağlantısı gösterilir (privacyNotice); yeni sekmede açılır. Mağaza onay istiyorsa
+ *   (config.isPrivacyConsentRequired) bağlantı işaretsiz gelen zorunlu onay kutusunda durur; işaretlenmeden form gönderilmez
+ *   (checkPrivacyConsent). Onay o sohbet için tarayıcıda hatırlanır, sonraki formlarda yeniden sorulmaz; sunucuya gitmez.
  * - Yarım kalan sepet: mağaza açtıysa (config.asksAdvertSms) telefon istenen formlarda kampanya ve hatırlatma SMS'i izni
  *   sorulur (işaretsiz gelir). İzin verene giden SMS'teki adres "?bgz_cart=<kod>" taşır: widget kodu okuyup adresten siler,
  *   sohbeti açar ve sepeti sunucudan ister (resume-cart). Başka cihazda yalnız ürünler yeni sohbetin sepetine gelir. Sepet
  *   kartının altındaki "Hatırlatma SMS'i istemiyorum" izni geri alır (stop_cart_reminders).
- * - Birlikte alınanlar: mağaza açtıysa "Sepetinize eklendi" kartı sunucudan gelen ürünleri (card.suggestions) altında
- *   gösterir (suggestions). Tek seçenekli ürün "Ekle" ile sepete girer, beden / renk seçilecekse ürün detayı açılır.
+ * - Kombin ve birlikte alınanlar: mağaza açtıysa "Sepetinize eklendi" kartı sunucudan gelen ürünleri (card.suggestions)
+ *   altında gösterir (suggestions); başlığı card.isCombination belirler. Tek seçenekli ürün "Ekle" ile sepete girer, beden /
+ *   renk seçilecekse ürün detayı açılır.
  * - Kupon: mağazanın izin verdiği kupon "coupon" kartıyla gelir (couponCard); kime verileceğine sunucu karar verir. Kod
  *   kopyalanır; sohbetten verilen siparişte indirim özette kendiliğinden düşülür (discountTotal), düşülemediyse nedeni yazar
  *   (couponNote).
@@ -81,7 +84,8 @@
  * - Açma düğmesi sitenin kendi sabit düğmelerinin (WhatsApp, yukarı çık, çerez çubuğu, alt menü) üstüne binmez: duracağı
  *   alan düzenli ölçülür, doluysa düğme engelin üstüne kayar, engel kalkınca yerine iner (placeLauncher).
  * - Düğmenin biçimi: config.launcherStyle "bar" ise yuvarlak düğme yerine sohbetin başlığını taşıyan çubuk çizilir (sf-bar);
- *   balon ve yönlendirmeler çubuğun üstünde açılır. Diğer her değer yuvarlak düğmedir.
+ *   balon ve yönlendirmeler çubuğun üstünde açılır. "logo" ise yuvarlak düğmede mağazanın logosu (config.logoUrl) durur,
+ *   köşesinde "AI" etiketi; logo yoksa ya da açılamazsa yuvarlak düğmedir. Diğer her değer yuvarlak düğmedir.
  * - Temalar: config.themeCode (classic / boutique / soft / dark; bilinmeyen değer classic) pencerenin hazır görünümünü seçer.
  *   Renk yine accentColor'dan gelir; koyu temada okunmayan renk açılır.
  * - Logo ve alt yazı: config.logoUrl varsa asistanın simgesi yerine logo durur (avatar); görsel açılamazsa simgeye dönülür.
@@ -128,9 +132,12 @@
  *   eklediğine dokunulmaz. Site kabul etmezse sohbetteki sepet yine geçerlidir.
  * - Beden önerisi: asistan boy ve kiloyu bilmiyorsa "size_form" kartını gösterir; form (recommend_size) AI çağırmadan "size_result"
  *   kartını getirir. Bedeni sunucu hesaplar; kartta neden, güven düzeyi ve o bedenin "Sepete ekle" seçenekleri vardır.
- * - Tahmini görsel: mağaza açtıysa asistan "try_on_form" kartını gösterir. Ziyaretçi sohbete fotoğraf gönderdiyse (photoUrl) form
- *   önce onu önerir: görsel fotoğrafında, yalnız giysi değiştirilerek hazırlanır (usePhoto, yalnız beden sorulur); "model üzerinde"
- *   seçilirse ya da fotoğraf yoksa boy, kilo, beden ve vücut yapısı sorulur. Form (create_try_on) işi sıraya alır ve "try_on_image"
+ * - Tahmini görsel: mağaza açtıysa asistan "try_on_form" kartını gösterir. Form ziyaretçinin boydan fotoğrafını ister: sohbete
+ *   gönderdiği son fotoğraf (photoUrl) seçili gelir, formdan başka fotoğraf seçilebilir (photo, base64; sunucu onu sohbete
+ *   ziyaretçinin mesajı olarak yazar ve yanıtta döner). Görsel fotoğrafında, yalnız giysi değiştirilerek hazırlanır (usePhoto, yalnız
+ *   beden sorulur). Mağaza fotoğrafı zorunlu tutmadıysa (photoRequired false) "Fotoğrafsız, ölçülerime göre bir model üzerinde"
+ *   seçilebilir: boy, kilo, beden ve vücut yapısı sorulur; fotoğrafa uygulanmayan üründe (allowsPhoto false) yalnız bu vardır.
+ *   Form (create_try_on) işi sıraya alır ve "try_on_image"
  *   kartını status: pending ile getirir; görsel arka planda hazırlanınca aynı jobId'li kart (ready / failed) yeni mesajla yoklamada
  *   gelir ve bekleyen kartın yazısı değişir. expiresAt'e kadar gelmezse oluşturulamadı sayılır.
  * - Bedenimi Bul: config.isSizeFinderEnabled açıksa sitenin ürün sayfasında, beden seçeneklerinin altına düğme konur
@@ -335,7 +342,6 @@
     left: '<path d="m15 18-6-6 6-6"/>',
     right: '<path d="m9 18 6-6-6-6"/>',
     external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
-    whatsapp: '<path fill="currentColor" stroke="none" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.304-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z"/>',
     close: '<path d="M18 6 6 18M6 6l12 12"/>',
     send: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
@@ -365,6 +371,7 @@
     pause: '<path d="M8 5v14"/><path d="M16 5v14"/>',
     smile: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01"/><path d="M15 9.5h.01"/>',
     image: '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+    whatsapp: '<path fill="currentColor" stroke="none" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.304-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z"/>',
   };
 
   const CSS = `
@@ -407,6 +414,15 @@ button:disabled { cursor: default; }
 /* Dikkat çekme: sohbet bu ziyarette açılmadıysa düğmenin simgesi arada bir sallanır, etrafında halka dalgalanır */
 .sf-attn .sf-launcher::after { animation: sf-pulse 2.4s ease-out 1s 6; }
 .sf-attn .sf-launcher .sf-icon svg { animation: sf-wiggle 4s ease-in-out 1.6s 6; }
+/* Logolu düğme (config.launcherStyle "logo"): logo beyaz halkalı yuvarlağı doldurur, köşesinde "AI" etiketi durur. Pencere
+   açıkken düğmede yuvarlak düğmenin kapatma simgesi vardır */
+.sf-launcher-face { position: absolute; inset: 0; padding: 3px; border-radius: 50%; background: #fff; animation: sf-turn .25s ease-out; }
+.sf-launcher-face .sf-logo { display: block; }
+.sf-ai-tag {
+  position: absolute; right: -6px; bottom: -2px; min-width: 26px; height: 20px; padding: 0 6px; border-radius: 10px;
+  background: var(--sf-accent); color: var(--sf-accent-text); box-shadow: 0 0 0 2px #fff;
+  font-size: 11px; font-weight: 800; line-height: 20px; letter-spacing: .03em; text-align: center;
+}
 
 /* Düğmeden çıkan balon: düğmenin ortasından büyüyerek açılır */
 .sf-teaser {
@@ -994,8 +1010,8 @@ textarea.sf-input { resize: vertical; }
 .sf-stop-reminders { align-self: center; background: none; border: 0; color: var(--sf-muted); cursor: pointer; font: inherit; font-size: 12px; min-height: 36px; padding: 0 8px; text-decoration: underline; }
 .sf-stop-reminders:focus-visible { border-radius: 3px; outline: 2px solid var(--sf-accent-ring); outline-offset: 2px; }
 .sf-privacy { color: var(--sf-muted); font-size: 12px; line-height: 1.45; }
-.sf-privacy a { color: inherit; font-weight: 600; text-decoration: underline; }
-.sf-privacy a:focus-visible { border-radius: 3px; outline: 2px solid var(--sf-accent-ring); outline-offset: 2px; }
+.sf-privacy a, .sf-consent a { color: inherit; font-weight: 600; text-decoration: underline; }
+.sf-privacy a:focus-visible, .sf-consent a:focus-visible { border-radius: 3px; outline: 2px solid var(--sf-accent-ring); outline-offset: 2px; }
 .sf-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .sf-field > span { color: var(--sf-muted); font-size: 12px; font-weight: 600; }
 .sf-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -1014,8 +1030,8 @@ textarea.sf-input { resize: vertical; }
 .sf-tryon-img { display: block; width: 100%; max-width: 320px; border: 1px solid var(--sf-border); border-radius: 14px; overflow: hidden; background: var(--sf-soft); line-height: 0; }
 .sf-tryon-img img { display: block; width: 100%; height: auto; max-height: 460px; object-fit: contain; }
 .sf-tryon-measures { display: flex; flex-direction: column; gap: 12px; }
-.sf-tryon-photo { display: flex; justify-content: center; }
-.sf-tryon-photo img { display: block; max-width: 140px; max-height: 200px; border: 1px solid var(--sf-border); border-radius: 12px; object-fit: cover; background: var(--sf-soft); }
+.sf-tryon-photo { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.sf-tryon-preview img { display: block; max-width: 140px; max-height: 200px; border: 1px solid var(--sf-border); border-radius: 12px; object-fit: cover; background: var(--sf-soft); }
 .sf-tryon-wait { display: flex; align-items: center; gap: 8px; color: var(--sf-accent); font-size: 13px; line-height: 1.4; }
 .sf-tryon-done { color: var(--sf-muted); }
 .sf-order { display: flex; flex-direction: column; gap: 10px; }
@@ -1046,6 +1062,25 @@ textarea.sf-input { resize: vertical; }
 .sf-order-cargo .sf-icon { flex: none; margin-top: 1px; color: var(--sf-muted); }
 .sf-order-cargo .sf-icon svg { width: 16px; height: 16px; }
 .sf-order-cargo > div { min-width: 0; }
+.sf-order-cargo-info { flex: 1; }
+.sf-track { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--sf-border); }
+.sf-track-title { margin-bottom: 8px; color: var(--sf-muted); font-size: 12px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; }
+.sf-track-list { margin: 0; padding: 0; list-style: none; }
+.sf-track-item { position: relative; display: flex; gap: 10px; padding-bottom: 12px; animation: sf-rise .25s ease both; }
+.sf-track-item::before { content: ''; position: absolute; left: 5px; top: 15px; bottom: 1px; width: 2px; border-radius: 1px; background: var(--sf-border); }
+.sf-track-item:last-child { padding-bottom: 0; }
+.sf-track-item:last-child::before { display: none; }
+.sf-track-item:has(+ .sf-track-item[hidden]) { padding-bottom: 0; }
+.sf-track-item:has(+ .sf-track-item[hidden])::before { display: none; }
+.sf-track-dot { flex: none; width: 12px; height: 12px; margin-top: 3px; border: 2px solid var(--sf-border); border-radius: 50%; background: var(--sf-bg); }
+.sf-track-current .sf-track-dot { border-color: var(--sf-accent); background: var(--sf-accent); box-shadow: 0 0 0 3px var(--sf-accent-ring); }
+.sf-track-current.sf-track-delivered .sf-track-dot { border-color: var(--sf-success); background: var(--sf-success); box-shadow: 0 0 0 3px var(--sf-success-soft); }
+.sf-track-body { min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.35; }
+.sf-track-status { font-weight: 600; }
+.sf-track-current .sf-track-status { color: var(--sf-accent); }
+.sf-track-current.sf-track-delivered .sf-track-status { color: var(--sf-success); }
+.sf-btn.sf-track-more { margin: 4px 0 -6px -10px; font-size: 13px; }
+.sf-track-more .sf-icon svg { width: 15px; height: 15px; }
 .sf-options { display: flex; flex-direction: column; gap: 8px; }
 .sf-option {
   display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--sf-border); border-radius: 12px; cursor: pointer;
@@ -1111,7 +1146,7 @@ label.sf-star:hover { transform: scale(1.12); }
   .sf-icon-btn, .sf-chip, .sf-option, .sf-return-item, .sf-stepper, .sf-stepper button, .sf-thumb, .sf-thumb-btn, .sf-gallery-track, .sf-gallery-nav, .sf-tag, .sf-facts, .sf-pre,
   .sf-notice, .sf-changes, .sf-stock, .sf-viewed, .sf-viewed-img, .sf-photo, .sf-photo-thumb img, .sf-photo-missing, .sf-video, .sf-file, .sf-voice, .sf-voice-btn, .sf-recorder, .sf-reactions, .sf-reacted, .sf-preview, .sf-quote, .sf-system, .sf-sheet, .sf-page,
   .sf-chat-open, .sf-chat-count, .sf-card-title .sf-icon, .sf-composer-box) { border-radius: 0; }
-.sf-theme-boutique :is(.sf-panel, .sf-page-fit, .sf-size-badge, .sf-tryon-img, .sf-tryon-photo img) { border-radius: 0; }
+.sf-theme-boutique :is(.sf-panel, .sf-page-fit, .sf-size-badge, .sf-tryon-img, .sf-tryon-preview img) { border-radius: 0; }
 .sf-theme-boutique :is(.sf-btn-primary, .sf-btn-primary:hover, .sf-send, .sf-avatar, .sf-teaser-icon, .sf-tag, .sf-result-icon) { box-shadow: none; }
 .sf-theme-boutique .sf-header::before, .sf-theme-boutique .sf-header::after { content: none; }
 .sf-theme-boutique .sf-chat-header { padding-left: 10px; }
@@ -1949,11 +1984,27 @@ label.sf-star:hover { transform: scale(1.12); }
     ];
   }
 
-  /** Açma düğmesinin içi: yuvarlak düğmede yalnız simge, çubukta sohbetin başlığı ve simge. */
-  function launcherContent(isBar, title, open) {
-    if (!isBar) return [icon(open ? 'down' : 'chat')];
-    // lang: büyük harfe çevirirken i, İ olsun.
-    return [el('span', { class: 'sf-launcher-title', lang: 'tr' }, title), icon(open ? 'down' : 'message')];
+  /**
+   * Açma düğmesinin içi: yuvarlak düğmede yalnız simge, çubukta sohbetin başlığı ve simge, logolu düğmede logo ve "AI" etiketi
+   * (pencere açıkken ya da logo yoksa yuvarlak düğmenin simgesi). Açılamayan logo simgeye döner.
+   */
+  function launcherContent(style, title, open) {
+    if (style === 'bar') {
+      // lang: büyük harfe çevirirken i, İ olsun.
+      return [el('span', { class: 'sf-launcher-title', lang: 'tr' }, title), icon(open ? 'down' : 'message')];
+    }
+    if (style !== 'logo' || open || !logoUrl) return [icon(open ? 'down' : 'chat')];
+    const tag = el('span', { class: 'sf-ai-tag', 'aria-hidden': 'true' }, 'AI');
+    const box = el('span', { class: 'sf-launcher-face', 'aria-hidden': 'true' }, el('img', {
+      class: 'sf-logo', src: logoUrl, alt: '',
+      onerror: () => {
+        logoUrl = null;
+        if (ui) ui.root.classList.remove('sf-has-logo');
+        tag.remove();
+        box.replaceWith(icon('chat'));
+      },
+    }));
+    return [box, tag];
   }
 
   function render(config) {
@@ -1969,7 +2020,8 @@ label.sf-star:hover { transform: scale(1.12); }
     const title = (config && config.title) || 'Sohbet';
     const themeCode = config && THEMES[config.themeCode] ? config.themeCode : DEFAULT_THEME;
     const theme = THEMES[themeCode];
-    const isBar = !!config && config.launcherStyle === 'bar';
+    const launcherStyle = config && (config.launcherStyle === 'bar' || config.launcherStyle === 'logo') ? config.launcherStyle : 'round';
+    const isBar = launcherStyle === 'bar';
     const subtitle = String((config && config.subtitle) || '').trim();
     logoUrl = safeUrl(config && config.logoUrl);
     // Ayarı taşımayan eski config'de bağlantı durur.
@@ -1977,7 +2029,7 @@ label.sf-star:hover { transform: scale(1.12); }
     const root = el('div', { class: `sf-root sf-theme-${themeCode} ${config && config.position === 'left' ? 'sf-left' : 'sf-right'}${isBar ? ' sf-bar' : ''}${local.get('seen') ? ' sf-seen' : ''}${logoUrl ? ' sf-has-logo' : ''}${subtitle ? ' sf-has-subtitle' : ''}` });
     applyAccent(root, /^#[0-9a-f]{6}$/i.test((config && config.accentColor) || '') ? config.accentColor : DEFAULT_ACCENT, theme.darkSurface);
 
-    const launcher = el('button', { type: 'button', class: 'sf-launcher', 'aria-label': 'Sohbeti aç', 'aria-expanded': 'false', onclick: () => { if (!state.open) trackClick('launcher'); toggle(); } }, launcherContent(isBar, title, false));
+    const launcher = el('button', { type: 'button', class: 'sf-launcher', 'aria-label': 'Sohbeti aç', 'aria-expanded': 'false', onclick: () => { if (!state.open) trackClick('launcher'); toggle(); } }, launcherContent(launcherStyle, title, false));
     const thread = el('div', { class: 'sf-thread' });
     const messages = el('div', { class: 'sf-messages', role: 'log', 'aria-live': 'polite' }, thread);
     const textarea = el('textarea', { rows: 1, maxlength: MAX_MESSAGE_LENGTH, placeholder: DEFAULT_PLACEHOLDER, 'aria-label': 'Mesajınız' });
@@ -2037,7 +2089,7 @@ label.sf-star:hover { transform: scale(1.12); }
 
     const panel = el('section', { class: 'sf-panel', role: 'dialog', 'aria-label': title, hidden: true }, chatView, listView);
 
-    const spot = el('div', { class: 'sf-spot', 'aria-hidden': 'true' }, isBar ? launcherContent(true, title, false) : null);
+    const spot = el('div', { class: 'sf-spot', 'aria-hidden': 'true' }, isBar ? launcherContent('bar', title, false) : null);
     root.append(spot, panel, launcher);
     shadow.append(style, root);
     document.body.append(host);
@@ -2070,7 +2122,7 @@ label.sf-star:hover { transform: scale(1.12); }
       // rating: sohbetin altındaki puanlama kartı (ya da puan sonrası teşekkür).
       rating: null,
       // photo: gönderilmeyi bekleyen fotoğraf (JPEG data adresi).
-      typing: null, operatorTyping: null, phoneGate: null, teaser: null, shortcuts: null, sheet: null, page: null, lastDay: null, photo: null, title, isBar, config: config || {},
+      typing: null, operatorTyping: null, phoneGate: null, teaser: null, shortcuts: null, sheet: null, page: null, lastDay: null, photo: null, title, launcherStyle, config: config || {},
     };
     // Başlıkta durması seçilen yönlendirmeler (örn. WhatsApp) iki görünümün başlığında da, öteki düğmelerin solunda simge olarak durur.
     [chatActions, listActions].forEach((actions) => actions.prepend(...shortcutNodes('sf-icon-btn sf-head-link', 'header', inHeader, null, true)));
@@ -2267,7 +2319,7 @@ label.sf-star:hover { transform: scale(1.12); }
       path: /^\/checkout$/i,
       isCart: () => 'checkout_basket' in window && /^(basket|cart)?$/i.test(new URLSearchParams(window.location.search).get('step') || ''),
     },
-    // ikas
+    // ikas, Shopify
     { path: /^\/cart$/i },
   ];
 
@@ -2561,7 +2613,7 @@ label.sf-star:hover { transform: scale(1.12); }
     ui.launcher.setAttribute('aria-expanded', String(next));
     ui.launcher.setAttribute('aria-label', next ? 'Sohbeti kapat' : 'Sohbeti aç');
     ui.launcher.textContent = '';
-    ui.launcher.append(...launcherContent(ui.isBar, ui.title, next));
+    ui.launcher.append(...launcherContent(ui.launcherStyle, ui.title, next));
     tab.set('open', next ? '1' : '0');
     renderBadge();
     schedulePoll();
@@ -3280,6 +3332,7 @@ label.sf-star:hover { transform: scale(1.12); }
     if (!name.includes(' ')) return fail(nameInput, 'Soyadınızı da yazın.');
     const phone = String(phoneInput.value || '').trim();
     if (!phone) return fail(phoneInput, 'Cep telefonunuzu girin.');
+    if (!checkPrivacyConsent(ui.phoneGate, error)) return;
     error.hidden = true;
     const consent = ui.phoneGate.elements.namedItem('acceptsAdvertSms');
     const stopWaiting = showGateWaiting(ui.phoneGate);
@@ -3893,12 +3946,90 @@ label.sf-star:hover { transform: scale(1.12); }
         if (!cart && isCartPage && !state.busy && !ui.textarea.value.trim()) window.location.reload();
       },
     },
+    // Shopify: temaların da kullandığı sepet adresleri (Ajax API). Mağaza başka dilde açıksa adresler dilin köküyle başlar.
+    {
+      isSite: () => !!(window.Shopify && window.Shopify.shop),
+      add: async (lines) => {
+        // Sepette zaten duran ürün yeniden eklenmez, yalnız eksik adet tamamlanır: düğmeye iki kez basınca sepet büyümez.
+        const quantities = await shopifyQuantities();
+        const missing = lines
+          .map((line) => ({
+            name: line.variantLabel ? `${line.productName} (${line.variantLabel})` : line.productName,
+            id: Number(line.variantId),
+            quantity: line.quantity - (quantities.get(String(line.variantId)) || 0),
+          }))
+          .filter((line) => line.quantity > 0);
+        // Tek tek eklenir: site kabul etmezse hangi ürünün eklenemediği yazılır, eklenenler sepette kalır.
+        for (const line of missing) {
+          try {
+            await shopifyRequest('cart/add.js', { items: [{ id: line.id, quantity: line.quantity }] });
+          } catch (e) {
+            throw new ChatError(line.name ? `${line.name}: ${e.message}` : e.message, 0, null);
+          }
+        }
+      },
+      checkoutUrl: () => `${shopifyRoot()}checkout`,
+      quantities: () => shopifyQuantities(),
+      remove: async (variantId, quantity) => {
+        let left = quantity;
+        // Aynı varyant sepette birden çok satırda durabilir (farklı özellikle eklenmiş); satır anahtarıyla değiştirilir.
+        for (const item of (await shopifyCart()).filter((line) => String(line.id) === variantId)) {
+          if (left <= 0) return;
+          const piece = Number(item.quantity || 0);
+          await shopifyRequest('cart/change.js', { id: item.key, quantity: Math.max(0, piece - left) });
+          left -= piece;
+        }
+      },
+      // Temaların sepet simgesini yenilemenin ortak bir yolu yok; açık sepet sayfası yenilenir. Yazılmakta olan mesaj varsa yenilenmez.
+      refresh: () => {
+        if (isCartPage() && !state.busy && !ui.textarea.value.trim()) window.location.reload();
+      },
+    },
   ];
 
   /** Ziyaretçinin Ticimax sitesindeki sepetinde duran ürünler. */
   async function ticimaxCartProducts() {
     const data = await siteRequest(`/api/cart/GetMemberCart?c=${Date.now()}&ProductType=0`);
     return list(data.cart && data.cart.products);
+  }
+
+  /** Shopify adreslerinin kökü: mağaza başka dilde açıksa dilin kökü ("/en/"). */
+  function shopifyRoot() {
+    const root = window.Shopify && window.Shopify.routes && window.Shopify.routes.root;
+    return typeof root === 'string' && root.startsWith('/') ? root.replace(/\/?$/, '/') : '/';
+  }
+
+  /** Shopify'ın sepet adresine istek (body verilirse POST). Site kabul etmezse nedeni (description) ile hata fırlatır. */
+  async function shopifyRequest(path, body) {
+    let response;
+    try {
+      response = await fetch(shopifyRoot() + path, body
+        ? { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' }
+        : { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+    } catch (e) {
+      throw new ChatError(SITE_CART_ERROR, 0, null);
+    }
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      const reason = data && typeof data.description === 'string' && data.description.trim();
+      throw new ChatError(reason || SITE_CART_ERROR, 0, null);
+    }
+    return data || {};
+  }
+
+  /** Ziyaretçinin Shopify sepetindeki satırlar (id: varyant, key: satır anahtarı). */
+  async function shopifyCart() {
+    return list((await shopifyRequest(`cart.js?c=${Date.now()}`)).items);
+  }
+
+  /** Shopify sepetinde varyant başına adet. */
+  async function shopifyQuantities() {
+    const quantities = new Map();
+    (await shopifyCart()).forEach((item) => {
+      const id = String(item.id);
+      quantities.set(id, (quantities.get(id) || 0) + Number(item.quantity || 0));
+    });
+    return quantities;
   }
 
   /** Site kısa sürede çok sepet isteğini reddeder; yapılamayan değişiklik bu süre sonra bir kez daha denenir. */
@@ -4502,15 +4633,15 @@ label.sf-star:hover { transform: scale(1.12); }
   }
 
   /**
-   * Sepete eklenen ürünle birlikte alınanlar (sunucu sitenin siparişlerinden çıkarır). Tek seçenekli ürün doğrudan sepete
-   * eklenir, beden / renk seçilecekse ürün detayı açılır. Öneri yoksa null.
+   * Sepete eklenen ürünün yanında önerilenler: mağazanın tanımladığı kombin (isCombination) ya da sitenin siparişlerinde
+   * birlikte alınanlar. Tek seçenekli ürün doğrudan sepete eklenir, beden / renk seçilecekse ürün detayı açılır. Öneri yoksa null.
    */
   function suggestions(card) {
     const products = list(card.suggestions);
     if (!products.length) return null;
     const error = errorBox();
     return el('div', { class: 'sf-suggestions' },
-      el('div', { class: 'sf-suggestions-title' }, 'Bununla birlikte alınanlar'),
+      el('div', { class: 'sf-suggestions-title' }, card.isCombination ? 'Kombini tamamlayın' : 'Bununla birlikte alınanlar'),
       products.map((product) => suggestionRow(product, error)),
       error);
   }
@@ -4580,13 +4711,44 @@ label.sf-star:hover { transform: scale(1.12); }
     return el('label', { class: 'sf-field' }, el('span', null, label), control);
   }
 
-  /** Mağazanın KVKK aydınlatma metni; adresi ayarda girilmediyse hiç gösterilmez. */
+  /**
+   * Mağazanın KVKK aydınlatma metni; adresi ayarda girilmediyse hiç gösterilmez. Mağaza onay istiyorsa ve bu sohbette henüz
+   * onaylanmadıysa işaretsiz gelen zorunlu onay kutusudur (privacyConsent); formlar göndermeden checkPrivacyConsent'e sorar.
+   */
   function privacyNotice() {
     const href = safeUrl(ui.config.privacyNoticeUrl);
-    return href
-      ? el('div', { class: 'sf-privacy' }, 'Kişisel verilerinizin nasıl işlendiğini ',
-        el('a', { href, target: '_blank', rel: 'noopener' }, 'KVKK Aydınlatma Metni'), "'nde okuyabilirsiniz.")
-      : null;
+    if (!href) return null;
+    const link = el('a', { href, target: '_blank', rel: 'noopener' }, 'KVKK Aydınlatma Metni');
+    if (ui.config.isPrivacyConsentRequired && !hasPrivacyConsent()) {
+      return el('label', { class: 'sf-consent' },
+        el('input', { type: 'checkbox', name: 'privacyConsent', 'aria-required': 'true' }),
+        el('span', null, link, "'ni okudum ve onaylıyorum."));
+    }
+    return el('div', { class: 'sf-privacy' }, 'Kişisel verilerinizin nasıl işlendiğini ', link, "'nde okuyabilirsiniz.");
+  }
+
+  /** KVKK onayının verildiği sohbet (token); depolama kapalıysa yalnız sayfa açıkken hatırlanır. */
+  let privacyConsentToken = null;
+  const hasPrivacyConsent = () => !!sessionToken && (local.get('privacyConsent') || privacyConsentToken) === sessionToken;
+
+  /**
+   * Formda KVKK onay kutusu varsa işaretlenmiş olmalı; değilse hatayı kartın kutusuna yazar ve false döner. İşaretliyse onay bu
+   * sohbet için hatırlanır.
+   */
+  function checkPrivacyConsent(form, error) {
+    const box = form.elements.namedItem('privacyConsent');
+    if (!box) return true;
+    if (!box.checked) {
+      error.textContent = "Devam etmek için KVKK Aydınlatma Metni'ni onaylayın.";
+      error.hidden = false;
+      box.focus();
+      return false;
+    }
+    if (sessionToken) {
+      privacyConsentToken = sessionToken;
+      local.set('privacyConsent', sessionToken);
+    }
+    return true;
   }
 
   function input(name, value, attrs) {
@@ -4631,6 +4793,7 @@ label.sf-star:hover { transform: scale(1.12); }
         if (control && typeof control.focus === 'function') control.focus();
         return;
       }
+      if (!checkPrivacyConsent(form, error)) return;
       if (options.submit) options.submit(options.payload(values), error, form);
       else runAction(options.action, options.payload(values), error);
     });
@@ -4893,53 +5056,100 @@ label.sf-star:hover { transform: scale(1.12); }
   ];
 
   /**
-   * Tahmini görselin formu. Ziyaretçi sohbete fotoğraf gönderdiyse (card.photoUrl) önce o önerilir: görsel fotoğrafında hazırlanır,
-   * yalnız beden sorulur. "Model üzerinde" seçilirse ya da fotoğraf yoksa boy ve kilo zorunlu; beden ve vücut yapısı isteğe bağlı.
-   * Asistan sohbette yazılanlarla doldurur. Gönderilince (create_try_on) görsel arka planda hazırlanır; sonuç ayrı mesajla gelir.
+   * Tahmini görselin formu. Görsel ziyaretçinin boydan fotoğrafında hazırlanır (yalnız giysi değişir): sohbete gönderdiği son fotoğraf
+   * (card.photoUrl) seçili gelir, formdan başka fotoğraf seçilebilir; seçilen fotoğraf gönderilince sohbete ziyaretçinin mesajı olarak
+   * yazılır. Mağaza fotoğrafı zorunlu tuttuysa (card.photoRequired) yalnız fotoğraf istenir; tutmadıysa ziyaretçi fotoğrafsız, ölçülerine
+   * göre bir model üzerinde hazırlanmasını seçebilir (boy ve kilo zorunlu, vücut yapısı isteğe bağlı). Fotoğrafa uygulanmayan üründe
+   * (card.allowsPhoto false) yalnız ölçüler sorulur. Beden her durumda isteğe bağlıdır. Asistan sohbette yazılanlarla doldurur.
+   * Gönderilince (create_try_on) görsel arka planda hazırlanır; sonuç ayrı mesajla gelir.
    */
   function tryOnFormCard(card) {
     const sizes = Array.isArray(card.sizes) ? card.sizes.filter((size) => typeof size === 'string' && size) : [];
-    const photo = safeUrl(card.photoUrl);
-    const canSendPhoto = !!(ui && ui.config && ui.config.canSendPhoto);
-    const usesPhoto = (values) => !!photo && values.mode !== 'model';
+    const chatPhoto = safeUrl(card.photoUrl);
+    const allowsPhoto = card.allowsPhoto !== false;
+    const photoRequired = allowsPhoto && card.photoRequired === true;
+    // Formdan seçilen fotoğraf (JPEG data adresi); gönderilene kadar yalnız burada durur.
+    let picked = null;
+    const usesPhoto = (values) => allowsPhoto && (photoRequired || values.mode !== 'model');
     const needsMeasures = (values) => !usesPhoto(values);
     const choice = (label, name, options, selected) => field(label, el('select', { class: 'sf-select', name },
       options.map((option) => el('option', { value: option[0], selected: !!selected && option[0] === selected }, option[1]))));
     return formCard({
       title: 'Üzerimde nasıl durur?',
       icon: 'spark',
-      intro: photo
-        ? 'Ürünü gönderdiğiniz fotoğrafta ya da ölçülerinize göre bir model üzerinde gösterelim.'
-        : 'Bilgilerinize göre ürünü giymiş bir model görseli hazırlayalım.',
-      body: () => {
+      intro: !allowsPhoto
+        ? 'Bilgilerinize göre ürünü giymiş bir model görseli hazırlayalım.'
+        : photoRequired
+          ? 'Boydan bir fotoğrafınızı seçin; ürünü fotoğrafınızda üzerinizde gösterelim.'
+          : 'Ürünü fotoğrafınızda ya da ölçülerinize göre bir model üzerinde gösterelim.',
+      body: (error) => {
         const measures = el('div', { class: 'sf-tryon-measures' },
           el('div', { class: 'sf-grid-2' },
             field('Boy (cm)', input('height', card.heightCm, { inputmode: 'decimal', autocomplete: 'off', placeholder: '165', maxlength: 6 })),
             field('Kilo (kg)', input('weight', card.weightKg, { inputmode: 'decimal', autocomplete: 'off', placeholder: '60', maxlength: 6 }))),
           card.asksGender ? choice('Kim giyecek?', 'gender', [['', 'Seçin'], ['female', 'Kadın'], ['male', 'Erkek']], null) : null,
           choice('Vücut yapınız (isteğe bağlı)', 'bodyShape', BODY_SHAPES, card.bodyShape));
+
+        let photoBox = null;
+        if (allowsPhoto) {
+          // Zorunlu alan denetimi için: chat (sohbetteki fotoğraf), new (formdan seçilen) ya da boş.
+          const state = el('input', { type: 'hidden', name: 'photo', value: chatPhoto ? 'chat' : '' });
+          const preview = el('div', { class: 'sf-tryon-preview' });
+          const pickLabel = el('span');
+          const file = el('input', { type: 'file', accept: 'image/*', hidden: true, tabindex: -1, 'aria-hidden': 'true' });
+          const showPhoto = () => {
+            const src = picked || chatPhoto;
+            preview.replaceChildren(src
+              ? el('img', { src, alt: picked ? 'Seçtiğiniz fotoğraf' : 'Sohbete gönderdiğiniz fotoğraf' })
+              : el('div', { class: 'sf-photo-missing' }, icon('image'), 'Fotoğraf seçilmedi'));
+            pickLabel.textContent = src ? 'Başka fotoğraf seç' : 'Fotoğraf seç';
+          };
+          file.addEventListener('change', async () => {
+            const item = file.files && file.files[0];
+            // Aynı dosya yeniden seçilebilsin.
+            file.value = '';
+            if (!item) return;
+            error.hidden = true;
+            try {
+              picked = await readPhoto(item);
+              state.value = 'new';
+            } catch (e) {
+              error.textContent = 'Bu görsel açılamadı; JPG ya da PNG bir fotoğraf seçin.';
+              error.hidden = false;
+            }
+            showPhoto();
+          });
+          showPhoto();
+          photoBox = el('div', { class: 'sf-tryon-photo' },
+            preview,
+            el('button', { type: 'button', class: 'sf-btn', onclick: () => file.click() }, icon('camera'), pickLabel),
+            el('div', { class: 'sf-muted' }, 'En iyi sonuç için boydan, tek başınıza olduğunuz bir fotoğraf seçin.'),
+            file,
+            state);
+        }
+
         const privacy = el('div', { class: 'sf-privacy' });
         const sync = (mode) => {
-          const withPhoto = !!photo && mode !== 'model';
+          const withPhoto = allowsPhoto && (photoRequired || mode !== 'model');
+          if (photoBox) photoBox.hidden = !withPhoto;
           measures.hidden = withPhoto;
           privacy.textContent = withPhoto
-            ? 'Fotoğrafınız yalnız bu görseli hazırlamak için yapay zekâya gönderilir; fotoğrafınızda yalnız bu ürün değişir.'
-            : 'Görsel bu bilgilerle yapay zekâyla oluşturulur. Bilgileriniz yalnız bu sohbette kalır.'
-              + (!photo && canSendPhoto ? ' Kendi üzerinizde görmek isterseniz sohbete boydan bir fotoğrafınızı gönderin.' : '');
+            ? 'Fotoğrafınız yalnız bu görseli hazırlamak için yapay zekâya gönderilir ve bu sohbette kalır; fotoğrafınızda yalnız bu ürün değişir.'
+            : 'Görsel bu bilgilerle yapay zekâyla oluşturulur. Bilgileriniz yalnız bu sohbette kalır.';
         };
         let modes = null;
-        if (photo) {
+        if (allowsPhoto && !photoRequired) {
           modes = optionGroup('Görsel nasıl hazırlansın?', 'mode', [
-            { value: 'photo', name: 'Gönderdiğim fotoğrafta', description: 'Fotoğrafınızda yalnız bu ürün değişir.', checked: true },
-            { value: 'model', name: 'Ölçülerime göre bir model üzerinde', description: 'Boy ve kilonuzu yazarsınız.' },
+            { value: 'photo', name: 'Fotoğrafımda', description: 'Fotoğrafınızda yalnız bu ürün değişir.', checked: true },
+            { value: 'model', name: 'Fotoğrafsız, ölçülerime göre bir model üzerinde', description: 'Boy ve kilonuzu yazarsınız.' },
           ]);
           modes.addEventListener('change', (e) => { if (e.target && e.target.name === 'mode') sync(e.target.value); });
         }
-        sync(photo ? 'photo' : 'model');
+        sync(allowsPhoto ? 'photo' : 'model');
         return [
           stockAlertLine(card, null),
-          photo ? el('div', { class: 'sf-tryon-photo' }, el('img', { src: photo, alt: 'Gönderdiğiniz fotoğraf', loading: 'lazy' })) : null,
           modes,
+          photoBox,
           sizes.length ? choice('Beden', 'size', [['', 'Seçin (isteğe bağlı)']].concat(sizes.map((size) => [size, size])), card.size) : null,
           measures,
           privacy,
@@ -4947,6 +5157,7 @@ label.sf-star:hover { transform: scale(1.12); }
         ];
       },
       required: [
+        { name: 'photo', message: 'Lütfen boydan bir fotoğrafınızı seçin.', when: usesPhoto },
         { name: 'height', message: 'Lütfen boyunuzu yazın.', when: needsMeasures },
         { name: 'weight', message: 'Lütfen kilonuzu yazın.', when: needsMeasures },
         card.asksGender ? { name: 'gender', message: 'Lütfen ürünü kimin giyeceğini seçin.', when: needsMeasures } : null,
@@ -4956,7 +5167,7 @@ label.sf-star:hover { transform: scale(1.12); }
       payload: (v) => ({
         productId: card.productId,
         tryOn: usesPhoto(v)
-          ? { usePhoto: true, size: v.size || null }
+          ? { usePhoto: true, size: v.size || null, photo: v.photo === 'new' ? picked : null }
           : {
             heightCm: heightOf(v.height),
             weightKg: numberOf(v.weight),
@@ -5323,6 +5534,59 @@ svg { width: 18px; height: 18px; }
         el('button', { type: 'button', class: 'sf-btn', onclick: () => runAction('start_return', { orderNumber: order.orderNumber }, error) }, order.returnLabel || 'İade / değişim talebi')));
   }
 
+  /** Kargo hareketinin zamanı; kargo firması saat dilimsiz Türkiye saati yazar, tarayıcının saat dilimine çevrilmez. */
+  function movementTimeText(value) {
+    const parts = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(value || '');
+    if (!parts) return '';
+    const date = new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]));
+    const options = date.getFullYear() === new Date().getFullYear() ? { day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long', year: 'numeric' };
+    const day = date.toLocaleDateString('tr-TR', options);
+    return parts[4] ? `${day} ${parts[4]}:${parts[5]}` : day;
+  }
+
+  /**
+   * Kargo firmasından okunan hareketler (sipariş takip sayfasındaki iade kargosu gibi): en yeni üstte ve vurgulu, ilk üçünden
+   * sonrası "Tüm hareketler" ile açılır. Hareket yoksa ya da okunamadıysa tek satır yazar.
+   */
+  function cargoTimeline(track) {
+    if (!track) return null;
+    const title = el('div', { class: 'sf-track-title' }, 'Kargo hareketleri');
+    const movements = list(track.movements);
+    if (track.isQueryFailed || !movements.length) {
+      return el('div', { class: 'sf-track' }, title,
+        el('div', { class: 'sf-muted' }, track.isQueryFailed
+          ? 'Kargo hareketleri şu anda alınamıyor; takip numarasıyla kargo firmasından bakabilirsiniz.'
+          : 'Gönderi henüz kargo firmasında hareket görmedi.'));
+    }
+
+    const visible = 3;
+    const items = movements.map((movement, index) => el('li', {
+      class: `sf-track-item${index === 0 ? ' sf-track-current' : ''}${movement.isDelivered ? ' sf-track-delivered' : ''}`,
+      hidden: index >= visible,
+    },
+    el('span', { class: 'sf-track-dot', 'aria-hidden': 'true' }),
+    el('div', { class: 'sf-track-body' },
+      el('div', { class: 'sf-track-status' }, movement.status),
+      [movement.location, movementTimeText(movement.date)].some(Boolean)
+        ? el('div', { class: 'sf-muted' }, [movement.location, movementTimeText(movement.date)].filter(Boolean).join(' · '))
+        : null)));
+
+    let more = null;
+    if (movements.length > visible) {
+      let isOpen = false;
+      more = el('button', {
+        type: 'button', class: 'sf-btn sf-btn-link sf-track-more', 'aria-expanded': 'false',
+        onclick: () => {
+          isOpen = !isOpen;
+          items.forEach((item, index) => { item.hidden = !isOpen && index >= visible; });
+          more.setAttribute('aria-expanded', String(isOpen));
+          more.replaceChildren(icon(isOpen ? 'up' : 'down'), isOpen ? 'Daha az göster' : `Tüm hareketler (${movements.length})`);
+        },
+      }, icon('down'), `Tüm hareketler (${movements.length})`);
+    }
+    return el('div', { class: 'sf-track' }, title, el('ol', { class: 'sf-track-list' }, items), more);
+  }
+
   /** Siparişin durumu ve kargosu. Tek siparişte ürünler görseliyle, birden çok siparişte yalnız adıyla yazar. */
   function orderStatusCard(card) {
     const orders = list(card.orders);
@@ -5341,9 +5605,10 @@ svg { width: 18px; height: 18px; }
           el('span', { class: `sf-order-state${states.indexOf(order.state) >= 0 ? ` sf-order-${order.state}` : ''}` }, order.statusName)),
         order.cargoCompanyName || order.cargoTrackingNumber
           ? el('div', { class: 'sf-order-cargo' }, icon('truck'),
-            el('div', null,
+            el('div', { class: 'sf-order-cargo-info' },
               order.cargoCompanyName ? el('div', null, el('strong', null, order.cargoCompanyName)) : null,
-              order.cargoTrackingNumber ? el('div', null, `Takip no: ${order.cargoTrackingNumber}`) : null))
+              order.cargoTrackingNumber ? el('div', null, `Takip no: ${order.cargoTrackingNumber}`) : null,
+              cargoTimeline(order.cargoTrack)))
           : null,
         orders.length === 1
           ? lines.map((line) => el('div', { class: 'sf-line' },
@@ -5655,6 +5920,7 @@ svg { width: 18px; height: 18px; }
           const noVariant = current && current.needsVariant ? selected().find((choice) => !choice.variantId) : null;
           if (noVariant) return fail(`"${productName(noVariant)}" yerine ne istediğinizi seçin.`, noVariant.control);
           if (cargo && !request.cargoId) return fail('Lütfen kargo firması seçin.', cargo);
+          if (!checkPrivacyConsent(view, error)) return;
           return send(current);
         });
       showDetails();

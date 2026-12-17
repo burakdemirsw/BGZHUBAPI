@@ -16,6 +16,7 @@ using Storefront.Persistance.Concretes.Services.Catalog;
 using Storefront.Persistance.Concretes.Services.Catalog.Webhook;
 using Storefront.Persistance.Concretes.Services.Chat;
 using Storefront.Persistance.Concretes.Services.Checkout;
+using Storefront.Persistance.Concretes.Services.Combination;
 using Storefront.Persistance.Concretes.Services.Common;
 using Storefront.Persistance.Concretes.Services.Conversation;
 using Storefront.Persistance.Concretes.Services.Customer;
@@ -116,6 +117,8 @@ public static class StorefrontServiceRegistration
         services.AddScoped<StorefrontOrderPanelReader>();
         services.AddScoped<IStorefrontOrderPanelService, StorefrontOrderPanelService>();
         services.AddScoped<IStorefrontDraftOrderPanelService, StorefrontDraftOrderPanelService>();
+        // Panel: sitenin kendi sepetleri (siteden anlık okunur; sipariş uyarlayıcısı IStorefrontSiteCartGateway'i uyguluyorsa).
+        services.AddScoped<IStorefrontSiteCartPanelService, StorefrontSiteCartPanelService>();
         // Panel: sohbette bırakılan stok / fiyat haberi istekleri (salt okunur liste).
         services.AddScoped<StorefrontSessionNameReader>();
         services.AddScoped<IStorefrontProductAlertPanelService, StorefrontProductAlertPanelService>();
@@ -124,25 +127,30 @@ public static class StorefrontServiceRegistration
         services.AddScoped<IStorefrontSmsReportService, StorefrontSmsReportService>();
         // Panel: Raporlar ekranı (sohbet mesajlarından özet + şirketin kazanç varsayımları).
         services.AddScoped<IStorefrontReportService, StorefrontReportService>();
-        // Sohbetten gelen satış: widget ve sitenin (Ticimax) sipariş bildirimi siparişi sıraya yazar, zamanlanmış iş siteden okuyup
-        // telefonu, üyesi ve ürünleriyle sohbete bağlar.
+        // Sohbetten gelen satış: widget ve sitenin (Ticimax, ikas) sipariş bildirimi siparişi sıraya yazar, zamanlanmış iş siteden
+        // okuyup telefonu, üyesi ve ürünleriyle sohbete bağlar.
         services.AddScoped<IStorefrontAttributionService, StorefrontAttributionService>();
         services.AddScoped<StorefrontOrderCheckQueue>();
         services.AddScoped<StorefrontOrderTouchFinder>();
         services.AddScoped<IStorefrontOrderMatchService, StorefrontOrderMatchService>();
         services.AddScoped<IScheduledJob, StorefrontOrderMatchJob>();
         services.AddScoped<IExtensionWebhookHandler, TicimaxStorefrontAttributionWebhookHandler>();
+        services.AddScoped<IExtensionWebhookHandler, IkasStorefrontAttributionWebhookHandler>();
 
         // Ürün okuma: platform başına bir uyarlayıcı; eklentinin koduyla seçilir.
         services.AddScoped<IStorefrontCatalogProvider, TicimaxStorefrontCatalogProvider>();
         services.AddScoped<IStorefrontCatalogProvider, IkasStorefrontCatalogProvider>();
+        // Shopify: tarama sayfaları sırayla okur; Shopify'ın imleçleri uyarlayıcının kapsamında tutulur (scoped kalmalı).
+        services.AddScoped<IStorefrontCatalogProvider, ShopifyStorefrontCatalogProvider>();
         services.AddScoped<IStorefrontCatalogService, StorefrontCatalogService>();
         // Ürün bildirimi (webhook): istek ürünü sıraya yazar, tüketici siteden okuyup dizini günceller. Gönderebilen
         // platformun uyarlayıcısı ve eklenti katmanının çağırdığı işleyeni ayrıca kaydedilir.
         services.AddScoped<IStorefrontProductLookupProvider, TicimaxStorefrontCatalogProvider>();
-        // ikas'ın ürün bildirimini yalnız Akıllı Uyarılar alır; dizin ikas'ta aralıklı taramayla güncellenir.
+        // ikas'ın ürün / stok bildirimi de dizini günceller; adresleri ikas'a tarama başlarken API'den kaydedilir.
         services.AddScoped<IStorefrontProductLookupProvider, IkasStorefrontCatalogProvider>();
         services.AddScoped<IExtensionWebhookHandler, TicimaxStorefrontProductWebhookHandler>();
+        services.AddScoped<IExtensionWebhookHandler, IkasStorefrontProductWebhookHandler>();
+        services.AddScoped<StorefrontWebhookSubscription>();
         services.AddScoped<IStorefrontCatalogUpdateService, StorefrontCatalogUpdateService>();
         services.AddSingleton<StorefrontProductNoticeQueue>();
         services.AddSingleton<IStorefrontProductNoticeQueue>(provider => provider.GetRequiredService<StorefrontProductNoticeQueue>());
@@ -171,6 +179,8 @@ public static class StorefrontServiceRegistration
         // platformda ve "Sohbetten sipariş al" kapalıyken asistan ürün danışmanıdır: sepet ve sipariş sunulmaz.
         services.AddScoped<IStorefrontOrderGateway, TicimaxStorefrontOrderGateway>();
         services.AddScoped<IStorefrontOrderGateway, IkasStorefrontOrderGateway>();
+        // Shopify: siteye sipariş yazılmaz, sohbetteki sepet sitenin ödeme sayfasına taşınır.
+        services.AddScoped<IStorefrontOrderGateway, ShopifyStorefrontOrderGateway>();
         services.AddScoped<StorefrontGatewayRequestLog>();
         services.AddScoped<StorefrontSourceFeatures>();
         services.AddScoped<StorefrontOrderGatewayResolver>();
@@ -200,6 +210,7 @@ public static class StorefrontServiceRegistration
         services.AddScoped<IStorefrontTransferFollowUpService, StorefrontTransferFollowUpService>();
         services.AddScoped<StorefrontTransferMessenger>();
         services.AddScoped<IExtensionWebhookHandler, TicimaxStorefrontPaymentWebhookHandler>();
+        services.AddScoped<IExtensionWebhookHandler, IkasStorefrontPaymentWebhookHandler>();
         services.AddScoped<IScheduledJob, StorefrontTransferFollowUpJob>();
         // Yarım kalan sepet: izin veren ziyaretçiye zamanlanmış iş bir kez SMS gönderir, bağlantısı sepeti sohbette açar.
         services.AddScoped<IStorefrontCartReminderService, StorefrontCartReminderService>();
@@ -209,12 +220,16 @@ public static class StorefrontServiceRegistration
         services.AddScoped<IStorefrontOrderHistoryReader, TicimaxStorefrontOrderHistoryReader>();
         services.AddScoped<IStorefrontProductPairService, StorefrontProductPairService>();
         services.AddScoped<IScheduledJob, StorefrontProductPairJob>();
+        // Kombin ürünler: mağazanın sitesinde tanımladığı kombinler, istendiği anda siteden okunur.
+        services.AddScoped<IStorefrontCombinationReader, TicimaxStorefrontCombinationReader>();
+        services.AddScoped<IStorefrontCombinationService, StorefrontCombinationService>();
 
         // Sipariş durumu: telefon SMS koduyla doğrulanır, sipariş Sipariş Takip & İade'nin okuyucusuyla siteden okunur.
         services.AddScoped<IStorefrontOrderStatusService, StorefrontOrderStatusService>();
         services.AddScoped<IStorefrontOrderCancelService, StorefrontOrderCancelService>();
         services.AddScoped<StorefrontOrderCancellationRecorder>();
         services.AddScoped<StorefrontShownOrderReader>();
+        services.AddScoped<StorefrontCargoTrackReader>();
         services.AddScoped<IStorefrontOrderCancellationPanelService, StorefrontOrderCancellationPanelService>();
         // Sohbetten iade / değişim talebi: talebi Sipariş Takip & İade açar (IOrderReturnRequestService, Wms.Persistance).
         services.AddScoped<IStorefrontReturnService, StorefrontReturnService>();

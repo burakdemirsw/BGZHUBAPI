@@ -139,7 +139,8 @@ public sealed record StorefrontOrderStatusCard(IReadOnlyList<StorefrontOrderStat
 /// satır sayısı LineCount'tur. CancelMode: sipariş sohbetten iptal edilebiliyorsa düğmenin yapacağı iş
 /// (StorefrontCodes.OrderCancelModes; action: cancel_order, orderNumber), edilemiyorsa null. CanReturn: iade / değişim düğmesi
 /// görünür (action: start_return, orderNumber); kuralların tamamına düğmeye basılınca bakılır. ReturnLabel: düğmenin yazısı,
-/// mağazanın açtığına göre ("İade talebi", "Değişim talebi", "İade / değişim talebi"); eski kartlarda yoktur.
+/// mağazanın açtığına göre ("İade talebi", "Değişim talebi", "İade / değişim talebi"); eski kartlarda yoktur. CargoTrack: kargo
+/// firmasından okunan hareketler (takip numarası var, sitedeki kargo Kargo Eşleme'de hareket sorgusu olan kargoya eşli); yoksa null.
 /// </summary>
 public sealed record StorefrontOrderStatusItem(
     string OrderNumber,
@@ -153,9 +154,19 @@ public sealed record StorefrontOrderStatusItem(
     int LineCount,
     string? CancelMode = null,
     bool CanReturn = false,
-    string? ReturnLabel = null);
+    string? ReturnLabel = null,
+    StorefrontOrderCargoTrack? CargoTrack = null);
 
 public sealed record StorefrontOrderStatusLine(string ProductName, string? Options, double Quantity, string? ImageUrl);
+
+/// <summary>
+/// Siparişin kargo hareketleri; Movements en yeni önce. IsQueryFailed: kargo firmasından şu an okunamadı (liste boş). Liste boş
+/// ve sorgu başarılıysa gönderi kargo firmasında henüz hareket görmedi. Teslim alan kişi ve firmanın açıklaması karta girmez.
+/// </summary>
+public sealed record StorefrontOrderCargoTrack(bool IsQueryFailed, IReadOnlyList<StorefrontOrderCargoMovement> Movements);
+
+/// <summary>Tek hareket. Date firmanın yazdığı Türkiye saatidir (saat dilimsiz). IsDelivered: teslim hareketi.</summary>
+public sealed record StorefrontOrderCargoMovement(string Status, DateTime? Date, string? Location, bool IsDelivered);
 
 /// <summary>
 /// Sipariş durumu aramasının sonucu (StorefrontCodes.OrderLookupStatuses) ve ziyaretçiye gösterilecek kart. ReturnBlockReasons:
@@ -269,8 +280,9 @@ public sealed record StorefrontProductCardVariant(
     bool IsInStock);
 
 /// <summary>
-/// "Sepetinize eklendi" kartı: "Sepete git" (action: view_cart) ve "Alışverişe devam" (widget'ta kapanır). Suggestions: sitenin
-/// siparişlerinde bu ürünle birlikte alınanlar (add_to_cart); ayar kapalıysa ya da öneri yoksa null.
+/// "Sepetinize eklendi" kartı: "Sepete git" (action: view_cart) ve "Alışverişe devam" (widget'ta kapanır). Suggestions: ürünün
+/// yanında önerilenler (add_to_cart); ayar kapalıysa ya da öneri yoksa null. IsCombination: öneriler mağazanın sitesinde
+/// tanımladığı kombindendir; değilse sitenin siparişlerinde bu ürünle birlikte alınanlardır.
 /// </summary>
 public sealed record StorefrontCartAddedCard(
     Guid LineId,
@@ -282,7 +294,8 @@ public sealed record StorefrontCartAddedCard(
     string CurrencyCode,
     int CartItemCount,
     decimal CartTotal,
-    IReadOnlyList<StorefrontProductCard>? Suggestions = null) : StorefrontChatCard;
+    IReadOnlyList<StorefrontProductCard>? Suggestions = null,
+    bool IsCombination = false) : StorefrontChatCard;
 
 /// <summary>
 /// Sepet kartı: satırda adet artır / azalt (update_cart_quantity), çıkar (remove_from_cart) ve sepet boş değilse
@@ -314,8 +327,11 @@ public sealed record StorefrontCartCardLine(
 /// </summary>
 public sealed record StorefrontAssistantReply(string Text, IReadOnlyList<StorefrontChatCard> Cards, bool IsAnswered = true);
 
-/// <summary>Kart düğmesi işleminin sonucu: asistan mesajının metni ve kartı.</summary>
-public sealed record StorefrontActionResult(string Text, StorefrontChatCard Card);
+/// <summary>
+/// Kart düğmesi işleminin sonucu: asistan mesajının metni ve kartı. VisitorMessage: işlem ziyaretçi adına sohbete bir mesaj
+/// yazdıysa (tahmini görsel formundan seçilen fotoğraf); yanıtta asistanın mesajından önce döner.
+/// </summary>
+public sealed record StorefrontActionResult(string Text, StorefrontChatCard Card, Storefront.Domain.Entities.StorefrontChatMessage? VisitorMessage = null);
 
 /// <summary>
 /// Müşteri bilgisi formu (action: save_customer, customer alanıyla). Alanlar yalnız bu oturumda girilen bilgilerle

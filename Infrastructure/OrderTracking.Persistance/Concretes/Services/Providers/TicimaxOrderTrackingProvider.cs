@@ -144,6 +144,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Providers
                 Trim(order.SiparisNotu),
                 MapAddress(order.TeslimatAdresi),
                 MapItems(order),
+                order.KargoFirmaID > 0 ? order.KargoFirmaID.ToString(CultureInfo.InvariantCulture) : null,
                 IsMarketplace: order.IsMarketplace);
         }
 

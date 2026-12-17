@@ -27,7 +27,7 @@ OUT = {
 # El yazimi servis/controller'i olanlar; bunlar uretilmez.
 MANUAL = {'WmsWarehouse', 'WmsOrderImportSetting', 'WmsOperationLog', 'WmsCompanySetting',
           'WmsReturnClaimOrderStatusSetting', 'WmsReturnClaimPolicy', 'WmsReturnClaimAutoApprovalRule',
-          'WmsReturnClaimPhoto', 'WmsOrderTrackingPromotion', 'WmsOrderShipment'}
+          'WmsReturnClaimPhoto', 'WmsOrderTrackingPromotion', 'WmsOrderShipment', 'WmsReturnClaimExcludedProduct'}
 
 # CompanyId'si olmayan belge alt satirlari -> (ust belgeye baglandigi kolon, ust belge). Sirketi ust belgeden bulunur;
 # API'de ayni eslesme WmsRecordCompanyResolver.ParentReferences'tadir, ikisi birlikte degisir.

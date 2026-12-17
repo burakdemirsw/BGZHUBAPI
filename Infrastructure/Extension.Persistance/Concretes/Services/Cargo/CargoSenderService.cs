@@ -114,6 +114,18 @@ public class CargoSenderService : ICargoSenderService
             _ => throw AppErrors.CargoProviderNotSupported(providerCode ?? string.Empty)
         };
 
+    /// <summary>Sitenin yazdığı takip numarasıyla gönderinin hareketlerini ilgili firmadan okur.</summary>
+    public Task<List<CargoShipmentMovement>> FindShipmentMovementsAsync(
+        Guid companyId,
+        string providerCode,
+        string trackingNumber,
+        CancellationToken cancellationToken = default)
+        => CargoProviderCodes.Resolve(providerCode) switch
+        {
+            CargoProviderCodes.Dhl => _dhlCargoService.FindShipmentMovementsAsync(companyId, trackingNumber, cancellationToken),
+            _ => throw AppErrors.CargoProviderNotSupported(providerCode ?? string.Empty)
+        };
+
     /// <summary>
     /// İade isteğini normal gönderi isteğine çevirir: iadeyi teslim alacak taraf (şirket) alıcı olur.
     /// Alıcı verilmediyse gönderici yazılır; bu durumda firma reddederse hata gönderiyle birlikte döner.

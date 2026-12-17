@@ -199,8 +199,10 @@ public static class StorefrontCodes
         public const string Round = "round";
         /// <summary>Sohbetin başlığı ve simge olan dikdörtgen çubuk.</summary>
         public const string Bar = "bar";
+        /// <summary>Mağazanın logosu olan yuvarlak düğme, köşesinde "AI" etiketi; logo yoksa ya da açılamazsa yuvarlak simge.</summary>
+        public const string Logo = "logo";
 
-        public static readonly string[] All = [Round, Bar];
+        public static readonly string[] All = [Round, Bar, Logo];
     }
 
     /// <summary>
@@ -324,9 +326,10 @@ public static class StorefrontCodes
     {
         public const string Ticimax = "ticimax";
         public const string Ikas = "ikas";
+        public const string Shopify = "shopify";
 
         /// <summary>Sohbetin bağlanabileceği siteler (ürün okunur). Sipariş alınıp alınmadığı ayrıdır: sipariş uyarlayıcısı olan platformda alınır.</summary>
-        public static readonly string[] Supported = [Ticimax, Ikas];
+        public static readonly string[] Supported = [Ticimax, Ikas, Shopify];
 
         /// <summary>Ürün sayfasına "Bedenimi Bul" düğmesi konabilen siteler (widget.js → PRODUCT_PAGES).</summary>
         public static readonly string[] WithSizeFinder = [Ticimax];
@@ -336,6 +339,7 @@ public static class StorefrontCodes
         {
             Ticimax => "Ticimax",
             Ikas => "ikas",
+            Shopify => "Shopify",
             _ => code,
         };
     }
@@ -489,6 +493,11 @@ public static class StorefrontCodes
         public const string Unavailable = "unavailable";
         /// <summary>İade isteyen ziyaretçinin tek siparişi bulundu; siparişin durumu yerine iade formu gösterildi.</summary>
         public const string ReturnForm = "return_form";
+        /// <summary>
+        /// Sipariş bu sohbette 3 kez bulunamadı; artık aranmaz. Kart Sipariş Takip sayfasının bağlantısı, sayfa yoksa yetkiliye
+        /// bildirme kartıdır.
+        /// </summary>
+        public const string AttemptsExceeded = "attempts_exceeded";
     }
 
     /// <summary>Sipariş durumu kartında siparişin aşaması (order_status.orders.state); görünümü belirler.</summary>
@@ -508,21 +517,10 @@ public static class StorefrontCodes
     {
         /// <summary>Sipariş sitede hemen iptal edilir.</summary>
         public const string Cancel = "cancel";
-        /// <summary>Sipariş sitede "iptal talebi" durumuna geçer; mağaza sonuçlandırır.</summary>
+        /// <summary>Sipariş iptal edilmez; mağazaya iptal talebi gider (sitede o durum varsa sipariş "iptal talebi" olur).</summary>
         public const string Request = "request";
 
         public static readonly string[] All = [Cancel, Request];
-    }
-
-    /// <summary>Siparişin hangi aşamaya kadar sohbetten iptal edilebileceği (StorefrontWidgets.OrderCancelLimit).</summary>
-    public static class OrderCancelLimits
-    {
-        /// <summary>Mağaza hazırlamaya başlayana kadar.</summary>
-        public const string BeforePreparation = "preparation";
-        /// <summary>Kargoya verilene kadar.</summary>
-        public const string BeforeShipping = "shipping";
-
-        public static readonly string[] All = [BeforePreparation, BeforeShipping];
     }
 
     /// <summary>Sohbetten iade talebi ayarının açılamama nedeni (StorefrontSourceOptionResponse.OrderReturnBlock).</summary>
@@ -532,6 +530,8 @@ public static class StorefrontCodes
         public const string App = "app";
         /// <summary>Site Sipariş Takip &amp; İade'de kapalı.</summary>
         public const string Site = "site";
+        /// <summary>Sipariş Takip &amp; İade bu altyapıda çalışmıyor (Shopify).</summary>
+        public const string Platform = "platform";
     }
 
     /// <summary>Sipariş sonucu kartının durumu (order_result.status).</summary>

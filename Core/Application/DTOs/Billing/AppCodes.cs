@@ -14,4 +14,16 @@ public static class AppCodes
 
     /// <summary>Uygulama AI kredisi harcıyor mu; harcamıyorsa müşteriye kredi gösterilmez, satılmaz.</summary>
     public static bool UsesAi(string appCode) => appCode is AiChat or MarketplaceQuestions or StorefrontAssistant;
+
+    /// <summary>Uygulamanın müşteriye görünen adı; kod bilinmiyorsa null.</summary>
+    public static string? NameOf(string? appCode) => appCode switch
+    {
+        AiChat => "AI Sohbet",
+        MarketplaceQuestions => "Soru & Cevap Merkezi",
+        OrderSms => "E-Ticaret SMS",
+        OrderTracking => "Sipariş Takip & İade",
+        SmartAlerts => "Akıllı Uyarılar",
+        StorefrontAssistant => "E-Ticaret AI Asistanı",
+        _ => null
+    };
 }

@@ -59,5 +59,17 @@ namespace Extension.Application.Services.Cargo
             string providerCode,
             string referenceId,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Sitenin (Ticimax …) siparişe yazdığı takip numarasıyla gönderinin hareketleri (eskiden yeniye). Numara firmanın
+        /// gönderi numarası ya da gönderi açılırken verilen referans olabilir; firma servisi ikisini de dener. Gönderi
+        /// bulunamazsa boş liste; firmanın hareket sorgusu yoksa <c>AppErrors.CargoProviderNotSupported</c> (önce
+        /// <see cref="SupportsTracking"/>).
+        /// </summary>
+        Task<List<CargoShipmentMovement>> FindShipmentMovementsAsync(
+            Guid companyId,
+            string providerCode,
+            string trackingNumber,
+            CancellationToken cancellationToken = default);
     }
 }

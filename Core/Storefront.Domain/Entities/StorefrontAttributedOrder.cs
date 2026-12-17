@@ -28,8 +28,8 @@ public class StorefrontAttributedOrder : BaseEntity
     public bool IsAmountConfirmed { get; set; }
 
     /// <summary>
-    /// Sitenin bildirdiği son sipariş durumu (Ticimax <c>SiparisDurumu</c>; öteki platformlarda bu ölçekteki karşılığı); iptal /
-    /// iade ciroya sayılmaz.
+    /// Sitenin bildirdiği son sipariş durumu (Ticimax <c>SiparisDurumu</c>; ikas'ta durumun bu ölçekteki karşılığı, bkz.
+    /// <c>IkasStorefrontAttributionWebhookHandler</c>); iptal / iade ciroya sayılmaz.
     /// </summary>
     public int? ExternalStatusCode { get; set; }
 

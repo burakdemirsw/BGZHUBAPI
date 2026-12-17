@@ -63,14 +63,41 @@ namespace Application.Services
         Task<MailUnsubscribeResponse> SetUnsubscribedAsync(Guid token, bool isUnsubscribed, CancellationToken cancellationToken = default);
     }
 
-    /// <summary>Uygulamanın kendiliğinden gönderdiği mailleri şirketin yöneticileri için kuyruğa yazar.</summary>
+    /// <summary>Uygulamanın kendiliğinden gönderdiği mailleri kuyruğa yazar.</summary>
     public interface IMailOutbox
     {
         /// <summary>
-        /// Hata fırlatmaz (loglar): mail yazılamadı diye ödeme ya da abonelik işlemi bozulmaz. Çağıranın DbContext'ini
+        /// Şirketin yöneticilerine yazar. Hata fırlatmaz (loglar): mail yazılamadı diye ödeme ya da abonelik işlemi bozulmaz. Çağıranın DbContext'ini
         /// kullanmaz. Kuyruğa yazılan mail sayısı döner.
         /// </summary>
         Task<int> EnqueueAsync(AccountMail mail, CancellationToken cancellationToken = default);
+
+        /// <summary>Yalnız verilen kullanıcıya yazar; diğer kurallar aynıdır.</summary>
+        Task<int> EnqueueAsync(UserMail mail, CancellationToken cancellationToken = default);
+
+        /// <summary>Şirketin verilen kullanıcılarına yazar (uygulama bildirimleri); diğer kurallar aynıdır.</summary>
+        Task<int> EnqueueAsync(CompanyUsersMail mail, CancellationToken cancellationToken = default);
+    }
+
+    /// <summary>Kullanıcının kendi hesabıyla ilgili mailler. Hata fırlatmaz; kayıt tamamlandıktan sonra çağrılır.</summary>
+    public interface IUserMailer
+    {
+        /// <summary>Kendisi kayıt olan kullanıcıya; başlayan deneme de bu mailde yazar.</summary>
+        Task WelcomeAsync(Guid userId, CancellationToken cancellationToken = default);
+
+        /// <summary>Şirkete bir yöneticinin eklediği kullanıcıya. Şifre mailde yazmaz.</summary>
+        Task AddedToCompanyAsync(Guid userId, CancellationToken cancellationToken = default);
+        Task PasswordChangedAsync(Guid userId, CancellationToken cancellationToken = default);
+    }
+
+    /// <summary>
+    /// "AI krediniz yüklendi" maili. ISubscriptionMailer'da değildir: onu kredi servisi de (uyarı maili için) kullanır, burada
+    /// ise kredi servisi okunur. Hata fırlatmaz; kayıt tamamlandıktan sonra çağrılır.
+    /// </summary>
+    public interface IAiCreditLoadMailer
+    {
+        /// <summary>Krediyi azaltan düzeltmede mail yazılmaz.</summary>
+        Task LoadedAsync(Guid companyId, decimal creditUsd, CancellationToken cancellationToken = default);
     }
 
     /// <summary>Abonelik ve ödeme mailleri. Hata fırlatmaz; kayıt tamamlandıktan (commit) sonra çağrılır.</summary>
@@ -80,6 +107,9 @@ namespace Application.Services
         Task PlansAppliedAsync(IReadOnlyCollection<Guid> subscriptionIds, CancellationToken cancellationToken = default);
         Task CancelledAsync(Guid subscriptionId, CancellationToken cancellationToken = default);
         Task PaymentReceivedAsync(Guid paymentId, CancellationToken cancellationToken = default);
+
+        /// <summary>Kartla ödeme tamamlanamadı; arka arkaya denemelerde günde bir kez yazılır.</summary>
+        Task PaymentFailedAsync(Guid paymentId, CancellationToken cancellationToken = default);
         Task AiCreditAlertAsync(Guid companyId, byte alertLevel, AiCreditStatus status, CancellationToken cancellationToken = default);
 
         /// <summary>Yeni başlayan deneme, yaklaşan bitiş ve dolan süre; her haber bir kez gider. Yazılan mail sayısı döner.</summary>

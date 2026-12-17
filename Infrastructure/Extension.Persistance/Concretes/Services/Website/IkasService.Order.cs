@@ -11,7 +11,7 @@ using Extension.Persistance.Concretes.Services.Website.GraphQl;
 namespace Extension.Persistance.Concretes.Services.Website;
 
 /// <summary>
-/// İkas'ta sipariş açma (site sohbeti). İstek müşterinin adını, telefonunu ve adresini taşıdığı için gövdesi istek loguna
+/// İkas'ta sipariş açma ve iptal etme (site sohbeti). Açma isteği müşterinin adını, telefonunu ve adresini taşıdığı için gövdesi istek loguna
 /// yazılmaz; çağıran kişisel veri içermeyen kendi kaydını tutar.
 /// </summary>
 public partial class IkasService
@@ -126,6 +126,38 @@ public partial class IkasService
         }, ExtensionToolTypes.Read);
     }
 
+    /// <inheritdoc />
+    public Task CancelOrderLinesAsync(
+        Guid companyId, string orderId, IReadOnlyList<IkasCancelOrderLine> lines, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(orderId);
+        ArgumentNullException.ThrowIfNull(lines);
+
+        var input = new
+        {
+            orderId,
+            orderLineItems = lines
+                .Select(l => new { orderLineItemId = l.LineId, quantity = l.Quantity, price = l.UnitPrice, restockItems = true })
+                .ToList(),
+        };
+        return ExecuteWithLogContextAsync(companyId, "ikas_cancel_order", async () =>
+        {
+            IkasGraphQlResponse<IkasCancelOrderData>? response;
+            try
+            {
+                response = await RunGraphQlQueryAsync<IkasGraphQlResponse<IkasCancelOrderData>>(
+                    companyId, IkasGraphQlQueries.CancelOrderLineMutation, new { input }, cancellationToken);
+            }
+            catch (IkasApiException ex) when (IsRejected(ex))
+            {
+                throw new IkasRequestRejectedException(ex.Message, ex);
+            }
+
+            // Ne hata ne sipariş: iptalin yapılıp yapılmadığı bilinmiyor.
+            return response?.Data?.CancelOrderLine ?? throw new InvalidOperationException("İkas sipariş iptali sonuç dönmedi.");
+        }, ExtensionToolTypes.Write);
+    }
+
     private static Dictionary<string, object?> ToCreateOrderInput(IkasCreateOrderRequest request)
     {
         var customer = string.IsNullOrWhiteSpace(request.CustomerId)
@@ -228,6 +260,8 @@ public partial class IkasService
     private sealed record IkasCityData(List<IkasPlaceItem>? ListCity);
     private sealed record IkasDistrictData(List<IkasPlaceItem>? ListDistrict);
     private sealed record IkasPlaceItem(string Id, string Name, string? StateId);
+
+    private sealed record IkasCancelOrderData(IkasIdRef? CancelOrderLine);
 
     private sealed record IkasCreateOrderData(IkasCreatedOrderItem? CreateOrderWithTransactions);
     /// <summary>Durum metin olarak okunur: ikas yeni bir durum eklerse açılmış siparişin sonucu kaybolmasın.</summary>

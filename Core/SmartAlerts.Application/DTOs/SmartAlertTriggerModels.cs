@@ -83,5 +83,7 @@ public sealed record SmartAlertFinding(
     string? LinkUrl = null,
     bool IsNewEvent = false);
 
-/// <summary>Telefon bildiriminin başlığı ve metni.</summary>
-public sealed record SmartAlertNotificationText(string Title, string Body);
+/// <summary>Bildirimin başlığı ve metni.</summary>
+/// <param name="Body">Telefondaki kısa metin.</param>
+/// <param name="EmailBody">Maildeki metin: yakalanan konuların tamamı, satır satır.</param>
+public sealed record SmartAlertNotificationText(string Title, string Body, string EmailBody);

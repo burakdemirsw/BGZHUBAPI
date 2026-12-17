@@ -80,6 +80,10 @@ namespace Wms.Domain.Exceptions
         public static AppException ReturnClaimPolicyInvalid(string reason) => new("WMS_RETURNCLAIM_029", reason, (int)HttpStatusCode.BadRequest);
         public static AppException ReturnClaimListRangeInvalid => new("WMS_RETURNCLAIM_030", "Başlangıç tarihi bitiş tarihinden sonra olamaz.", (int)HttpStatusCode.BadRequest);
 
+        /// <summary>Ürün şirketin iade edilemeyen ürünleri arasında (Ayarlar → İade Talebi).</summary>
+        public static AppException ReturnClaimProductExcluded(string? productName) =>
+            new("WMS_RETURNCLAIM_031", $"{ProductOrDefault(productName)} iade edilemeyen ürünlerden olduğu için iade talebine eklenemez.", (int)HttpStatusCode.BadRequest);
+
         private static string ProductOrDefault(string? productName) => string.IsNullOrWhiteSpace(productName) ? "Ürün" : $"\"{productName.Trim()}\"";
 
         // ── Sipariş aktarımı (pazaryeri / website → WMS) ──

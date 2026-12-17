@@ -131,3 +131,28 @@ public record MailUnsubscribeResponse(string MaskedEmail, bool IsUnsubscribed);
 /// <param name="Variables">MailVariables; kullanıcı ve şirket adı kendiliğinden eklenir.</param>
 /// <param name="DedupKey">Verilirse aynı anahtarla aynı kişiye ikinci mail yazılmaz.</param>
 public record AccountMail(Guid CompanyId, string TemplateCode, IReadOnlyDictionary<string, string> Variables, string? DedupKey = null);
+
+/// <summary>Şirketin yöneticilerine değil yalnız bu kullanıcıya giden mail (kayıt, şifre).</summary>
+/// <param name="TemplateCode">MailTemplateCodes</param>
+/// <param name="Variables">MailVariables; kullanıcı ve şirket adı kendiliğinden eklenir.</param>
+/// <param name="DedupKey">Verilirse aynı anahtarla aynı kişiye ikinci mail yazılmaz.</param>
+public record UserMail(Guid UserId, string TemplateCode, IReadOnlyDictionary<string, string> Variables, string? DedupKey = null);
+
+/// <summary>
+/// Şirketin seçilen kullanıcılarına giden uygulama bildirimi; her kullanıcıya ayrı mail yazılır. Şirketin günlük sınırı
+/// (<see cref="MailingOptions.NotificationDailyLimit"/>) dolduysa yazılmaz.
+/// </summary>
+/// <param name="TemplateCode">MailTemplateCodes</param>
+/// <param name="Variables">MailVariables; kullanıcı ve şirket adı kendiliğinden eklenir.</param>
+/// <param name="ButtonUrl">Şablondaki düğmenin açacağı adres (bildirimin kaydı, ör. "/otp/claims/…").</param>
+/// <param name="Repeat">Verilirse aynı haber süresi dolmadan aynı kişiye yeniden yazılmaz.</param>
+public record CompanyUsersMail(
+    Guid CompanyId,
+    IReadOnlyCollection<Guid> UserIds,
+    string TemplateCode,
+    IReadOnlyDictionary<string, string> Variables,
+    string ButtonUrl,
+    MailRepeatRule? Repeat = null);
+
+/// <param name="Key">Haberin konusu (ör. bildirim tipi + sohbet).</param>
+public record MailRepeatRule(string Key, int Minutes);

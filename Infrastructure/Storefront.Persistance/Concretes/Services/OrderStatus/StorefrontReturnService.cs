@@ -39,11 +39,14 @@ public class StorefrontReturnService(
     /// <inheritdoc />
     public async Task<string?> FindBlockAsync(Guid userId, Guid companyId, Guid companyExtensionId, CancellationToken cancellationToken = default)
     {
+        var extension = await referenceRepository.GetEnabledExtensionAsync(companyExtensionId, cancellationToken);
+        // Uygulama o altyapıda çalışmıyorsa lisansı almak sorunu çözmez; önce o söylenir.
+        if (extension is not null && !OrderTrackingProviderCodes.IsSupported(extension.Code))
+            return StorefrontCodes.OrderReturnBlocks.Platform;
         if (!await subscriptionService.CanUseAppAsync(userId, AppCodes.OrderTracking, cancellationToken))
             return StorefrontCodes.OrderReturnBlocks.App;
-
         // Şirkette kapatılmış siteyle ayar zaten kaydedilemez; burada ayrıca neden yazılmaz.
-        if (await referenceRepository.GetEnabledExtensionAsync(companyExtensionId, cancellationToken) is not { } extension)
+        if (extension is null)
             return null;
 
         var selection = await siteSelectionService.GetAsync(companyId, cancellationToken);
@@ -55,6 +58,8 @@ public class StorefrontReturnService(
     {
         switch (await FindBlockAsync(userId, companyId, companyExtensionId, cancellationToken))
         {
+            case StorefrontCodes.OrderReturnBlocks.Platform:
+                throw StorefrontErrors.OrderReturnNotSupported;
             case StorefrontCodes.OrderReturnBlocks.App:
                 throw StorefrontErrors.OrderReturnAppRequired;
             case StorefrontCodes.OrderReturnBlocks.Site:

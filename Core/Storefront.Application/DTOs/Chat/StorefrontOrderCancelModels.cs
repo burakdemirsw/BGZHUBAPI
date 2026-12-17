@@ -1,22 +1,31 @@
 using System;
+using System.Collections.Generic;
 using Storefront.Application.DTOs.Order;
 using Storefront.Domain.Constants;
 
 namespace Storefront.Application.DTOs.Chat;
 
 /// <summary>
-/// Mağazanın sipariş iptali kuralı. Mode: StorefrontCodes.OrderCancelModes; CanCancelWhilePreparing: hazırlanan sipariş de
-/// (kargoya verilene kadar) iptal edilebilir. GetStage: platformun durum kodundan siparişin aşaması.
+/// Mağazanın sipariş iptali kuralı. Mode: StorefrontCodes.OrderCancelModes; AllowedStatuses: mağazanın iptaline izin verdiği sipariş
+/// durumları (<see cref="StorefrontCancelStatus.Code"/>). GetPlatformStage: platformun durumundan siparişin aşaması.
+/// RequestedOrders: iptal talebi sitede görünmeyen platformda, talebi daha önce alınmış siparişlerin numaraları.
 /// </summary>
 public sealed record StorefrontOrderCancelPolicy(
     string Mode,
-    bool CanCancelWhilePreparing,
-    Func<int, bool, StorefrontOrderCancelStage> GetStage)
+    IReadOnlySet<string> AllowedStatuses,
+    Func<string, bool, StorefrontOrderCancelStage> GetPlatformStage,
+    IReadOnlySet<string> RequestedOrders)
 {
     public bool IsRequestOnly => Mode == StorefrontCodes.OrderCancelModes.Request;
 
-    public bool Allows(StorefrontOrderCancelStage stage) => stage == StorefrontOrderCancelStage.AwaitingPreparation
-        || (stage == StorefrontOrderCancelStage.Preparing && CanCancelWhilePreparing);
+    /// <summary>Siparişin aşaması; kargoya verilmemiş olsa da mağazanın seçmediği durumdaki sipariş iptal edilemez.</summary>
+    public StorefrontOrderCancelStage StageOf(string orderNumber, string statusKey, bool hasTrackingNumber)
+        => GetPlatformStage(statusKey, hasTrackingNumber) switch
+        {
+            StorefrontOrderCancelStage.Cancellable when RequestedOrders.Contains(orderNumber) => StorefrontOrderCancelStage.CancelRequested,
+            StorefrontOrderCancelStage.Cancellable when !AllowedStatuses.Contains(statusKey) => StorefrontOrderCancelStage.NotCancellable,
+            var stage => stage,
+        };
 }
 
 /// <summary>

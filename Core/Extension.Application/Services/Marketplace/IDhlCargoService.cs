@@ -25,6 +25,12 @@ public interface IDhlCargoService
     Task<List<CargoShipmentMovement>> GetShipmentMovementsAsync(Guid companyId, string referenceId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Sitenin siparişe yazdığı takip numarasıyla gönderi hareketleri (eskiden yeniye). Numara gönderi numarası ya da referans
+    /// olabilir, ikisi de denenir; hareket yoksa son durum tek hareket olarak döner, gönderi bulunamazsa boş liste.
+    /// </summary>
+    Task<List<CargoShipmentMovement>> FindShipmentMovementsAsync(Guid companyId, string trackingNumber, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Ortak kargo isteğinden gönderi oluşturur; açılan gönderi CargoShipments'a yazılır.
     /// Firma reddederse AppErrors.CargoCreateFailed fırlatır.
     /// </summary>

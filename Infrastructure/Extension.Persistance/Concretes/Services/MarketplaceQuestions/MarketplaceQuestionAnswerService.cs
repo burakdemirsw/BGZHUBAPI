@@ -389,6 +389,7 @@ public sealed class MarketplaceQuestionAnswerService(
         var models = new Dictionary<Guid, MarketplaceQuestionAiModelSelection?>();
         int sent = 0, pending = 0, failed = 0, testMode = 0;
         var heldQuestionIds = new List<Guid>();
+        var answeredQuestionIds = new List<Guid>();
         foreach (var question in questions)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -440,6 +441,10 @@ public sealed class MarketplaceQuestionAnswerService(
                 break;
             }
 
+            // Müşteriye giden cevap bildirilir (test modunda cevap gönderilmez, taslak Sent olmaz).
+            if (entity.Status == MarketplaceQuestionAiDraftStatuses.Sent)
+                answeredQuestionIds.Add(question.Id);
+
             // Kontrole kalan soru bildirilir: AI bekletti ya da cevap üretemedi. Test modu (cevap zaten gönderilmez) ve
             // gönderim hatası (soru çoğunlukla başka yerden cevaplanmıştır) bildirilmez.
             if (!testModeChannelIds.Contains(question.CompanyExtensionId)
@@ -449,6 +454,8 @@ public sealed class MarketplaceQuestionAnswerService(
         }
 
         // Bildirim kendi scope'unda hazırlanır; kayıt hatasıyla kirlenen bağlam onu etkilemez.
+        if (answeredQuestionIds.Count > 0)
+            await pushNotifier.NotifyAiAnsweredAsync(companyId, answeredQuestionIds, cancellationToken);
         if (heldQuestionIds.Count > 0)
             await pushNotifier.NotifyAiHeldAsync(companyId, heldQuestionIds, cancellationToken);
 

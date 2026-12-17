@@ -4,7 +4,10 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Billing;
+using Application.Services;
 using Microsoft.EntityFrameworkCore;
+using OrderTracking.Application.DTOs;
 using Storefront.Application.DTOs.Widget;
 using Storefront.Application.Repositories;
 using Storefront.Application.Services;
@@ -14,6 +17,7 @@ using Storefront.Domain.Exceptions;
 using Storefront.Persistance.Concretes.Services.Checkout;
 using Storefront.Persistance.Concretes.Services.Common;
 using Storefront.Persistance.Concretes.Services.OperatorRequest;
+using Storefront.Persistance.Concretes.Services.OrderStatus;
 
 namespace Storefront.Persistance.Concretes.Services;
 
@@ -30,7 +34,8 @@ public partial class StorefrontWidgetService(
     IStorefrontReturnService returnService,
     IStorefrontPaymentMethodService paymentMethodService,
     StorefrontSourceFeatures sourceFeatures,
-    StorefrontOrderGatewayResolver gatewayResolver) : IStorefrontWidgetService
+    StorefrontOrderGatewayResolver gatewayResolver,
+    IAppSetupService appSetupService) : IStorefrontWidgetService
 {
     private const int MaxTitleLength = 100;
     private const int MaxWelcomeMessageLength = 500;
@@ -98,13 +103,30 @@ public partial class StorefrontWidgetService(
     public async Task<IReadOnlyList<string>> GetOrderSourcesAsync(Guid userId, Guid companyExtensionId, CancellationToken cancellationToken = default)
     {
         var companyId = await GetCompanyIdAsync(userId, cancellationToken);
-        var source = (await referenceRepository.GetSourceExtensionsAsync(companyId, StorefrontCodes.SourceProviders.Supported, cancellationToken))
-            .FirstOrDefault(s => s.CompanyExtensionId == companyExtensionId && s.IsEnabled)
-            ?? throw StorefrontErrors.SourceExtensionInvalid;
+        var source = await GetSourceAsync(companyId, companyExtensionId, cancellationToken);
         var gateway = gatewayResolver.Find(source.Code) ?? throw StorefrontErrors.OrderGatewayNotSupported(source.Code);
 
         return await gateway.GetOrderSourcesAsync(companyId, cancellationToken);
     }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<StorefrontCancelStatusNameResponse>> GetOrderCancelStatusNamesAsync(
+        Guid userId, Guid companyExtensionId, CancellationToken cancellationToken = default)
+    {
+        var companyId = await GetCompanyIdAsync(userId, cancellationToken);
+        var source = await GetSourceAsync(companyId, companyExtensionId, cancellationToken);
+        if (gatewayResolver.Find(source.Code) is not IStorefrontOrderCancelGateway gateway)
+            return [];
+
+        return (await gateway.GetCancelStatusSiteNamesAsync(companyId, cancellationToken))
+            .Select(name => new StorefrontCancelStatusNameResponse(name.Key, name.Value))
+            .ToList();
+    }
+
+    private async Task<StorefrontSourceOptionResponse> GetSourceAsync(Guid companyId, Guid companyExtensionId, CancellationToken cancellationToken)
+        => (await referenceRepository.GetSourceExtensionsAsync(companyId, StorefrontCodes.SourceProviders.Supported, cancellationToken))
+            .FirstOrDefault(s => s.CompanyExtensionId == companyExtensionId && s.IsEnabled)
+            ?? throw StorefrontErrors.SourceExtensionInvalid;
 
     /// <inheritdoc />
     public async Task<StorefrontWidgetResponse> SaveAsync(Guid userId, SaveStorefrontWidgetRequest request, CancellationToken cancellationToken = default)
@@ -129,8 +151,6 @@ public partial class StorefrontWidgetService(
             throw StorefrontErrors.LauncherStyleInvalid;
         if (request.OrderCancelMode is not null && !StorefrontCodes.OrderCancelModes.All.Contains(request.OrderCancelMode))
             throw StorefrontErrors.OrderCancelModeInvalid;
-        if (request.OrderCancelLimit is not null && !StorefrontCodes.OrderCancelLimits.All.Contains(request.OrderCancelLimit))
-            throw StorefrontErrors.OrderCancelLimitInvalid;
         if (request.MaxAiCostPerChat is < MinAiCostLimit or > MaxAiCostLimit)
             throw StorefrontErrors.MaxAiCostPerChatInvalid(MaxAiCostLimit);
         if (request.CriticalStock is < 0 or > MaxCriticalStock)
@@ -151,6 +171,10 @@ public partial class StorefrontWidgetService(
         var sources = await referenceRepository.GetSourceExtensionsAsync(companyId, StorefrontCodes.SourceProviders.Supported, cancellationToken);
         var source = sources.FirstOrDefault(s => s.CompanyExtensionId == request.CompanyExtensionId && s.IsEnabled)
             ?? throw StorefrontErrors.SourceExtensionInvalid;
+        // Sipariş durumu yalnız siparişi okunabilen sitede sorulur; iptal ve iade / değişim talebi de o kartın içindedir.
+        var canTrackOrders = StorefrontSourceFeatures.CanTrackOrders(source.Code);
+        if (!canTrackOrders && request.IsOrderStatusEnabled == true)
+            throw StorefrontErrors.OrderStatusNotSupported(StorefrontCodes.SourceProviders.NameOf(source.Code));
         var needsAlertTerminal = NeedsAlertTerminal(request);
         if (needsAlertTerminal
             && !(await GetSmsTerminalsAsync(companyId, cancellationToken))
@@ -166,12 +190,18 @@ public partial class StorefrontWidgetService(
             .GetWhere(w => w.CompanyId == companyId)
             .FirstOrDefaultAsync(cancellationToken);
 
+        // Onay kutusu metnin bağlantısını taşır; adres yokken müşteri neyi onayladığını göremez.
+        var isPrivacyConsentRequired = request.IsPrivacyConsentRequired ?? widget?.IsPrivacyConsentRequired ?? false;
+        if (isPrivacyConsentRequired && (request.PrivacyNoticeUrl is not null ? privacyNoticeUrl : widget?.PrivacyNoticeUrl) is null)
+            throw StorefrontErrors.PrivacyConsentNeedsNotice;
+
         // Yalnız açılırken (ya da site değişince) denetlenir: lisans sonradan bitse de diğer ayarlar kaydedilebilir. İade ve
         // değişim talebi aynı uygulamaya düşer; ikisinin şartı da aynıdır.
         var sameSite = widget?.CompanyExtensionId == request.CompanyExtensionId ? widget : null;
         if ((request.IsOrderReturnEnabled == true && sameSite is not { IsOrderReturnEnabled: true })
             || (request.IsOrderExchangeEnabled == true && sameSite is not { IsOrderExchangeEnabled: true }))
             await returnService.EnsureCanEnableAsync(userId, companyId, request.CompanyExtensionId, cancellationToken);
+        var cancelSetting = await ResolveOrderCancelAsync(companyId, sameSite, source.Code, request, cancellationToken);
         var isOrderEnabled = await ResolveOrderEnabledAsync(companyId, widget, source, request.IsOrderEnabled, cancellationToken);
         // Aynı nedenle yalnız açılırken: SMS eklentisi ya da havale sonradan kapatılsa da diğer ayarlar kaydedilebilir.
         if (request.IsPhoneVerificationEnabled && widget is not { IsPhoneVerificationEnabled: true }
@@ -229,6 +259,7 @@ public partial class StorefrontWidgetService(
         widget.IsPhoneAskedAfterAnswer = !widget.IsPhoneRequiredBeforeChat && (request.IsPhoneAskedAfterAnswer ?? widget.IsPhoneAskedAfterAnswer);
         if (request.PrivacyNoticeUrl is not null)
             widget.PrivacyNoticeUrl = privacyNoticeUrl;
+        widget.IsPrivacyConsentRequired = isPrivacyConsentRequired;
         widget.BankTransferInfo = Truncate(request.BankTransferInfo?.Trim(), MaxBankTransferInfoLength);
         widget.ShippingCompanyExternalId = request.ShippingCompanyExternalId is > 0 ? request.ShippingCompanyExternalId : null;
         if (request.Shipping is { } shipping)
@@ -253,6 +284,7 @@ public partial class StorefrontWidgetService(
         widget.IsCartReminderEnabled = request.IsCartReminderEnabled ?? widget.IsCartReminderEnabled;
         widget.CartReminderHours = request.CartReminderHours ?? widget.CartReminderHours;
         widget.IsProductPairingEnabled = request.IsProductPairingEnabled ?? widget.IsProductPairingEnabled;
+        widget.IsCombinationEnabled = request.IsCombinationEnabled ?? widget.IsCombinationEnabled;
         widget.IsSizeFinderEnabled = request.IsSizeFinderEnabled ?? widget.IsSizeFinderEnabled;
         widget.IsOperatorRequestEnabled = request.IsOperatorRequestEnabled ?? widget.IsOperatorRequestEnabled;
         if (request.OperatorWait is { } operatorWait)
@@ -268,17 +300,27 @@ public partial class StorefrontWidgetService(
                 widget.OrderStatusSmsCompanyExtensionId = request.OrderStatusSmsCompanyExtensionId;
         }
 
-        widget.IsOrderCancelEnabled = request.IsOrderCancelEnabled ?? widget.IsOrderCancelEnabled;
-        widget.OrderCancelMode = request.OrderCancelMode ?? widget.OrderCancelMode;
-        widget.OrderCancelLimit = request.OrderCancelLimit ?? widget.OrderCancelLimit;
-        widget.IsOrderReturnEnabled = request.IsOrderReturnEnabled ?? widget.IsOrderReturnEnabled;
-        widget.IsOrderExchangeEnabled = request.IsOrderExchangeEnabled ?? widget.IsOrderExchangeEnabled;
+        // Site sorgulanamayan bir siteyle değiştiyse açık kalan sorgu kapanır; asistan müşteriye çalışmayan aracı sunmaz.
+        if (!canTrackOrders)
+            widget.IsOrderStatusEnabled = false;
 
+        widget.IsOrderCancelEnabled = cancelSetting.IsEnabled;
+        widget.OrderCancelMode = cancelSetting.Mode;
+        widget.OrderCancelStatusCodes = cancelSetting.StatusCodes;
+        // Sipariş Takip & İade'nin çalışmadığı siteye geçildiyse açık kalan iade / değişim kapanır.
+        var canReturnOrder = OrderTrackingProviderCodes.IsSupported(source.Code);
+        widget.IsOrderReturnEnabled = canReturnOrder && (request.IsOrderReturnEnabled ?? widget.IsOrderReturnEnabled);
+        widget.IsOrderExchangeEnabled = canReturnOrder && (request.IsOrderExchangeEnabled ?? widget.IsOrderExchangeEnabled);
+
+        // Kurulum sihirbazı yoktur; kurulum, asistan açılınca biter (maili bir kez gider)
+        var isOpened = request.IsActive && !widget.IsActive;
         widget.IsActive = request.IsActive;
         widget.LastUpdatedUserId = userId;
         widget.UpdatedDate = now;
 
         await widgetRepository.SaveChangesAsync();
+        if (isOpened)
+            await appSetupService.NotifyCompletedAsync(companyId, AppCodes.StorefrontAssistant, cancellationToken);
         return ToResponse(widget);
     }
 
@@ -320,6 +362,38 @@ public partial class StorefrontWidgetService(
 
         return isEnabled;
     }
+
+    /// <summary>
+    /// Sohbetten iptal ayarı. Verilmeyen alan korunur; durumlar siteye özeldir, site değişince platformun önerdiği durumlara döner.
+    /// Bağlantının sipariş iptal etme izni yalnız hemen iptal açılırken denetlenir: izin sonradan kalksa da diğer ayarlar
+    /// kaydedilebilir.
+    /// </summary>
+    private async Task<OrderCancelSetting> ResolveOrderCancelAsync(
+        Guid companyId, StorefrontWidget? sameSite, string sourceCode, SaveStorefrontWidgetRequest request, CancellationToken cancellationToken)
+    {
+        var isEnabled = request.IsOrderCancelEnabled ?? sameSite?.IsOrderCancelEnabled ?? false;
+        var mode = request.OrderCancelMode ?? sameSite?.OrderCancelMode ?? StorefrontCodes.OrderCancelModes.Cancel;
+        if (gatewayResolver.Find(sourceCode) is not IStorefrontOrderCancelGateway gateway)
+            return new OrderCancelSetting(false, mode, null);
+
+        var statusCodes = request.OrderCancelStatusCodes is { } selected
+            ? StorefrontCancelStatusRules.Normalize(selected, gateway.CancelStatuses)
+            : sameSite?.OrderCancelStatusCodes;
+
+        // İptal sipariş durumu kartındadır; durum sorgusu kapalıyken müşteriye sunulmaz, eksiği de aranmaz.
+        var isOffered = isEnabled && (request.IsOrderStatusEnabled ?? sameSite?.IsOrderStatusEnabled ?? false);
+        if (isOffered && request.OrderCancelStatusCodes is not null && statusCodes is null)
+            throw StorefrontErrors.OrderCancelStatusRequired;
+
+        var wasCancelling = sameSite is
+            { IsOrderStatusEnabled: true, IsOrderCancelEnabled: true, OrderCancelMode: StorefrontCodes.OrderCancelModes.Cancel };
+        if (isOffered && mode == StorefrontCodes.OrderCancelModes.Cancel && !wasCancelling)
+            await gateway.EnsureCancelReadyAsync(companyId, cancellationToken);
+
+        return new OrderCancelSetting(isEnabled, mode, statusCodes);
+    }
+
+    private sealed record OrderCancelSetting(bool IsEnabled, string Mode, string? StatusCodes);
 
     private async Task<Guid> GetCompanyIdAsync(Guid userId, CancellationToken cancellationToken)
         => await referenceRepository.GetUserCompanyIdAsync(userId, cancellationToken)
@@ -366,6 +440,7 @@ public partial class StorefrontWidgetService(
         widget.IsFeedbackEnabled = tools.IsFeedbackEnabled;
         widget.IsTryOnEnabled = tools.IsTryOnEnabled;
         widget.TryOnDailyLimit = tools.TryOnDailyLimit;
+        widget.IsTryOnPhotoRequired = tools.IsTryOnPhotoRequired;
     }
 
     /// <summary>Adres mağazanın sitesinde kullanılır (bağlantı, görsel); yalnız https kabul edilir. Boşsa null döner.</summary>
@@ -433,7 +508,7 @@ public partial class StorefrontWidgetService(
         w.IsOperatorRequestEnabled,
         w.IsOrderCancelEnabled,
         w.OrderCancelMode,
-        w.OrderCancelLimit,
+        StorefrontCancelStatusRules.Split(w.OrderCancelStatusCodes),
         w.OrderSourceName,
         w.IsCartReminderEnabled,
         w.CartReminderHours,
@@ -442,7 +517,7 @@ public partial class StorefrontWidgetService(
         w.ProductPairsOrderCount,
         StorefrontPageTeasers.GetSettings(w),
         new StorefrontCouponSetting(w.IsCouponEnabled, w.CouponCode, w.CouponDiscountType, w.CouponMinCartTotal, w.IsCouponForUndecided),
-        new StorefrontChatToolSettings(w.IsPhotoEnabled, w.IsVoiceEnabled, w.IsRatingEnabled, w.IsFeedbackEnabled, w.IsTryOnEnabled, w.TryOnDailyLimit),
+        new StorefrontChatToolSettings(w.IsPhotoEnabled, w.IsVoiceEnabled, w.IsRatingEnabled, w.IsFeedbackEnabled, w.IsTryOnEnabled, w.TryOnDailyLimit, w.IsTryOnPhotoRequired),
         w.LogoUrl,
         w.Subtitle,
         w.LauncherDelaySeconds,
@@ -456,7 +531,9 @@ public partial class StorefrontWidgetService(
         w.IsPoweredByEnabled,
         w.PoweredByUrl,
         w.MessageFooter,
-        w.AddFooterToOperatorMessages);
+        w.AddFooterToOperatorMessages,
+        w.IsPrivacyConsentRequired,
+        w.IsCombinationEnabled);
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexColorRegex();

@@ -4,6 +4,8 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Extension.Application.Services.Webhook;
+using Extension.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using OrderSms.Application.DTOs;
@@ -26,10 +28,15 @@ public sealed class OrderSmsSettingService(
     IOrderSmsRepository<OrderSmsMessage> messageRepository,
     IOrderSmsRepository<OrderSmsWebhookEvent> webhookEventRepository,
     IEnumerable<IOrderSmsOrderSource> sources,
+    IExtensionWebhookService webhookService,
     ILogger<OrderSmsSettingService> logger) : IOrderSmsSettingService
 {
     /// <summary>Başarısız sayısı bu kadar gün geriye bakar (panel kartı).</summary>
     private const int FailedLookbackDays = 7;
+
+    /// <summary>E-Ticaret SMS'in dinlediği bildirimler: değişen ve yeni sipariş.</summary>
+    private static readonly IReadOnlyCollection<string> WebhookResources =
+        [ExtensionWebhookCodes.Resources.Order, ExtensionWebhookCodes.Resources.OrderCreated];
 
     /// <summary>Siparişleri okunabilen e-ticaret siteleri: kayıtlı her kaynak uyarlayıcısı bir site.</summary>
     private readonly string[] supportedSourceCodes = sources.Select(s => s.ProviderCode).Distinct().ToArray();
@@ -85,6 +92,11 @@ public sealed class OrderSmsSettingService(
         if (request.IsEnabled && (!setting.IsEnabled || sourceChanged))
             setting.ActivatedDate = now;
 
+        // Adresleri siteye bizim kaydettiğimiz sitelerde (ikas) bildirim adresleri açarken ya da site değişince siteye kaydedilir;
+        // kaydedilemezse ayar da kaydedilmez (SMS hiç gitmezdi). Açıkken kayıt yoksa (yarım kalmış kurulum) yeniden denenir.
+        if (request.IsEnabled && request.SourceCompanyExtensionId is { } subscribeSourceId)
+            await SubscribeWebhookAsync(companyId, subscribeSourceId, !setting.IsEnabled || sourceChanged, cancellationToken);
+
         setting.IsEnabled = request.IsEnabled;
         setting.SourceCompanyExtensionId = request.SourceCompanyExtensionId;
         setting.SmsCompanyExtensionId = request.SmsCompanyExtensionId;
@@ -123,10 +135,13 @@ public sealed class OrderSmsSettingService(
             "SMS terminali seçilmedi.", "SMS terminali", warnings, cancellationToken);
 
         // SMS sitenin bildirimiyle (webhook) gider: bildirim bilgileri oluşturulmadıysa hiçbir siparişe SMS gitmez.
-        var isWebhookConfigured = setting?.SourceCompanyExtensionId is { } webhookExtensionId
-                                  && await referenceRepository.IsWebhookConfiguredAsync(webhookExtensionId, cancellationToken);
+        var (isWebhookConfigured, isWebhookAutoRegistered) = setting?.SourceCompanyExtensionId is { } webhookExtensionId
+            ? await GetWebhookStateAsync(webhookExtensionId, cancellationToken)
+            : (false, false);
         if (isSourceReady && !isWebhookConfigured)
-            warnings.Add("Seçili e-ticaret sitesinin bildirimi (webhook) bağlanmadı; SMS'ler sitenin bildirimiyle gider. Ayarlar ekranındaki bildirim kartından bağlayın.");
+            warnings.Add(isWebhookAutoRegistered
+                ? "Seçili e-ticaret sitesine bildirim (webhook) adresleri kaydedilmedi; SMS'ler sitenin bildirimiyle gider. Ayarları yeniden kaydedin, adresler siteye kendiliğinden kaydedilir."
+                : "Seçili e-ticaret sitesinin bildirimi (webhook) bağlanmadı; SMS'ler sitenin bildirimiyle gider. Ayarlar ekranındaki bildirim kartından bağlayın.");
 
         // Metinler siteye bağlıdır: yalnız seçili sitenin açık metinleri sayılır.
         var selectedSourceId = setting?.SourceCompanyExtensionId;
@@ -263,6 +278,36 @@ public sealed class OrderSmsSettingService(
         await settingRepository.AddAsync(setting);
         return setting;
     }
+
+    /// <summary>
+    /// Adresleri siteye bizim kaydettiğimiz sitelerde (ikas) sipariş bildirimi adreslerini siteye kaydeder; <paramref name="force"/>
+    /// değilse yalnız kaydı yoksa. Başka sitelerde (Ticimax) adresi firma sitenin panelinden girer, bir şey yapılmaz. Bağlantı testi
+    /// geçmemiş site atlanır: sipariş okunamaz, test geçince yapılan ilk kayıtta yazılır.
+    /// </summary>
+    private async Task SubscribeWebhookAsync(Guid companyId, Guid sourceId, bool force, CancellationToken cancellationToken)
+    {
+        var extension = await referenceRepository.GetCompanyExtensionAsync(sourceId, cancellationToken);
+        if (extension is null || !extension.IsConnectionReady || !IsAutoRegistered(extension.Code))
+            return;
+        if (!force && await referenceRepository.HasWebhookTokenAsync(sourceId, cancellationToken))
+            return;
+
+        await webhookService.SubscribeAsync(companyId, sourceId, WebhookResources, cancellationToken);
+    }
+
+    /// <summary>Sitenin bildirimi bağlı mı; adresleri biz mi kaydediyoruz (ikas: kullanıcı adı / şifre yok, kayıt yeter).</summary>
+    private async Task<(bool IsConfigured, bool IsAutoRegistered)> GetWebhookStateAsync(Guid sourceId, CancellationToken cancellationToken)
+    {
+        var extension = await referenceRepository.GetCompanyExtensionAsync(sourceId, cancellationToken);
+        var isAutoRegistered = extension is not null && IsAutoRegistered(extension.Code);
+        var isConfigured = isAutoRegistered
+            ? await referenceRepository.HasWebhookTokenAsync(sourceId, cancellationToken)
+            : await referenceRepository.IsWebhookConfiguredAsync(sourceId, cancellationToken);
+        return (isConfigured, isAutoRegistered);
+    }
+
+    private static bool IsAutoRegistered(string? code)
+        => ExtensionWebhookCodes.AutoRegisteredProviders.Contains(OrderSmsProviderCode.Normalize(code));
 
     /// <summary>Eklenti şirketin mi, istenen kategoride ve uygulamanın desteklediği kodda mı; istenirse şirkette açık mı.</summary>
     private async Task<bool> IsValidExtensionAsync(

@@ -19,6 +19,7 @@ using Storefront.Application.Services;
 using Storefront.Domain.Constants;
 using Storefront.Domain.Entities;
 using Storefront.Domain.Exceptions;
+using Storefront.Persistance.Concretes.Services.Catalog.Webhook;
 using Storefront.Persistance.Concretes.Services.Common;
 
 namespace Storefront.Persistance.Concretes.Services.Catalog;
@@ -39,6 +40,7 @@ public class StorefrontCatalogService(
     IBackgroundJobService backgroundJobService,
     ISubscriptionServiceGate serviceGate,
     IStorefrontImageIndexService imageIndexService,
+    StorefrontWebhookSubscription webhookSubscription,
     IOptions<StorefrontCatalogSyncOptions> options) : IStorefrontCatalogService
 {
     /// <summary>Sağlayıcı sayfa boyutu (Ticimax en fazla 100).</summary>
@@ -100,6 +102,9 @@ public class StorefrontCatalogService(
             if (!StorefrontCatalogSchedule.IsDue(states.GetValueOrDefault(target.CompanyExtensionId), settings, isWebhookActive, now))
                 continue;
 
+            // ikas'ta bildirim adresleri bizim kaydımızdır: tarama başlarken kayıtlı olduğu doğrulanır, yoksa kaydedilir.
+            await webhookSubscription.EnsureAsync(target, cancellationToken);
+
             // Her eklenti kendi kapsamında yazılır: izlenen kayıtlar ve hata durumu birbirine karışmaz.
             await using var scope = scopeFactory.CreateAsyncScope();
             var runner = ActivatorUtilities.CreateInstance<StorefrontCatalogSyncRunner>(scope.ServiceProvider);
@@ -109,12 +114,12 @@ public class StorefrontCatalogService(
         return results;
     }
 
-    /// <summary>Eklentilerin asistana ulaşan son ürün bildirimi (bildirimi olmayan eklenti sözlükte yoktur).</summary>
+    /// <summary>Eklentilerin asistana ulaşan son ürün ya da stok (ikas) bildirimi (bildirimi olmayan eklenti sözlükte yoktur).</summary>
     private async Task<Dictionary<Guid, DateTime?>> GetLastNoticeDatesAsync(List<Guid> extensionIds, CancellationToken cancellationToken)
     {
         var rows = await webhookEventRepository
             .GetWhere(e => extensionIds.Contains(e.CompanyExtensionId)
-                && e.Resource == ExtensionWebhookCodes.Resources.Product
+                && (e.Resource == ExtensionWebhookCodes.Resources.Product || e.Resource == ExtensionWebhookCodes.Resources.Stock)
                 && e.StatusCode == ExtensionWebhookCodes.EventStatuses.Delivered, tracking: false)
             .GroupBy(e => e.CompanyExtensionId)
             .Select(g => new { CompanyExtensionId = g.Key, LastDate = g.Max(e => e.CreatedDate) })

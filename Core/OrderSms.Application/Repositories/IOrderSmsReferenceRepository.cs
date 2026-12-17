@@ -61,6 +61,12 @@ public interface IOrderSmsReferenceRepository
     /// <summary>Eklenti bağlantısının bildirim (webhook) bilgileri oluşturulmuş mu.</summary>
     Task<bool> IsWebhookConfiguredAsync(Guid companyExtensionId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Eklenti bağlantısının bildirim kaydı (adres anahtarı) var mı. Adresleri siteye bizim kaydettiğimiz sitelerde (ikas) kullanıcı
+    /// adı / şifre yoktur; kayıt adresler ilk kez kaydedilirken oluşur.
+    /// </summary>
+    Task<bool> HasWebhookTokenAsync(Guid companyExtensionId, CancellationToken cancellationToken = default);
+
     /// <summary>Şirketin eklentilerinden gelen, verilen türlerdeki bildirimler (izlenmeyen sorgu; sıralama ve sayfalama çağırandadır).</summary>
     IQueryable<OrderSmsExtensionWebhookEventRef> GetExtensionWebhookEvents(Guid companyId, IReadOnlyCollection<string> resources);
 
@@ -75,6 +81,9 @@ public interface IOrderSmsReferenceRepository
 
     /// <summary>Eklenti tanımlarının adları (Id → Name).</summary>
     Task<Dictionary<Guid, string>> GetExtensionNamesAsync(IReadOnlyCollection<Guid> extensionIds, CancellationToken cancellationToken = default);
+
+    /// <summary>Kargo eklentisi (kargo kategorisinde, tanımı aktif) şirkette açıksa tanımı; değilse null.</summary>
+    Task<OrderSmsExtensionRef?> GetEnabledCargoAsync(Guid companyId, Guid extensionId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// SMS gönderilecek şirketler: uygulama açık, e-ticaret sitesi ve SMS terminali şirkette açık. companyId verilirse yalnız

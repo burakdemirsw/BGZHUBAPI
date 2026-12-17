@@ -82,6 +82,25 @@ public sealed record CreateKnowledgeBaseEntryRequest(
     int? SortOrder,
     bool IsActive = true);
 
+/// <summary>
+/// Kaydın metnini başlıktan AI'a yazdırma isteği ("AI ile Yaz"); hiçbir şey kaydetmez. Tip boşsa kayıt bilgi sayılır.
+/// Content doluysa AI onu kullanıcının notu sayar, bilgisini koruyarak tamamlar. Topic: uygulamanın kendi konusu
+/// (Soru &amp; Cevap: Kargo, İade…). EntryId: düzenlenen kayıt; AI'a örnek verilen kayıtlardan çıkarılır.
+/// </summary>
+public sealed record DraftKnowledgeBaseEntryRequest(
+    string AppCode,
+    Guid? TypeId,
+    string? Title,
+    string? Content,
+    string? Topic,
+    Guid? EntryId);
+
+/// <summary>
+/// AI'ın yazdığı kayıt metni. AI firmaya özgü bilmediği değerin yerine köşeli parantezle doldurulacak yer bırakır
+/// (örn. "[gün sayısı]"); kullanıcı kaydetmeden önce doldurur.
+/// </summary>
+public sealed record DraftKnowledgeBaseEntryResponse(string Content);
+
 /// <summary>Kaydı günceller; kaydın uygulaması ve genel / şirket kapsamı değişmez.</summary>
 public sealed record UpdateKnowledgeBaseEntryRequest(
     Guid Id,

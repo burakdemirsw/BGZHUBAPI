@@ -20,6 +20,7 @@ public sealed class AiChatVoiceService(
     IAiCreditService aiCreditService,
     OpenAiRealtimeClient realtimeClient,
     IAiChatLiveVoiceMonitor liveVoiceMonitor,
+    IAiChatVoiceSettingService voiceSettings,
     IOptions<AiChatVoiceOptions> options) : IAiChatVoiceService
 {
     private const string FileName = "sesli-soru";
@@ -29,16 +30,18 @@ public sealed class AiChatVoiceService(
     private readonly AiChatVoiceOptions _options = options.Value;
 
     /// <inheritdoc />
-    public async Task<AiChatVoiceStatus> GetStatusAsync(CancellationToken cancellationToken = default)
+    public async Task<AiChatVoiceStatus> GetStatusAsync(Guid companyId, CancellationToken cancellationToken = default)
     {
         var live = _options.Live;
-        var liveStatus = live.IsEnabled && await realtimeClient.IsAvailableAsync(cancellationToken)
+        var rules = await voiceSettings.ResolveAsync(companyId, cancellationToken);
+        var liveStatus = rules.IsLiveEnabled && live.IsEnabled && await realtimeClient.IsAvailableAsync(cancellationToken)
             ? new AiChatLiveVoiceStatus(
-                MaxMinutes(live),
-                live.DefaultVoice,
+                rules.MaxMinutes,
+                rules.Voice,
                 live.GetVoices().Select(v => new AiChatLiveVoiceChoice(v.Id, v.Name)).ToList())
             : null;
-        return new AiChatVoiceStatus(await speechToTextService.IsAvailableAsync(cancellationToken), _options.MaxSeconds, liveStatus);
+        var isDictationAvailable = rules.IsDictationEnabled && await speechToTextService.IsAvailableAsync(cancellationToken);
+        return new AiChatVoiceStatus(isDictationAvailable, _options.MaxSeconds, liveStatus);
     }
 
     /// <inheritdoc />
@@ -51,6 +54,8 @@ public sealed class AiChatVoiceService(
 
         var format = AudioClipFormats.Detect(clip.Audio) ?? throw AppErrors.AiChatVoiceInvalid;
 
+        if (!(await voiceSettings.ResolveAsync(companyId, cancellationToken)).IsDictationEnabled)
+            throw AppErrors.AiChatDictationDisabled;
         if (!await speechToTextService.IsAvailableAsync(cancellationToken))
             throw AppErrors.AiChatVoiceUnavailable;
         if (!await aiCreditService.HasCreditAsync(companyId, AppCodes.AiChat, cancellationToken))
@@ -74,6 +79,9 @@ public sealed class AiChatVoiceService(
         var live = _options.Live;
         if (!live.IsEnabled)
             throw AppErrors.AiChatLiveVoiceUnavailable;
+        var rules = await voiceSettings.ResolveAsync(companyId, cancellationToken);
+        if (!rules.IsLiveEnabled)
+            throw AppErrors.AiChatLiveVoiceDisabled;
 
         // SDP kırpılmaz: OpenAI son satırın satır sonuyla bitmesini ister ("failed to unmarshal SDP: EOF")
         var sdp = request.Sdp?.TrimStart();
@@ -87,13 +95,14 @@ public sealed class AiChatVoiceService(
         // Kullanıcının aynı anda tek görüşmesi olur (başka sekmede ya da pencerede açık kalan kapanır)
         liveVoiceMonitor.End(userId);
 
+        // Kullanıcının seçtiği ses; seçmediyse ya da artık listede yoksa şirketin sesi (o da yoksa genel ayarın)
         var voice = live.GetVoices().FirstOrDefault(v => string.Equals(v.Id, request.Voice, StringComparison.OrdinalIgnoreCase))?.Id
-            ?? live.DefaultVoice;
+            ?? rules.Voice;
         var session = AiChatLiveVoiceSession.Build(live, voice);
         var call = await realtimeClient.CreateCallAsync(companyId, userId, live.Model, sdp, session, cancellationToken)
             ?? throw AppErrors.AiChatLiveVoiceUnavailable;
 
-        var maxMinutes = MaxMinutes(live);
+        var maxMinutes = rules.MaxMinutes;
         liveVoiceMonitor.Watch(new AiChatLiveVoiceWatch(call, companyId, userId, live.Model, maxMinutes));
         return new AiChatLiveVoiceCall(call.CallId, call.Sdp, maxMinutes, live.Transcription.IsEnabled);
     }
@@ -105,6 +114,4 @@ public sealed class AiChatVoiceService(
             liveVoiceMonitor.End(userId, callId);
         return Task.CompletedTask;
     }
-
-    private static int MaxMinutes(AiChatLiveVoiceOptions live) => Math.Clamp(live.MaxMinutes, 1, 60);
 }

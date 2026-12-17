@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Mailing;
+using Application.Services;
 using Microsoft.EntityFrameworkCore;
 using SmartAlerts.Application.DTOs;
 using SmartAlerts.Application.Repositories;
@@ -29,7 +31,8 @@ public sealed class SmartAlertAutomationService(
     ISmartAlertRepository<SmartAlertBlacklistCustomer> customerRepository,
     ISmartAlertRepository<SmartAlert> alertRepository,
     ISmartAlertProductRepository productRepository,
-    SmartAlertExpiry expiry) : ISmartAlertAutomationService
+    SmartAlertExpiry expiry,
+    IMailOutbox mailOutbox) : ISmartAlertAutomationService
 {
     private const string Separator = " · ";
 
@@ -85,6 +88,7 @@ public sealed class SmartAlertAutomationService(
         var customers = ValidateCustomers(definition, request.Customers);
 
         var now = DateTime.UtcNow;
+        var isNew = automation is null;
         if (automation is null)
         {
             automation = new SmartAlertAutomation
@@ -111,8 +115,20 @@ public sealed class SmartAlertAutomationService(
             await ResolveOpenAlertsAsync(automation.Id, now, cancellationToken);
 
         await automationRepository.SaveChangesAsync();
-        return (await BuildAsync(companyId, [automation], cancellationToken)).Single();
+        var response = (await BuildAsync(companyId, [automation], cancellationToken)).Single();
+        if (isNew)
+            await mailOutbox.EnqueueAsync(CreatedMail(companyId, response), cancellationToken);
+        return response;
     }
+
+    private static AccountMail CreatedMail(Guid companyId, SmartAlertAutomationResponse automation) =>
+        new(companyId, MailTemplateCodes.AutomationCreated, new Dictionary<string, string>
+        {
+            [MailVariables.AutomationName] = automation.Name,
+            [MailVariables.AutomationTrigger] = automation.TriggerName,
+            [MailVariables.AutomationSummary] = automation.Summary,
+            [MailVariables.AutomationStatus] = automation.IsEnabled ? "Açık" : "Kapalı"
+        }, $"AUTOMATION:{automation.Id:N}");
 
     /// <inheritdoc />
     public async Task<SmartAlertAutomationResponse> SetEnabledAsync(

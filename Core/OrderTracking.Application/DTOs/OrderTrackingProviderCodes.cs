@@ -1,8 +1,10 @@
+using System;
+using System.Linq;
+
 namespace OrderTracking.Application.DTOs;
 
 /// <summary>
-/// Siparişi okunabilen sağlayıcıların <c>ExtensionDefinitions.Code</c> değerleri. Sipariş takip ekranı
-/// ve sipariş bağlantısı yalnızca bu sağlayıcılarla çalışır; her kodun bir
+/// Siparişi okunabilen sağlayıcıların <c>ExtensionDefinitions.Code</c> değerleri. Her kodun bir
 /// <c>IOrderTrackingOrderProvider</c> implementasyonu vardır.
 /// </summary>
 public static class OrderTrackingProviderCodes
@@ -11,8 +13,20 @@ public static class OrderTrackingProviderCodes
 
     public const string Ikas = "ikas";
 
-    /// <summary>Sipariş okuması desteklenen tüm sağlayıcılar.</summary>
+    public const string Shopify = "shopify";
+
+    /// <summary>Sipariş Takip &amp; İade'nin (takip ekranı, sipariş bağlantısı, iade talebi) çalıştığı sağlayıcılar.</summary>
     public static readonly string[] Supported = [Ticimax, Ikas];
+
+    /// <summary>
+    /// Siparişi okunabilen bütün sağlayıcılar. Shopify'ın siparişi yalnız site sohbetindeki sipariş durumu ve iptali için
+    /// okunur; Sipariş Takip &amp; İade o sitede çalışmaz.
+    /// </summary>
+    public static readonly string[] Readable = [.. Supported, Shopify];
+
+    public static bool IsSupported(string? code) => Supported.Contains(Normalize(code), StringComparer.Ordinal);
+
+    public static bool IsReadable(string? code) => Readable.Contains(Normalize(code), StringComparer.Ordinal);
 
     /// <summary>
     /// <c>ExtensionDefinitions.Code</c>'u karşılaştırılabilir hale getirir. Kodlar veritabanında Türkçe büyük harfle

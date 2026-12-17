@@ -37,6 +37,7 @@ public class StorefrontChatService(
     IStorefrontCartService cartService,
     IStorefrontCartResumeService cartResumeService,
     IStorefrontProductPairService productPairService,
+    IStorefrontCombinationService combinationService,
     IStorefrontCouponService couponService,
     IStorefrontCheckoutService checkoutService,
     IStorefrontStockAlertService stockAlertService,
@@ -93,7 +94,8 @@ public class StorefrontChatService(
             widget.LauncherStyle, widget.IsSizeFinderEnabled, canOrder && StorefrontAdvertSmsConsent.IsAsked(widget),
             StorefrontPageTeasers.GetActive(widget),
             widget.LogoUrl, widget.Subtitle, widget.LauncherDelaySeconds, widget.IsRatingEnabled, widget.IsFeedbackEnabled,
-            widget.IsTeaserShortcutsEnabled, widget.IsPoweredByEnabled, widget.PoweredByUrl ?? StorefrontCodes.PoweredBy.DefaultUrl);
+            widget.IsTeaserShortcutsEnabled, widget.IsPoweredByEnabled, widget.PoweredByUrl ?? StorefrontCodes.PoweredBy.DefaultUrl,
+            widget.IsPrivacyConsentRequired && widget.PrivacyNoticeUrl is not null);
     }
 
     /// <summary>Mağaza fotoğrafla aramayı kapatmadı ve sunucuda resimle arama çalışıyor.</summary>
@@ -459,7 +461,7 @@ public class StorefrontChatService(
             ?? new StorefrontAssistantReply(result.Text, coupon is null ? [result.Card] : [result.Card, coupon]);
         var answer = await messageWriter.AddAsync(session, reply.Text, reply.Cards, footer: widget.MessageFooter);
 
-        return ToSendResponse(widget, session, answer) with
+        return ToSendResponse(widget, session, result.VisitorMessage, answer) with
         {
             SiteCart = ChangesCart(result.Card) ? await cartService.GetSiteLinesAsync(session, cancellationToken) : null,
         };
@@ -550,8 +552,19 @@ public class StorefrontChatService(
             throw StorefrontErrors.ProductNotFound;
 
         var card = await cartService.AddAsync(widget, session, request.ProductId, request.VariantId, request.Quantity ?? 1, cancellationToken);
-        var suggestions = await productPairService.SuggestAsync(widget, session.Id, request.ProductId, cancellationToken);
-        return new StorefrontActionResult("Ürün sepetinize eklendi.", suggestions.Count > 0 ? card with { Suggestions = suggestions } : card);
+        return new StorefrontActionResult("Ürün sepetinize eklendi.", await AddSuggestionsAsync(widget, session, card, request.ProductId, cancellationToken));
+    }
+
+    /// <summary>Kartın altındaki öneriler: mağazanın kendi tanımladığı kombin önce gelir, kombini olmayan üründe birlikte alınanlara bakılır.</summary>
+    private async Task<StorefrontCartAddedCard> AddSuggestionsAsync(
+        StorefrontWidget widget, StorefrontChatSession session, StorefrontCartAddedCard card, string productId, CancellationToken cancellationToken)
+    {
+        var combination = await combinationService.SuggestAsync(widget, session.Id, productId, cancellationToken);
+        if (combination.Count > 0)
+            return card with { Suggestions = combination, IsCombination = true };
+
+        var pairs = await productPairService.SuggestAsync(widget, session.Id, productId, cancellationToken);
+        return pairs.Count > 0 ? card with { Suggestions = pairs } : card;
     }
 
     private static StorefrontActionResult CartResult(StorefrontCartCard cart, string text)

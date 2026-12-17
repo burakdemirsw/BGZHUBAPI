@@ -16,9 +16,11 @@ namespace Api.Controllers;
 [Authorize(AuthenticationSchemes = "Admin")]
 [AppAccessRequired("AI_CHAT")]
 [ApiController]
+[AiActionApp("Yapay Zekâ Ayarları")]
 [Route("api/[controller]")]
 public class AiChatVoiceController(
     IAiChatVoiceService voiceService,
+    IAiChatVoiceSettingService voiceSettingService,
     IConversationService conversationService) : ControllerBase
 {
     // En büyük kayıttan (AiChatVoiceOptions.MaxBytes) biraz büyük: sınırı az aşan kayıt anlaşılır mesaj alsın
@@ -29,10 +31,29 @@ public class AiChatVoiceController(
             ? id
             : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
 
-    /// <summary>Sesli sohbet açılabilir mi (konuşmayı yazıya dökecek yapay zekâ tanımlı mı) ve bir konuşmanın en uzun süresi.</summary>
+    /// <summary>
+    /// Kullanıcının şirketinde sesle yazma ve sesli sohbet açılabilir mi (sunucu ayarı, yapay zekâ anahtarı ve şirketin Sesli
+    /// Sohbet ayarı), sesli sohbetin sesi ve en uzun süresi.
+    /// </summary>
     [HttpGet("status")]
     public async Task<ActionResult<ApiResponse<AiChatVoiceStatus>>> GetStatusAsync(CancellationToken cancellationToken)
-        => Ok(ApiResponse<AiChatVoiceStatus>.Success(await voiceService.GetStatusAsync(cancellationToken)));
+    {
+        var companyId = await conversationService.GetUserCompanyIdAsync(UserId);
+        return Ok(ApiResponse<AiChatVoiceStatus>.Success(await voiceService.GetStatusAsync(companyId, cancellationToken)));
+    }
+
+    /// <summary>Şirketin ses ayarı (AI Sohbet Ayarları → Sesli Sohbet), seçilebilen sesler ve kullanıcının değiştirip değiştiremeyeceği.</summary>
+    [AiAction("ai_chat_voice_settings.get", AiAppActionKind.Read, "AI Sohbet’in sesli sohbet ayarları: sesli sohbet ve sesle yazma açık mı, konuşan ses, bir görüşmenin en uzun süresi.", MenuUrl = MenuUrls.AiChatSettings)]
+    [HttpGet("settings")]
+    public async Task<ActionResult<ApiResponse<AiChatVoiceSettingsResponse>>> GetSettingsAsync(CancellationToken cancellationToken)
+        => Ok(ApiResponse<AiChatVoiceSettingsResponse>.Success(await voiceSettingService.GetAsync(UserId, cancellationToken)));
+
+    /// <summary>Şirketin ses ayarını kaydeder; yalnız Şirket Yöneticisi ve Sistem Yöneticisi.</summary>
+    [AiAction("ai_chat_voice_settings.save", AiAppActionKind.Change, "AI Sohbet’in sesli sohbet ayarlarını şirket için kaydeder: sesli sohbet ve sesle yazma aç / kapa, konuşan ses, görüşme süresi.", MenuUrl = MenuUrls.AiChatSettings, CurrentValueAction = "ai_chat_voice_settings.get", Guidance = "Bugünkü değerlerin tamamını gönder, yalnız istenen alanı değiştir. voice: voices listesindeki id, boşsa genel ses. maxMinutes: 1 ile maxMinutesLimit arası dakika, boşsa genel süre. Kullanıcı sesli sohbette kendi sesini ayrıca seçebilir; voice yalnız seçmeyenlerde konuşur. Ayarı Şirket Yöneticisi değiştirir.")]
+    [HttpPost("settings/save")]
+    public async Task<ActionResult<ApiResponse<AiChatVoiceSettingsResponse>>> SaveSettingsAsync(
+        [FromBody] SaveAiChatVoiceSettingsRequest request, CancellationToken cancellationToken)
+        => Ok(ApiResponse<AiChatVoiceSettingsResponse>.Success(await voiceSettingService.SaveAsync(UserId, request, cancellationToken)));
 
     /// <summary>Konuşulan soruyu yazıya döker; anlaşılamadıysa metin boş döner. AI kredisinden düşer.</summary>
     [HttpPost("transcribe")]

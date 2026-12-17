@@ -14,9 +14,10 @@
                                                  otomasyon + konu başına tekildir (UX_SmartAlerts_OpenByAutomation); aynı olayla
                                                  birden çok otomasyon kurulabildiğinden şirket + olay + konu dizini kalkar.
 
-    Eski kural tabloları (SmartAlertRuleSettings, SmartAlertRuleValues, SmartAlertRuleProducts) ve sipariş okuma kolonları
-    yerinde durur, kod okumaz. Kurallar otomasyona taşınmaz: 2026-12-15'te uygulamayı kullanan tek şirketin kuralları kapalı,
-    kara listesi boştu. Otomasyonu olmayan süren uyarılar (kalkan kurallarınki) her çalıştırmada kapanır.
+    Eski kural tabloları (SmartAlertRuleSettings, SmartAlertRuleValues, SmartAlertRuleProducts) kaldırılır (kalan veri:
+    2026-12-16/RemoveOldSmartAlertRules.sql); sipariş okuma kolonları yerinde durur, kod okumaz. Kurallar otomasyona
+    taşınmaz: 2026-12-15'te uygulamayı kullanan tek şirketin kuralları kapalı, kara listesi boştu. Otomasyonu olmayan süren
+    uyarılar (kalkan kurallarınki) her çalıştırmada kapanır.
 
     Ön koşul: 2026-12-14/AddSmartAlerts.sql, 2026-12-15/AddSmartAlertBlacklist.sql. İdempotenttir. API açılırken çalışır
     (gömülü: SmartAlertAutomations.Tables.sql, AppSchemaInstaller). GO ve süslü ayraç kullanılmaz (EF, script'i biçim metni
@@ -109,6 +110,16 @@ BEGIN TRY
 
     IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_SmartAlerts_Automation_NotifiedDate' AND object_id = OBJECT_ID(N'dbo.SmartAlerts'))
         EXEC (N'CREATE INDEX IX_SmartAlerts_Automation_NotifiedDate ON dbo.SmartAlerts (AutomationId, NotifiedDate) INCLUDE (SubjectKey)');
+
+    -- Eski kural tabloları: kod okumaz, eski bir API açılışta boş kurmuş olabilir.
+    IF OBJECT_ID(N'dbo.SmartAlertRuleProducts', N'U') IS NOT NULL
+        DROP TABLE dbo.SmartAlertRuleProducts;
+
+    IF OBJECT_ID(N'dbo.SmartAlertRuleValues', N'U') IS NOT NULL
+        DROP TABLE dbo.SmartAlertRuleValues;
+
+    IF OBJECT_ID(N'dbo.SmartAlertRuleSettings', N'U') IS NOT NULL
+        DROP TABLE dbo.SmartAlertRuleSettings;
 
     COMMIT TRANSACTION;
 END TRY

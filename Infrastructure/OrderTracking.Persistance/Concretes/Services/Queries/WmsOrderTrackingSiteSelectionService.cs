@@ -53,16 +53,17 @@ namespace OrderTracking.Persistance.Concretes.Services.Queries
             Guid extensionId,
             CancellationToken cancellationToken = default)
         {
-            var selection = await GetAsync(companyId, cancellationToken);
-            if (selection.IsAll)
-                return;
-
             var extensionCode = await _context.Set<ExtensionRef>().AsNoTracking()
                 .Where(e => e.Id == extensionId)
                 .Select(e => e.Code)
                 .FirstOrDefaultAsync(cancellationToken)
                 ?? throw AppErrors.OrderTrackingExtensionNotFound;
 
+            // Siparişi yalnız site sohbetinde okunan sitede (Shopify) takip sayfası ve iade talebi yoktur.
+            if (!OrderTrackingProviderCodes.IsSupported(extensionCode))
+                throw AppErrors.OrderTrackingProviderNotSupported(OrderTrackingProviderCodes.Normalize(extensionCode));
+
+            var selection = await GetAsync(companyId, cancellationToken);
             if (!selection.Includes(extensionCode))
                 throw AppErrors.OrderTrackingSiteNotInUse;
         }

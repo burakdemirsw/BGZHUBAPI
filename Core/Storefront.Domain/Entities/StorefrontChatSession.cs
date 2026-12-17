@@ -51,6 +51,11 @@ public class StorefrontChatSession : BaseEntity
     public DateTime? PhoneCodeExpireDate { get; set; }
     public int PhoneCodeAttemptCount { get; set; }
     public int PhoneCodeSentCount { get; set; }
+    /// <summary>
+    /// Sohbette aranıp bulunamayan sipariş sayısı. Sınıra (3) ulaşınca sipariş bu sohbette yeniden aranmaz, ziyaretçi Sipariş
+    /// Takip sayfasına (sayfa yoksa yetkiliye) yönlendirilir (StorefrontOrderStatusService).
+    /// </summary>
+    public int OrderLookupFailCount { get; set; }
 
     /// <summary>
     /// Ziyaretçinin kampanya ve hatırlatma SMS'ine izin verdiği numara (5XXXXXXXXX); izin vermediyse ya da geri aldıysa null.

@@ -10,7 +10,8 @@ namespace OrderTracking.Application.Services
     /// Sipariş takip ve iade akışının sipariş kaynağı. Her sağlayıcı (Ticimax, ikas ...) siparişini
     /// sağlayıcıdan bağımsız <see cref="OrderTrackingProviderOrder"/>'a çevirir. Yeni bir sağlayıcı eklemek
     /// için bu arayüz uygulanır, DI'a kaydedilir ve kodu <see cref="OrderTrackingProviderCodes.Supported"/>'a eklenir;
-    /// sipariş takip / iade servisleri değişmez.
+    /// sipariş takip / iade servisleri değişmez. Yalnız site sohbetinde okunacak sağlayıcı (Shopify)
+    /// <see cref="OrderTrackingProviderCodes.Readable"/>'a yazılır.
     /// </summary>
     public interface IOrderTrackingOrderProvider
     {

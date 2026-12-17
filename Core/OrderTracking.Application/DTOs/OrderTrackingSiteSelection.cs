@@ -19,9 +19,6 @@ public sealed class OrderTrackingSiteSelection
         _codes = codes;
     }
 
-    /// <summary>Şirket seçim yapmadı; site bazında denetim gerekmez.</summary>
-    public bool IsAll => _codes is null;
-
     /// <summary>Virgülle ayrılmış extension kodlarından (<c>ticimax,ikas</c>) seçim üretir.</summary>
     public static OrderTrackingSiteSelection FromCodes(string? codes) =>
         new((codes ?? string.Empty)

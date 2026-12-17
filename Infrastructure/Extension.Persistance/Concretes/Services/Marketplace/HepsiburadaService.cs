@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -495,7 +496,7 @@ public class HepsiburadaService : IHepsiburadaService
         var content = await response.Content.ReadAsStringAsync(cancellationToken);
 
         if (!response.IsSuccessStatusCode)
-            throw AppErrors.HepsiburadaApiError($"Hepsiburada API hata: {(int)response.StatusCode} - {content}");
+            throw AppErrors.HepsiburadaApiError(BuildApiErrorMessage(response.StatusCode, content));
 
         return string.IsNullOrWhiteSpace(content) ? default : JsonSerializer.Deserialize<T>(content, JsonOptions);
     }
@@ -530,7 +531,7 @@ public class HepsiburadaService : IHepsiburadaService
                 var body = await response.Content.ReadAsStringAsync(cancellationToken);
 
                 if (!response.IsSuccessStatusCode)
-                    return MarketplaceToolResult.Fail(ProviderCode, toolName, $"Hepsiburada API hata: {(int)response.StatusCode} - {body}");
+                    return MarketplaceToolResult.Fail(ProviderCode, toolName, BuildApiErrorMessage(response.StatusCode, body));
 
                 var data = string.IsNullOrWhiteSpace(body) ? EmptySuccessJson : body;
                 return MarketplaceToolResult.Ok(ProviderCode, toolName, data, countResolver(data));
@@ -540,6 +541,41 @@ public class HepsiburadaService : IHepsiburadaService
         {
             // RunWithLogContextAsync hatayı loglayıp yeniden fırlatır; tool sonucu sözleşmesi gereği burada Fail'e çevrilir.
             return MarketplaceToolResult.Fail(ProviderCode, toolName, ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Hata metnini kurar. Yetki hatasında Hepsiburada yalnız "Access Denied" yazar: ham JSON yerine kısa neden ve
+    /// kontrol edilecek bilgiler yazılır ki bağlantı testi ekranında müşteri neyi düzelteceğini bilsin.
+    /// </summary>
+    private static string BuildApiErrorMessage(HttpStatusCode statusCode, string? body)
+    {
+        if (statusCode is not (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden))
+            return $"Hepsiburada API hata: {(int)statusCode} - {body}";
+
+        var reason = ReadErrorMessage(body) ?? statusCode.ToString();
+        return $"Hepsiburada bilgileri kabul etmedi ({(int)statusCode} {reason}). Satıcı (Merchant) ID, API anahtarı ve " +
+               "User-Agent bilgisini kontrol edin; bilgiler doğruysa Hepsiburada'dan bu satıcı için entegrasyon yetkisi istenmelidir.";
+    }
+
+    private static string? ReadErrorMessage(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+            return null;
+
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                   && document.RootElement.TryGetProperty("message", out var message)
+                   && message.ValueKind == JsonValueKind.String
+                   && !string.IsNullOrWhiteSpace(message.GetString())
+                ? message.GetString()!.Trim()
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 

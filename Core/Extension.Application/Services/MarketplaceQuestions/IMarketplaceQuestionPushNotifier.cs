@@ -14,6 +14,9 @@ public interface IMarketplaceQuestionPushNotifier
     /// <summary>Senkronda yeni gelen sorular (aynı pazaryeri). Açık ve son 24 saatte sorulmuş olanlar bildirilir.</summary>
     Task NotifyNewQuestionsAsync(Guid companyId, Guid companyExtensionId, IReadOnlyCollection<Guid> questionIds, CancellationToken cancellationToken = default);
 
+    /// <summary>Otomatik cevaplamanın cevabını pazaryerine gönderdiği sorular (test modu hariç).</summary>
+    Task NotifyAiAnsweredAsync(Guid companyId, IReadOnlyCollection<Guid> questionIds, CancellationToken cancellationToken = default);
+
     /// <summary>Otomatik cevaplamanın göndermeyip kontrole bıraktığı sorular.</summary>
     Task NotifyAiHeldAsync(Guid companyId, IReadOnlyCollection<Guid> questionIds, CancellationToken cancellationToken = default);
 

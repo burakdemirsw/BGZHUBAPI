@@ -12,7 +12,8 @@ namespace Api.Controllers.Extension;
 /// Eklentilerin (e-ticaret sitesi) gönderdiği bildirimler (webhook):
 /// <c>POST api/integrations/{provider}/webhook/{resource}/{token}</c>, ör. <c>ticimax/webhook/order/…</c>,
 /// <c>ticimax/webhook/order-created/…</c>, <c>ticimax/webhook/product/…</c>, <c>ticimax/webhook/payment/…</c> ve
-/// <c>ticimax/webhook/transfer-notice/…</c>. Giriş istemez: bağlantı adresteki gizli anahtardan bulunur, gövdede kullanıcı adı /
+/// <c>ticimax/webhook/transfer-notice/…</c>; ikas'ta <c>ikas/webhook/order/…</c>, <c>…/order-created/…</c>, <c>…/product/…</c> ve
+/// <c>…/stock/…</c> (adresleri uygulama açılırken ikas'a biz kaydederiz, kullanıcı adı / şifre yoktur). Giriş istemez: bağlantı adresteki gizli anahtardan bulunur, gövdede kullanıcı adı /
 /// şifre gelirse onlar da doğrulanır (bilgiler panelde oluşturulur: <c>api/CompanyExtensions/{id}/webhook</c>). Uç
 /// <c>[AllowAnonymous]</c> ile tek tek işaretlenir (bkz. OrderTrackingController).
 /// </summary>
@@ -22,8 +23,8 @@ namespace Api.Controllers.Extension;
 public class IntegrationWebhooksController(IExtensionWebhookService webhookService) : ControllerBase
 {
     /// <summary>
-    /// Bildirimi kaydeder ve o türü işleyen uygulamalara verir (sipariş ve yeni sipariş → E-Ticaret SMS; ürün, ödeme,
-    /// havale bildirimi ve sipariş → E-Ticaret AI Asistanı).
+    /// Bildirimi kaydeder ve o türü işleyen uygulamalara verir (sipariş ve yeni sipariş → E-Ticaret SMS; ürün, stok, ödeme,
+    /// havale bildirimi ve sipariş → E-Ticaret AI Asistanı; ürün, stok ve sipariş → Akıllı Uyarılar).
     /// Adres bilinmiyorsa 404, anahtar / kullanıcı adı / şifre hatalıysa 401; aksi hâlde 200 (işleyen uygulama yoksa da).
     /// </summary>
     [AllowAnonymous]

@@ -48,7 +48,7 @@ public class StorefrontPaymentSettingsService(
             .ToDictionaryAsync(m => m.PaymentMethodCode, cancellationToken);
 
         var enabledBefore = methods
-            .Where(m => StorefrontPaymentRules.IsEnabled(m.Code, mappings.GetValueOrDefault(m.Code)))
+            .Where(m => StorefrontPaymentRules.IsEnabled(m.Code, mappings.GetValueOrDefault(m.Code), gateway))
             .Select(m => m.Code)
             .ToHashSet(StringComparer.Ordinal);
         var items = request.Items ?? [];
@@ -96,7 +96,7 @@ public class StorefrontPaymentSettingsService(
         var anyAvailable = methods.Any(m =>
         {
             var mapping = mappings.GetValueOrDefault(m.Code);
-            return StorefrontPaymentRules.IsEnabled(m.Code, mapping) && StorefrontPaymentRules.ExternalType(gateway, m.Code, mapping) is not null;
+            return StorefrontPaymentRules.IsEnabled(m.Code, mapping, gateway) && StorefrontPaymentRules.ExternalType(gateway, m.Code, mapping) is not null;
         });
         if (!anyAvailable)
             throw StorefrontErrors.PaymentMethodRequired;
@@ -104,7 +104,7 @@ public class StorefrontPaymentSettingsService(
         // Yeni açılan yöntemle siteye sipariş yazılabilmeli; sipariş alma kapalıyken denetim onu açarken yapılır. Kartla ödemede
         // siparişi site alır, yazılmaz.
         var added = methods
-            .Where(m => !enabledBefore.Contains(m.Code) && !StorefrontPaymentRules.IsSiteCheckout(m.Code) && StorefrontPaymentRules.IsEnabled(m.Code, mappings.GetValueOrDefault(m.Code)))
+            .Where(m => !enabledBefore.Contains(m.Code) && !StorefrontPaymentRules.IsSiteCheckout(m.Code) && StorefrontPaymentRules.IsEnabled(m.Code, mappings.GetValueOrDefault(m.Code), gateway))
             .Select(m => new StorefrontGatewayPaymentMethod(m.Code, m.Description))
             .ToList();
         if (widget.IsOrderEnabled && added.Count > 0)
@@ -150,9 +150,9 @@ public class StorefrontPaymentSettingsService(
         bool isOrderEnabled)
         => new(
             method.Code,
-            method.Description,
+            StorefrontPaymentRules.Name(method, gateway),
             method.IsCashOnDelivery,
-            StorefrontPaymentRules.IsEnabled(method.Code, mapping),
+            StorefrontPaymentRules.IsEnabled(method.Code, mapping, gateway),
             mapping is { ExternalPaymentType: > 0 } ? mapping.ExternalPaymentType : null,
             gateway.GetDefaultPaymentType(method.Code),
             mapping?.ExternalPaymentOptionId,

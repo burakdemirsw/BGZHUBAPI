@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -14,6 +15,7 @@ using Extension.Application.Services;
 using Extension.Application.Services.Cargo;
 using Extension.Application.Services.Sms;
 using OrderTracking.Application.DTOs;
+using OrderTracking.Application.DTOs.Return;
 using OrderTracking.Application.Services;
 
 namespace OrderTracking.Persistance.Concretes.Services
@@ -32,12 +34,17 @@ namespace OrderTracking.Persistance.Concretes.Services
         private const string ReturnRequestDisabledReason =
             "Bu mağaza internetten iade talebi almıyor. İade için mağazayla iletişime geçebilirsiniz.";
 
+        /// <summary>Siparişteki bütün ürünler şirketin iade edilemeyen ürünleri arasındaysa müşteriye gösterilen gerekçe.</summary>
+        private const string AllItemsExcludedReason =
+            "Siparişinizdeki ürünler iade edilemeyen ürünlerden olduğu için iade talebi oluşturulamaz.";
+
         private readonly IOrderTrackingOrderReader _orderReader;
         private readonly IVerificationCodeService _verificationCodeService;
         private readonly ISmsSenderService _smsSenderService;
         private readonly ICompanySettingService _companySettingService;
         private readonly ICargoSenderService _cargoSenderService;
         private readonly IOrderReturnClaimQuantityService _returnClaimQuantityService;
+        private readonly IWmsReturnClaimExcludedProductService _excludedProductService;
 
         public OrderTrackingService(
             IOrderTrackingOrderReader orderReader,
@@ -45,7 +52,8 @@ namespace OrderTracking.Persistance.Concretes.Services
             ISmsSenderService smsSenderService,
             ICompanySettingService companySettingService,
             ICargoSenderService cargoSenderService,
-            IOrderReturnClaimQuantityService returnClaimQuantityService)
+            IOrderReturnClaimQuantityService returnClaimQuantityService,
+            IWmsReturnClaimExcludedProductService excludedProductService)
         {
             _orderReader = orderReader;
             _verificationCodeService = verificationCodeService;
@@ -53,6 +61,7 @@ namespace OrderTracking.Persistance.Concretes.Services
             _companySettingService = companySettingService;
             _cargoSenderService = cargoSenderService;
             _returnClaimQuantityService = returnClaimQuantityService;
+            _excludedProductService = excludedProductService;
         }
 
         /// <summary>
@@ -276,7 +285,10 @@ namespace OrderTracking.Persistance.Concretes.Services
                 order.OrderNote,
                 MapAddress(order.DeliveryAddress),
                 order.Items
-                    .Select(item => MapItem(item, returnEligibility.ClaimedQuantities.GetValueOrDefault(item.LineId)))
+                    .Select(item => MapItem(
+                        item,
+                        returnEligibility.ClaimedQuantities.GetValueOrDefault(item.LineId),
+                        !returnEligibility.ExcludedLineIds.Contains(item.LineId)))
                     .ToList());
 
         /// <summary>Teslimat adresi; açık adres metni taşınmaz, yalnızca il/ilçe/semt döner.</summary>
@@ -305,9 +317,9 @@ namespace OrderTracking.Persistance.Concretes.Services
         /// Satırın müşteriye gösterilen tutarları KDV dahildir; sağlayıcı birim fiyatı KDV hariç ve birim KDV
         /// olarak verir, satır toplamı adetle çarpılarak bulunur. Yuvarlama en sonda yapılır: yuvarlanmış birim
         /// fiyatı adetle çarpmak satır toplamını kuruş kaydırır. Kalan iade adedi iade edilebilir adetten talep
-        /// edilen adet düşülerek bulunur.
+        /// edilen adet düşülerek bulunur; şirketin iade edilemeyen ürünlerindense kalan adet 0'dır.
         /// </summary>
-        private static OrderTrackingItemResponse MapItem(OrderTrackingProviderItem item, int claimedQuantity)
+        private static OrderTrackingItemResponse MapItem(OrderTrackingProviderItem item, int claimedQuantity, bool isReturnable)
         {
             var quantity = item.Quantity;
             var unitPrice = item.UnitPriceExcludingVat + item.UnitVat;
@@ -329,7 +341,8 @@ namespace OrderTracking.Persistance.Concretes.Services
                 item.StatusName,
                 item.Options,
                 claimedQuantity,
-                Math.Max(0, item.ReturnableBaseQuantity - claimedQuantity));
+                isReturnable ? Math.Max(0, item.ReturnableBaseQuantity - claimedQuantity) : 0,
+                isReturnable);
         }
 
         private static double RoundAmount(double value) =>
@@ -344,9 +357,11 @@ namespace OrderTracking.Persistance.Concretes.Services
         /// geçmemiş olmalıdır.
         ///
         /// İade ürün satırı ve adet bazındadır: bir siparişe birden çok talep açılabilir, ancak bir adet
-        /// yalnızca bir kez iade edilir (iptal edilmemiş her talep adedi tüketir). Satırların tamamı talep
-        /// edilmişse sipariş de iadeye kapanır. Engel varsa müşteriye gösterilecek gerekçeler de döner. Şirket iade
-        /// talebini kapattıysa (<c>return_claim_request_enabled</c>) diğer kurallara bakılmaz.
+        /// yalnızca bir kez iade edilir (iptal edilmemiş her talep adedi tüketir). Şirketin iade edilemeyen ürünlerine
+        /// (<see cref="IWmsReturnClaimExcludedProductService"/>: stok kodu / barkod ya da addaki kelime) uyan satır
+        /// seçilemez. İade edilebilen satırların tamamı talep edilmişse ya da hiç iade edilebilen satır yoksa sipariş de
+        /// iadeye kapanır. Engel varsa müşteriye gösterilecek gerekçeler de döner. Şirket iade talebini kapattıysa
+        /// (<c>return_claim_request_enabled</c>) diğer kurallara bakılmaz.
         /// </summary>
         private async Task<ReturnEligibility> ResolveReturnEligibilityAsync(
             Guid companyId,
@@ -364,8 +379,9 @@ namespace OrderTracking.Persistance.Concretes.Services
                 companyId, extensionId, order.OrderNumber, lines, cancellationToken);
 
             if (!isRequestEnabled)
-                return new ReturnEligibility(false, [ReturnRequestDisabledReason], claimedQuantities);
+                return new ReturnEligibility(false, [ReturnRequestDisabledReason], claimedQuantities, FrozenSet<string>.Empty);
 
+            var excludedLineIds = await ResolveExcludedLineIdsAsync(companyId, order, cancellationToken);
             var reasons = EvaluateReturnEligibility(
                 order.State,
                 order.CashOnDelivery is not null,
@@ -373,10 +389,33 @@ namespace OrderTracking.Persistance.Concretes.Services
                 order.OrderDate,
                 dayLimit);
 
-            if (OrderReturnLineReference.AreAllClaimed(lines, claimedQuantities))
-                reasons.Add("Siparişteki tüm ürünler için iade talebi oluşturulmuş.");
+            var returnableLines = lines
+                .Where(line => line.Quantity > 0 && !excludedLineIds.Contains(line.LineId))
+                .ToList();
+            if (returnableLines.Count == 0 && lines.Any(line => line.Quantity > 0))
+                reasons.Add(AllItemsExcludedReason);
+            else if (OrderReturnLineReference.AreAllClaimed(returnableLines, claimedQuantities))
+                reasons.Add(excludedLineIds.Count == 0
+                    ? "Siparişteki tüm ürünler için iade talebi oluşturulmuş."
+                    : "Siparişteki iade edilebilen tüm ürünler için iade talebi oluşturulmuş.");
 
-            return new ReturnEligibility(reasons.Count == 0, reasons, claimedQuantities);
+            return new ReturnEligibility(reasons.Count == 0, reasons, claimedQuantities, excludedLineIds);
+        }
+
+        /// <summary>Şirketin iade edilemeyen ürünlerine uyan sipariş satırları (satır kimliği).</summary>
+        private async Task<IReadOnlySet<string>> ResolveExcludedLineIdsAsync(
+            Guid companyId,
+            OrderTrackingProviderOrder order,
+            CancellationToken cancellationToken)
+        {
+            var exclusion = new OrderReturnExclusion(await _excludedProductService.GetAsync(companyId, cancellationToken));
+            if (exclusion.IsEmpty)
+                return FrozenSet<string>.Empty;
+
+            return order.Items
+                .Where(item => exclusion.IsExcluded(item.StockCode, item.Barcode, item.ProductName))
+                .Select(item => item.LineId)
+                .ToHashSet(StringComparer.Ordinal);
         }
 
         /// <summary>Talep süresi şirket ayarından okunur; tanım yoksa veya geçersizse 30 gün, 0 = sınırsız.</summary>
@@ -434,13 +473,14 @@ namespace OrderTracking.Persistance.Concretes.Services
         }
 
         /// <summary>
-        /// İade talebinin açılabilirliği, açılamıyorsa müşteriye gösterilecek gerekçeler ve satır kimliğine
-        /// göre iptal edilmemiş taleplere girmiş adet.
+        /// İade talebinin açılabilirliği, açılamıyorsa müşteriye gösterilecek gerekçeler, satır kimliğine
+        /// göre iptal edilmemiş taleplere girmiş adet ve şirketin iade edilemeyen ürünlerine uyan satırlar.
         /// </summary>
         private sealed record ReturnEligibility(
             bool CanRequestReturn,
             List<string> BlockReasons,
-            IReadOnlyDictionary<string, int> ClaimedQuantities);
+            IReadOnlyDictionary<string, int> ClaimedQuantities,
+            IReadOnlySet<string> ExcludedLineIds);
 
         /// <summary>
         /// Ekran müşteriye açık olduğu için ad soyad maskelenir: "Gökhan Öz" → "G****n Öz".

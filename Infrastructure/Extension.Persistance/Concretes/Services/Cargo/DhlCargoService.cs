@@ -46,6 +46,9 @@ public class DhlCargoService : BaseCargoService, IDhlCargoService
 
     /// <summary>Gönderi hareketleri; sonuna referenceId eklenir.</summary>
     private const string TrackShipmentUrl = "https://api.mngkargo.com.tr/mngapi/api/standardqueryapi/trackshipment/";
+
+    /// <summary>Gönderi hareketleri; sonuna DHL'nin gönderi (takip) numarası eklenir.</summary>
+    private const string TrackShipmentByShipmentIdUrl = "https://api.mngkargo.com.tr/mngapi/api/standardqueryapi/trackshipmentByShipmentId/";
     private const string TrackToolName = "dhl_track_shipment";
 
     /// <summary>DHL tarihleri metin döner; önce Türkçe, okunamazsa kültürden bağımsız biçim denenir.</summary>
@@ -165,6 +168,90 @@ public class DhlCargoService : BaseCargoService, IDhlCargoService
                 ContextAccessor.Clear();
             }
         }
+    }
+
+    /// <summary>
+    /// Sitenin (Ticimax …) siparişe yazdığı takip numarasıyla gönderi hareketleri. Numaranın DHL'nin gönderi numarası mı,
+    /// gönderi açılırken verilen referans mı olduğu belli olmadığı için önce referans (trackshipment), sonra gönderi numarası
+    /// (trackshipmentByShipmentId) olarak sorulur. Hareket bulunamazsa gönderinin son durumu (getshipmentstatus…) tek hareket
+    /// olarak döner; hiçbirinde yoksa boş liste. Bulunamayan numara (404 / 400) hata değildir; diğer hatalar loglanıp fırlatılır.
+    /// </summary>
+    public async Task<List<CargoShipmentMovement>> FindShipmentMovementsAsync(Guid companyId, string trackingNumber, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(trackingNumber))
+            throw new ArgumentException("trackingNumber zorunludur.", nameof(trackingNumber));
+
+        var isLocalContext = false;
+        if (ContextAccessor.Current == null)
+        {
+            ContextAccessor.Set(companyId, ProviderCode, TrackToolName);
+            isLocalContext = true;
+        }
+
+        try
+        {
+            var (headers, authHeader) = await AuthorizeAsync(companyId, cancellationToken);
+            var number = trackingNumber.Trim();
+            var escaped = Uri.EscapeDataString(number);
+
+            foreach (var url in new[] { TrackShipmentUrl, TrackShipmentByShipmentIdUrl })
+            {
+                var content = await TryGetAsync(url + escaped, headers, authHeader, cancellationToken);
+                var movements = content is null ? [] : ParseMovements(content);
+                if (movements.Count > 0)
+                    return movements;
+            }
+
+            foreach (var url in new[] { ShipmentStatusByShipmentIdUrl, ShipmentStatusByReferenceUrl })
+            {
+                var content = await TryGetAsync(url + escaped, headers, authHeader, cancellationToken);
+                var status = content is null ? null : ParseStatuses(content, number).FirstOrDefault(s => s.StatusName is not null);
+                if (status is not null)
+                    return [ToMovement(status)];
+            }
+
+            return [];
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogError(ex, "DHL takip numarasıyla gönderi hareketleri sorgusu başarısız. CompanyId={CompanyId}", companyId);
+            throw;
+        }
+        finally
+        {
+            if (isLocalContext)
+            {
+                ContextAccessor.Clear();
+            }
+        }
+    }
+
+    /// <summary>GET isteği; DHL numarayı bulamazsa (404 / 400) null döner.</summary>
+    private async Task<string?> TryGetAsync(
+        string url, Dictionary<string, string> headers, AuthenticationHeaderValue authHeader, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await SendRequestAsync(url, HttpMethod.Get, null, headers, authHeader, cancellationToken);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Hareketi olmayan gönderinin son durumu; teslim bilgisi yalnız teslim edildiyse yazılır.</summary>
+    private static CargoShipmentMovement ToMovement(DhlShipmentStatus status)
+    {
+        var isDelivered = status.IsDelivered == true;
+        return new CargoShipmentMovement(
+            null,
+            status.StatusName,
+            ParseDate(status.StatusDate),
+            null,
+            null,
+            isDelivered ? ParseDate(status.DeliveryDate) : null,
+            isDelivered ? status.RecipientName : null);
     }
 
     /// <summary>

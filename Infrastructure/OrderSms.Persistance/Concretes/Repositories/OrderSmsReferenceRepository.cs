@@ -108,6 +108,11 @@ public class OrderSmsReferenceRepository(OrderSmsDbContext context) : IOrderSmsR
             .AnyAsync(w => w.CompanyExtensionId == companyExtensionId && w.PasswordHash != null && w.PasswordHash != "", cancellationToken);
 
     /// <inheritdoc />
+    public Task<bool> HasWebhookTokenAsync(Guid companyExtensionId, CancellationToken cancellationToken = default)
+        => context.CompanyExtensionWebhooks.AsNoTracking()
+            .AnyAsync(w => w.CompanyExtensionId == companyExtensionId, cancellationToken);
+
+    /// <inheritdoc />
     public IQueryable<OrderSmsExtensionWebhookEventRef> GetExtensionWebhookEvents(Guid companyId, IReadOnlyCollection<string> resources)
         => context.ExtensionWebhookEvents.AsNoTracking()
             .Where(e => e.CompanyId == companyId && resources.Contains(e.Resource));
@@ -149,6 +154,13 @@ public class OrderSmsReferenceRepository(OrderSmsDbContext context) : IOrderSmsR
             .Where(d => extensionIds.Contains(d.Id))
             .ToDictionaryAsync(d => d.Id, d => d.Name, cancellationToken);
     }
+
+    /// <inheritdoc />
+    public Task<OrderSmsExtensionRef?> GetEnabledCargoAsync(Guid companyId, Guid extensionId, CancellationToken cancellationToken = default)
+        => context.ExtensionDefinitions.AsNoTracking()
+            .Where(d => d.Id == extensionId && d.IsActive && d.CategoryCode == OrderSmsCodes.ExtensionCategories.Cargo
+                        && context.CompanyExtensions.Any(ce => ce.CompanyId == companyId && ce.ExtensionId == d.Id && ce.IsEnabled))
+            .FirstOrDefaultAsync(cancellationToken);
 
     /// <inheritdoc />
     public async Task<List<OrderSmsDispatchTarget>> GetDispatchTargetsAsync(Guid? companyId = null, CancellationToken cancellationToken = default)

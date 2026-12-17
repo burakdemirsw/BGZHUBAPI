@@ -45,7 +45,12 @@ namespace Extension.Persistance
             // Extension HTTP çağrıları ExtensionRequestLogs'a yazılsın diye ayrı adlandırılmış istemciden geçer.
             services.AddScoped<IExtensionRequestLogContextAccessor, ExtensionRequestLogContextAccessor>();
             services.AddTransient<ExtensionHttpRequestLoggingHandler>();
+            // Bazı sağlayıcılar (Hepsiburada) istenmese de gzip döner; açılmazsa hata metni bozuk karakter olarak okunur.
             services.AddHttpClient("extension-http-logger")
+                .ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.HttpClientHandler
+                {
+                    AutomaticDecompression = System.Net.DecompressionMethods.All
+                })
                 .AddHttpMessageHandler<ExtensionHttpRequestLoggingHandler>();
 
             // ikas'a giden bütün istekler mağazanın istek sınırından geçer; ikas için başka istemci kullanılmaz.
@@ -132,6 +137,7 @@ namespace Extension.Persistance
             services.AddScoped<McpHttpClient>();
             services.AddScoped<IIkasMcpService, IkasMcpService>();
             services.AddScoped<IShopifyService, ShopifyService>();
+            services.AddScoped<IShopifyOrderService, ShopifyOrderService>();
             services.AddScoped<IHepsiburadaService, HepsiburadaService>();
             services.AddScoped<ICicekSepetiService, CicekSepetiService>();
             services.AddScoped<IModanisaService, ModanisaService>();
@@ -148,6 +154,8 @@ namespace Extension.Persistance
             // Gönderiyi firma koduna göre yukarıdaki servislerden birine devreder (iade gönderisi vb.).
             services.AddScoped<ICargoReferenceNumberService, CargoReferenceNumberService>();
             services.AddScoped<ICargoSenderService, CargoSenderService>();
+            // Siteden okunan siparişin kargo hareketleri; eşlemeyi ISiteCargoMappingReader (OrderSms.Persistance) okur.
+            services.AddScoped<IOrderCargoTrackingService, OrderCargoTrackingService>();
 
             // Müşteri doğrulama kodları (SMS): kayıt açılır, gönderim NetGsm tarafındadır.
             services.AddScoped<IVerificationCodeRepository, VerificationCodeRepository>();

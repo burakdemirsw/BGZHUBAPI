@@ -13,6 +13,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Persistance.Context;
 using SubscriptionEntity = Domain.Entities.Subscription;
+using SubscriptionPaymentEntity = Domain.Entities.SubscriptionPayment;
 
 namespace Persistance.Concretes.Services.Billing
 {
@@ -76,11 +77,25 @@ namespace Persistance.Concretes.Services.Billing
                 return;
             await outbox.EnqueueAsync(new AccountMail(payment.CompanyId, MailTemplateCodes.PaymentReceived, new Dictionary<string, string>
             {
-                [MailVariables.PaymentDescription] = payment.Description ?? "BGZHUB aboneliği",
-                [MailVariables.PaymentAmount] = $"{payment.Amount.ToString("N2", Turkish)} {(payment.Currency == "TRY" ? "TL" : payment.Currency)}",
+                [MailVariables.PaymentDescription] = DescriptionOf(payment),
+                [MailVariables.PaymentAmount] = AmountText(payment),
                 [MailVariables.PaymentMethod] = payment.PaymentMethod ?? "—",
                 [MailVariables.PaymentDate] = DateText(payment.PaymentDate)
             }, $"PAYMENT:{payment.Id:N}"), cancellationToken);
+        });
+
+        /// <inheritdoc />
+        public Task PaymentFailedAsync(Guid paymentId, CancellationToken cancellationToken = default) => GuardAsync(async () =>
+        {
+            var payment = await context.SubscriptionPayments.AsNoTracking().FirstOrDefaultAsync(p => p.Id == paymentId, cancellationToken);
+            if (payment is null)
+                return;
+            await outbox.EnqueueAsync(new AccountMail(payment.CompanyId, MailTemplateCodes.PaymentFailed, new Dictionary<string, string>
+            {
+                [MailVariables.PaymentDescription] = DescriptionOf(payment),
+                [MailVariables.PaymentAmount] = AmountText(payment),
+                [MailVariables.FailureReason] = payment.ErrorMessage ?? string.Empty
+            }, $"PAYMENT_FAILED:{DateKey(DateTime.Now)}"), cancellationToken);
         });
 
         /// <inheritdoc />
@@ -145,7 +160,10 @@ namespace Persistance.Concretes.Services.Billing
 
         private Task<int> EnqueueTrialStartedAsync(SubscriptionEntity subscription, CancellationToken cancellationToken) =>
             outbox.EnqueueAsync(new AccountMail(
-                subscription.CompanyId, MailTemplateCodes.TrialStarted, VariablesOf([subscription]), $"TRIAL:{subscription.Id:N}"), cancellationToken);
+                subscription.CompanyId, MailTemplateCodes.TrialStarted, VariablesOf([subscription]), TrialDedupKey(subscription.Id)), cancellationToken);
+
+        /// <summary>Denemenin başladığı haberi; yeni üyede bu haberi "hoş geldiniz" maili verir.</summary>
+        internal static string TrialDedupKey(Guid subscriptionId) => $"TRIAL:{subscriptionId:N}";
 
         private Task<SubscriptionEntity?> FindAsync(Guid id, CancellationToken cancellationToken) =>
             context.Subscriptions.AsNoTracking().Include(s => s.Plan).FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
@@ -173,6 +191,11 @@ namespace Persistance.Concretes.Services.Billing
             [MailVariables.StartDate] = DateText(subscriptions[0].StartDate),
             [MailVariables.EndDate] = DateText(subscriptions[0].EndDate)
         };
+
+        private static string DescriptionOf(SubscriptionPaymentEntity payment) => payment.Description ?? "BGZHUB aboneliği";
+
+        private static string AmountText(SubscriptionPaymentEntity payment) =>
+            $"{payment.Amount.ToString("N2", Turkish)} {(payment.Currency == "TRY" ? "TL" : payment.Currency)}";
 
         private static string DateText(DateTime date) => date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
 

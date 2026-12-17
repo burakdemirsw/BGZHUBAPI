@@ -382,6 +382,77 @@ internal static class ShopifyGraphQlQueries
              .Replace("\\", "\\\\", StringComparison.Ordinal)
              .Replace("\"", "\\\"", StringComparison.Ordinal);
 
+    /// <summary>
+    /// Müşterinin sohbette sorduğu sipariş. Müşteri ve varyant kaydı okunmaz (ayrı izin isterler); ad, telefon ve ürün bilgisi
+    /// siparişin kendisindedir. Değişken: query.
+    /// </summary>
+    public const string SiteOrderByNumber = """
+        query GetSiteOrder($query: String!) {
+          orders(first: 5, query: $query, sortKey: CREATED_AT, reverse: true) {
+            nodes {
+              id
+              name
+              createdAt
+              processedAt
+              cancelledAt
+              displayFinancialStatus
+              displayFulfillmentStatus
+              sourceName
+              email
+              phone
+              note
+              taxesIncluded
+              paymentGatewayNames
+              currentTotalPriceSet { shopMoney { amount } }
+              currentTotalTaxSet { shopMoney { amount } }
+              totalShippingPriceSet { shopMoney { amount } }
+              shippingAddress { name phone address1 address2 city province countryCodeV2 zip }
+              lineItems(first: 50) {
+                nodes {
+                  id
+                  title
+                  variantTitle
+                  sku
+                  currentQuantity
+                  discountedUnitPriceSet { shopMoney { amount } }
+                  taxLines { rate }
+                  image { url }
+                }
+              }
+              fulfillments { displayStatus trackingInfo { number url company } }
+            }
+          }
+        }
+        """;
+
+    /// <summary>
+    /// Siparişi iptal eder; iptali Shopify sırayla yapar (job). Tutar iade edilmez, stok geri eklenir, müşteriye e-posta gitmez.
+    /// <c>refund</c> yeni sürümlerde yerini <c>refundMethod</c>'a bıraktı ama kabul edilir, 2025-04'te ise zorunludur.
+    /// Değişkenler: orderId, staffNote.
+    /// </summary>
+    public const string CancelOrderMutation = """
+        mutation CancelSiteOrder($orderId: ID!, $staffNote: String) {
+          orderCancel(orderId: $orderId, reason: CUSTOMER, refund: false, restock: true, notifyCustomer: false, staffNote: $staffNote) {
+            job { id done }
+            orderCancelUserErrors { message code }
+          }
+        }
+        """;
+
+    /// <summary>Bağlantının mağazadaki izinleri.</summary>
+    public const string AccessScopes = """
+        query GetAccessScopes {
+          currentAppInstallation { accessScopes { handle } }
+        }
+        """;
+
+    /// <summary>Müşterinin yazdığı numara; mağaza numaranın başına "#" koymamış olabilir.</summary>
+    public static string BuildOrderNumberSearchQuery(string orderNumber)
+    {
+        var number = EscapeSearchValue(orderNumber);
+        return $"name:\"#{number}\" OR name:\"{number}\"";
+    }
+
     public static string BuildOrderByIdQuery(ShopifyOrderQuery query)
     {
         var orderId = query.OrderId?.Replace("\"", "\\\"", StringComparison.Ordinal) ?? string.Empty;

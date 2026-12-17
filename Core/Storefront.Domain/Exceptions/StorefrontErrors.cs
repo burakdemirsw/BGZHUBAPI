@@ -118,6 +118,8 @@ public static class StorefrontErrors
     // ── Siparişler ve taslak siparişler (panel) ──
     public static AppException OrderNotFound => new("STOREFRONT_023", "Sipariş bulunamadı.", (int)HttpStatusCode.NotFound);
     public static AppException DraftOrderNotFound => new("STOREFRONT_024", "Taslak sipariş bulunamadı; siparişe dönüşmüş ya da sepeti boşaltılmış olabilir.", (int)HttpStatusCode.NotFound);
+    public static AppException SiteCartRangeInvalid(int maxDays) => new("STOREFRONT_208", $"Başlangıç tarihi bitişten sonra olamaz; sitedeki sepetler en fazla {maxDays} günlük aralıkla okunur.", (int)HttpStatusCode.BadRequest);
+    public static AppException SiteCartsUnreachable(string site) => new("STOREFRONT_209", $"{site} sitenizden sepetler şu anda okunamadı; biraz sonra tekrar deneyin.", (int)HttpStatusCode.ServiceUnavailable);
 
     // ── Mesai saatleri (panel) ──
     public static AppException WorkingHoursRequired => new("STOREFRONT_026", "Mesai saatlerini bildirmek için en az bir açık gün seçin.", (int)HttpStatusCode.BadRequest);
@@ -151,6 +153,7 @@ public static class StorefrontErrors
 
     // ── KVKK aydınlatma metni (panel) ──
     public static AppException PrivacyNoticeUrlInvalid(int maxLength) => new("STOREFRONT_046", $"KVKK aydınlatma metninin adresi geçersiz; https:// ile başlayan, en fazla {maxLength} karakterlik bir adres girin.", (int)HttpStatusCode.BadRequest);
+    public static AppException PrivacyConsentNeedsNotice => new("STOREFRONT_210", "KVKK onay kutusunu açmak için aydınlatma metninin adresini girin.", (int)HttpStatusCode.BadRequest);
 
     // ── Kritik stok (panel) ──
     public static AppException CriticalStockInvalid(int max) => new("STOREFRONT_039", $"Kritik stok 0 ile {max} arasında olmalıdır.", (int)HttpStatusCode.BadRequest);
@@ -173,7 +176,10 @@ public static class StorefrontErrors
 
     // ── Sipariş iptali ──
     public static AppException OrderCancelModeInvalid => new("STOREFRONT_079", "İptalin nasıl yapılacağını seçin: hemen iptal ya da iptal talebi.", (int)HttpStatusCode.BadRequest);
-    public static AppException OrderCancelLimitInvalid => new("STOREFRONT_080", "Siparişin hangi aşamaya kadar iptal edilebileceğini seçin.", (int)HttpStatusCode.BadRequest);
+    public static AppException OrderCancelStatusInvalid => new("STOREFRONT_080", "İptal edilebilecek sipariş durumlarını listeden seçin.", (int)HttpStatusCode.BadRequest);
+    public static AppException OrderCancelStatusRequired => new("STOREFRONT_251", "Müşterinin hangi durumdaki siparişleri iptal edebileceğini seçin; en az bir durum seçilmelidir.", (int)HttpStatusCode.BadRequest);
+    public static AppException OrderCancelPermissionRequired(string site) => new("STOREFRONT_252", $"Bağlantınızın {site} üzerinde sipariş iptal etme izni yok. {site} panelinde bu bağlantı için açtığınız özel uygulamaya siparişleri yazma (write_orders) iznini verip tekrar kaydedin ya da \"Bana iptal talebi gelsin\" seçeneğini kullanın.", (int)HttpStatusCode.BadRequest);
+    public static AppException OrderCancelSiteUnreachable(string site) => new("STOREFRONT_253", $"{site} mağazanıza şu anda ulaşılamadığı için iptal izni kontrol edilemedi; biraz sonra tekrar deneyin.", (int)HttpStatusCode.ServiceUnavailable);
     public static AppException OrderCancelUnavailable => new("STOREFRONT_161", "Sipariş şu anda sohbetten iptal edilemiyor; mağazayla iletişime geçebilirsiniz.", (int)HttpStatusCode.BadRequest);
     public static AppException OrderCancelFailed => new("STOREFRONT_162", "Siparişiniz şu anda iptal edilemedi. Biraz sonra tekrar deneyin ya da mağazayla iletişime geçin.", (int)HttpStatusCode.BadGateway);
     public static AppException OrderCancelInProgress => new("STOREFRONT_163", "Bu siparişin iptali şu anda işleniyor; birazdan durumunu yeniden sorabilirsiniz.", (int)HttpStatusCode.Conflict);
@@ -182,6 +188,7 @@ public static class StorefrontErrors
     /// <summary>Talepler Sipariş Takip &amp; İade'de görülür ve sonuçlandırılır; şirket onu kullanamıyorsa özellik açılamaz.</summary>
     public static AppException OrderReturnAppRequired => new("STOREFRONT_191", "Sohbetten iade talebi almak için Sipariş Takip & İade uygulamasının lisansı gerekir; talepler orada görülür ve sonuçlandırılır.", (int)HttpStatusCode.BadRequest);
     public static AppException OrderReturnSiteNotInUse => new("STOREFRONT_192", "Bu site Sipariş Takip & İade'de kapalı. Önce Sipariş Takip & İade → Ayarlar'dan siteyi açın.", (int)HttpStatusCode.BadRequest);
+    public static AppException OrderReturnNotSupported => new("STOREFRONT_254", "Sohbetten iade ve değişim talebi bu sitede alınamıyor; Sipariş Takip & İade bugün Ticimax ve ikas sitelerinde çalışır.", (int)HttpStatusCode.BadRequest);
     public static AppException OrderReturnUnavailable => new("STOREFRONT_185", "Şu anda sohbetten iade talebi oluşturulamıyor; mağazayla iletişime geçebilirsiniz.", (int)HttpStatusCode.BadRequest);
     public static AppException OrderReturnFailed => new("STOREFRONT_186", "Talebiniz şu anda tamamlanamadı. Biraz sonra tekrar deneyin ya da mağazayla iletişime geçin.", (int)HttpStatusCode.BadGateway);
     /// <summary>Talep Sipariş Takip &amp; İade'nin bir kuralına takıldı (süre, adet, IBAN, fotoğraf…); neden ziyaretçiye yazılır.</summary>
@@ -269,6 +276,9 @@ public static class StorefrontErrors
     public static AppException OrderSalesChannelMissing(string site) => new("STOREFRONT_194", $"{site} mağazanızda açık bir web sitesi satış kanalı bulunamadı; sohbetten verilen siparişler web sitenize yazılır.", (int)HttpStatusCode.BadRequest);
     public static AppException OrderPaymentMethodsMissing(string site, string names) => new("STOREFRONT_195", $"{site} mağazanızda bu ödeme yöntemleri yok: {names}. Sunacaksanız {site} panelinizden ekleyin, sunmayacaksanız asistanın Ayarlar → Ödeme Yöntemleri bölümünden kapatıp tekrar deneyin.", (int)HttpStatusCode.BadRequest);
     public static AppException OrderSiteUnreachable(string site) => new("STOREFRONT_196", $"{site} mağazanıza şu anda ulaşılamadığı için sipariş ayarı kontrol edilemedi; biraz sonra tekrar deneyin.", (int)HttpStatusCode.ServiceUnavailable);
+    // ── Yalnız sitenin ödeme sayfası olan platform (Shopify) ──
+    public static AppException OrderWriteNotSupported(string site) => new("STOREFRONT_240", $"{site} sitelerinde sipariş sohbette verilmez; müşteri ürünleri sitenizin sepetine ekleyip sitenizin ödeme sayfasında öder.", (int)HttpStatusCode.BadRequest);
+    public static AppException OrderStatusNotSupported(string site) => new("STOREFRONT_241", $"{site} sitelerinde sipariş durumu sohbetten sorgulanamıyor; sipariş durumu sorgulamayı kapatıp kaydedin.", (int)HttpStatusCode.BadRequest);
     public static AppException CityUnknown => new("STOREFRONT_130", "İli listeden seçin.", (int)HttpStatusCode.BadRequest);
     public static AppException DistrictUnknown(string city) => new("STOREFRONT_131", $"İlçeyi listeden seçin ({city}).", (int)HttpStatusCode.BadRequest);
     public static AppException QuarterUnknown(string district) => new("STOREFRONT_132", $"Mahalleyi listeden seçin ({district}).", (int)HttpStatusCode.BadRequest);

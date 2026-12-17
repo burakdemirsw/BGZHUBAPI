@@ -243,6 +243,12 @@ internal static class IkasGraphQlQueries
         }
         """;
 
+    public const string CancelOrderLineMutation = """
+        mutation ($input: CancelOrderLineInput!) {
+          cancelOrderLine(input: $input) { id status }
+        }
+        """;
+
     /// <summary>
     /// Filtre ve sayfalama bilgisine göre listOrder sorgusunu oluşturur.
     /// </summary>

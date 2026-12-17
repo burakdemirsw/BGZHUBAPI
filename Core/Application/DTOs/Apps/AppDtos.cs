@@ -41,3 +41,7 @@ public record CreateAppUserRequest(
     bool IsActive = true);
 
 public record UpdateAppUserRequest(bool IsActive);
+
+/// <summary>Biten kurulum sihirbazı.</summary>
+/// <param name="AppCode">AppCodes (örn. ORDER_SMS)</param>
+public record AppSetupCompletedRequest(string? AppCode);

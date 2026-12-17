@@ -30,3 +30,29 @@ public sealed record StartAiChatLiveVoiceRequest(string? Sdp, string? Voice);
 /// kullanıcının sözü yazıya dökülüyor; ekran AI Sohbet'e ses modelinin yazdığı soruyu değil bu yazıyı gönderir.
 /// </summary>
 public sealed record AiChatLiveVoiceCall(string CallId, string Sdp, int MaxMinutes, bool IsTranscribed);
+
+/// <summary>
+/// Şirketin ses ayarı (AI Sohbet Ayarları → Sesli Sohbet): sesli sohbet ve sesle yazma açık mı, kullanıcı kendi sesini
+/// seçmediyse konuşan ses ve bir görüşmenin en uzun süresi (dakika). Voice / MaxMinutes boşsa genel ayar geçerlidir.
+/// </summary>
+public sealed record AiChatVoiceSettingValues(bool IsLiveEnabled, bool IsDictationEnabled, string? Voice, int? MaxMinutes);
+
+/// <summary>
+/// Sesli Sohbet bölümü: şirketin kayıtlı değerleri, genel ayardan gelen ses ve süre üst sınırı, seçilebilen sesler. Live /
+/// DictationAvailable sistemde (sunucu ayarı, yapay zekâ anahtarı) kullanılabilir olup olmadığıdır; kapalıysa şirket açsa da
+/// çalışmaz. CanEdit: kullanıcı şirketin ayarını değiştirebilir (Şirket Yöneticisi, Sistem Yöneticisi).
+/// </summary>
+public sealed record AiChatVoiceSettingsResponse(
+    AiChatVoiceSettingValues Values,
+    string DefaultVoice,
+    int MaxMinutesLimit,
+    IReadOnlyList<AiChatLiveVoiceChoice> Voices,
+    bool IsLiveAvailable,
+    bool IsDictationAvailable,
+    bool CanEdit);
+
+/// <summary>Şirketin ses ayarını kaydetme. Voice / MaxMinutes boş gönderilirse genel ayar geçerli olur.</summary>
+public sealed record SaveAiChatVoiceSettingsRequest(bool IsLiveEnabled, bool IsDictationEnabled, string? Voice, int? MaxMinutes);
+
+/// <summary>Şirkette geçerli ses kuralları: genel ayar ile şirketin ayarı birleşmiş hâli (ses ve süre her zaman dolu).</summary>
+public sealed record AiChatVoiceCompanyRules(bool IsLiveEnabled, bool IsDictationEnabled, string Voice, int MaxMinutes);

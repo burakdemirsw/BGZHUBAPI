@@ -28,7 +28,7 @@ public class StorefrontPaymentMethodService(
         var (methods, mappings) = await ReadAsync(widget.CompanyId, widget.CompanyExtensionId, cancellationToken);
         return methods
             .Select(m => (Method: m, Mapping: mappings.GetValueOrDefault(m.Code)))
-            .Where(m => StorefrontPaymentRules.IsEnabled(m.Method.Code, m.Mapping))
+            .Where(m => StorefrontPaymentRules.IsEnabled(m.Method.Code, m.Mapping, gateway))
             .Select(m => ToOption(m.Method, m.Mapping, gateway))
             .OfType<StorefrontPaymentMethodOption>()
             .ToList();
@@ -43,7 +43,7 @@ public class StorefrontPaymentMethodService(
         var (methods, mappings) = await ReadAsync(companyId, companyExtensionId, cancellationToken);
         return methods
             .Where(m => !StorefrontPaymentRules.IsSiteCheckout(m.Code)
-                && StorefrontPaymentRules.IsEnabled(m.Code, mappings.GetValueOrDefault(m.Code))
+                && StorefrontPaymentRules.IsEnabled(m.Code, mappings.GetValueOrDefault(m.Code), gateway)
                 && StorefrontPaymentRules.IsSupported(gateway, m.Code))
             .Select(m => new StorefrontGatewayPaymentMethod(m.Code, m.Description))
             .ToList();
@@ -72,7 +72,7 @@ public class StorefrontPaymentMethodService(
             ? null
             : new StorefrontPaymentMethodOption(
                 method.Code,
-                method.Description,
+                StorefrontPaymentRules.Name(method, gateway),
                 method.IsCashOnDelivery,
                 externalType.Value,
                 mapping?.ExternalPaymentOptionId,

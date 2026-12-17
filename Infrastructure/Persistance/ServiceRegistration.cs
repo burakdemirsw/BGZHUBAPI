@@ -66,6 +66,7 @@ namespace Persistance
             services.AddScoped<IAppRepository, AppRepository>();
             services.AddScoped<IAppUserRepository, AppUserRepository>();
             services.AddScoped<IAppService, AppService>();
+            services.AddScoped<IAppSetupService, AppSetupService>();
             services.AddScoped<IUserTypeRepository, UserTypeRepository>();
             services.AddScoped<IUserTypeService, UserTypeService>();
 
@@ -96,6 +97,7 @@ namespace Persistance
             services.AddOptions<SubscriptionMailOptions>().BindConfiguration(SubscriptionMailOptions.SectionName);
             services.AddSingleton<MailRenderer>();
             services.AddSingleton<IMailOutbox, MailOutbox>();
+            services.AddScoped<IUserMailer, UserMailer>();
             services.AddScoped<IMailTemplateService, MailTemplateService>();
             services.AddScoped<IMailAudienceService, MailAudienceService>();
             services.AddScoped<IMailCampaignService, MailCampaignService>();
@@ -172,6 +174,7 @@ namespace Persistance
             services.AddScoped<IAiCreditNotifier, AiCreditNotifier>();
             services.AddSingleton<IPushNotificationTypeProvider, BillingPushNotificationTypeProvider>();
             services.AddScoped<ISubscriptionMailer, SubscriptionMailer>();
+            services.AddScoped<IAiCreditLoadMailer, AiCreditLoadMailer>();
             services.AddScoped<ISubscriptionLifecycleService, SubscriptionLifecycleService>();
             services.AddScoped<ISubscriptionOverviewService, SubscriptionOverviewService>();
             services.AddScoped<ISubscriptionServiceGate, SubscriptionServiceGate>();

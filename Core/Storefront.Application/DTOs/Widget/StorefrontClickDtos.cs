@@ -14,9 +14,16 @@ public sealed record StorefrontClickRequest(string PublicKey, Guid VisitorId, st
 
 /// <summary>
 /// Panel: dönemin tıklamaları (Türkiye günü). StartDate / EndDate verilirse o günler (ikisi de dahil, en fazla 366 gün);
-/// verilmeyen bitiş bugündür, verilmeyen başlangıç bitişle birlikte son Days gündür.
+/// verilmeyen bitiş bugündür, verilmeyen başlangıç bitişle birlikte son Days gündür. ExcludedTypes: rapora katılmayacak
+/// tıklama türleri (chat_open, product_details, product_cart, product_site, product_size, powered_by ya da yönlendirme
+/// türleri order_tracking, link, message); toplamlar, liste ve en çok tıklanan ürünler onlarsız hesaplanır, çıkarılan tür
+/// listede satır olarak gelmez.
 /// </summary>
-public sealed record StorefrontClickStatsRequest(int Days = 30, DateTime? StartDate = null, DateTime? EndDate = null);
+public sealed record StorefrontClickStatsRequest(
+    int Days = 30,
+    IReadOnlyList<string>? ExcludedTypes = null,
+    DateTime? StartDate = null,
+    DateTime? EndDate = null);
 
 /// <summary>VisitorCount: kaç ayrı kişi, ClickCount: toplam kaç kez tıkladı.</summary>
 public sealed record StorefrontClickCount(int VisitorCount, int ClickCount);

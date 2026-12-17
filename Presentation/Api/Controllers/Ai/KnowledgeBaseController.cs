@@ -20,10 +20,12 @@ namespace Api.Controllers;
 public class KnowledgeBaseController : ControllerBase
 {
     private readonly IKnowledgeBaseService _knowledgeBaseService;
+    private readonly IKnowledgeBaseDraftService _draftService;
 
-    public KnowledgeBaseController(IKnowledgeBaseService knowledgeBaseService)
+    public KnowledgeBaseController(IKnowledgeBaseService knowledgeBaseService, IKnowledgeBaseDraftService draftService)
     {
         _knowledgeBaseService = knowledgeBaseService;
+        _draftService = draftService;
     }
 
     private Guid CurrentUserId =>
@@ -64,6 +66,17 @@ public class KnowledgeBaseController : ControllerBase
     {
         var data = await _knowledgeBaseService.CreateAsync(CurrentUserId, request, cancellationToken);
         return Ok(ApiResponse<KnowledgeBaseEntryResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// "AI ile Yaz": kaydın metnini başlığından uygulamanın AI modeline yazdırır, hiçbir şey kaydetmez. Yalnız kullanıcının
+    /// ekleyebildiği tipte yazılır; kredi uygulamanın lisansıyla düşer.
+    /// </summary>
+    [HttpPost("draft")]
+    public async Task<ActionResult<ApiResponse<DraftKnowledgeBaseEntryResponse>>> DraftAsync([FromBody] DraftKnowledgeBaseEntryRequest request, CancellationToken cancellationToken)
+    {
+        var data = await _draftService.DraftAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<DraftKnowledgeBaseEntryResponse>.Success(data));
     }
 
     /// <summary>Kaydı günceller; genel kayıt ve talimat yalnız Sistem Yöneticisi.</summary>

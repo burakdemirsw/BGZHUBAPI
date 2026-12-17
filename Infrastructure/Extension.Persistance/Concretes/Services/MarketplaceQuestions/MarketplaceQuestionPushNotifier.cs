@@ -32,6 +32,9 @@ public sealed class MarketplaceQuestionPushNotifier(
 
     private const int DefaultDeadlineHours = 3;
 
+    /// <summary>"AI cevapladı" bildiriminde soru bu kadar karaktere kısalır; bildirim metninin (200) kalanı cevaba kalır.</summary>
+    private const int AnsweredQuestionMaxLength = 80;
+
     private const string ListUrl = MarketplaceQuestionPushTypes.MenuUrl;
 
     /// <inheritdoc />
@@ -79,6 +82,69 @@ public sealed class MarketplaceQuestionPushNotifier(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Yeni soru bildirimi gönderilemedi. CompanyId={CompanyId} CompanyExtensionId={CompanyExtensionId}", companyId, companyExtensionId);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task NotifyAiAnsweredAsync(Guid companyId, IReadOnlyCollection<Guid> questionIds, CancellationToken cancellationToken = default)
+    {
+        if (questionIds.Count == 0)
+            return;
+
+        try
+        {
+            using var scope = scopeFactory.CreateScope();
+            var publisher = scope.ServiceProvider.GetRequiredService<IPushNotificationPublisher>();
+            if (!(await publisher.GetTypeStateAsync(companyId, MarketplaceQuestionPushTypes.AiAnswered, cancellationToken)).IsEnabled)
+                return;
+
+            // Cevaplanan soru artık açık değildir; cevap, pazaryerine gönderilen taslaktan okunur.
+            var ids = questionIds.Distinct().ToList();
+            var rows = await scope.ServiceProvider.GetRequiredService<IMarketplaceQuestionAiDraftRepository>()
+                .GetWhere(d => d.CompanyId == companyId && ids.Contains(d.QuestionId) && d.Status == MarketplaceQuestionAiDraftStatuses.Sent, tracking: false)
+                .OrderByDescending(d => d.Question.QuestionDate)
+                .Select(d => new
+                {
+                    d.QuestionId,
+                    d.Question.ProductName,
+                    d.Question.QuestionText,
+                    d.Question.ExpireDate,
+                    PlatformName = d.Question.CompanyExtension.Extension.Name,
+                    PlatformCode = d.Question.CompanyExtension.Extension.Code,
+                    d.AnswerText
+                })
+                .ToListAsync(cancellationToken);
+            if (rows.Count == 0)
+                return;
+
+            var answered = rows
+                .Select(r => (Question: new QuestionSummary(r.QuestionId, r.ProductName, r.QuestionText, r.ExpireDate, r.PlatformName, r.PlatformCode), r.AnswerText))
+                .ToList();
+
+            if (answered.Count <= MaxSingleNotifications)
+            {
+                // Aynı etiket: telefondaki "yeni soru" bildirimi varsa cevaplı hâli onun yerine geçer.
+                foreach (var (question, answerText) in answered)
+                {
+                    await publisher.PublishAsync(new PushNotificationMessage(companyId, MarketplaceQuestionPushTypes.AiAnswered,
+                        $"AI cevapladı · {question.PlatformName}",
+                        $"{Shorten(Summary(question), AnsweredQuestionMaxLength)} → {Compact(answerText)}",
+                        $"{PlatformUrl(question.PlatformCode)}&tab=closed&question={question.Id}",
+                        QuestionTag(question.Id), [question.Id.ToString()]), cancellationToken);
+                }
+                return;
+            }
+
+            var first = answered[0].Question;
+            await publisher.PublishAsync(new PushNotificationMessage(companyId, MarketplaceQuestionPushTypes.AiAnswered,
+                $"AI {answered.Count} soruyu cevapladı",
+                $"{Shorten(Summary(first), AnsweredQuestionMaxLength)} ve {answered.Count - 1} soru daha. Cevapları Kapanan Sorular'da görebilirsiniz.",
+                $"{ListUrl}?tab=closed&answerSource=ai_auto", "mq-answered",
+                answered.Select(a => a.Question.Id.ToString()).ToList()), cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "AI cevap bildirimi gönderilemedi. CompanyId={CompanyId}", companyId);
         }
     }
 
@@ -218,9 +284,16 @@ public sealed class MarketplaceQuestionPushNotifier(
 
     private static string Summary(QuestionSummary question)
     {
-        var text = string.Join(" ", (question.QuestionText ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var text = Compact(question.QuestionText);
         return string.IsNullOrWhiteSpace(question.ProductName) ? text : $"{question.ProductName.Trim()}: {text}";
     }
+
+    /// <summary>Satır sonları ve fazla boşluklar tek boşluk olur.</summary>
+    private static string Compact(string? text) =>
+        string.Join(" ", (text ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    private static string Shorten(string text, int maxLength) =>
+        text.Length <= maxLength ? text : $"{text[..(maxLength - 1)].TrimEnd()}…";
 
     private static string PlatformUrl(string platformCode) => $"{ListUrl}?platform={Uri.EscapeDataString(platformCode)}";
 

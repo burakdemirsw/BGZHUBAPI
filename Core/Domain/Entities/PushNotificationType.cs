@@ -25,6 +25,9 @@ namespace Domain.Entities
         public string MenuUrl { get; set; } = string.Empty;
 
         public bool IsDefaultEnabled { get; set; }
+
+        /// <summary>Bildirim mail olarak da alınabilir; şirket açmadan mail gitmez.</summary>
+        public bool SupportsEmail { get; set; }
         public bool IsActive { get; set; } = true;
         public int SortOrder { get; set; }
 

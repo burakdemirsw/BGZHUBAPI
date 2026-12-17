@@ -1,3 +1,4 @@
+using System;
 using Ai.Application.DTOs.KnowledgeBase;
 
 namespace Ai.Application.Services;
@@ -44,6 +45,24 @@ public static class AiRequestSources
     /// <summary>E-Ticaret AI Asistanı: ürünün müşteride nasıl duracağını gösteren tahmini görsel (SourceRecordId: sohbet oturumu).</summary>
     public const string StorefrontTryOn = "storefront-try-on";
 
+    /// <summary>AI Sohbet Bilgi Bankası: başlıktan kayıt metni yazdırma ("AI ile Yaz").</summary>
+    public const string AiChatKnowledgeDraft = "ai-chat-kb-draft";
+
+    /// <summary>Soru &amp; Cevap Merkezi Bilgi Bankası: başlıktan kayıt metni yazdırma ("AI ile Yaz").</summary>
+    public const string MarketplaceQuestionKnowledgeDraft = "mq-kb-draft";
+
+    /// <summary>E-Ticaret AI Asistanı Bilgi Bankası: başlıktan kayıt metni yazdırma ("AI ile Yaz").</summary>
+    public const string StorefrontKnowledgeDraft = "storefront-kb-draft";
+
+    /// <summary>Bilgi Bankası'nda "AI ile Yaz" isteğinin uygulamaya göre kaynağı (KnowledgeBaseApps).</summary>
+    public static string KnowledgeDraftOf(string appCode) => appCode switch
+    {
+        KnowledgeBaseApps.AiChat => AiChatKnowledgeDraft,
+        KnowledgeBaseApps.MarketplaceQuestions => MarketplaceQuestionKnowledgeDraft,
+        KnowledgeBaseApps.StorefrontAssistant => StorefrontKnowledgeDraft,
+        _ => throw new ArgumentOutOfRangeException(nameof(appCode), appCode, "Bilgi Bankası'nı kullanmayan uygulama."),
+    };
+
     /// <summary>Uygulaması bilinmeyen (eski ya da boş kaynaklı) isteklerin rapordaki kodu.</summary>
     public const string OtherAppCode = "OTHER";
 
@@ -53,10 +72,11 @@ public static class AiRequestSources
     /// </summary>
     public static string AppCodeOf(string? source) => source switch
     {
-        AiChat or AiChatFile or AiChatVoice => KnowledgeBaseApps.AiChat,
+        AiChat or AiChatFile or AiChatVoice or AiChatKnowledgeDraft => KnowledgeBaseApps.AiChat,
         MarketplaceQuestionDraft or MarketplaceQuestionAutoAnswer or MarketplaceQuestionTest or MarketplaceQuestionKnowledge
-            => KnowledgeBaseApps.MarketplaceQuestions,
-        StorefrontChat or StorefrontKnowledge or StorefrontSiteKnowledge or StorefrontVoice or StorefrontTryOn => KnowledgeBaseApps.StorefrontAssistant,
+            or MarketplaceQuestionKnowledgeDraft => KnowledgeBaseApps.MarketplaceQuestions,
+        StorefrontChat or StorefrontKnowledge or StorefrontSiteKnowledge or StorefrontVoice or StorefrontTryOn
+            or StorefrontKnowledgeDraft => KnowledgeBaseApps.StorefrontAssistant,
         _ => OtherAppCode,
     };
 }

@@ -4,12 +4,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Mailing;
 using Application.DTOs.PushNotification;
 using Application.Repositories;
 using Application.Services;
 using Domain.Entities;
 using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Persistance.Concretes.Services
 {
@@ -21,19 +23,22 @@ namespace Persistance.Concretes.Services
         private readonly IUserRepository _userRepository;
         private readonly ICompanyAccessService _companyAccess;
         private readonly IReadOnlyList<IPushNotificationTypeProvider> _providers;
+        private readonly MailingOptions _mailingOptions;
 
         public PushNotificationSettingService(
             IPushNotificationTypeRepository typeRepository,
             ICompanyPushNotificationSettingRepository settingRepository,
             IUserRepository userRepository,
             ICompanyAccessService companyAccess,
-            IEnumerable<IPushNotificationTypeProvider> providers)
+            IEnumerable<IPushNotificationTypeProvider> providers,
+            IOptions<MailingOptions> mailingOptions)
         {
             _typeRepository = typeRepository;
             _settingRepository = settingRepository;
             _userRepository = userRepository;
             _companyAccess = companyAccess;
             _providers = providers.OrderBy(p => p.SortOrder).ToList();
+            _mailingOptions = mailingOptions.Value;
         }
 
         /// <inheritdoc />
@@ -71,6 +76,7 @@ namespace Persistance.Concretes.Services
                 if (existing.TryGetValue(type.Id, out var setting))
                 {
                     setting.IsEnabled = item.IsEnabled;
+                    setting.IsEmailEnabled = type.SupportsEmail && (item.IsEmailEnabled ?? setting.IsEmailEnabled);
                     setting.ParameterValue = parameterValue;
                     setting.UpdatedByUserId = userId;
                     setting.UpdatedDate = now;
@@ -83,6 +89,7 @@ namespace Persistance.Concretes.Services
                     CompanyId = companyId,
                     TypeId = type.Id,
                     IsEnabled = item.IsEnabled,
+                    IsEmailEnabled = type.SupportsEmail && item.IsEmailEnabled == true,
                     ParameterValue = parameterValue,
                     UpdatedByUserId = userId,
                     CreatedDate = now,
@@ -120,6 +127,7 @@ namespace Persistance.Concretes.Services
                 type.Description = definition.Description;
                 type.MenuUrl = definition.MenuUrl;
                 type.IsDefaultEnabled = definition.IsDefaultEnabled;
+                type.SupportsEmail = definition.SupportsEmail;
                 type.SortOrder = definition.SortOrder;
                 type.ParameterLabel = definition.Parameter?.Label;
                 type.ParameterDescription = definition.Parameter?.Description;
@@ -172,7 +180,7 @@ namespace Persistance.Concretes.Services
                 .Select(m => m.Response)
                 .ToList();
 
-            return new PushNotificationSettingsResponse(companyId, apps);
+            return new PushNotificationSettingsResponse(companyId, apps, _mailingOptions.NotificationDailyLimit);
         }
 
         private static int? ValidateParameter(PushNotificationType type, int? value)
@@ -207,7 +215,9 @@ namespace Persistance.Concretes.Services
                 setting?.IsEnabled ?? type.IsDefaultEnabled,
                 type.IsDefaultEnabled,
                 setting is not null,
-                parameter);
+                parameter,
+                type.SupportsEmail,
+                type.SupportsEmail && setting is { IsEmailEnabled: true });
         }
     }
 }

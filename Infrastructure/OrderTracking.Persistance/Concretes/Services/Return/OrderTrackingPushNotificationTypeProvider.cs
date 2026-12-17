@@ -7,7 +7,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return;
 
 /// <summary>
 /// Sipariş Takip &amp; İade'nin bildirim tipleri. API açılırken dbo.PushNotificationTypes'a yazılır; şirket Bildirim
-/// Ayarları'ndan aç / kapatır. Bildirimi İade Talepleri menüsüne yetkili kullanıcılar alır.
+/// Ayarları'ndan aç / kapatır, isterse mail olarak da alır. Bildirimi İade Talepleri menüsüne yetkili kullanıcılar alır.
 /// </summary>
 public sealed class OrderTrackingPushNotificationTypeProvider : IPushNotificationTypeProvider
 {
@@ -24,6 +24,7 @@ public sealed class OrderTrackingPushNotificationTypeProvider : IPushNotificatio
             "Müşteri sitenizden iade talebi açtığında. İade kargosu açılamadıysa ya da müşteriye SMS gidemediyse bildirimde yazar.",
             OrderTrackingPushTypes.ClaimsMenuUrl,
             IsDefaultEnabled: true,
-            SortOrder: 1)
+            SortOrder: 1,
+            SupportsEmail: true)
     ];
 }

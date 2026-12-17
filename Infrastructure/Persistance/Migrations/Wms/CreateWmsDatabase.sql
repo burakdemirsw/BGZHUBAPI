@@ -3027,6 +3027,28 @@ BEGIN
 END
 GO
 
+-- İade talebi açılamayan ürünler (bkz. Wms/2026-12-16/AddReturnClaimExcludedProducts.sql).
+IF OBJECT_ID(N'dbo.WmsReturnClaimExcludedProducts', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsReturnClaimExcludedProducts
+    (
+        Id                UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsReturnClaimExcludedProducts PRIMARY KEY DEFAULT NEWID(),
+        CompanyId         UNIQUEIDENTIFIER NOT NULL,
+        MatchType         NVARCHAR(10)     NOT NULL,      -- code: stok kodu ya da barkod birebir, name: ürün adında geçen kelime
+        MatchValue        NVARCHAR(100)    NOT NULL,
+        CreatedUserId     UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate       DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate       DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT CK_WmsReturnClaimExcludedProducts_MatchType CHECK (MatchType IN (N'code', N'name')),
+        CONSTRAINT FK_WmsReturnClaimExcludedProducts_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsReturnClaimExcludedProducts_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsReturnClaimExcludedProducts_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+    CREATE INDEX IX_WmsReturnClaimExcludedProducts_Company ON dbo.WmsReturnClaimExcludedProducts (CompanyId);
+END
+GO
+
 -- İade kuralları: değişim, fotoğraf, hediye çeki ve otomatik onay (bkz. Wms/2026-12-14/AddReturnClaimPolicies.sql).
 IF OBJECT_ID(N'dbo.WmsReturnClaimPolicies', N'U') IS NULL
 BEGIN

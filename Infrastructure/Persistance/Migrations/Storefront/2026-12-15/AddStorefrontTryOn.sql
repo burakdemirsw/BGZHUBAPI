@@ -4,6 +4,8 @@
 
       dbo.StorefrontWidgets.IsTryOnEnabled     Ayarlar → Görünüm → Sohbet araçları'ndaki anahtar (varsayılan kapalı; AI kredisi harcar)
       dbo.StorefrontWidgets.TryOnDailyLimit    mağazanın bir günde (Türkiye günü) oluşturabileceği görsel sayısı (varsayılan 20)
+      dbo.StorefrontWidgets.IsTryOnPhotoRequired  görsel yalnız ziyaretçinin fotoğrafında hazırlanır (varsayılan açık; kapalıysa
+                                               ölçülere göre model üzerinde de hazırlanabilir)
       dbo.StorefrontTryOnImages                istenen görseller: günlük sınır buradan sayılır (StatusCode 1 hazırlanıyor /
                                                2 hazır / 3 oluşturulamadı; 3 sayılmaz). Boy, kilo ve vücut tipi saklanmaz.
 
@@ -19,6 +21,10 @@ IF COL_LENGTH(N'dbo.StorefrontWidgets', N'IsTryOnEnabled') IS NULL
 IF COL_LENGTH(N'dbo.StorefrontWidgets', N'TryOnDailyLimit') IS NULL
     ALTER TABLE dbo.StorefrontWidgets
         ADD TryOnDailyLimit INT NOT NULL CONSTRAINT DF_StorefrontWidgets_TryOnDailyLimit DEFAULT 20;
+
+IF COL_LENGTH(N'dbo.StorefrontWidgets', N'IsTryOnPhotoRequired') IS NULL
+    ALTER TABLE dbo.StorefrontWidgets
+        ADD IsTryOnPhotoRequired BIT NOT NULL CONSTRAINT DF_StorefrontWidgets_IsTryOnPhotoRequired DEFAULT 1;
 
 IF OBJECT_ID(N'dbo.StorefrontTryOnImages', N'U') IS NULL
 BEGIN

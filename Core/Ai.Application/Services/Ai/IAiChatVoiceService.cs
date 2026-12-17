@@ -16,18 +16,22 @@ namespace Ai.Application.Services;
 /// </summary>
 public interface IAiChatVoiceService
 {
-    Task<AiChatVoiceStatus> GetStatusAsync(CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Şirkette ses kullanılabilir mi: sunucu ayarı ve yapay zekâ anahtarıyla birlikte şirketin ayarı (AI Sohbet Ayarları →
+    /// Sesli Sohbet). Ses ve süre şirketin ayarındandır.
+    /// </summary>
+    Task<AiChatVoiceStatus> GetStatusAsync(Guid companyId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Kaydı yazıya döker; konuşma anlaşılamadıysa null. Ses olmayan dosyada AI_056, uzun kayıtta AI_057, yazıya dökecek
-    /// sağlayıcı yoksa AI_058, kredi bittiyse AI_CREDIT_001 fırlatır.
+    /// sağlayıcı yoksa AI_058, şirkette sesle yazma kapalıysa AI_067, kredi bittiyse AI_CREDIT_001 fırlatır.
     /// </summary>
     Task<string?> TranscribeAsync(Guid companyId, Guid userId, AiChatVoiceClip clip, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Canlı sesli sohbeti başlatır: tarayıcının bağlantı teklifini (SDP) OpenAI'a iletir, cevabını döner ve görüşmenin
-    /// harcamasını izlemeye başlar. Kullanıcının açık görüşmesi varsa kapatılır. Kapalıysa AI_062, OpenAI kabul etmezse
-    /// AI_063, kredi bittiyse AI_CREDIT_001 fırlatır.
+    /// harcamasını izlemeye başlar. Kullanıcının açık görüşmesi varsa kapatılır. Sunucuda kapalıysa AI_062, şirkette kapalıysa
+    /// AI_066, OpenAI kabul etmezse AI_063, kredi bittiyse AI_CREDIT_001 fırlatır. Ses ve süre şirketin ayarındandır.
     /// </summary>
     Task<AiChatLiveVoiceCall> StartLiveAsync(Guid companyId, Guid userId, StartAiChatLiveVoiceRequest request, CancellationToken cancellationToken = default);
 

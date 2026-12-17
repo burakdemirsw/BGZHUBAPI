@@ -1,0 +1,103 @@
+Sürüm 1.0.0.140 - 17.12.2026 15:28
+
+Akıllı Uyarılar
+- Eski sürümden kalan "Çok satan ürün tükendi" ve "Çok satan ürün bitmek üzere" bildirimleri ve uyarıları kaldırıldı.
+  Bildirimler bölümünden de artık çalışmayan seçenekler (çok satan ürün, kargoya verme süresi, sipariş akışı durdu, iade
+  arttı) çıktı. Uyarılar yalnız kurduğunuz otomasyonlardan gelir.
+
+E-Ticaret AI Asistanı
+- Müşteri yalnız mağazanın seçtiği durumlardaki siparişini sohbetten iptal edebilir (Ayarlar → Sipariş ve Stok). Siparişin durumu
+  iptal anında sitenizden yeniden okunur; müşteri kartı açtıktan sonra durum değiştiyse sipariş iptal edilmez. Kargo takip
+  numarası yazılmış sipariş hiçbir durumda iptal edilmez.
+- ikas ve Shopify sitelerinde de sipariş sohbetten iptal edilebilir (varsayılan kapalı). İptalde para iadesi yapılmaz, size
+  bildirim gelir. "Bana iptal talebi gelsin" seçiliyse sipariş sitenizde değişmez; talep size bildirilir ve Siparişler →
+  İptaller'de görünür, siparişi siz iptal edersiniz.
+- Shopify sitelerinde müşteri siparişinin durumunu ve kargo takip numarasını sohbetten sorabilir; sipariş numarası ve SMS koduyla
+  doğrulanan telefon istenir.
+- Yeni ayar: "Kombin ürünleri öner" (varsayılan kapalı, şimdilik Ticimax siteleri). Açıkken asistan, sitenizin panelinde
+  tanımladığınız kombinleri kullanır: "bununla ne giyilir?" diye soran müşteriye ürünün kombinini gösterir, sohbetten sepetine
+  ürün ekleyen müşteriye kombinindeki en fazla 3 ürünü önerir. Fiyat ve stok sitenizden o anda okunur, tükenen ürün önerilmez.
+- Siparişini soran müşterinin siparişi 3 denemede bulunamazsa asistan siparişi yeniden aramaz, SMS kodu göndermez; müşteriyi
+  Sipariş Takip sayfasına yönlendirir. Sipariş Takip sayfası yoksa "Yetkiliye bildireyim mi?" diye sorar.
+- Sohbetteki sipariş kartında kargo hareketleri görünür: siparişin takip numarası varsa ve sitenizdeki kargo firması Kargo
+  Eşleme'de eşlenmişse (şimdilik DHL), kargonun nerede olduğu kargo firmasından okunur; en yeni hareket üstte durur, tümü
+  "Tüm hareketler" ile açılır. Müşteri "kargom nerede?" diye sorduğunda asistan da son hareketi söyler.
+- Tahmini görsel artık müşterinin fotoğrafında hazırlanır: form müşteriden boydan bir fotoğrafını ister, sohbete gönderdiği son
+  fotoğraf seçili gelir, isterse formdan başka bir fotoğraf seçer. Seçilen fotoğraf sohbete eklenir, görüşmede görünür.
+- Yeni ayar: "Görsel yalnız müşterinin fotoğrafında hazırlansın" (varsayılan açık). Açıkken fotoğrafsız görsel hazırlanmaz;
+  kapatırsanız müşteri fotoğraf vermeden, boyuna ve kilosuna göre bir model üzerinde görmeyi de seçebilir.
+- Sitedeki sohbet düğmesi logonuzla da gösterilebilir: yuvarlak düğmede logonuz, köşesinde küçük bir "AI" etiketi durur.
+  Sohbet açıkken düğmede kapatma simgesi görünür; logo açılamazsa düğme hazır simgeyle görünür.
+- KVKK onay kutusu: Ayarlar → Müşteri Bilgileri'nde açılırsa sohbetteki ad soyad ve telefon formunda, siparişteki iletişim
+  bilgilerinde, "haber ver" ve beden formlarında, sipariş sorgulamada ve iade talebinde KVKK bağlantısı işaretsiz gelen
+  zorunlu bir onay kutusunda durur; müşteri işaretlemeden formu gönderemez. Bir sohbette bir kez onaylatılır.
+- Siparişler ekranındaki yeni "Sitedeki Sepetler" listesi için sitenizin sepetleri okunur (şimdilik Ticimax): sohbeti
+  kullanmayan ziyaretçilerinkiler de gelir. Sepetler kaydedilmez, her açılışta sitenizden okunur.
+- Shopify siteleri asistana bağlanabilir: ürünler, varyantlar, fiyat, stok ve görseller Shopify'dan okunur. Müşteri sepetini
+  sohbette hazırlar; "Siparişi tamamla"ya basınca ürünler sitenizin Shopify sepetine eklenir ve sitenizin ödeme sayfası
+  açılır, sipariş orada verilir. Havale / EFT ve kapıda ödeme sohbette sunulmaz, iade ve değişim talebi alınmaz,
+  Shopify sitesinde yarım kalan sepet SMS'i gönderilmez.
+- Tıklama Verileri istenen tıklamalar çıkarılarak hesaplanabilir (örn. "Bedenimi Bul" olmadan): kişi ve tıklama sayıları,
+  liste ve en çok tıklanan ürünler çıkarılan tıklamalar sayılmadan döner.
+- Asistanın bildirimleri mail olarak da gönderilebilir: müşteri yetkili bekliyor, yeni sipariş, sonucu belirsiz sipariş, sipariş
+  oluşturulamadı, müşteri siparişini iptal etti, ürün listesi güncellenemiyor ve yeni mesaj geldi. Ayarlar → Bildirimler'den
+  açılır (varsayılan kapalı). Yeni mesajlarda aynı sohbet için saatte en çok bir mail gider.
+
+Eklenti Ayarları
+- Bağlantı testinde pazaryerinden gelen hata mesajı bozuk karakterlerle görünüyordu; artık okunur.
+- Hepsiburada bilgileri kabul etmezse test, hangi bilgilerin (Satıcı ID, API anahtarı, User-Agent) kontrol edileceğini
+  yazar.
+
+Soru & Cevap Merkezi
+- Yeni bildirim: "AI soruyu cevapladı". Otomatik cevaplama bir sorunun cevabını müşteriye gönderince bildirim gelir;
+  bildirimde soru ve AI'ın verdiği cevap yazar, dokununca soru açılır. Aynı anda çok soru cevaplanırsa tek bildirimde
+  toplanır. Ayarlar → Bildirimler'den kapatılabilir (varsayılan açık); test modundaki cevaplar için gelmez.
+
+Arka Plan Servisleri
+- Servislere sonradan eklenen ayarlar ekranda hiç görünmüyordu (örn. Katalog senkronunun gece tarama saati); artık
+  görünür.
+
+Sipariş Takip & İade
+- İade edilemeyen ürünler: Ayarlar → İade Talebi'nde stok kodu / barkodu ya da adında geçen kelimeyle seçilen ürünler için
+  iade talebi açılamaz. Kural müşterinin sipariş sayfasındaki iade formunda, E-Ticaret AI Asistanı'ndaki iade ve değişim
+  talebinde de geçerlidir; siparişteki bütün ürünler böyleyse sipariş iadeye kapanır ve müşteriye nedeni yazılır.
+- "Yeni iade talebi geldi" bildirimi mail olarak da gönderilebilir: Ayarlar → Bildirimler'den açılır (varsayılan kapalı).
+  Mailde talep ve sipariş numarası, iade nedeni ve ürün adedi yazar; düğmesi talebi açar. Bir firmaya 24 saatte en çok 200
+  bildirim maili gider.
+
+İade Raporları
+- İade oranı, Ticimax kısa sürede çok fazla istek aldığında İngilizce bir hatayla boş kalıyordu. Sitenizdeki siparişler artık
+  daha yavaş ve sırayla sayılır; Ticimax "bekleyin" derse birkaç saniye beklenip yeniden denenir. Dönemi art arda
+  değiştirdiğinizde sayımlar üst üste binmez. Ticimax yine cevap vermezse "birkaç dakika sonra yeniden deneyin" yazar.
+
+Bilgi Bankası
+- Kayıt eklerken metni başlıktan yapay zekâya yazdırma eklendi ("AI ile Yaz"; AI Sohbet, Soru & Cevap Merkezi, E-Ticaret AI
+  Asistanı). Hiçbir şey kendiliğinden kaydedilmez; yalnız kaydı ekleyebildiğiniz türde yazılır, bilinmeyen değerin yerine
+  doldurulacak yer bırakılır. Kullanım AI Kullanımı ekranında uygulamasının altında "Bilgi Bankası metni" olarak görünür.
+
+E-Ticaret SMS
+- ikas siteleri destekleniyor: ikas'taki siparişlerin durumu değişince (sipariş alındı, ödeme bekliyor, kargoya hazır,
+  kargoya verildi, teslim edildi, iptal ve iade adımları) müşteriye SMS gider. Uygulama açılınca ikas'a sipariş bildirimi
+  adresleri kendiliğinden kaydedilir; kaydedilemezse ayar kaydedilmez ve nedeni yazılır.
+- ikas'ta sipariş kaynakları: web sitesi, B2B sitesi ve ikas panelinden girilen siparişlere SMS açık, mağaza satışına (POS)
+  ve pazaryeri siparişlerine kapalı başlar; Sipariş Kaynakları bölümünden değiştirilebilir. Henüz ödemesi tamamlanmamış
+  (taslak) siparişe SMS gitmez.
+
+E-Ticaret AI Asistanı
+- ikas sitelerinde ürün ve stok değişiklikleri anında gelir: asistan değişen ürünü hemen günceller, "gelince haber ver" SMS'i
+  taramayı beklemez. Bildirim adresleri ürün listesi okunurken ikas'a kendiliğinden kaydedilir.
+- ikas'ta havale / EFT ile verilen siparişin ödemesi onaylanınca müşteriye haber, sohbetten gelen siparişin durumu ve satış
+  raporu da sitenin sipariş bildirimiyle anında güncellenir.
+
+Akıllı Uyarılar
+- ikas sitelerinde yeni sipariş ve sipariş değişikliği ayrı bildirimle gelir; stok değişikliği de ürün olayı olarak sayılır.
+- Otomasyonun yakaladığı olay mail olarak da gönderilebilir: hangi olayların mail atacağı Ayarlar → Bildirimler'den seçilir.
+
+Bilgilendirme Mailleri
+- Yeni üye olan kişiye "Hoş geldiniz" maili gider: giriş e-postası, ücretsiz denemenin bitiş tarihi ve nasıl başlanacağı yazar.
+- Şirketinize eklediğiniz kullanıcıya hesabının açıldığı mail ile bildirilir; şifresi mailde yazmaz.
+- Şifre değişince hesabın sahibine güvenlik maili gider.
+- AI kredisi yüklenince yüklenen ve toplam kredi mail ile bildirilir.
+- Kartla ödeme tamamlanamazsa nedeni mail ile bildirilir (günde en çok bir kez).
+- Bir uygulamanın kurulumu bitince şirketin yöneticilerine mail gider (her uygulama için bir kez).
+- Akıllı Uyarılar'da yeni otomasyon kurulunca otomasyonun adı, olayı, koşulu ve durumu mail ile bildirilir.

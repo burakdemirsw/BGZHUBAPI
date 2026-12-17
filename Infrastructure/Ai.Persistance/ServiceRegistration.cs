@@ -148,6 +148,7 @@ namespace Ai.Persistance
             services.AddScoped<IKnowledgeBaseTypeRepository, KnowledgeBaseTypeRepository>();
             services.AddScoped<IKnowledgeBaseEntryRepository, KnowledgeBaseEntryRepository>();
             services.AddScoped<IKnowledgeBaseService, KnowledgeBaseService>();
+            services.AddScoped<IKnowledgeBaseDraftService, KnowledgeBaseDraftService>();
             services.AddScoped<IAiMemoryService, AiMemoryService>();
             services.AddScoped<IKnowledgeBaseTypeService, KnowledgeBaseTypeService>();
             services.AddSingleton<IKnowledgeBaseCacheSignal, KnowledgeBaseCacheSignal>();
@@ -160,6 +161,8 @@ namespace Ai.Persistance
             // AI Sohbet'te ses: canlı sesli sohbet (OpenAI Realtime, harcaması sunucudan izlenir) ve sesle yazma
             services.Configure<AiChatVoiceOptions>(configuration.GetSection(AiChatVoiceOptions.SectionName));
             services.AddScoped<IAiChatVoiceService, AiChatVoiceService>();
+            services.AddScoped<IAiChatVoiceSettingRepository, AiChatVoiceSettingRepository>();
+            services.AddScoped<IAiChatVoiceSettingService, AiChatVoiceSettingService>();
             services.AddScoped<OpenAiRealtimeClient>();
             services.AddSingleton<AiChatLiveVoiceMonitor>();
             services.AddSingleton<IAiChatLiveVoiceMonitor>(sp => sp.GetRequiredService<AiChatLiveVoiceMonitor>());

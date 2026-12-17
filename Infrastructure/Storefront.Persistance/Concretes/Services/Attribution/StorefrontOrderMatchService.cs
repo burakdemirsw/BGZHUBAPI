@@ -94,7 +94,7 @@ public sealed class StorefrontOrderMatchService(
             await DeferAsync(check, "Sitenin eklentisi kapalı.", cancellationToken);
             return false;
         }
-        if (OrderTrackingProviderCodes.Normalize(extension.Code) is not (OrderTrackingProviderCodes.Ticimax or OrderTrackingProviderCodes.Ikas))
+        if (!OrderTrackingProviderCodes.IsReadable(extension.Code))
             return await CompleteAsync(check, cancellationToken);
 
         var order = await orderReader.ReadAsync(check.CompanyId, extension.Id, check.OrderNumber, cancellationToken);
@@ -214,6 +214,8 @@ public sealed class StorefrontOrderMatchService(
     {
         if (OrderTrackingProviderCodes.Normalize(extensionCode) == OrderTrackingProviderCodes.Ticimax)
             return order.StatusCode;
+        if (order.StatusKey is { } key)
+            return IkasStorefrontAttributionWebhookHandler.StatusCodes.GetValueOrDefault(key, OrderStatuses.Approved);
         return order.State switch
         {
             OrderTrackingOrderState.Cancelled => OrderStatuses.Cancelled,
@@ -222,7 +224,7 @@ public sealed class StorefrontOrderMatchService(
         };
     }
 
-    /// <summary>Ticimax sipariş tarihini Türkiye saatiyle (saat dilimi belirtmeden), ikas UTC verir.</summary>
+    /// <summary>Ticimax sipariş tarihini Türkiye saatiyle (saat dilimi belirtmeden), ikas ve Shopify UTC verir.</summary>
     private static DateTime? ToUtc(DateTime? orderDate)
         => orderDate switch
         {

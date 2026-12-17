@@ -17,7 +17,8 @@ namespace Persistance.Concretes.Services
     /// API açılırken telefon bildirimlerinin tablolarını yoksa kurar (Migrations/2026-12-12/AddPushNotifications.sql,
     /// gömülü, idempotent; önce uygulama kodu kolonunun eski adı ModuleCode AppCode yapılır:
     /// Migrations/2026-12-12/RenameModuleCodeToAppCode.sql), uygulama içindeki bildirim listesinin tablosunu kurar
-    /// (Migrations/2026-12-13/AddNotificationInbox.sql) ve uygulamaların kodda tanımlı bildirim tiplerini
+    /// (Migrations/2026-12-13/AddNotificationInbox.sql), bildirimin mail seçiminin kolonlarını ekler
+    /// (Migrations/2026-12-17/AddNotificationEmail.sql) ve uygulamaların kodda tanımlı bildirim tiplerini
     /// dbo.PushNotificationTypes'a yazar
     /// (<see cref="IPushNotificationSettingService.SyncTypesAsync"/>).
     /// </summary>
@@ -25,7 +26,7 @@ namespace Persistance.Concretes.Services
     public sealed class PushNotificationSchemaInstaller(IServiceScopeFactory scopeFactory, ILogger<PushNotificationSchemaInstaller> logger) : IHostedService
     {
         // Kolon adı değişikliği ayrı script'tedir: yeni adı kullanan tablo script'iyle aynı batch'te derlenemez
-        private static readonly string[] ScriptResources = { "AppCode.Rename.sql", "PushNotifications.Tables.sql", "NotificationInbox.Tables.sql" };
+        private static readonly string[] ScriptResources = { "AppCode.Rename.sql", "PushNotifications.Tables.sql", "NotificationInbox.Tables.sql", "PushNotifications.Email.sql" };
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
 
         public async Task StartAsync(CancellationToken cancellationToken)

@@ -24,6 +24,9 @@ namespace Persistance.Concretes.Services.Mailing
         private const string CreditUrl = "/subscription?section=credit";
         private const string PaymentsUrl = "/subscription/payments";
         private const string AppsUrl = "/apps";
+        private const string AutomationsUrl = "/smart-alerts";
+        private const string SignInUrl = "/auth/sign-in";
+        private const string ResetPasswordUrl = "/auth/reset-pw";
 
         /// <summary>Her mailde kullanılabilen alanlar; toplu mailde yalnız bunlar vardır.</summary>
         public static readonly IReadOnlyList<string> CommonVariables = [MailVariables.UserName, MailVariables.CompanyName];
@@ -43,12 +46,112 @@ namespace Persistance.Concretes.Services.Mailing
             [MailVariables.PaymentAmount] = "1.200,00 TL",
             [MailVariables.PaymentMethod] = "Kredi kartı",
             [MailVariables.PaymentDate] = "01.03.2027",
-            [MailVariables.RemainingCredits] = "120"
+            [MailVariables.FailureReason] = "Kartın limiti yetersiz.",
+            [MailVariables.LoadedCredits] = "100",
+            [MailVariables.RemainingCredits] = "120",
+            [MailVariables.Email] = "ayse@example.com",
+            [MailVariables.TrialEndDate] = "15.03.2027",
+            [MailVariables.ChangeDate] = "01.03.2027 14:30",
+            [MailVariables.AppName] = "E-Ticaret SMS",
+            [MailVariables.AutomationName] = "Çok satanlar azalıyor",
+            [MailVariables.AutomationTrigger] = "Stok azaldı",
+            [MailVariables.AutomationSummary] = "Stok 5 ve altına inince",
+            [MailVariables.AutomationStatus] = "Açık",
+            [MailVariables.NotificationTitle] = "Yeni iade talebi · 1-RC-125",
+            [MailVariables.NotificationText] = "Sipariş 1234 · Beden uymadı · 2 ürün"
         };
 
         public static readonly IReadOnlyList<MailTemplateDefinition> All =
         [
-            Account(MailTemplateCodes.TrialStarted, "Deneme süresi başladı", "Deneme başlayınca (abonelik hatırlatma servisi açıksa).",
+            Account(MailTemplateCodes.Welcome, "Hoş geldiniz", "Yeni üye kayıt olunca, yalnız kayıt olan kişiye. Denemesi yoksa deneme satırı yazılmaz.",
+                "BGZHUB'a hoş geldiniz", "BGZHUB'a hoş geldiniz",
+                """
+                Merhaba {{UserName}},
+
+                Hesabınız açıldı, hemen kullanmaya başlayabilirsiniz.
+
+                | Giriş e-postanız | {{Email}}
+                | Ücretsiz deneme bitişi | {{TrialEndDate}}
+
+                Başlamak için:
+                - Uygulamalar ekranından ihtiyacınız olan uygulamayı seçin.
+                - Kurulum sihirbazındaki adımları tamamlayın.
+                - Takıldığınız ekranda Eğitim düğmesine basın.
+
+                Bu hesabı siz açmadıysanız bu e-postayı dikkate almayın.
+                """,
+                "Uygulamaları Aç", AppsUrl, MailVariables.Email, MailVariables.TrialEndDate),
+
+            Account(MailTemplateCodes.UserAdded, "Kullanıcı eklendi", "Şirkete yeni kullanıcı eklenince, yalnız eklenen kişiye.",
+                "{{CompanyName}} sizi BGZHUB'a ekledi", "BGZHUB hesabınız açıldı",
+                """
+                Merhaba {{UserName}},
+
+                {{CompanyName}} sizi BGZHUB'a kullanıcı olarak ekledi.
+
+                | Şirket | {{CompanyName}}
+                | Giriş e-postanız | {{Email}}
+
+                Şifrenizi hesabınızı açan yöneticinizden öğrenebilir ya da giriş ekranındaki Şifremi Unuttum bağlantısıyla kendiniz belirleyebilirsiniz.
+                """,
+                "Giriş Yap", SignInUrl, MailVariables.Email),
+
+            Account(MailTemplateCodes.PasswordChanged, "Şifre değişti", "Kullanıcının şifresi değişince, yalnız o kişiye.",
+                "BGZHUB şifreniz değiştirildi", "Şifreniz değiştirildi",
+                """
+                Merhaba {{UserName}},
+
+                BGZHUB hesabınızın şifresi değiştirildi ve açık oturumlarınız kapatıldı. Yeni şifrenizle giriş yapabilirsiniz.
+
+                | Hesap | {{Email}}
+                | Tarih | {{ChangeDate}}
+
+                Değişikliği siz ya da yöneticiniz yapmadıysa hemen yeni bir şifre belirleyin ve yöneticinize haber verin.
+                """,
+                "Yeni Şifre Belirle", ResetPasswordUrl, MailVariables.Email, MailVariables.ChangeDate),
+
+            Account(MailTemplateCodes.SetupCompleted, "Kurulum tamamlandı", "Uygulamanın kurulum sihirbazı bitince; E-Ticaret AI Asistanı'nda asistan ilk kez açılınca. Her uygulama için bir kez gider.",
+                "{{AppName}} kurulumu tamamlandı", "{{AppName}} kullanıma hazır",
+                """
+                Merhaba {{UserName}},
+
+                {{CompanyName}} için {{AppName}} kurulumu tamamlandı, uygulamayı hemen kullanabilirsiniz.
+
+                Bundan sonrası için:
+                - Seçimlerinizi istediğiniz zaman uygulamanın Ayarlar ekranından değiştirebilirsiniz.
+                - Takıldığınız ekranda Eğitim düğmesi ekranı adım adım anlatır.
+                """,
+                "Uygulamaları Aç", AppsUrl, MailVariables.AppName),
+
+            Account(MailTemplateCodes.AutomationCreated, "Otomasyon kuruldu", "Akıllı Uyarılar'da yeni otomasyon kurulunca. Var olan otomasyon düzenlenince gitmez.",
+                "Otomasyonunuz kuruldu: {{AutomationName}}", "Otomasyonunuz kuruldu",
+                """
+                Merhaba {{UserName}},
+
+                {{CompanyName}} için Akıllı Uyarılar'da yeni bir otomasyon kuruldu.
+
+                | Otomasyon | {{AutomationName}}
+                | Olay | {{AutomationTrigger}}
+                | Koşul | {{AutomationSummary}}
+                | Durum | {{AutomationStatus}}
+
+                Otomasyon açıkken bu olay gerçekleştiğinde bildirim alırsınız; yakalanan olaylar Otomasyonlar ekranında da listelenir.
+                """,
+                "Otomasyonları Aç", AutomationsUrl,
+                MailVariables.AutomationName, MailVariables.AutomationTrigger, MailVariables.AutomationSummary, MailVariables.AutomationStatus),
+
+            Account(MailTemplateCodes.AppNotification, "Uygulama bildirimi", "Şirket, uygulamanın Ayarlar → Bildirimler bölümünde bir bildirimin mailini açtıysa, bildirimle birlikte. Düğme bildirimin kaydını açar; buradaki adres kullanılmaz.",
+                "{{NotificationTitle}}", "{{NotificationTitle}}",
+                """
+                Merhaba {{UserName}},
+
+                {{NotificationText}}
+
+                Bu maili {{CompanyName}} için açık olduğundan aldınız. {{AppName}} uygulamasının Ayarlar ekranındaki Bildirimler bölümünden kapatılabilir.
+                """,
+                "Ayrıntıyı Aç", AppsUrl, MailVariables.NotificationTitle, MailVariables.NotificationText, MailVariables.AppName),
+
+            Account(MailTemplateCodes.TrialStarted, "Deneme süresi başladı", "Sistem Yöneticisi deneme verince. Yeni üyeye denemesi Hoş geldiniz mailinde yazılır.",
                 "BGZHUB deneme süreniz başladı", "Deneme süreniz başladı",
                 """
                 Merhaba {{UserName}},
@@ -161,6 +264,36 @@ namespace Persistance.Concretes.Services.Mailing
                 """,
                 "Ödemelerimi Gör", PaymentsUrl,
                 MailVariables.PaymentDescription, MailVariables.PaymentAmount, MailVariables.PaymentMethod, MailVariables.PaymentDate),
+
+            Account(MailTemplateCodes.PaymentFailed, "Ödeme alınamadı", "Kartla ödeme tamamlanamayınca (günde en çok bir kez).",
+                "Ödemeniz tamamlanamadı", "Ödemeniz tamamlanamadı",
+                """
+                Merhaba {{UserName}},
+
+                {{CompanyName}} için başlattığınız ödeme tamamlanamadı. Bu ödemeyle alınacak lisans ya da kredi hesabınıza tanımlanmadı.
+
+                | Ödeme | {{PaymentDescription}}
+                | Tutar (KDV dahil) | {{PaymentAmount}}
+                | Neden | {{FailureReason}}
+
+                Kart bilgilerinizi kontrol edip yeniden deneyebilir ya da başka bir kart kullanabilirsiniz. Sorun sürerse bankanızla görüşün.
+                """,
+                "Yeniden Dene", SubscriptionUrl,
+                MailVariables.PaymentDescription, MailVariables.PaymentAmount, MailVariables.FailureReason),
+
+            Account(MailTemplateCodes.AiCreditLoaded, "AI kredisi yüklendi", "Kredi satın alınınca ya da Sistem Yöneticisi kredi ekleyince.",
+                "{{LoadedCredits}} AI kredisi hesabınıza yüklendi", "AI krediniz yüklendi",
+                """
+                Merhaba {{UserName}},
+
+                {{CompanyName}} hesabına AI kredisi yüklendi, hemen kullanabilirsiniz.
+
+                | Yüklenen kredi | {{LoadedCredits}}
+                | Toplam krediniz | {{RemainingCredits}}
+
+                Krediniz ay sonunda silinmez; kullandıkça azalır.
+                """,
+                "Kredimi Gör", CreditUrl, MailVariables.LoadedCredits, MailVariables.RemainingCredits),
 
             Account(MailTemplateCodes.AiCreditLow, "AI kredisi azalıyor", "AI kredisi, Kredi Ayarları'ndaki uyarı yüzdesine inince.",
                 "AI krediniz azalıyor", "AI krediniz azalıyor",

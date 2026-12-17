@@ -10,7 +10,7 @@ namespace SmartAlerts.Persistance.Concretes.Services.Evaluation;
 
 /// <summary>
 /// Akıllı Uyarılar'ın bildirim tipleri: her olay ayrı tiptir, aynı olaydan kurulan otomasyonlar aynı tipi kullanır. Kapatılan
-/// tipin uyarısı listede yine görünür, yalnız telefona gelmez.
+/// tipin uyarısı listede yine görünür, yalnız telefona gelmez. Her olay mail olarak da alınabilir (varsayılan kapalı).
 /// </summary>
 public sealed class SmartAlertPushNotificationTypeProvider : IPushNotificationTypeProvider
 {
@@ -27,6 +27,7 @@ public sealed class SmartAlertPushNotificationTypeProvider : IPushNotificationTy
             $"{trigger.Definition.Description} Yalnız bu olayla kurduğunuz otomasyonlar için gelir.",
             SmartAlertPushTypes.MenuUrl,
             IsDefaultEnabled: true,
-            SortOrder: index + 1))
+            SortOrder: index + 1,
+            SupportsEmail: true))
         .ToList();
 }

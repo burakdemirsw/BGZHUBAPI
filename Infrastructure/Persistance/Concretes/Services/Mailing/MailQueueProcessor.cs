@@ -122,7 +122,10 @@ namespace Persistance.Concretes.Services.Mailing
             }
         }
 
-        /// <summary>Hesap mailleri önce ve sınırsız; toplu mailler günlük sınırın kalanı kadar.</summary>
+        /// <summary>
+        /// Hesap mailleri önce ve sınırsız (aralarında uygulama bildirimleri sonda: ödeme ve kayıt maili onları beklemez); toplu
+        /// mailler günlük sınırın kalanı kadar.
+        /// </summary>
         private async Task<List<MailDelivery>> ReadBatchAsync(int batchSize, int dailyLimit, CancellationToken cancellationToken)
         {
             var now = DateTime.UtcNow;
@@ -130,7 +133,11 @@ namespace Persistance.Concretes.Services.Mailing
                 .Include(d => d.Campaign)
                 .Include(d => d.Company)
                 .Where(d => d.Status == MailDeliveryStatuses.Pending && d.NextAttemptDate <= now);
-            var batch = await due.Where(d => d.CampaignId == null).OrderBy(d => d.CreatedDate).Take(batchSize).ToListAsync(cancellationToken);
+            var batch = await due.Where(d => d.CampaignId == null)
+                .OrderBy(d => d.TemplateCode == MailTemplateCodes.AppNotification ? 1 : 0)
+                .ThenBy(d => d.CreatedDate)
+                .Take(batchSize)
+                .ToListAsync(cancellationToken);
 
             var since = now.AddDays(-1);
             var sentInDay = await context.MailDeliveries.CountAsync(d => d.Status == MailDeliveryStatuses.Sent && d.SentDate > since, cancellationToken);

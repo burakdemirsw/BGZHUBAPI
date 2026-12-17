@@ -19,6 +19,7 @@ namespace Persistance.Concretes.Services.Billing
         IAiCreditService creditService,
         IAiCreditSettingsService settingsService,
         ISubscriptionMailer mailer,
+        IAiCreditLoadMailer creditLoadMailer,
         IOptions<BillingOptions> billingOptions) : IAiCreditAdminService
     {
         private const string LocalCurrency = "TRY";
@@ -65,6 +66,7 @@ namespace Persistance.Concretes.Services.Billing
 
             if (payment is not null)
                 await mailer.PaymentReceivedAsync(payment.Id, cancellationToken);
+            await creditLoadMailer.LoadedAsync(request.CompanyId, creditUsd, cancellationToken);
         }
 
         private SubscriptionPayment BuildPayment(AddAiCreditRequest request, AiCreditQuote quote, Guid userId)

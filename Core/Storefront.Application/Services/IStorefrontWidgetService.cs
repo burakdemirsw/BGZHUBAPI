@@ -21,6 +21,13 @@ public interface IStorefrontWidgetService
     /// </summary>
     Task<IReadOnlyList<string>> GetOrderSourcesAsync(Guid userId, Guid companyExtensionId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// İptali seçilebilen sipariş durumlarının sitede müşteriye gösterilen adları (siteden canlı okunur). Mağaza durum adlarını
+    /// değiştiremiyorsa ya da o durumda sipariş yoksa listede yer almaz.
+    /// </summary>
+    Task<IReadOnlyList<StorefrontCancelStatusNameResponse>> GetOrderCancelStatusNamesAsync(
+        Guid userId, Guid companyExtensionId, CancellationToken cancellationToken = default);
+
     /// <summary>Yeni genel anahtar üretir; sitedeki eski script çalışmaz hâle gelir.</summary>
     Task<StorefrontWidgetResponse> RegenerateKeyAsync(Guid userId, CancellationToken cancellationToken = default);
 }

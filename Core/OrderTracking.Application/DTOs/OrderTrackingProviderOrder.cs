@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace OrderTracking.Application.DTOs;
 
@@ -51,6 +52,14 @@ public enum OrderTrackingOrderState
 /// <param name="TotalAmountExcludingVat">KDV hariç ürün toplamı.</param>
 /// <param name="Payment">Siparişin esas (tahsil edilen) ödemesi; ödeme satırı yoksa null.</param>
 /// <param name="CashOnDelivery">Sipariş kapıda ödemeliyse tahsilat bilgisi, değilse null.</param>
+/// <param name="CargoCompanyCode">
+/// Sitedeki kargo firmasının kimliği (Ticimax KargoFirmaID); Kargo Eşleme (<c>ISiteCargoMappingReader</c>) bununla yapılır.
+/// Sağlayıcı vermiyorsa null.
+/// </param>
+/// <param name="StatusKey">
+/// Sağlayıcının durum kodu, metin olarak (ikas <c>UNFULFILLED</c>); sayısal kodu olan sağlayıcıda (Ticimax) null kalır. Durumu
+/// ayırt ederken <see cref="ResolvedStatusKey"/> okunur.
+/// </param>
 /// <param name="IsMarketplace">Sipariş siteye bir pazaryerinden aktarıldı; sağlayıcı bildirmiyorsa false.</param>
 public sealed record OrderTrackingProviderOrder(
     string OrderNumber,
@@ -75,7 +84,13 @@ public sealed record OrderTrackingProviderOrder(
     string? OrderNote,
     OrderTrackingProviderAddress? DeliveryAddress,
     List<OrderTrackingProviderItem> Items,
-    bool IsMarketplace = false);
+    string? CargoCompanyCode = null,
+    string? StatusKey = null,
+    bool IsMarketplace = false)
+{
+    /// <summary>Siparişin sağlayıcıdaki durumu: metin kodu, yoksa sayısal kodu.</summary>
+    public string ResolvedStatusKey => StatusKey ?? StatusCode.ToString(CultureInfo.InvariantCulture);
+}
 
 /// <summary>Siparişin esas ödemesi.</summary>
 /// <param name="TypeCode">İade sınıfı (<see cref="OrderTrackingPaymentTypeCodes"/>); tanımsız ödeme tipinde null.</param>

@@ -118,6 +118,13 @@ public interface IIkasService
     Task<IkasCreatedOrder> CreateOrderAsync(Guid companyId, IkasCreateOrderRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Sipariş satırlarını iptal eder ve stoklarını geri ekler (<c>cancelOrderLine</c>); ödenmiş tutar iade edilmez. ikas isteği
+    /// reddettiyse <see cref="IkasRequestRejectedException"/>; başka bir hatada iptalin yapılıp yapılmadığı bilinmez, sipariş yeniden
+    /// okunmalıdır.
+    /// </summary>
+    Task CancelOrderLinesAsync(Guid companyId, string orderId, IReadOnlyList<IkasCancelOrderLine> lines, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Ham GraphQL sorgusunu İkas Admin API'sinde çalıştırır ve yanıtın <c>data</c> bölümünü olduğu gibi döner.
     /// Mutation yalnızca <see cref="GraphQlQueryRequest.AllowMutation"/> true ise çalışır.
     /// </summary>

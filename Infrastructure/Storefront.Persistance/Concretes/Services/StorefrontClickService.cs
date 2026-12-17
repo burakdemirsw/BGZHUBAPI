@@ -24,6 +24,8 @@ public class StorefrontClickService(
 {
     private const int MaxDays = 366;
     private const int TopProductCount = 10;
+    /// <summary>Rapordan çıkarılabilecek tür sayısı; bilinen türlerin hepsi sığar, uydurma uzun listeyi keser.</summary>
+    private const int MaxExcludedTypes = 20;
     /// <summary>Bütün ürün düğmelerinin türü bununla başlar.</summary>
     private const string ProductTypePrefix = "product_";
 
@@ -87,8 +89,16 @@ public class StorefrontClickService(
         var companyId = await referenceRepository.GetUserCompanyIdAsync(userId, cancellationToken)
             ?? throw StorefrontErrors.CompanyNotResolved;
         var (from, to, days) = ResolvePeriod(request);
+        // Rapordan çıkarılan türler (ör. "Bedenimi Bul"); bilinmeyen tür hiçbir tıklamaya uymadığı için etkisizdir.
+        var excluded = (request.ExcludedTypes ?? [])
+            .Where(type => !string.IsNullOrWhiteSpace(type))
+            .Select(type => type.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(MaxExcludedTypes)
+            .ToList();
 
-        var clicks = clickRepository.GetWhere(c => c.CompanyId == companyId && c.CreatedDate >= from && c.CreatedDate < to, tracking: false);
+        var clicks = clickRepository.GetWhere(
+            c => c.CompanyId == companyId && c.CreatedDate >= from && c.CreatedDate < to && !excluded.Contains(c.ClickType), tracking: false);
         var shortcutClicks = clicks.Where(c => !FixedTypes.Contains(c.ClickType));
 
         // Ürün düğmesinde Target ürünün numarasıdır; düğme ürünlere bölünmeden tek satırda sayılır.
@@ -131,7 +141,9 @@ public class StorefrontClickService(
         var widget = await widgetRepository
             .GetWhere(w => w.CompanyId == companyId, tracking: false)
             .FirstOrDefaultAsync(cancellationToken);
-        var current = GetCurrentTargets(widget);
+        var current = GetCurrentTargets(widget)
+            .Where(t => !excluded.Contains(t.Type, StringComparer.OrdinalIgnoreCase))
+            .ToList();
         // Artık ayarda olmayan yönlendirmelerin geçmiş tıklamaları da görünür.
         var removed = rows
             .Where(r => !current.Any(t => IsSame(t, r.ClickType, r.Target)))

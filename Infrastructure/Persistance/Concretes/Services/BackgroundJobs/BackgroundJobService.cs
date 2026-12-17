@@ -84,14 +84,17 @@ public sealed class BackgroundJobService(
         }
 
         // Yeni sürümde eklenen parametreler mevcut işe de tanımlanır; var olan tanımlara ve değerlere dokunulmaz.
+        // Tanım repository'ye eklenir, işin listesine değil: Id'si verilmiş yeni kayıt var olan işin listesine eklenirse
+        // EF onu var olan kayıt sayar (Modified), UPDATE 0 satır etkiler ve kayıt hiç yazılmaz.
+        var existingKeys = job.SettingDefinitions.Select(d => d.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var sortOrder = job.SettingDefinitions.Count == 0 ? 0 : job.SettingDefinitions.Max(d => d.SortOrder);
         foreach (var seed in definition.Settings)
         {
-            if (job.SettingDefinitions.Any(d => string.Equals(d.Key, seed.Key, StringComparison.OrdinalIgnoreCase)))
+            if (!existingKeys.Add(seed.Key))
                 continue;
 
             sortOrder += 10;
-            job.SettingDefinitions.Add(new BackgroundJobSettingDefinition
+            await settingDefinitionRepository.AddAsync(new BackgroundJobSettingDefinition
             {
                 Id = Guid.NewGuid(),
                 BackgroundJobId = job.Id,

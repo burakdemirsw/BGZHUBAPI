@@ -100,16 +100,51 @@ public interface IStorefrontOrderGateway
 /// <summary>Sohbetten sipariş iptalini destekleyen platformun sipariş uyarlayıcısı bunu da uygular.</summary>
 public interface IStorefrontOrderCancelGateway
 {
-    /// <summary>
-    /// Platformun sipariş durum kodunun iptal açısından aşaması. Yalnız gösterim içindir; iptalde sipariş siteden yeniden
-    /// okunur (bkz. <see cref="CancelOrderAsync"/>).
-    /// </summary>
-    StorefrontOrderCancelStage GetCancelStage(int statusCode, bool hasTrackingNumber);
+    /// <summary>Mağazanın ayarda seçebildiği sipariş durumları, siparişin ilerleyiş sırasıyla.</summary>
+    IReadOnlyList<StorefrontCancelStatus> CancelStatuses { get; }
 
     /// <summary>
-    /// Siparişi siteden yeniden okur; izin verilen aşamadaysa iptal eder ya da iptal talebi durumuna alır. Aşama uygun değilse
+    /// Sitede "iptal talebi" durumu var; talep siparişin sitedeki durumuna yazılır (Ticimax). False ise sitedeki sipariş değişmez:
+    /// talep yalnız kaydedilir ve mağazaya bildirilir, siparişi mağaza kendi panelinden iptal eder.
+    /// </summary>
+    bool HasCancelRequestStatus { get; }
+
+    /// <summary>
+    /// Sipariş durumunun (<c>OrderTrackingProviderOrder.ResolvedStatusKey</c>) iptal açısından aşaması; mağazanın seçimine
+    /// bakılmaz. Yalnız gösterim içindir; iptalde sipariş siteden yeniden okunur (bkz. <see cref="CancelOrderAsync"/>).
+    /// </summary>
+    StorefrontOrderCancelStage GetCancelStage(string statusKey, bool hasTrackingNumber);
+
+    /// <summary>
+    /// Durumların sitede müşteriye gösterilen adları (durum kodu → ad), son siparişlerden okunur. Mağaza durumların adını
+    /// değiştiremiyorsa boş döner. Siteye ulaşılamazsa istisna fırlatır.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, string>> GetCancelStatusSiteNamesAsync(Guid companyId, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>());
+
+    /// <summary>
+    /// Sohbetten iptal açılırken: bağlantının sitede sipariş iptal etme izni var mı? Yoksa nedenini ve ne yapılacağını söyleyen
+    /// hatayı fırlatır.
+    /// </summary>
+    Task EnsureCancelReadyAsync(Guid companyId, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    /// <summary>
+    /// Siparişi siteden yeniden okur; mağazanın izin verdiği durumdaysa iptal eder ya da iptal talebi açar. Durumu uygun değilse
     /// siteye yazılmaz. Sipariş yoksa null. Siteye ulaşılamazsa ya da iptalin yapıldığı doğrulanamazsa istisna fırlatır; yeniden
     /// denemek güvenlidir.
     /// </summary>
     Task<StorefrontGatewayCancelResult?> CancelOrderAsync(Guid companyId, StorefrontGatewayCancelRequest request, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Sitenin kendi sepetlerini (sohbeti kullanmayan ziyaretçilerinkiler dahil) okuyabilen platformun sipariş uyarlayıcısı bunu da
+/// uygular. Panelde Siparişler → Sitedeki Sepetler buradan okunur; sohbetteki sepetle ilgisi yoktur.
+/// </summary>
+public interface IStorefrontSiteCartGateway
+{
+    /// <summary>
+    /// Tarihi aralıkta olan ve içinde ürün bulunan sepetler, en yeni önce. Aralık sitenin saatidir (Türkiye): <paramref name="from"/>
+    /// dahil, <paramref name="to"/> hariç. Okuma sınırlıdır; fazlası varsa IsTruncated döner. Siteye ulaşılamazsa istisna fırlatır.
+    /// </summary>
+    Task<StorefrontGatewaySiteCartPage> GetSiteCartsAsync(Guid companyId, DateTime from, DateTime to, CancellationToken cancellationToken = default);
 }

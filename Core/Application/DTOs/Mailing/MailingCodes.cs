@@ -51,6 +51,15 @@ public static class MailDeliveryStatuses
 /// <summary>Hazır şablonların kodları (metinleri MailTemplateCatalog'da).</summary>
 public static class MailTemplateCodes
 {
+    public const string Welcome = "WELCOME";
+    public const string UserAdded = "USER_ADDED";
+    public const string PasswordChanged = "PASSWORD_CHANGED";
+    public const string SetupCompleted = "SETUP_COMPLETED";
+    public const string AutomationCreated = "AUTOMATION_CREATED";
+
+    /// <summary>Uygulama bildiriminin maili; bütün bildirim tiplerinde ortaktır.</summary>
+    public const string AppNotification = "APP_NOTIFICATION";
+
     public const string TrialStarted = "TRIAL_STARTED";
     public const string TrialExpiring = "TRIAL_EXPIRING";
     public const string SubscriptionStarted = "SUBSCRIPTION_STARTED";
@@ -60,6 +69,8 @@ public static class MailTemplateCodes
     public const string SubscriptionExpired = "SUBSCRIPTION_EXPIRED";
     public const string SubscriptionCancelled = "SUBSCRIPTION_CANCELLED";
     public const string PaymentReceived = "PAYMENT_RECEIVED";
+    public const string PaymentFailed = "PAYMENT_FAILED";
+    public const string AiCreditLoaded = "AI_CREDIT_LOADED";
     public const string AiCreditLow = "AI_CREDIT_LOW";
     public const string AiCreditExhausted = "AI_CREDIT_EXHAUSTED";
 
@@ -85,7 +96,19 @@ public static class MailVariables
     public const string PaymentAmount = "PaymentAmount";
     public const string PaymentMethod = "PaymentMethod";
     public const string PaymentDate = "PaymentDate";
+    public const string FailureReason = "FailureReason";
+    public const string LoadedCredits = "LoadedCredits";
     public const string RemainingCredits = "RemainingCredits";
+    public const string Email = "Email";
+    public const string TrialEndDate = "TrialEndDate";
+    public const string ChangeDate = "ChangeDate";
+    public const string AppName = "AppName";
+    public const string AutomationName = "AutomationName";
+    public const string AutomationTrigger = "AutomationTrigger";
+    public const string AutomationSummary = "AutomationSummary";
+    public const string AutomationStatus = "AutomationStatus";
+    public const string NotificationTitle = "NotificationTitle";
+    public const string NotificationText = "NotificationText";
 }
 
 /// <summary>Mail gönderimi ayarları (appsettings "Mailing"); gönderim sınırları Arka Plan Servisleri'nden değişir.</summary>
@@ -98,7 +121,7 @@ public sealed class MailingOptions
     /// <summary>Maildeki bağlantıların açılacağı panel; boşsa ClientApp adresi.</summary>
     public string PanelUrl { get; set; } = string.Empty;
 
-    /// <summary>Duyuru / tanıtım mailinin altında yazan gönderen bilgisi (şirket unvanı, adres, iletişim).</summary>
+    /// <summary>Her mailin altında yazan gönderen bilgisi (şirket unvanı, adres, iletişim).</summary>
     public string SenderInfo { get; set; } = string.Empty;
 
     public bool Enabled { get; set; } = true;
@@ -107,6 +130,12 @@ public sealed class MailingOptions
 
     /// <summary>Son 24 saatte bu kadar mail gittiyse toplu mail bekler; hesap mailleri beklemez.</summary>
     public int DailyLimit { get; set; } = 400;
+
+    /// <summary>
+    /// Bir şirkete 24 saatte yazılan en çok uygulama bildirimi maili. Bütün mailler tek hesaptan çıkar: yoğun bir şirketin
+    /// bildirimleri ödeme ve kayıt maillerini bekletmesin.
+    /// </summary>
+    public int NotificationDailyLimit { get; set; } = 200;
 }
 
 /// <summary>Abonelik hatırlatmaları (appsettings "SubscriptionMail"). Müşteriye mail başlattığı için ilk kurulumda kapalıdır.</summary>

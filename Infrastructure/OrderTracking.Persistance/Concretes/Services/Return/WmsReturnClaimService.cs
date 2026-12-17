@@ -166,6 +166,8 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
 
             // Satırlar sipariş satırına bağlanır; kalan adet aşılıyorsa müşteri bilgisi ve kargo okunmadan dönülür.
             var claimLines = BindOrderLines(request.Items, order.Items);
+            if (claimLines.FirstOrDefault(l => !l.OrderItem.IsReturnable) is { } excluded)
+                throw WmsErrors.ReturnClaimProductExcluded(excluded.OrderItem.ProductName);
             var returnableBeforeLock = order.Items
                 .GroupBy(i => i.LineId, StringComparer.Ordinal)
                 .ToDictionary(g => g.Key, g => g.First().ReturnableQuantity, StringComparer.Ordinal);

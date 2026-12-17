@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -22,6 +23,12 @@ namespace OrderTracking.Persistance.Concretes.Services
     {
         /// <summary>Sitedeki sipariş sayısının saklanma süresi; Ticimax'te sayım bütün siparişleri sayfa sayfa okur.</summary>
         private static readonly TimeSpan OrderCountCacheDuration = TimeSpan.FromMinutes(30);
+
+        /// <summary>
+        /// Bir sitenin siparişleri aynı anda bir kez sayılır: dönem art arda değişince sayımlar üst üste binip sitenin istek
+        /// sınırına (Ticimax 429) takılıyordu. Sıra bekleyen istek, önceki sayım aynı dönemi saymışsa onu kullanır.
+        /// </summary>
+        private static readonly ConcurrentDictionary<(Guid CompanyId, Guid ExtensionId), SemaphoreSlim> CountGates = new();
 
         private readonly IExtensionDefinitionRepository _extensionDefinitionRepository;
         private readonly ICompanyExtensionRepository _companyExtensionRepository;
@@ -85,8 +92,20 @@ namespace OrderTracking.Persistance.Concretes.Services
             if (_cache.TryGetValue(cacheKey, out int? cached))
                 return cached;
 
-            var count = await provider.CountOrdersAsync(companyId, startUtc, endUtc, cancellationToken);
-            return _cache.Set(cacheKey, count, OrderCountCacheDuration);
+            var gate = CountGates.GetOrAdd((companyId, extensionId), _ => new SemaphoreSlim(1, 1));
+            await gate.WaitAsync(cancellationToken);
+            try
+            {
+                if (_cache.TryGetValue(cacheKey, out cached))
+                    return cached;
+
+                var count = await provider.CountOrdersAsync(companyId, startUtc, endUtc, cancellationToken);
+                return _cache.Set(cacheKey, count, OrderCountCacheDuration);
+            }
+            finally
+            {
+                gate.Release();
+            }
         }
 
         /// <summary>Extension'ın sağlayıcısı; desteklenmiyorsa ya da şirkette kapalıysa hata fırlatılır.</summary>

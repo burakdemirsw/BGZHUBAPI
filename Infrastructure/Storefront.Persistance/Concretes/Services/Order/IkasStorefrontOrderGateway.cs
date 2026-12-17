@@ -18,14 +18,15 @@ namespace Storefront.Persistance.Concretes.Services.Order;
 
 /// <summary>
 /// ikas'a sipariş yazar (createOrderWithTransactions). Üye ve adres ayrıca açılmaz: ikas siparişle birlikte, müşterinin
-/// e-postasıyla bulur ya da kendisi açar. Havale ve kapıda ödeme yazılır; kartla ödeme ve sohbetten iptal yoktur. Ödeme
-/// yöntemlerinin kimliği mağazada tanımlı yöntemlerden okunur.
+/// e-postasıyla bulur ya da kendisi açar. Havale ve kapıda ödeme yazılır; kartla ödeme yoktur. Ödeme yöntemlerinin kimliği
+/// mağazada tanımlı yöntemlerden okunur. Siparişin iptali satırlarının iptalidir (cancelOrderLine); "iptal talebi" durumu ikas'ta
+/// API ile yazılamaz.
 /// </summary>
 public class IkasStorefrontOrderGateway(
     IIkasService ikasService,
     StorefrontGatewayRequestLog requestLog,
     IMemoryCache cache,
-    ILogger<IkasStorefrontOrderGateway> logger) : IStorefrontOrderGateway
+    ILogger<IkasStorefrontOrderGateway> logger) : IStorefrontOrderGateway, IStorefrontOrderCancelGateway
 {
     private const string SiteName = "ikas";
     private const string DefaultSource = "Web sitesi";
@@ -60,6 +61,34 @@ public class IkasStorefrontOrderGateway(
 
     /// <summary>Pazaryeri ve reklam kanalları kaynak olarak önerilmez: sipariş oradan gelmiş gibi görünürdü.</summary>
     private static readonly string[] OwnChannelTypes = [IkasSalesChannel.StorefrontType, "B2B_STOREFRONT", "ADMIN", "POS"];
+
+    /// <summary>Paketi hazırlanmış siparişin iptalini ikas, paketi iptal edilmeden kabul etmeyebilir.</summary>
+    private const string PackedOrderNote = "ikas paketlenmiş siparişin iptalini kabul etmezse müşteri mağazanıza yönlendirilir.";
+
+    /// <summary>Mağazanın iptaline izin verebildiği durumlar (<see cref="IkasOrderStatusKeys"/>).</summary>
+    private static readonly IReadOnlyList<StorefrontCancelStatus> SelectableCancelStatuses =
+    [
+        new(IkasOrderStatusKeys.WaitingPayment, "Ödemesi alınmamış, hazırlanmamış (havale, kapıda ödeme)", IsRecommended: true),
+        new(IkasOrderStatusKeys.Unfulfilled, "Ödendi, hazırlanmamış", IsRecommended: true),
+        new(IkasOrderStatusKeys.ReadyForShipment, "Kargoya hazır", IsRecommended: false, PackedOrderNote),
+        new(IkasOrderStatusKeys.ReadyForPickUp, "Teslim almaya hazır", IsRecommended: false, PackedOrderNote),
+    ];
+
+    private static readonly Dictionary<string, StorefrontOrderCancelStage> ClosedCancelStages = new(StringComparer.Ordinal)
+    {
+        [IkasOrderStatusKeys.CancelRequested] = StorefrontOrderCancelStage.CancelRequested,
+        [IkasOrderStatusKeys.Cancelled] = StorefrontOrderCancelStage.Cancelled,
+    };
+
+    /// <summary>İptal ya da iade edilmiş (edilmekte olan) satırlar; yeniden iptal edilmez.</summary>
+    private static readonly HashSet<OrderLineItemStatusEnum> ClosedLineStatuses =
+    [
+        OrderLineItemStatusEnum.CANCELLED,
+        OrderLineItemStatusEnum.CANCEL_REQUESTED,
+        OrderLineItemStatusEnum.REFUNDED,
+        OrderLineItemStatusEnum.REFUND_REQUESTED,
+        OrderLineItemStatusEnum.REFUND_REQUEST_ACCEPTED,
+    ];
 
     /// <inheritdoc />
     public string ProviderCode => StorefrontCodes.SourceProviders.Ikas;
@@ -251,6 +280,99 @@ public class IkasStorefrontOrderGateway(
         IsClosed: order.Status is OrderStatusEnum.CANCELLED or OrderStatusEnum.REFUNDED,
         IsAwaitingPayment: order.OrderPaymentStatus is OrderPaymentStatusEnum.WAITING or OrderPaymentStatusEnum.PARTIALLY_PAID
             && (string.IsNullOrEmpty(order.OrderPackageStatus) || order.OrderPackageStatus == "UNFULFILLED"));
+
+    /// <inheritdoc />
+    public IReadOnlyList<StorefrontCancelStatus> CancelStatuses => SelectableCancelStatuses;
+
+    /// <inheritdoc />
+    public bool HasCancelRequestStatus => false;
+
+    /// <inheritdoc />
+    public StorefrontOrderCancelStage GetCancelStage(string statusKey, bool hasTrackingNumber)
+        => StorefrontCancelStages.Resolve(statusKey, hasTrackingNumber, SelectableCancelStatuses, ClosedCancelStages);
+
+    /// <inheritdoc />
+    public async Task EnsureCancelReadyAsync(Guid companyId, CancellationToken cancellationToken = default)
+    {
+        IkasOrderSetup setup;
+        try
+        {
+            setup = await ReadSetupAsync(companyId, cancellationToken);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "ikas mağazasının izinleri okunamadı. Company={CompanyId}", companyId);
+            throw StorefrontErrors.OrderCancelSiteUnreachable(SiteName);
+        }
+
+        if (setup.CanWriteOrders == false)
+            throw StorefrontErrors.OrderCancelPermissionRequired(SiteName);
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontGatewayCancelResult?> CancelOrderAsync(Guid companyId, StorefrontGatewayCancelRequest request, CancellationToken cancellationToken = default)
+    {
+        if (await FindOrderByNumberAsync(companyId, request.OrderNumber, cancellationToken) is not { } order)
+            return null;
+
+        var statusKey = IkasOrderStatusKeys.Resolve(order);
+        var stage = request.Restrict(statusKey, GetCancelStage(statusKey, HasTrackingNumber(order)));
+        var lines = OpenLines(order);
+        if (stage == StorefrontOrderCancelStage.Cancellable && (lines.Count == 0 || !await IsFromOwnChannelAsync(companyId, order, cancellationToken)))
+            stage = StorefrontOrderCancelStage.NotCancellable;
+        if (stage != StorefrontOrderCancelStage.Cancellable)
+            return ToCancelResult(order, stage, isChanged: false);
+        if (request.IsRequestOnly)
+            return ToCancelResult(order, StorefrontOrderCancelStage.CancelRequested, isChanged: true);
+
+        try
+        {
+            // Yazma başladıktan sonra ziyaretçi sayfayı kapatsa da sonucu okunur.
+            await ikasService.CancelOrderLinesAsync(companyId, order.Id, lines, CancellationToken.None);
+        }
+        catch (IkasRequestRejectedException ex)
+        {
+            logger.LogWarning(ex, "ikas sipariş iptalini kabul etmedi. Company={CompanyId}, Status={Status}", companyId, statusKey);
+            return ToCancelResult(order, StorefrontOrderCancelStage.NotCancellable, isChanged: false);
+        }
+        catch (Exception ex)
+        {
+            // Cevap gelmese de sipariş iptal olmuş olabilir; sitedeki hâline bakılır.
+            logger.LogWarning(ex, "ikas sipariş iptalinin sonucu okunamadı, sipariş yeniden okunuyor. Company={CompanyId}", companyId);
+            var current = await FindOrderByNumberAsync(companyId, request.OrderNumber, CancellationToken.None);
+            if (current is null || (current.Status != OrderStatusEnum.CANCELLED && OpenLines(current).Count > 0))
+                throw;
+        }
+
+        return ToCancelResult(order, StorefrontOrderCancelStage.Cancelled, isChanged: true);
+    }
+
+    private async Task<IkasOrder?> FindOrderByNumberAsync(Guid companyId, string orderNumber, CancellationToken cancellationToken)
+        => (await ikasService.GetOrderByOrderNumberAsync(companyId, orderNumber, cancellationToken))
+            .FirstOrDefault(o => string.Equals(o.OrderNumber?.Trim(), orderNumber, StringComparison.OrdinalIgnoreCase));
+
+    private static List<IkasCancelOrderLine> OpenLines(IkasOrder order)
+        => order.OrderLineItems
+            .Where(l => l.Quantity > 0 && !(l.Status is { } status && ClosedLineStatuses.Contains(status)))
+            .Select(l => new IkasCancelOrderLine(l.Id, l.Quantity, l.FinalPrice ?? l.Price ?? 0m))
+            .ToList();
+
+    private static bool HasTrackingNumber(IkasOrder order)
+        => order.OrderPackages.Any(p => !string.IsNullOrWhiteSpace(p.TrackingInfo?.TrackingNumber));
+
+    /// <summary>Pazaryerinden gelen siparişin iptali o pazaryerinden yapılır; kanalı bulunamayan sipariş de iptal edilmez.</summary>
+    private async Task<bool> IsFromOwnChannelAsync(Guid companyId, IkasOrder order, CancellationToken cancellationToken)
+    {
+        var channelId = order.SalesChannel?.Id;
+        return (await GetSetupAsync(companyId, cancellationToken)).Channels
+            .Any(c => c.Id == channelId && OwnChannelTypes.Contains(c.Type, StringComparer.OrdinalIgnoreCase));
+    }
+
+    private static StorefrontGatewayCancelResult ToCancelResult(IkasOrder order, StorefrontOrderCancelStage stage, bool isChanged) => new(
+        stage,
+        isChanged,
+        IsPaid: order.OrderPaymentStatus is OrderPaymentStatusEnum.PAID or OrderPaymentStatusEnum.OVER_PAID or OrderPaymentStatusEnum.PARTIALLY_PAID,
+        IsExported: false);
 
     private static StorefrontGatewayOrderResult Rejected(string error) => new(false, null, null, error);
 

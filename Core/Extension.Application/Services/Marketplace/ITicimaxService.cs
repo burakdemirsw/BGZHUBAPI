@@ -110,6 +110,12 @@ public interface ITicimaxService
     Task<List<TicimaxProductService.UrunYorum>> GetProductReviewsAsync(Guid companyId, int productCardId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Ürün kartının geçtiği aktif kombin kayıtları: ürün kombinin sahibi (KombinUrunKartiId) ya da parçası (UrunKartiId)
+    /// olabilir. Servis hatası yutulmaz (<c>TICIMAX_API</c> fırlatılır); kombini yoksa boş liste.
+    /// </summary>
+    Task<List<TicimaxProductService.KombinUrun>> GetProductCombinationsAsync(Guid companyId, int productCardId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Hediye çekini koduyla getirir (indirim, geçerlilik, kalan kullanım); bulunamazsa null.
     /// </summary>
     Task<WebHediyeCekiResponse?> GetGiftVoucherAsync(Guid companyId, string code, CancellationToken cancellationToken = default);

@@ -24,6 +24,8 @@ public static class OrderTrackingServiceRegistration
         // için IOrderTrackingOrderProvider eklenir ve kodu OrderTrackingProviderCodes.Supported'a yazılır.
         services.AddScoped<IOrderTrackingOrderProvider, TicimaxOrderTrackingProvider>();
         services.AddScoped<IOrderTrackingOrderProvider, IkasOrderTrackingProvider>();
+        // Shopify: yalnız E-Ticaret AI Asistanı okur (sipariş durumu ve iptal); uygulama bu sitede açılmaz.
+        services.AddScoped<IOrderTrackingOrderProvider, ShopifyOrderTrackingProvider>();
         services.AddScoped<IOrderTrackingOrderReader, OrderTrackingOrderReader>();
         services.AddScoped<IOrderTrackingService, OrderTrackingService>();
         // İade talebinin sitedeki sipariş durumuna yazılması; durumu değiştirilebilen her site için bir sağlayıcı.
@@ -54,6 +56,8 @@ public static class OrderTrackingServiceRegistration
         services.AddScoped<IWmsOrderTrackingPanelSettingService, WmsOrderTrackingPanelSettingService>();
         // Müşterinin sipariş sayfasındaki kampanya şeridi ve önerilen ürünler (varsayılan kapalı).
         services.AddScoped<IWmsOrderTrackingPromotionService, WmsOrderTrackingPromotionService>();
+        // İade talebi açılamayan ürünler (Ayarlar → İade Talebi); sipariş takibin iade uygunluğu da okur.
+        services.AddScoped<IWmsReturnClaimExcludedProductService, WmsReturnClaimExcludedProductService>();
         // İade talebinde sitedeki siparişin geçeceği durum (şirket + site): ayar ekranı ve sipariş takibin okuduğu kural.
         services.AddScoped<IWmsReturnClaimOrderStatusSettingService, WmsReturnClaimOrderStatusSettingService>();
         services.AddScoped<IOrderReturnStatusRuleReader, WmsOrderReturnStatusRuleReader>();

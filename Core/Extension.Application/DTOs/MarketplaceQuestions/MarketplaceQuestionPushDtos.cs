@@ -15,6 +15,9 @@ public static class MarketplaceQuestionPushTypes
     /// <summary>Pazaryerinden yeni soru geldi.</summary>
     public const string NewQuestion = "MQ_NEW_QUESTION";
 
+    /// <summary>Otomatik cevaplama cevabı pazaryerine gönderdi.</summary>
+    public const string AiAnswered = "MQ_AI_ANSWERED";
+
     /// <summary>Otomatik cevaplama cevabı göndermedi, kontrol bekliyor.</summary>
     public const string AiHeld = "MQ_AI_HELD";
 

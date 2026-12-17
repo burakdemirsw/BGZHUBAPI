@@ -31,6 +31,7 @@ namespace Persistance.Concretes.Services.Billing
         IAiCreditService creditService,
         IAiCreditSettingsService creditSettings,
         ISubscriptionMailer mailer,
+        IAiCreditLoadMailer creditLoadMailer,
         IRoleUserService roleUserService,
         IPayTrClient payTrClient,
         IPayTrSettingsService payTrSettings,
@@ -313,15 +314,21 @@ namespace Persistance.Concretes.Services.Billing
             await mailer.PaymentReceivedAsync(payment.Id, cancellationToken);
             if (startedSubscriptionIds.Count > 0)
                 await mailer.PlansAppliedAsync(startedSubscriptionIds, cancellationToken);
+            if (payment.AiCreditUsd is { } loadedUsd)
+                await creditLoadMailer.LoadedAsync(payment.CompanyId, loadedUsd, cancellationToken);
         }
 
-        private async Task RejectAsync(Guid paymentId, string reason, CancellationToken cancellationToken) =>
-            await context.SubscriptionPayments
+        private async Task RejectAsync(Guid paymentId, string reason, CancellationToken cancellationToken)
+        {
+            var rejected = await context.SubscriptionPayments
                 .Where(p => p.Id == paymentId && p.Status == SubscriptionPaymentStatuses.Pending)
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(p => p.Status, SubscriptionPaymentStatuses.Failed)
                     .SetProperty(p => p.ErrorMessage, reason)
                     .SetProperty(p => p.UpdatedDate, DateTime.Now), cancellationToken);
+            if (rejected > 0)
+                await mailer.PaymentFailedAsync(paymentId, cancellationToken);
+        }
 
         private static PayTrAccount AccountOf(PayTrSetting setting) =>
             new(setting.MerchantId, setting.MerchantKey, setting.MerchantSalt, setting.IsTestMode);

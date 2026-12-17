@@ -13,13 +13,16 @@ namespace Storefront.Persistance.Concretes.Services.Push;
 /// <summary>
 /// E-Ticaret AI Asistanı'nın telefon bildirimleri. Sipariş bildirimi siparişin verildiği sohbeti açar; aynı siparişin
 /// sonraki bildirimi telefonda öncekinin yerine geçer; mesaj bildiriminde bu, aynı sohbet için geçerlidir. Müşteri adı,
-/// telefonu ve mesajı yalnız bildirim metnindedir (gönderim kaydına başlık yazılır). Hata yalnız loglanır.
+/// telefonu ve mesajı yalnız bildirim ve mail metnindedir (gönderim kaydına başlık yazılır). Hata yalnız loglanır.
 /// </summary>
 public sealed class StorefrontPushNotifier(
     IPushNotificationPublisher publisher,
     ILogger<StorefrontPushNotifier> logger) : IStorefrontPushNotifier
 {
     private const int MaxErrorLength = 100;
+
+    /// <summary>Telefonda aynı sohbetin yeni bildirimi öncekinin yerine geçer, mailde geçmez; her mesaja ayrı mail yazılmaz.</summary>
+    private const int MessageEmailRepeatMinutes = 60;
 
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 
@@ -127,7 +130,8 @@ public sealed class StorefrontPushNotifier(
                 Join(message.VisitorName, message.Preview),
                 $"{StorefrontPushTypes.ConversationsUrl}?id={message.SessionId}",
                 $"sf-message-{message.SessionId:N}",
-                [message.SessionId.ToString()]), cancellationToken);
+                [message.SessionId.ToString()],
+                EmailRepeatMinutes: MessageEmailRepeatMinutes), cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

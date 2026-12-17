@@ -49,19 +49,22 @@ namespace OrderTracking.Persistance.Concretes.Services.Queries
         private readonly ICompanyAccessService _companyAccessService;
         private readonly IWmsReturnClaimOrderStatusSettingService _orderStatusSettingService;
         private readonly IWmsOrderTrackingPromotionService _promotionService;
+        private readonly IWmsReturnClaimExcludedProductService _excludedProductService;
 
         public WmsOrderTrackingPanelSettingService(
             WmsHubDbContext context,
             ICompanySettingService companySettingService,
             ICompanyAccessService companyAccessService,
             IWmsReturnClaimOrderStatusSettingService orderStatusSettingService,
-            IWmsOrderTrackingPromotionService promotionService)
+            IWmsOrderTrackingPromotionService promotionService,
+            IWmsReturnClaimExcludedProductService excludedProductService)
         {
             _context = context;
             _companySettingService = companySettingService;
             _companyAccessService = companyAccessService;
             _orderStatusSettingService = orderStatusSettingService;
             _promotionService = promotionService;
+            _excludedProductService = excludedProductService;
         }
 
         /// <summary>Takip ekranı ayarının kaydedilecek değeri. Fallback: tanımda varsayılan yoksa geçerli olan değer.</summary>
@@ -95,6 +98,9 @@ namespace OrderTracking.Persistance.Concretes.Services.Queries
                     userId, request.CompanyId, request.OrderStatusSettings, cancellationToken);
             if (request.Promotion is not null)
                 await _promotionService.ApplyAsync(userId, request.CompanyId, request.Promotion, cancellationToken);
+            if (request.ReturnExcludedProducts is not null)
+                await _excludedProductService.ApplyAsync(
+                    userId, request.CompanyId, request.ReturnExcludedProducts, cancellationToken);
 
             if (companyValues.Count > 0)
                 await _companySettingService.UpdateByCompanyIdAsync(
@@ -141,6 +147,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Queries
             var company = await _companySettingService.GetValuesAsync(companyId);
             var orderStatusSettings = await _orderStatusSettingService.GetAsync(companyId, cancellationToken);
             var promotion = await _promotionService.GetAsync(companyId, cancellationToken);
+            var excludedProducts = await _excludedProductService.GetAsync(companyId, cancellationToken);
 
             return new WmsOrderTrackingPanelSettingsResponse(
                 companyName,
@@ -172,7 +179,8 @@ namespace OrderTracking.Persistance.Concretes.Services.Queries
                     IsSmsEnabled(WmsReturnClaimSmsType.Rejected)),
                 orderStatusSettings,
                 promotion,
-                company.GetBool(CompanySettingKeys.ReturnClaimRequiresDelivery, false));
+                company.GetBool(CompanySettingKeys.ReturnClaimRequiresDelivery, false),
+                excludedProducts);
         }
 
         // ── Kayıt ──

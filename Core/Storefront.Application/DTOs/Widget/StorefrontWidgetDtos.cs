@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Storefront.Application.DTOs.Catalog;
+using Storefront.Application.DTOs.Order;
 
 namespace Storefront.Application.DTOs.Widget;
 
@@ -45,7 +46,7 @@ public record StorefrontWidgetResponse(
     bool IsOperatorRequestEnabled,
     bool IsOrderCancelEnabled,
     string OrderCancelMode,
-    string OrderCancelLimit,
+    IReadOnlyList<string>? OrderCancelStatusCodes,
     string? OrderSourceName,
     bool IsCartReminderEnabled,
     int CartReminderHours,
@@ -68,7 +69,9 @@ public record StorefrontWidgetResponse(
     bool IsPoweredByEnabled,
     string? PoweredByUrl,
     string? MessageFooter,
-    bool AddFooterToOperatorMessages);
+    bool AddFooterToOperatorMessages,
+    bool IsPrivacyConsentRequired,
+    bool IsCombinationEnabled);
 
 /// <summary>
 /// Widget'ın bağlanabileceği e-ticaret eklentisi. CanOrder: sohbetten sipariş alınabiliyor; değilse asistan ürün danışmanıdır
@@ -76,6 +79,9 @@ public record StorefrontWidgetResponse(
 /// seçmediyse siparişin siteye yazılan kaynağı; sipariş alınamayan sitede null. IsOrderEnabledByDefault: site seçilince
 /// "Sohbetten sipariş al" açık başlar. UsesPlatformCodes: kargo ve ödeme yöntemine sitenin sayısal kodu girilir.
 /// CanCancelOrder / CanGiveCoupon / CanPairProducts: sitede sohbetten iptal, kupon ve "birlikte alınanlar" çalışır.
+/// CanUseCombinations: sitede tanımlı kombinler okunabiliyor.
+/// OrderCancelStatuses: sohbetten iptali seçilebilen sipariş durumları; iptal yapılamayan sitede boş. HasCancelRequestStatus: iptal
+/// talebi sitedeki siparişin durumuna yazılır; değilse talep yalnız bildirilir ve İptaller listesine düşer.
 /// OrderReturnBlock: iade talebi ayarının açılamama nedeni (StorefrontCodes.OrderReturnBlocks); açılabiliyorsa null.
 /// IsBankTransferOffered: sohbette havale / EFT sunuluyor; sunulmuyorsa havale takibi açılamaz.
 /// </summary>
@@ -92,7 +98,13 @@ public record StorefrontSourceOptionResponse(
     bool CanGiveCoupon = false,
     bool CanPairProducts = false,
     string? OrderReturnBlock = null,
-    bool IsBankTransferOffered = false);
+    bool IsBankTransferOffered = false,
+    bool CanUseCombinations = false,
+    bool HasCancelRequestStatus = false,
+    IReadOnlyList<StorefrontCancelStatus>? OrderCancelStatuses = null);
+
+/// <summary>Sipariş durumunun (StorefrontSourceOptionResponse.OrderCancelStatuses) sitede müşteriye gösterilen adı.</summary>
+public record StorefrontCancelStatusNameResponse(string Code, string SiteName);
 
 /// <summary>
 /// Asistanın bağlanabildiği e-ticaret altyapısı (Ticimax, ikas) ve orada çalışan ayarlar; şirketin o altyapıda sitesi olmasa da
@@ -100,6 +112,11 @@ public record StorefrontSourceOptionResponse(
 /// listeler. NeedsOrderSetup: sipariş alma kapalı gelir, açılmadan önce sitede hazırlık ister. CanPayByCard: sepet sitenin ödeme
 /// sayfasına taşınır. CanReadMemberOrders: siparişler yalnız telefonla bulunur; değilse sipariş numarası da istenir ve sitede
 /// verilen sipariş sepet hatırlatmasından önce görülmez. CanNameOrderSource: sipariş kaynağına yeni ad yazılabilir.
+/// CanWriteOrders: sipariş sohbette tamamlanıp siteye yazılır (havale, kapıda ödeme); değilse (Shopify) sohbetteki sepet yalnız
+/// sitenin ödeme sayfasına taşınır, sipariş kaynağı, kargo ücreti ve telefon doğrulaması o sitede yoktur. CanTrackOrders: müşteri
+/// siparişinin durumunu sohbetten sorabilir (sitenin siparişi okunabiliyor); iptal ve iade / değişim talebi de buna bağlıdır.
+/// CanReturnOrder: iade / değişim talebi açılabilir (Sipariş Takip &amp; İade o altyapıda çalışıyor).
+/// CanUseCombinations: sitede tanımlı kombinler okunabiliyor; sohbetten sipariş alınması gerekmez.
 /// </summary>
 public record StorefrontPlatformResponse(
     string Code,
@@ -113,7 +130,11 @@ public record StorefrontPlatformResponse(
     bool CanPayByCard,
     bool CanReadMemberOrders,
     bool CanNameOrderSource,
-    bool HasSizeFinder);
+    bool HasSizeFinder,
+    bool CanWriteOrders,
+    bool CanTrackOrders,
+    bool CanUseCombinations,
+    bool CanReturnOrder);
 
 /// <summary>
 /// Ayar ekranının ilk yüklemesi: kayıtlı widget (yoksa null), seçilebilecek eklentiler, ürün dizininin durumu (widget
@@ -161,7 +182,10 @@ public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name
 /// ThemeCode: sohbet penceresinin hazır görünümü (classic, boutique, soft, dark). Verilmezse kayıtlı değer korunur.
 /// PrivacyNoticeUrl: mağazanın KVKK aydınlatma metninin adresi (yalnız https, en fazla 500 karakter). Verilmezse kayıtlı
 /// değer korunur; boş metin bağlantıyı kaldırır.
-/// LauncherStyle: sitedeki sohbet düğmesinin biçimi; round (yuvarlak simge) ya da bar (başlıklı çubuk). Verilmezse kayıtlı
+/// IsPrivacyConsentRequired: ad / telefon istenen formlarda metin zorunlu onay kutusuyla istenir. Verilmezse kayıtlı değer
+/// korunur (yeni widget'ta kapalı); açıkken aydınlatma metninin adresi boş kalamaz (STOREFRONT_210).
+/// LauncherStyle: sitedeki sohbet düğmesinin biçimi; round (yuvarlak simge), bar (başlıklı çubuk) ya da logo (LogoUrl'deki
+/// logo ve "AI" etiketi; logo yoksa yuvarlak simge). Verilmezse kayıtlı
 /// değer korunur.
 /// IsStockAlertEnabled: asistan stokta olmayan ürün için "gelince haber ver" isteği alır. IsPriceAlertEnabled: ürünün fiyatı
 /// düşünce haber isteği alır. IsTransferFollowUpEnabled: sohbetten havaleyle verilen siparişin ödemesi onaylanınca müşteriye
@@ -176,12 +200,17 @@ public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name
 /// (yeni widget'ta açık).
 /// IsOrderCancelEnabled: telefonunu doğrulayan ziyaretçi siparişini sohbetten iptal edebilir; yalnız sipariş durumu açıkken
 /// çalışır. OrderCancelMode: cancel (sipariş sitede hemen iptal edilir) ya da request (iptal talebi olur, mağaza sonuçlandırır).
-/// OrderCancelLimit: preparation (hazırlanmaya başlayana kadar) ya da shipping (kargoya verilene kadar). Verilmeyen korunur.
+/// Verilmeyen korunur. OrderCancelStatusCodes: iptal edilebilecek siparişlerin sitedeki durum kodları
+/// (StorefrontSourceOptionResponse.OrderCancelStatuses'tan); iptal açıkken en az biri seçilir. Verilmezse kayıtlı seçim korunur,
+/// hiç seçilmediyse ve site değişince sitenin önerilen durumları geçerlidir. İptal hemen yapılacaksa, açılırken bağlantının sitede
+/// sipariş iptal etme izni denetlenir.
 /// OrderSourceName: sohbetten verilen siparişin sitedeki kaynağı (en fazla 50 karakter). Verilmezse kayıtlı değer korunur; boş
 /// metin sitenin varsayılan kaynağına (DefaultOrderSource) döner.
 /// IsCartReminderEnabled: siparişe dönmeyen sepet için, kampanya SMS'ine izin veren ziyaretçiye son hareketinden
 /// CartReminderHours (1-72) saat sonra bir kez SMS gider; izin formlarda sorulur. Ortak SMS terminalini kullanır. Verilmeyen korunur.
 /// IsProductPairingEnabled: sepete eklenen ürünün yanında birlikte alınan ürünler önerilir. Verilmezse kayıtlı değer korunur.
+/// IsCombinationEnabled: mağazanın sitesinde tanımladığı kombinler önerilir (sepete eklenen ürünün yanında ve asistanın
+/// cevaplarında); kombini olan üründe birlikte alınanların yerine geçer. Verilmezse kayıtlı değer korunur (yeni widget'ta kapalı).
 /// PageTeasers: ürün sayfasında ve sepette kendiliğinden açılan balonlar; verilmeyen sayfanın kaydı korunur.
 /// Coupon: kurala bağlı kupon; açılırken ya da kupon değişince kupon siteden okunup denetlenir. Verilmezse kayıtlı ayar korunur.
 /// ChatTools: sohbetteki araçlar (fotoğraf, sesli mesaj, puanlama, cevap değerlendirme). Verilmezse kayıtlı ayar korunur (yeni
@@ -238,7 +267,7 @@ public record SaveStorefrontWidgetRequest(
     bool? IsOperatorRequestEnabled = null,
     bool? IsOrderCancelEnabled = null,
     string? OrderCancelMode = null,
-    string? OrderCancelLimit = null,
+    IReadOnlyList<string>? OrderCancelStatusCodes = null,
     string? OrderSourceName = null,
     bool? IsCartReminderEnabled = null,
     int? CartReminderHours = null,
@@ -259,4 +288,6 @@ public record SaveStorefrontWidgetRequest(
     bool? IsPoweredByEnabled = null,
     string? PoweredByUrl = null,
     string? MessageFooter = null,
-    bool? AddFooterToOperatorMessages = null);
+    bool? AddFooterToOperatorMessages = null,
+    bool? IsPrivacyConsentRequired = null,
+    bool? IsCombinationEnabled = null);

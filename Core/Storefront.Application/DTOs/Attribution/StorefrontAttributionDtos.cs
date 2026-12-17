@@ -17,7 +17,7 @@ public sealed record StorefrontSiteOrderRequest(
     string? ChatCode = null);
 
 /// <summary>
-/// Sitenin sipariş bildirimi (Ticimax). ExternalOrderId sitenin iç numarası (<c>ID</c>), MemberId üye numarası
+/// Sitenin sipariş bildirimi (Ticimax, ikas). ExternalOrderId sitenin iç numarası (<c>ID</c>), MemberId üye numarası
 /// (<c>UyeID</c>; misafirde boş). Amount KDV dahil genel toplam; bildirimde yoksa (Ticimax) null kalır, sipariş siteden okunur.
 /// IsCreated: yeni sipariş bildirimi; sohbetlerle yalnız o karşılaştırılır.
 /// </summary>

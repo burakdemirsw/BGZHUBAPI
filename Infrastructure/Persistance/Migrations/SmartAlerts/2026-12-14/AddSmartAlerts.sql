@@ -4,9 +4,7 @@
 
       dbo.SmartAlertSettings      Şirketin uygulama ayarı (açık / kapalı), şirket başına tek satır.
       dbo.SmartAlertSources       İzlenen satış kanalı ve okuma durumu, eklenti başına tek satır.
-      dbo.SmartAlertRuleSettings  Uyarının şirkette açık / kapalı seçimi. Satır yoksa uyarı açıktır.
-      dbo.SmartAlertRuleValues    Uyarının sınırları (ör. kaç günde biterse). Satır yoksa koddaki varsayılan geçer.
-      dbo.SmartAlertOrders        Kanaldan okunan siparişin özeti. Müşteri adı, telefonu, adresi tutulmaz. 75 gün saklanır.
+      dbo.SmartAlertOrders       Kanaldan okunan siparişin özeti. Müşteri adı, telefonu, adresi tutulmaz. 75 gün saklanır.
       dbo.SmartAlertOrderLines    Siparişin ürünleri; ProductId ürün taramasında dolar.
       dbo.SmartAlertProducts      Sitedeki ürünün son okunan stoğu ve fiyatı.
       dbo.SmartAlerts             Gerçekleşen uyarılar. Düzelmemiş uyarılarda şirket + uyarı + konu tekildir.
@@ -16,6 +14,9 @@
 
     İdempotenttir. API açılırken çalışır (gömülü: SmartAlerts.Tables.sql, AppSchemaInstaller). GO ve süslü ayraç kullanılmaz
     (EF, script'i biçim metni olarak okur). Menü, uygulama kaydı ve lisans ayrı script'tedir: AddSmartAlertsMenus.sql.
+
+    Eski kural tabloları (SmartAlertRuleSettings, SmartAlertRuleValues) artık kurulmaz: uyarılar otomasyonla açılır
+    (2026-12-15/AddSmartAlertAutomations.sql), eski tablolar 2026-12-16/RemoveOldSmartAlertRules.sql ile kalktı.
 */
 SET QUOTED_IDENTIFIER ON;
 SET XACT_ABORT ON;
@@ -60,35 +61,6 @@ BEGIN TRY
         );
         CREATE UNIQUE INDEX UX_SmartAlertSources_CompanyExtensionId ON dbo.SmartAlertSources (CompanyExtensionId);
         CREATE INDEX IX_SmartAlertSources_CompanyId ON dbo.SmartAlertSources (CompanyId);
-    END
-
-    IF OBJECT_ID(N'dbo.SmartAlertRuleSettings', N'U') IS NULL
-    BEGIN
-        CREATE TABLE dbo.SmartAlertRuleSettings
-        (
-            Id           UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_SmartAlertRuleSettings PRIMARY KEY DEFAULT NEWID(),
-            CompanyId    UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_SmartAlertRuleSettings_Companies REFERENCES dbo.Companies (Id),
-            RuleCode     NVARCHAR(50)     NOT NULL,
-            IsEnabled    BIT              NOT NULL CONSTRAINT DF_SmartAlertRuleSettings_IsEnabled DEFAULT 1,
-            CreatedDate  DATETIME2        NOT NULL CONSTRAINT DF_SmartAlertRuleSettings_CreatedDate DEFAULT SYSUTCDATETIME(),
-            UpdatedDate  DATETIME2        NOT NULL CONSTRAINT DF_SmartAlertRuleSettings_UpdatedDate DEFAULT SYSUTCDATETIME()
-        );
-        CREATE UNIQUE INDEX UX_SmartAlertRuleSettings_Company_Rule ON dbo.SmartAlertRuleSettings (CompanyId, RuleCode);
-    END
-
-    IF OBJECT_ID(N'dbo.SmartAlertRuleValues', N'U') IS NULL
-    BEGIN
-        CREATE TABLE dbo.SmartAlertRuleValues
-        (
-            Id            UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_SmartAlertRuleValues PRIMARY KEY DEFAULT NEWID(),
-            CompanyId     UNIQUEIDENTIFIER NOT NULL CONSTRAINT FK_SmartAlertRuleValues_Companies REFERENCES dbo.Companies (Id),
-            RuleCode      NVARCHAR(50)     NOT NULL,
-            ParameterKey  NVARCHAR(50)     NOT NULL,
-            Value         INT              NOT NULL,
-            CreatedDate   DATETIME2        NOT NULL CONSTRAINT DF_SmartAlertRuleValues_CreatedDate DEFAULT SYSUTCDATETIME(),
-            UpdatedDate   DATETIME2        NOT NULL CONSTRAINT DF_SmartAlertRuleValues_UpdatedDate DEFAULT SYSUTCDATETIME()
-        );
-        CREATE UNIQUE INDEX UX_SmartAlertRuleValues_Company_Rule_Key ON dbo.SmartAlertRuleValues (CompanyId, RuleCode, ParameterKey);
     END
 
     IF OBJECT_ID(N'dbo.SmartAlertProducts', N'U') IS NULL

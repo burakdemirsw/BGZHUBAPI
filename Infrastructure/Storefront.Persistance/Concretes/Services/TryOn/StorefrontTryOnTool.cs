@@ -9,30 +9,36 @@ using Storefront.Domain.Constants;
 namespace Storefront.Persistance.Concretes.Services.TryOn;
 
 /// <summary>
-/// Asistanın tahmini görsel aracı: tanımı, kuralı ve argümanlarının okunması. Araç görseli üretmez, formu gösterir (ziyaretçinin
-/// sohbete gönderdiği son fotoğrafı da önerir); görsel
-/// ziyaretçi formdaki düğmeye basınca hazırlanır (her görsel ziyaretçinin onayıyla, günlük sınıra sayılarak üretilir).
-/// Yalnız mağaza özelliği açtıysa verilir.
+/// Asistanın tahmini görsel aracı: tanımı, kuralı ve argümanlarının okunması. Araç görseli üretmez, formu gösterir (form ziyaretçinin
+/// fotoğrafını ister, sohbete gönderdiği son fotoğraf seçili gelir); görsel ziyaretçi formdaki düğmeye basınca hazırlanır (her görsel
+/// ziyaretçinin onayıyla, günlük sınıra sayılarak üretilir). Yalnız mağaza özelliği açtıysa verilir.
 /// </summary>
 internal static class StorefrontTryOnTool
 {
     public const string Name = "show_try_on_form";
 
-    /// <summary>Asistanın talimatındaki kural.</summary>
-    public const string Rule =
+    /// <summary>
+    /// Asistanın talimatındaki kural. photoRequired: mağaza görseli yalnız ziyaretçinin fotoğrafında hazırlatıyor (ölçülere göre model
+    /// üzerinde görsel yok).
+    /// </summary>
+    public static string Rule(bool photoRequired) =>
         $"- Ziyaretçi bir giysinin kendisinde nasıl duracağını görmek isterse (\"bende nasıl durur\", \"üzerimde göster\", \"tahmini görsel\") {Name} kullan; \"görsel oluşturamıyorum\" deme. "
         + "Ürün belli değilse önce hangi ürün olduğunu sor; sohbette tek bir ürün konuşuluyorsa ya da ziyaretçi bir ürünün sayfasındaysa o üründür. "
-        + "Sohbette yazdığı boy, kilo, beden ve vücut yapısını araca ver, yeniden sorma; eksik bilgiyi form sorar. "
+        + (photoRequired
+            ? "Sohbette yazdığı bedeni araca ver, yeniden sorma. "
+            : "Sohbette yazdığı boy, kilo, beden ve vücut yapısını araca ver, yeniden sorma; eksik bilgiyi form sorar. ")
         + "Görseli ziyaretçi formdaki \"Görseli oluştur\" düğmesine basınca sistem hazırlar ve bir dakika kadar sonra sohbete yazar: \"oluşturdum\" ya da \"hazırlıyorum\" deme, formu doldurup düğmeye basmasını söyle. "
-        + "Ziyaretçi sohbete fotoğrafını gönderdiyse form o fotoğrafı önerir: görsel fotoğrafında hazırlanır, yalnız bu giysi değişir (yüzü, bedeni, öteki kıyafetleri ve arka plan aynı kalır). "
-        + "Fotoğraf göndermediyse görsel boyuna ve kilosuna göre bir model üzerinde hazırlanır; kendi üzerinde görmek isterse sohbete boydan bir fotoğrafını gönderebileceğini söyle. "
+        + "Form ziyaretçinin boydan bir fotoğrafını ister (sohbete gönderdiği son fotoğraf seçili gelir, formdan başka fotoğraf seçebilir): görsel fotoğrafında hazırlanır, yalnız bu giysi değişir (yüzü, bedeni, öteki kıyafetleri ve arka plan aynı kalır). "
+        + (photoRequired
+            ? "Fotoğrafsız görsel hazırlanmaz: boy ve kilo sorma, model üzerinde görsel önerme. Fotoğraf vermek istemezse beden önerisi sunabilirsin. "
+            : "Fotoğraf vermek istemezse formda ölçülerine göre bir model üzerinde hazırlanmasını seçebilir. ")
         + "Görselin yapay zekâyla oluşturulan tahmini bir görsel olduğunu ve gerçek duruşun farklı olabileceğini belirt. "
         + "Yalnız sitedeki giysiler için kullan (ayakkabı, aksesuar ve çocuk ürünü olmaz); başka görsel isteklerini (resim çizme, fotoğrafı başka türlü düzenleme, logo vb.) nazikçe geri çevir.";
 
     public static readonly OpenAiTool Definition = new()
     {
         Name = Name,
-        Description = "Ziyaretçiye bir giysinin üzerinde nasıl duracağını gösteren tahmini görselin formunu gösterir: sohbete gönderdiği fotoğrafında (yalnız giysi değişir) ya da boy, kilo, beden ve vücut yapısına göre bir model üzerinde. Görsel, ziyaretçi formu gönderince hazırlanır.",
+        Description = "Ziyaretçiye bir giysinin üzerinde nasıl duracağını gösteren tahmini görselin formunu gösterir: görsel ziyaretçinin formda seçtiği boydan fotoğrafında hazırlanır (yalnız giysi değişir); mağaza izin veriyorsa fotoğrafsız, boy ve kiloya göre bir model üzerinde de hazırlanabilir. Görsel, ziyaretçi formu gönderince hazırlanır.",
         Parameters = new OpenAiFunctionParameters
         {
             Properties = new Dictionary<string, OpenAiPropertyDefinition>

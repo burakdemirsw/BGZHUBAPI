@@ -67,6 +67,19 @@ public class StorefrontWidgetsController(
     }
 
     /// <summary>
+    /// İptali seçilebilen sipariş durumlarının sitedeki adları (Ticimax'te mağaza durumlara kendi adını verebilir). Siteden canlı
+    /// okunduğu için birkaç saniye sürebilir; adı değiştirilemeyen sitede boş döner.
+    /// </summary>
+    [HttpGet("order-cancel-status-names")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<StorefrontCancelStatusNameResponse>>>> GetOrderCancelStatusNamesAsync(
+        [FromQuery] Guid companyExtensionId,
+        CancellationToken cancellationToken)
+    {
+        var data = await widgetService.GetOrderCancelStatusNamesAsync(CurrentUserId, companyExtensionId, cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<StorefrontCancelStatusNameResponse>>.Success(data));
+    }
+
+    /// <summary>
     /// Asistanın vereceği kuponun sitedeki durumu (indirimi, alt sınırı, bitişi, kalan hakkı) ve son 30 gündeki kullanımı.
     /// Siteden canlı okunur; kupon verilemiyorsa nedeni Problem alanındadır.
     /// </summary>

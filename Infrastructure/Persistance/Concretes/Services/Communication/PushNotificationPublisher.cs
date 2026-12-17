@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.Billing;
+using Application.DTOs.Mailing;
 using Application.DTOs.PushNotification;
 using Application.Helpers;
 using Application.Repositories;
@@ -27,6 +29,7 @@ namespace Persistance.Concretes.Services
         private readonly INotificationInboxService _inboxService;
         private readonly INotificationInboxNotifier _inboxNotifier;
         private readonly IPushQueue _queue;
+        private readonly IMailOutbox _mailOutbox;
         private readonly ILogger<PushNotificationPublisher> _logger;
 
         public PushNotificationPublisher(
@@ -38,6 +41,7 @@ namespace Persistance.Concretes.Services
             INotificationInboxService inboxService,
             INotificationInboxNotifier inboxNotifier,
             IPushQueue queue,
+            IMailOutbox mailOutbox,
             ILogger<PushNotificationPublisher> logger)
         {
             _typeRepository = typeRepository;
@@ -48,6 +52,7 @@ namespace Persistance.Concretes.Services
             _inboxService = inboxService;
             _inboxNotifier = inboxNotifier;
             _queue = queue;
+            _mailOutbox = mailOutbox;
             _logger = logger;
         }
 
@@ -56,7 +61,7 @@ namespace Persistance.Concretes.Services
         {
             var type = await FindActiveTypeAsync(typeCode, cancellationToken);
             return type is null
-                ? new PushNotificationTypeState(false, null)
+                ? new PushNotificationTypeState(false, false, null)
                 : await ResolveStateAsync(companyId, type, cancellationToken);
         }
 
@@ -64,7 +69,11 @@ namespace Persistance.Concretes.Services
         public async Task<int> PublishAsync(PushNotificationMessage message, CancellationToken cancellationToken = default)
         {
             var type = await FindActiveTypeAsync(message.TypeCode, cancellationToken);
-            if (type is null || !(await ResolveStateAsync(message.CompanyId, type, cancellationToken)).IsEnabled)
+            if (type is null)
+                return 0;
+
+            var state = await ResolveStateAsync(message.CompanyId, type, cancellationToken);
+            if (!state.IsEnabled)
                 return 0;
 
             // Alıcı yoksa kayıt da yazılmaz: ekran sonradan bir role açılırsa bildirim (ör. süre bildirimi) yine gidebilsin
@@ -73,9 +82,15 @@ namespace Persistance.Concretes.Services
                 return 0;
 
             await WriteLogAsync(message, userIds.Count, cancellationToken);
-            // Listeye bütün alıcılar için yazılır; cihaza yalnız bildirimi açmış olanlara gider (DeliverAsync cihazları bulur)
-            await AddToInboxAsync(userIds, message, cancellationToken);
-            _queue.Enqueue(new PushJob(userIds, message.Title, message.Body ?? string.Empty, message.Url, message.Tag));
+            if (state.IsPushEnabled)
+            {
+                // Listeye bütün alıcılar için yazılır; cihaza yalnız bildirimi açmış olanlara gider (DeliverAsync cihazları bulur)
+                await AddToInboxAsync(userIds, message, cancellationToken);
+                _queue.Enqueue(new PushJob(userIds, message.Title, message.Body ?? string.Empty, message.Url, message.Tag));
+            }
+
+            if (state.IsEmailEnabled)
+                await _mailOutbox.EnqueueAsync(BuildMail(message, type, userIds), cancellationToken);
             return userIds.Count;
         }
 
@@ -106,6 +121,7 @@ namespace Persistance.Concretes.Services
                 .FirstOrDefaultAsync(cancellationToken);
             return new PushNotificationTypeState(
                 setting?.IsEnabled ?? type.IsDefaultEnabled,
+                type.SupportsEmail && setting is { IsEmailEnabled: true },
                 setting?.ParameterValue ?? type.ParameterDefaultValue);
         }
 
@@ -137,6 +153,20 @@ namespace Persistance.Concretes.Services
                 .Select(u => u.Id)
                 .ToListAsync(cancellationToken);
         }
+
+        /// <summary>Bildirimin maili: aynı haber, metni kısaltılmadan; düğmesi bildirimin açtığı sayfayı açar.</summary>
+        private static CompanyUsersMail BuildMail(PushNotificationMessage message, PushNotificationType type, List<Guid> userIds) => new(
+            message.CompanyId,
+            userIds,
+            MailTemplateCodes.AppNotification,
+            new Dictionary<string, string>
+            {
+                [MailVariables.NotificationTitle] = WebPushPolicy.Truncate(message.Title, WebPushPolicy.TitleMaxLength),
+                [MailVariables.NotificationText] = message.EmailBody ?? message.Body ?? string.Empty,
+                [MailVariables.AppName] = AppCodes.NameOf(type.AppCode) ?? string.Empty
+            },
+            WebPushPolicy.NormalizeUrl(message.Url),
+            message.Tag is { } tag ? new MailRepeatRule($"{message.TypeCode}:{tag}", message.EmailRepeatMinutes) : null);
 
         /// <summary>Bildirimi alıcıların uygulama içindeki listesine ekler ve açık sayfalarına haber verir; eklenemezse cihaza yine gider.</summary>
         private async Task AddToInboxAsync(List<Guid> userIds, PushNotificationMessage message, CancellationToken cancellationToken)
