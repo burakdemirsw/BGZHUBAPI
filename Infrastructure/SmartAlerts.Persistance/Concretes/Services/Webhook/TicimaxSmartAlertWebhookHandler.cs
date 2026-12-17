@@ -37,7 +37,7 @@ public sealed class TicimaxSmartAlertWebhookHandler(
     }
 
     /// <summary>
-    /// Ticimax'in ürün bildirimi belgelenmemiştir (E-Ticaret AI Asistanı'nın okuyucusuyla aynı kural). Stok bildirimi varyasyon
+    /// Ticimax'in ürün bildirimi belgelenmemiştir (Web Sitesi AI Asistanı'nın okuyucusuyla aynı kural). Stok bildirimi varyasyon
     /// listesidir: ürün <c>UrunKartiID</c>'dedir, <c>ID</c> varyasyonun numarasıdır; bu yüzden <c>ID</c> en son okunur.
     /// </summary>
     private static StorefrontProductLookup? ReadLookup(JsonObject? data)

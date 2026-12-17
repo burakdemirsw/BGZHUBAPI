@@ -17,7 +17,7 @@ namespace Inbox.Persistance.Concretes.Services.Adapters;
 
 /// <summary>
 /// Instagram doğrudan mesajları (DM). Yazışma konuşma, kanal hesabı firmanın Instagram bağlantısıdır (eklenti kaydı). Okundu,
-/// atama ve arşiv Instagram'da tutulmaz, Mesaj Merkezi'nde durur. E-Ticaret AI Asistanı'nın sohbetleriyle aynı yetkiyle görünür.
+/// atama ve arşiv Instagram'da tutulmaz, Mesaj Merkezi'nde durur. Web Sitesi AI Asistanı'nın sohbetleriyle aynı yetkiyle görünür.
 /// </summary>
 public sealed class InstagramDirectInboxAdapter(
     IInstagramConversationRepository conversationRepository,

@@ -10,7 +10,7 @@ using OrderSms.Domain.Entities;
 namespace OrderSms.Persistance.Concretes.Services.Common;
 
 /// <summary>
-/// Sitenin bilinen sipariş kaynakları: dbo.OrderSmsProviderChannels ve E-Ticaret AI Asistanı'nın siparişleri için firmanın
+/// Sitenin bilinen sipariş kaynakları: dbo.OrderSmsProviderChannels ve Web Sitesi AI Asistanı'nın siparişleri için firmanın
 /// seçtiği kaynak. Seçilen ad tabloda yoksa asistanın varsayılan kaynağı ("bgzhub") gibi davranır: firma ona SMS'i
 /// kapatmadıysa açıktır. Böylece kaynağın adını değiştirmek asistanın siparişlerinde SMS'i kesmez.
 /// </summary>
@@ -44,7 +44,7 @@ public sealed class OrderSmsKnownChannelReader(
         {
             ProviderCode = providerCode,
             ChannelKey = key,
-            ChannelName = $"E-Ticaret AI Asistanı ({sourceName!.Trim()})",
+            ChannelName = $"Web Sitesi AI Asistanı ({sourceName!.Trim()})",
             IsSmsEnabledByDefault = assistantDecision ?? assistantChannel?.IsSmsEnabledByDefault ?? true,
             SortOrder = assistantChannel?.SortOrder ?? 0,
         });

@@ -20,7 +20,7 @@ internal static class AiChatAppsMention
 
     private const string SelectedInstruction =
         "BGZHUB SEÇİLDİ: Kullanıcı bu soruda " + Mention + " ile BGZHUB'ı seçti; soru BGZHUB'daki uygulamaların (Akıllı Uyarılar, "
-        + "E-Ticaret SMS, Sipariş Takip & İade, Soru & Cevap Merkezi, Sohbetler, E-Ticaret AI Asistanı, Hazır Cevaplar, Bilgi Bankası, "
+        + "E-Ticaret SMS, Sipariş Takip & İade, Soru & Cevap Merkezi, Sohbetler, Web Sitesi AI Asistanı, Hazır Cevaplar, Bilgi Bankası, "
         + "Bildirimler, Eklentiler, RAFTAKİP (WMS), abonelik, AI kullanımı) ayarları, kayıtları ya da sayıları hakkındadır. Önce "
         + AppActionChatTool.ListToolName + "'ı çağır (uygulama belliyse adıyla); veri kaynağını (pazaryeri, site, ERP) yalnız soru "
         + "açıkça gerektirirse aç. Kullanıcı yalnız neler yapabileceğini sorarsa işleri kendi cümlelerinle, uygulamaya göre say.";

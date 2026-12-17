@@ -13,13 +13,13 @@ using Storefront.Application.Services;
 namespace Api.Controllers.Storefront;
 
 /// <summary>
-/// Panel: E-Ticaret AI Asistanı'nda bırakılan "gelince haber ver" ve "fiyatı düşünce haber ver" istekleri (Haber Bekleyenler
+/// Panel: Web Sitesi AI Asistanı'nda bırakılan "gelince haber ver" ve "fiyatı düşünce haber ver" istekleri (Haber Bekleyenler
 /// ekranı, salt okunur). Şirket istekte gelmez, oturumdaki kullanıcıdan okunur.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [AppAccessRequired("STOREFRONT_ASSISTANT")]
 [ApiController]
-[AiActionApp("E-Ticaret AI Asistanı")]
+[AiActionApp("Web Sitesi AI Asistanı")]
 [Route("api/[controller]")]
 public class StorefrontProductAlertsController(IStorefrontProductAlertPanelService alertService) : ControllerBase
 {

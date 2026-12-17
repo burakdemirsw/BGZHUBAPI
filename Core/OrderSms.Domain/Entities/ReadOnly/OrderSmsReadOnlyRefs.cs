@@ -63,7 +63,7 @@ public class OrderSmsExtensionWebhookEventRef
     public DateTime CreatedDate { get; set; }
 }
 
-/// <summary>dbo.StorefrontWidgets — E-Ticaret AI Asistanı'nın siteye yazdığı sipariş kaynağı için okunur.</summary>
+/// <summary>dbo.StorefrontWidgets — Web Sitesi AI Asistanı'nın siteye yazdığı sipariş kaynağı için okunur.</summary>
 public class OrderSmsAssistantWidgetRef
 {
     public Guid Id { get; set; }

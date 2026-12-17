@@ -42,8 +42,9 @@ namespace Persistance.Concretes.Services
             if (_cache.TryGetValue(CacheKey, out HomeContentResponse cached))
                 return cached;
 
+            // Bağlantı tipi olmayan tanım bağlanacak bir hizmet değildir ("Kendi Sitem"), entegrasyon olarak gösterilmez
             var integrations = await _extensionDefinitionRepository
-                .GetWhere(e => e.IsActive && e.Category.IsActive, tracking: false)
+                .GetWhere(e => e.IsActive && e.Category.IsActive && e.Types.Any(), tracking: false)
                 .OrderBy(e => e.Category.SortOrder)
                 .ThenBy(e => e.Category.Name)
                 .ThenBy(e => e.Name)

@@ -21,7 +21,7 @@ public sealed class IkasStorefrontPaymentWebhookHandler(IStorefrontTransferFollo
     public static readonly IReadOnlyCollection<string> SubscribedResources = [ExtensionWebhookCodes.Resources.Order];
 
     /// <inheritdoc />
-    public string AppName => "E-Ticaret AI Asistanı";
+    public string AppName => "Web Sitesi AI Asistanı";
 
     /// <inheritdoc />
     public string ProviderCode => ExtensionWebhookCodes.Providers.Ikas;

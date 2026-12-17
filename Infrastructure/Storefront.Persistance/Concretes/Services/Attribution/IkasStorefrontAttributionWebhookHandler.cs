@@ -42,7 +42,7 @@ public sealed class IkasStorefrontAttributionWebhookHandler(IStorefrontAttributi
     };
 
     /// <inheritdoc />
-    public string AppName => "E-Ticaret AI Asistanı (satış raporu)";
+    public string AppName => "Web Sitesi AI Asistanı (satış raporu)";
 
     /// <inheritdoc />
     public string ProviderCode => ExtensionWebhookCodes.Providers.Ikas;

@@ -12,7 +12,7 @@ using Storefront.Application.Services;
 namespace Api.Controllers.Storefront;
 
 /// <summary>
-/// Panel: E-Ticaret AI Asistanı → Siparişler → Sitedeki Sepetler (salt okunur). Sepetler şirketin bağlı e-ticaret sitesinden
+/// Panel: Web Sitesi AI Asistanı → Siparişler → Sitedeki Sepetler (salt okunur). Sepetler şirketin bağlı e-ticaret sitesinden
 /// anlık okunur; sohbeti kullanmayan ziyaretçilerinkiler de gelir. Şirket istekte gelmez, oturumdaki kullanıcıdan okunur.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]

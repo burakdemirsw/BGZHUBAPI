@@ -6,7 +6,7 @@ using Ai.Application.DTOs.AiRequestLog;
 namespace Ai.Application.Services;
 
 /// <summary>
-/// Uygulamaların (AI Sohbet, Soru &amp; Cevap Merkezi, E-Ticaret AI Asistanı) ne kadar AI kullandığı
+/// Uygulamaların (AI Sohbet, Soru &amp; Cevap Merkezi, Web Sitesi AI Asistanı) ne kadar AI kullandığı
 /// (dbo.AiRequestLogs). Şirket kullanıcısı yalnız kendi şirketini ve maliyetsiz görür; bütün şirketler ve maliyet yalnız
 /// Sistem Yöneticisi'ne döner.
 /// </summary>

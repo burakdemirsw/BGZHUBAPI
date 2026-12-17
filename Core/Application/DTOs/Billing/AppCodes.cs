@@ -25,7 +25,7 @@ public static class AppCodes
         OrderSms => "E-Ticaret SMS",
         OrderTracking => "Sipariş Takip & İade",
         SmartAlerts => "Akıllı Uyarılar",
-        StorefrontAssistant => "E-Ticaret AI Asistanı",
+        StorefrontAssistant => "Web Sitesi AI Asistanı",
         _ => null
     };
 }

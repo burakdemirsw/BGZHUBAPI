@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Storefront.Application.Repositories;
 using Storefront.Application.Services;
+using Storefront.Domain.Constants;
 using Storefront.Domain.Entities;
 using Storefront.Domain.Exceptions;
 
@@ -24,9 +25,12 @@ public sealed class StorefrontOrderGatewayResolver(
         return Find(code) ?? throw StorefrontErrors.OrderGatewayNotSupported(code);
     }
 
-    /// <summary>Widget sohbetten yeni sipariş alıyorsa uyarlayıcısı; mağaza kapattıysa ya da platforma sipariş yazılamıyorsa null.</summary>
+    /// <summary>
+    /// Widget sohbetten yeni sipariş alıyorsa uyarlayıcısı; mağaza kapattıysa, site ürün satmıyorsa ya da platforma sipariş
+    /// yazılamıyorsa null.
+    /// </summary>
     public async Task<IStorefrontOrderGateway?> FindForOrderingAsync(StorefrontWidget widget, CancellationToken cancellationToken = default)
-        => widget.IsOrderEnabled ? await FindAsync(widget.CompanyExtensionId, cancellationToken) : null;
+        => widget is { IsOrderEnabled: true, AssistantMode: StorefrontCodes.AssistantModes.Sales } ? await FindAsync(widget.CompanyExtensionId, cancellationToken) : null;
 
     /// <summary>
     /// Eklentinin sipariş uyarlayıcısı; platforma sipariş yazılamıyorsa null. Sipariş alma kapatılsa da verilmiş siparişler için

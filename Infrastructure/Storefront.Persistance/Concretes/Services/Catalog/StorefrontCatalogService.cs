@@ -81,7 +81,7 @@ public class StorefrontCatalogService(
         var settings = await backgroundJobService.BindSettingsAsync(
             BackgroundJobCodes.StorefrontCatalogSync, CopyDefaults(options.Value), cancellationToken);
         var stoppedCompanyIds = await serviceGate.GetStoppedCompanyIdsAsync(AppCodes.StorefrontAssistant, cancellationToken);
-        var targets = (await referenceRepository.GetCatalogTargetsAsync(StorefrontCodes.SourceProviders.Supported, null, cancellationToken))
+        var targets = (await referenceRepository.GetCatalogTargetsAsync(StorefrontCodes.SourceProviders.WithCatalog, null, cancellationToken))
             .Where(t => !stoppedCompanyIds.Contains(t.CompanyId))
             .ToList();
         if (targets.Count == 0)

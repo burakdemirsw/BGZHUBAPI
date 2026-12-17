@@ -5,13 +5,14 @@ using System.Threading.Tasks;
 using Application.DTOs.PushNotification;
 using Application.Services;
 using Microsoft.Extensions.Logging;
+using Storefront.Application.DTOs.Lead;
 using Storefront.Application.DTOs.Order;
 using Storefront.Application.Services;
 
 namespace Storefront.Persistance.Concretes.Services.Push;
 
 /// <summary>
-/// E-Ticaret AI Asistanı'nın telefon bildirimleri. Sipariş bildirimi siparişin verildiği sohbeti açar; aynı siparişin
+/// Web Sitesi AI Asistanı'nın telefon bildirimleri. Sipariş bildirimi siparişin verildiği sohbeti açar; aynı siparişin
 /// sonraki bildirimi telefonda öncekinin yerine geçer; mesaj bildiriminde bu, aynı sohbet için geçerlidir. Müşteri adı,
 /// telefonu ve mesajı yalnız bildirim ve mail metnindedir (gönderim kaydına başlık yazılır). Hata yalnız loglanır.
 /// </summary>
@@ -90,6 +91,26 @@ public sealed class StorefrontPushNotifier(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Asistan yetkili isteği bildirimi gönderilemedi. SessionId={SessionId}", request.SessionId);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task NotifyLeadCreatedAsync(StorefrontLeadPush lead, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await publisher.PublishAsync(new PushNotificationMessage(
+                lead.CompanyId,
+                StorefrontPushTypes.NewLead,
+                "Sitenizden yeni talep",
+                Join(lead.FullName, lead.Phone, lead.Topic, lead.PreferredTime is { } time ? $"uygun zaman: {time}" : null),
+                StorefrontPushTypes.LeadsUrl,
+                $"sf-lead-{lead.LeadId:N}",
+                [lead.LeadId.ToString()]), cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Asistan talep bildirimi gönderilemedi. LeadId={LeadId}", lead.LeadId);
         }
     }
 

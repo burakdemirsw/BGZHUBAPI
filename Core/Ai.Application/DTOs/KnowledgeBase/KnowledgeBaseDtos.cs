@@ -15,7 +15,7 @@ public static class KnowledgeBaseApps
     /// <summary>Soru &amp; Cevap Merkezi (kayıtları kendi ekranı yönetir: konu, ürün kodu, AI önerisi).</summary>
     public const string MarketplaceQuestions = "MARKETPLACE_QUESTIONS";
 
-    /// <summary>E-Ticaret AI Asistanı (site sohbeti).</summary>
+    /// <summary>Web Sitesi AI Asistanı (site sohbeti).</summary>
     public const string StorefrontAssistant = "STOREFRONT_ASSISTANT";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)

@@ -9,7 +9,7 @@ using Storefront.Domain.Constants;
 namespace Api.Services;
 
 /// <summary>
-/// E-Ticaret AI Asistanı sohbetindeki değişikliği şirketin açık Sohbetler ekranlarına SignalR ile iletir.
+/// Web Sitesi AI Asistanı sohbetindeki değişikliği şirketin açık Sohbetler ekranlarına SignalR ile iletir.
 /// Gönderim hatası sohbeti bozmaz: yalnız loglanır, panel kendi yenilemesiyle yakalar. Değişen sohbet Mesaj Merkezi'nin de
 /// sırasına yazılır (beklemez).
 /// </summary>

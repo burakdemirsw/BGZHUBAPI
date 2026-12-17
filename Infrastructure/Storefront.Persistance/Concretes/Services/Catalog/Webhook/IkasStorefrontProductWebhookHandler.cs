@@ -10,7 +10,7 @@ namespace Storefront.Persistance.Concretes.Services.Catalog.Webhook;
 
 /// <summary>
 /// ikas'ın ürün (<c>…/ikas/webhook/product/{token}</c>: store/product/created + updated) ve stok (<c>…/stock/…</c>: store/stock/…)
-/// bildirimlerini E-Ticaret AI Asistanı'nın ürün dizinine verir; ürün ikas'tan kimliğiyle okunur. Adresler ikas'a ürün dizininin
+/// bildirimlerini Web Sitesi AI Asistanı'nın ürün dizinine verir; ürün ikas'tan kimliğiyle okunur. Adresler ikas'a ürün dizininin
 /// taramasında API'den kaydedilir (<see cref="StorefrontWebhookSubscription"/>).
 /// </summary>
 public sealed class IkasStorefrontProductWebhookHandler(

@@ -39,7 +39,7 @@ internal sealed class AppActionChatTool(IAiAppActionGateway gateway, AiChatActio
 
     private const string ListDescription =
         "BGZHUB'daki uygulamaların (ör. Akıllı Uyarılar, E-Ticaret SMS, Sipariş Takip & İade, Soru & Cevap Merkezi, Sohbetler, "
-        + "E-Ticaret AI Asistanı, Hazır Cevaplar, Bilgi Bankası, Bildirimler, Eklentiler, RAFTAKİP (WMS), abonelik ve AI kullanımı) "
+        + "Web Sitesi AI Asistanı, Hazır Cevaplar, Bilgi Bankası, Bildirimler, Eklentiler, RAFTAKİP (WMS), abonelik ve AI kullanımı) "
         + "bu kullanıcının sohbetten yapabileceği işlerini listeler: ayarları ve kayıtları okuma, ayar ve kayıt değiştirme, otomasyon "
         + "kurma. Kullanıcı bu uygulamaların ayarlarını, kayıtlarını, raporlarını ya da sayılarını sorduğunda ya da bir şeyi "
         + "değiştirmek istediğinde önce bunu çağır. Listede olmayan iş sohbetten yapılamaz: kullanıcıya ilgili ekranı söyle, iş uydurma.";

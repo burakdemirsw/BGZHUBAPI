@@ -26,6 +26,8 @@ public record StorefrontChatConfigRequest(string PublicKey);
 /// PrivacyNoticeUrl: KVKK aydınlatma metni; kişisel bilgi istenen formlarda bağlantısı gösterilir (girilmediyse null).
 /// IsPrivacyConsentRequired: aynı formlarda metin zorunlu onay kutusuyla istenir (yalnız PrivacyNoticeUrl doluyken true).
 /// LauncherStyle: sohbet düğmesinin biçimi (StorefrontCodes.LauncherStyles); çubukta Title yazar, logoda LogoUrl durur.
+/// HasProducts: asistan ürün gösterir; değilse (hizmet / yazılım sitesi, ürünleri okunamayan site) widget ürüne özel yazıları ve
+/// düğmeleri göstermez.
 /// CanOrder: sohbetten sepete ekleme ve sipariş yapılabilir; değilse ürün kartında "Sepete ekle" yerine ürün sayfası açılır.
 /// IsSizeFinderEnabled: yalnız önbellekte kalmış eski widget okur; yenisi HasPageTools'a bakar.
 /// IsSizeFinderInChat: "Bedenimi Bul" sohbeti açar; değilse beden sayfadaki pencerede söylenir (storefront-chat/size-advice).
@@ -68,7 +70,8 @@ public record StorefrontChatConfigResponse(
     bool IsTeaserShortcutsEnabled = true,
     bool IsPoweredByEnabled = true,
     string? PoweredByUrl = null,
-    bool IsPrivacyConsentRequired = false);
+    bool IsPrivacyConsentRequired = false,
+    bool HasProducts = true);
 
 /// <summary>Sohbet oturumu açar; tarayıcıda saklanan token verilirse ve geçerliyse aynı oturum sürdürülür.</summary>
 public record StartStorefrontChatSessionRequest(string PublicKey, string? SessionToken);
@@ -243,6 +246,7 @@ public record StorefrontMessageChange(Guid Id, string? Text, DateTime? EditedDat
 /// Fiyatı düşünce haber ver: create_price_alert (ProductId; oturumda telefon yoksa Phone).
 /// Beden önerisi: recommend_size (ProductId, Size). Size verilmezse form gelir.
 /// Tahmini görsel: create_try_on (ProductId, TryOn).
+/// Talep formu: create_lead (Lead; oturumda telefon yoksa ya da başka numara yazıldıysa Phone).
 /// Sipariş durumu: request_order_code (Phone oturumdakinden farklıysa, OrderNumber), resend_order_code (OrderNumber),
 /// verify_order_code (Code, OrderNumber); IsCancel / IsReturn: ziyaretçi siparişini iptal etmek / iade etmek için bakıyor.
 /// cancel_order (OrderNumber). İade / değişim: start_return (OrderNumber; form gelir), create_return (OrderNumber, Return).
@@ -271,6 +275,7 @@ public record StorefrontChatActionRequest(
     bool IsReturn = false,
     StorefrontReturnInput? Return = null,
     StorefrontTryOnInput? TryOn = null,
+    StorefrontLeadInput? Lead = null,
     bool IsProductPage = false)
 {
     /// <summary>Sipariş kartlarının isteğinde ziyaretçinin siparişine neden baktığı.</summary>
@@ -279,6 +284,17 @@ public record StorefrontChatActionRequest(
         : IsCancel ? StorefrontOrderIntent.Cancel
         : StorefrontOrderIntent.View;
 }
+
+/// <summary>
+/// Talep formu; telefon istekte ayrıdır (Phone). FullName boşsa oturumdaki ad kullanılır. Topic: kartta yazan konu. PreferredTime:
+/// aranmak istediği zaman, ziyaretçinin yazdığı metin.
+/// </summary>
+public record StorefrontLeadInput(
+    string? FullName = null,
+    string? Email = null,
+    string? Message = null,
+    string? PreferredTime = null,
+    string? Topic = null);
 
 /// <summary>
 /// Müşteri bilgisi formu. Telefon cep telefonudur (05XX XXX XX XX); e-posta zorunludur. AcceptsAdvertSms: müşteri bu numaraya

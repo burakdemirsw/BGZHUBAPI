@@ -18,7 +18,7 @@ public sealed record SizeAdviceCustomer(double? HeightCm, double? WeightKg, Body
 public sealed record SizeAdviceResult(string Status, SizeChoice? Choice = null, bool IsInStock = false);
 
 /// <summary>
-/// Beden önerisinin ortak giriş noktası (E-Ticaret AI Asistanı ve Soru &amp; Cevap Merkezi). Saf fonksiyondur: ürünü,
+/// Beden önerisinin ortak giriş noktası (Web Sitesi AI Asistanı ve Soru &amp; Cevap Merkezi). Saf fonksiyondur: ürünü,
 /// müşterinin ölçülerini ve cinsiyeti çağıran bulur.
 /// </summary>
 public static class SizeAdvisor

@@ -11,7 +11,7 @@ using Storefront.Application.Services;
 namespace Storefront.Persistance.Concretes.Services.Catalog.Webhook;
 
 /// <summary>
-/// Ticimax'in ürün bildirimini (<c>api/integrations/ticimax/webhook/product/{token}</c>) E-Ticaret AI Asistanı'nın ürün
+/// Ticimax'in ürün bildirimini (<c>api/integrations/ticimax/webhook/product/{token}</c>) Web Sitesi AI Asistanı'nın ürün
 /// dizinine verir. Bildirimdeki değerler dizine yazılmaz; yalnız hangi ürünün değiştiği okunur, ürün siteden alınır.
 /// </summary>
 public sealed class TicimaxStorefrontProductWebhookHandler(

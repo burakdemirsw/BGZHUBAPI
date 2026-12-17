@@ -6,7 +6,7 @@ using Storefront.Application.DTOs.Chat;
 
 namespace Storefront.Persistance.Concretes.Services.Chat;
 
-/// <summary>E-Ticaret AI Asistanı'nın Bilgi Bankası doluluğu (sınır: <see cref="StorefrontChatOptions.MaxKnowledgeLength"/>).</summary>
+/// <summary>Web Sitesi AI Asistanı'nın Bilgi Bankası doluluğu (sınır: <see cref="StorefrontChatOptions.MaxKnowledgeLength"/>).</summary>
 public sealed class StorefrontKnowledgeCapacityCalculator(IOptions<StorefrontChatOptions> options) : IKnowledgeBaseCapacityCalculator
 {
     public string AppCode => KnowledgeBaseApps.StorefrontAssistant;

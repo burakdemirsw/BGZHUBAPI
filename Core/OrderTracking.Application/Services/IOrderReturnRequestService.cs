@@ -7,7 +7,7 @@ using OrderTracking.Application.DTOs;
 namespace OrderTracking.Application.Services
 {
     /// <summary>
-    /// Sipariş Takip &amp; İade'nin talep açma akışını başka uygulamalara (E-Ticaret AI Asistanı) açar. Akış talep
+    /// Sipariş Takip &amp; İade'nin talep açma akışını başka uygulamalara (Web Sitesi AI Asistanı) açar. Akış talep
     /// tablolarını, kuralları, kargoyu, SMS'i ve bildirimi kullanır; implementasyon <c>WmsOrderReturnRequestService</c>'tir.
     ///
     /// Siparişin müşteriye ait olduğunu <b>çağıran</b> denetler (telefon doğrulaması). Site Sipariş Takip &amp; İade'de

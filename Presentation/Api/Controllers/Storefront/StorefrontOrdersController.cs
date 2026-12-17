@@ -13,13 +13,13 @@ using Storefront.Application.Services;
 namespace Api.Controllers.Storefront;
 
 /// <summary>
-/// Panel: E-Ticaret AI Asistanı'nda onaylanan siparişler (Siparişler ekranı, salt okunur). Şirket istekte gelmez,
+/// Panel: Web Sitesi AI Asistanı'nda onaylanan siparişler (Siparişler ekranı, salt okunur). Şirket istekte gelmez,
 /// oturumdaki kullanıcıdan okunur; başka şirketin siparişi bulunamadı sayılır.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [AppAccessRequired("STOREFRONT_ASSISTANT")]
 [ApiController]
-[AiActionApp("E-Ticaret AI Asistanı")]
+[AiActionApp("Web Sitesi AI Asistanı")]
 [Route("api/[controller]")]
 public class StorefrontOrdersController(IStorefrontOrderPanelService orderService) : ControllerBase
 {

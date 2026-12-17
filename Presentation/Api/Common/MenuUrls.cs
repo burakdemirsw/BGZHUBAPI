@@ -54,22 +54,25 @@ public static class MenuUrls
     /// <summary>Sohbetler (bütün kanalların mesajları).</summary>
     public const string Conversations = "/conversations";
 
-    /// <summary>E-Ticaret AI Asistanı'nın site sohbetleri (gizli menü; kanalı kimin göreceği bu menünün rol eşleşmesinden gelir).</summary>
+    /// <summary>Web Sitesi AI Asistanı'nın site sohbetleri (gizli menü; kanalı kimin göreceği bu menünün rol eşleşmesinden gelir).</summary>
     public const string StorefrontConversations = "/storefront/conversations";
 
-    /// <summary>E-Ticaret AI Asistanı → Siparişler (taslaklar, iptaller ve haber bekleyenler sekmeleriyle).</summary>
+    /// <summary>Web Sitesi AI Asistanı → Siparişler (taslaklar, iptaller ve haber bekleyenler sekmeleriyle).</summary>
     public const string StorefrontOrders = "/storefront/orders";
 
-    /// <summary>E-Ticaret AI Asistanı → Müşteriler.</summary>
+    /// <summary>Web Sitesi AI Asistanı → Talepler (sohbetten bırakılan teklif, demo ve görüşme talepleri).</summary>
+    public const string StorefrontLeads = "/storefront/leads";
+
+    /// <summary>Web Sitesi AI Asistanı → Müşteriler.</summary>
     public const string StorefrontCustomers = "/storefront/customers";
 
-    /// <summary>E-Ticaret AI Asistanı → Ürünler.</summary>
+    /// <summary>Web Sitesi AI Asistanı → Ürünler.</summary>
     public const string StorefrontProducts = "/storefront/products";
 
-    /// <summary>E-Ticaret AI Asistanı → Ayarlar.</summary>
+    /// <summary>Web Sitesi AI Asistanı → Ayarlar.</summary>
     public const string StorefrontSettings = "/storefront/settings";
 
-    /// <summary>E-Ticaret AI Asistanı → Raporlar (AI / temsilci payı, yanıt süresi, mesai dışı, trafik, kazanç).</summary>
+    /// <summary>Web Sitesi AI Asistanı → Raporlar (AI / temsilci payı, yanıt süresi, mesai dışı, trafik, kazanç).</summary>
     public const string StorefrontReports = "/storefront/reports";
 
     /// <summary>AI Sohbet → Ayarlar.</summary>

@@ -6,7 +6,7 @@ using Storefront.Application.DTOs.Order;
 namespace Storefront.Application.Services;
 
 /// <summary>
-/// Panel: E-Ticaret AI Asistanı'nda onaylanan siparişler (salt okunur). Şirket oturumdaki kullanıcıdan çözülür; başka
+/// Panel: Web Sitesi AI Asistanı'nda onaylanan siparişler (salt okunur). Şirket oturumdaki kullanıcıdan çözülür; başka
 /// şirketin siparişi bulunamadı (STOREFRONT_023) sayılır. Siparişi açan servis <see cref="IStorefrontOrderPlacementService"/>'tir.
 /// </summary>
 public interface IStorefrontOrderPanelService

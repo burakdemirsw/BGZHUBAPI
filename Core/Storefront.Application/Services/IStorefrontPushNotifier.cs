@@ -1,12 +1,13 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Storefront.Application.DTOs.Lead;
 using Storefront.Application.DTOs.Order;
 
 namespace Storefront.Application.Services;
 
 /// <summary>
-/// E-Ticaret AI Asistanı'nın telefon bildirimleri. Hata dışarı taşınmaz (yalnız loglanır); sohbet, sipariş ve senkron
+/// Web Sitesi AI Asistanı'nın telefon bildirimleri. Hata dışarı taşınmaz (yalnız loglanır); sohbet, sipariş ve senkron
 /// akışını kesmez.
 /// </summary>
 public interface IStorefrontPushNotifier
@@ -25,6 +26,9 @@ public interface IStorefrontPushNotifier
 
     /// <summary>Asistanın çözemediği konuyu müşteri yetkiliye bildirmek istedi (ya da beklerken yeniden istedi).</summary>
     Task NotifyOperatorRequestedAsync(StorefrontOperatorRequestPush request, CancellationToken cancellationToken = default);
+
+    /// <summary>Ziyaretçi sohbetteki formla talep bıraktı.</summary>
+    Task NotifyLeadCreatedAsync(StorefrontLeadPush lead, CancellationToken cancellationToken = default);
 
     /// <summary>Ürün listesi siteden okunamadı. Çağıran yalnız durum ilk kez başarısıza döndüğünde çağırır.</summary>
     Task NotifyCatalogSyncFailedAsync(Guid companyId, Guid companyExtensionId, string? errorMessage, CancellationToken cancellationToken = default);

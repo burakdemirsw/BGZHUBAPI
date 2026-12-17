@@ -11,8 +11,12 @@ namespace Storefront.Domain.Entities;
 public class StorefrontWidget : BaseEntity
 {
     public Guid CompanyId { get; set; }
-    /// <summary>Widget'ın bağlı olduğu e-ticaret eklentisi (Ticimax ya da ikas; StorefrontCodes.SourceProviders).</summary>
+    /// <summary>Widget'ın bağlı olduğu site: e-ticaret eklentisi ya da firmanın kendi sitesi (StorefrontCodes.SourceProviders).</summary>
     public Guid CompanyExtensionId { get; set; }
+    /// <summary>Sitenin ne yaptığı (<see cref="StorefrontCodes.AssistantModes"/>); ürün satmayan sitede ürün ve sipariş özellikleri sunulmaz.</summary>
+    public string AssistantMode { get; set; } = StorefrontCodes.AssistantModes.Sales;
+    /// <summary>Asistan teklif, demo ya da görüşme isteyen ziyaretçiye talep formunu gösterir (varsayılan kapalı); talepler Talepler ekranına düşer.</summary>
+    public bool IsLeadFormEnabled { get; set; }
     public string PublicKey { get; set; } = string.Empty;
     /// <summary>Virgülle ayrılmış alan adları (www'siz, küçük harf).</summary>
     public string AllowedDomains { get; set; } = string.Empty;

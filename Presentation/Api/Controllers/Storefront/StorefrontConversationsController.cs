@@ -15,13 +15,13 @@ using Storefront.Application.Services;
 namespace Api.Controllers.Storefront;
 
 /// <summary>
-/// Panel: E-Ticaret AI Asistanı sohbetleri (Sohbetler ekranı). Şirket istekte gelmez, oturumdaki kullanıcıdan okunur;
+/// Panel: Web Sitesi AI Asistanı sohbetleri (Sohbetler ekranı). Şirket istekte gelmez, oturumdaki kullanıcıdan okunur;
 /// başka şirketin sohbeti bulunamadı sayılır. Canlı güncelleme /hubs/storefront-chat (StorefrontChatHub) üzerindendir.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [AppAccessRequired("STOREFRONT_ASSISTANT")]
 [ApiController]
-[AiActionApp("E-Ticaret AI Asistanı")]
+[AiActionApp("Web Sitesi AI Asistanı")]
 [Route("api/[controller]")]
 public class StorefrontConversationsController(
     IStorefrontConversationService conversationService,

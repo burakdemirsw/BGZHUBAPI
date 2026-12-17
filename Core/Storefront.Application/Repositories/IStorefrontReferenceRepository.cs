@@ -35,6 +35,9 @@ public interface IStorefrontReferenceRepository
     /// <summary>Eklenti tanımı (kimliği ve sağlayıcı kodu); eklenti yoksa ya da kapalıysa null.</summary>
     Task<StorefrontExtensionRef?> GetEnabledExtensionAsync(Guid companyExtensionId, CancellationToken cancellationToken = default);
 
+    /// <summary>Koda göre aktif eklenti tanımı (şirkette kayıtlı olması gerekmez); tanım yoksa null.</summary>
+    Task<StorefrontExtensionRef?> FindExtensionDefinitionAsync(string code, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Ürün dizini senkronlanacak eklentiler: aktif widget'ı olan şirketlerin, açık ve desteklenen eklentileri.
     /// companyId verilirse yalnız o şirket.

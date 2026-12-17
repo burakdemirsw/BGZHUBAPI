@@ -72,7 +72,9 @@ public record StorefrontWidgetResponse(
     string? MessageFooter,
     bool AddFooterToOperatorMessages,
     bool IsPrivacyConsentRequired,
-    bool IsCombinationEnabled);
+    bool IsCombinationEnabled,
+    string AssistantMode,
+    bool IsLeadFormEnabled);
 
 /// <summary>
 /// Widget'ın bağlanabileceği e-ticaret eklentisi. CanOrder: sohbetten sipariş alınabiliyor; değilse asistan ürün danışmanıdır
@@ -85,6 +87,8 @@ public record StorefrontWidgetResponse(
 /// talebi sitedeki siparişin durumuna yazılır; değilse talep yalnız bildirilir ve İptaller listesine düşer.
 /// OrderReturnBlock: iade talebi ayarının açılamama nedeni (StorefrontCodes.OrderReturnBlocks); açılabiliyorsa null.
 /// IsBankTransferOffered: sohbette havale / EFT sunuluyor; sunulmuyorsa havale takibi açılamaz.
+/// HasCatalog: sitenin ürünleri okunur; değilse (Kendi Sitem) asistan ürün göstermez. "Kendi Sitem" şirkette kayıtlı olmasa da
+/// listededir: CompanyExtensionId boş Guid'dir, ayar bu kimlikle kaydedilince şirketin satırı açılır.
 /// </summary>
 public record StorefrontSourceOptionResponse(
     Guid CompanyExtensionId,
@@ -102,7 +106,8 @@ public record StorefrontSourceOptionResponse(
     bool IsBankTransferOffered = false,
     bool CanUseCombinations = false,
     bool HasCancelRequestStatus = false,
-    IReadOnlyList<StorefrontCancelStatus>? OrderCancelStatuses = null);
+    IReadOnlyList<StorefrontCancelStatus>? OrderCancelStatuses = null,
+    bool HasCatalog = true);
 
 /// <summary>Sipariş durumunun (StorefrontSourceOptionResponse.OrderCancelStatuses) sitede müşteriye gösterilen adı.</summary>
 public record StorefrontCancelStatusNameResponse(string Code, string SiteName);
@@ -117,7 +122,8 @@ public record StorefrontCancelStatusNameResponse(string Code, string SiteName);
 /// sitenin ödeme sayfasına taşınır, sipariş kaynağı, kargo ücreti ve telefon doğrulaması o sitede yoktur. CanTrackOrders: müşteri
 /// siparişinin durumunu sohbetten sorabilir (sitenin siparişi okunabiliyor); iptal ve iade / değişim talebi de buna bağlıdır.
 /// CanReturnOrder: iade / değişim talebi açılabilir (Sipariş Takip &amp; İade o altyapıda çalışıyor).
-/// CanUseCombinations: sitede tanımlı kombinler okunabiliyor; sohbetten sipariş alınması gerekmez.
+/// CanUseCombinations: sitede tanımlı kombinler okunabiliyor; sohbetten sipariş alınması gerekmez. HasCatalog: sitenin ürünleri
+/// okunur.
 /// </summary>
 public record StorefrontPlatformResponse(
     string Code,
@@ -135,11 +141,12 @@ public record StorefrontPlatformResponse(
     bool CanWriteOrders,
     bool CanTrackOrders,
     bool CanUseCombinations,
-    bool CanReturnOrder);
+    bool CanReturnOrder,
+    bool HasCatalog);
 
 /// <summary>
 /// Ayar ekranının ilk yüklemesi: kayıtlı widget (yoksa null), seçilebilecek eklentiler, ürün dizininin durumu (widget
-/// yoksa null), müşteriye açık sipariş takip sayfası (site Sipariş Takip &amp; İade'de kullanılmıyorsa null).
+/// yoksa ya da sitenin ürünleri okunamıyorsa null), müşteriye açık sipariş takip sayfası (site Sipariş Takip &amp; İade'de kullanılmıyorsa null).
 /// SmsTerminals: asistanın haber (stok, fiyat, havale, sepet) ve sipariş durumu SMS'lerinin gidebileceği eklentiler (NetGSM, Telsam).
 /// IsPhotoAvailable / IsVoiceAvailable: sunucuda resimle arama / sesi yazıya dökme çalışıyor; çalışmıyorsa mağazanın ayarı açık
 /// olsa da sohbette görünmez. Platforms: hangi ayarın hangi e-ticaret altyapısında çalıştığı.
@@ -214,6 +221,9 @@ public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name
 /// IsProductPairingEnabled: sepete eklenen ürünün yanında birlikte alınan ürünler önerilir. Verilmezse kayıtlı değer korunur.
 /// IsCombinationEnabled: mağazanın sitesinde tanımladığı kombinler önerilir (sepete eklenen ürünün yanında ve asistanın
 /// cevaplarında); kombini olan üründe birlikte alınanların yerine geçer. Verilmezse kayıtlı değer korunur (yeni widget'ta kapalı).
+/// AssistantMode: sitenin ne yaptığı (StorefrontCodes.AssistantModes); ürün satmayan sitede ürün ve sipariş özellikleri sunulmaz,
+/// ayarları kayıtlı kalır. Verilmezse kayıtlı değer korunur (yeni widget'ta sales). IsLeadFormEnabled: asistan teklif, demo ya da
+/// görüşme isteyene talep formu gösterir; her çalışma şeklinde açılabilir. Verilmezse korunur (yeni widget'ta kapalı).
 /// PageTeasers: ürün sayfasında ve sepette kendiliğinden açılan balonlar; verilmeyen sayfanın kaydı korunur.
 /// Coupon: kurala bağlı kupon; açılırken ya da kupon değişince kupon siteden okunup denetlenir. Verilmezse kayıtlı ayar korunur.
 /// ChatTools: sohbetteki araçlar (fotoğraf, sesli mesaj, puanlama, cevap değerlendirme). Verilmezse kayıtlı ayar korunur (yeni
@@ -294,4 +304,6 @@ public record SaveStorefrontWidgetRequest(
     string? MessageFooter = null,
     bool? AddFooterToOperatorMessages = null,
     bool? IsPrivacyConsentRequired = null,
-    bool? IsCombinationEnabled = null);
+    bool? IsCombinationEnabled = null,
+    string? AssistantMode = null,
+    bool? IsLeadFormEnabled = null);

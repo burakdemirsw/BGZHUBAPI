@@ -21,7 +21,7 @@ namespace Api.Controllers.Storefront;
 [Authorize(AuthenticationSchemes = "Admin")]
 [AppAccessRequired("STOREFRONT_ASSISTANT")]
 [ApiController]
-[AiActionApp("E-Ticaret AI Asistanı")]
+[AiActionApp("Web Sitesi AI Asistanı")]
 [Route("api/[controller]")]
 public class StorefrontPaymentMethodsController(IStorefrontPaymentSettingsService paymentSettingsService) : ControllerBase
 {

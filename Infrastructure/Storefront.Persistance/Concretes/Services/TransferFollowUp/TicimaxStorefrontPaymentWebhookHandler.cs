@@ -18,7 +18,7 @@ namespace Storefront.Persistance.Concretes.Services.TransferFollowUp;
 public sealed class TicimaxStorefrontPaymentWebhookHandler(IStorefrontTransferFollowUpService followUpService) : IExtensionWebhookHandler
 {
     /// <inheritdoc />
-    public string AppName => "E-Ticaret AI Asistanı";
+    public string AppName => "Web Sitesi AI Asistanı";
 
     /// <inheritdoc />
     public string ProviderCode => ExtensionWebhookCodes.Providers.Ticimax;

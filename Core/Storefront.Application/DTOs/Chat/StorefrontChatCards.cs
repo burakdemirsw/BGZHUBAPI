@@ -37,6 +37,7 @@ namespace Storefront.Application.DTOs.Chat;
 [JsonDerivedType(typeof(StorefrontReturnFormCard), StorefrontCodes.CardTypes.ReturnForm)]
 [JsonDerivedType(typeof(StorefrontReturnResultCard), StorefrontCodes.CardTypes.ReturnResult)]
 [JsonDerivedType(typeof(StorefrontOperatorRequestCard), StorefrontCodes.CardTypes.OperatorRequest)]
+[JsonDerivedType(typeof(StorefrontLeadFormCard), StorefrontCodes.CardTypes.LeadForm)]
 [JsonDerivedType(typeof(StorefrontCouponCard), StorefrontCodes.CardTypes.Coupon)]
 [JsonDerivedType(typeof(StorefrontViewedProductCard), StorefrontCodes.CardTypes.ViewedProduct)]
 [JsonDerivedType(typeof(StorefrontPageCard), StorefrontCodes.CardTypes.Page)]
@@ -76,6 +77,13 @@ public sealed record StorefrontLinkCard(string Label, string Url, bool IsPopup =
 /// kart onay olarak gösterilir. IsPhoneRequired: bildirmeden önce ad soyad ve telefon istenir; kart bunu önceden söyler.
 /// </summary>
 public sealed record StorefrontOperatorRequestCard(string? Reason, bool IsSent, bool IsPhoneRequired = false) : StorefrontChatCard;
+
+/// <summary>
+/// Talep formu (action: create_lead, phone + lead). Topic asistanın yazdığı konudur, istekte geri gelir. FullName / MaskedPhone
+/// ("0532 *** ** 67") oturumda bilinenlerdir; telefon biliniyorsa boş bırakılabilir. IsSent: talep kaydedildi; kart onay olarak
+/// gösterilir. Ziyaretçinin forma yazdığı e-posta, açıklama ve uygun zaman karta yazılmaz.
+/// </summary>
+public sealed record StorefrontLeadFormCard(string? Topic, string? FullName, string? MaskedPhone, bool IsSent) : StorefrontChatCard;
 
 /// <summary>
 /// "Gelince haber ver" kartı (action: create_stock_alert, productId + variantId). Variants stokta olmayan seçeneklerdir.

@@ -23,6 +23,7 @@ using Storefront.Persistance.Concretes.Services.Customer;
 using Storefront.Persistance.Concretes.Services.ImageSearch;
 using Storefront.Persistance.Concretes.Services.Geography;
 using Storefront.Persistance.Concretes.Services.Coupon;
+using Storefront.Persistance.Concretes.Services.Lead;
 using Storefront.Persistance.Concretes.Services.OperatorRequest;
 using Storefront.Persistance.Concretes.Services.Order;
 using Storefront.Persistance.Concretes.Services.OrderStatus;
@@ -188,6 +189,9 @@ public static class StorefrontServiceRegistration
         services.AddScoped<IStorefrontOrderGateway, ShopifyStorefrontOrderGateway>();
         services.AddScoped<StorefrontGatewayRequestLog>();
         services.AddScoped<StorefrontSourceFeatures>();
+        // Hazır altyapı kullanmayan site ("Kendi Sitem") ve asistanın sitede ürün gösterip gösteremediği.
+        services.AddScoped<StorefrontOwnSite>();
+        services.AddScoped<StorefrontProductScope>();
         services.AddScoped<StorefrontOrderGatewayResolver>();
         services.AddScoped<IStorefrontGeographyService, StorefrontGeographyService>();
         services.AddScoped<IStorefrontCustomerService, StorefrontCustomerService>();
@@ -247,6 +251,9 @@ public static class StorefrontServiceRegistration
 
         // "Yetkiliye bildireyim mi?": asistanın çözemediği konu, müşteri onaylarsa mağazaya bildirilir.
         services.AddScoped<IStorefrontOperatorRequestService, StorefrontOperatorRequestService>();
+        // Talep toplama: teklif / demo / görüşme isteyen ziyaretçi sohbetteki formu doldurur, panelde Talepler'de izlenir.
+        services.AddScoped<IStorefrontLeadService, StorefrontLeadService>();
+        services.AddScoped<IStorefrontLeadPanelService, StorefrontLeadPanelService>();
         // İdare etme modu: bildirilen talebe cevap yazılmazsa müşteriye "talebiniz iletildi" yazılır.
         services.AddScoped<IStorefrontOperatorWaitService, StorefrontOperatorWaitService>();
         services.AddScoped<IScheduledJob, StorefrontOperatorWaitJob>();

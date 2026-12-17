@@ -21,7 +21,7 @@ namespace Storefront.Persistance.Concretes.Services.Attribution;
 public sealed partial class TicimaxStorefrontAttributionWebhookHandler(IStorefrontAttributionService attributionService) : IExtensionWebhookHandler
 {
     /// <inheritdoc />
-    public string AppName => "E-Ticaret AI Asistanı (satış raporu)";
+    public string AppName => "Web Sitesi AI Asistanı (satış raporu)";
 
     /// <inheritdoc />
     public string ProviderCode => ExtensionWebhookCodes.Providers.Ticimax;

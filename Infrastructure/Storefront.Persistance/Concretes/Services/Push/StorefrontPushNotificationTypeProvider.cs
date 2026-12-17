@@ -6,7 +6,7 @@ using Storefront.Application.DTOs.Order;
 namespace Storefront.Persistance.Concretes.Services.Push;
 
 /// <summary>
-/// E-Ticaret AI Asistanı'nın bildirim tipleri. API açılırken dbo.PushNotificationTypes'a yazılır; şirket Bildirim
+/// Web Sitesi AI Asistanı'nın bildirim tipleri. API açılırken dbo.PushNotificationTypes'a yazılır; şirket Bildirim
 /// Ayarları'ndan aç / kapatır. Bildirimi, bildirimin açtığı ekranın menüsüne yetkili kullanıcılar alır: sipariş ve mesaj
 /// bildirimlerini Sohbetler'e, ürün listesi bildirimini Ayarlar'a yetkili olanlar.
 /// </summary>
@@ -14,7 +14,7 @@ public sealed class StorefrontPushNotificationTypeProvider : IPushNotificationTy
 {
     public string AppCode => StorefrontPushTypes.AppCode;
 
-    public string AppName => "E-Ticaret AI Asistanı";
+    public string AppName => "Web Sitesi AI Asistanı";
 
     public int SortOrder => 40;
 
@@ -61,6 +61,13 @@ public sealed class StorefrontPushNotificationTypeProvider : IPushNotificationTy
             StorefrontPushTypes.SettingsMenuUrl,
             IsDefaultEnabled: true,
             SortOrder: 5,
+            SupportsEmail: true),
+        new(StorefrontPushTypes.NewLead,
+            "Yeni talep bırakıldı",
+            "Ziyaretçi sohbetteki formla teklif, demo ya da görüşme istediğinde. Adı, telefonu ve ne istediği bildirimde yazar; talebi Talepler ekranından izlersiniz.",
+            StorefrontPushTypes.LeadsUrl,
+            IsDefaultEnabled: true,
+            SortOrder: 7,
             SupportsEmail: true),
         new(StorefrontPushTypes.NewMessage,
             "Yeni mesaj geldi",

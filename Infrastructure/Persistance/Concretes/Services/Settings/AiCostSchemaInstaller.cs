@@ -17,7 +17,7 @@ namespace Persistance.Concretes.Services
     /// (Migrations/Ai/2026-12-11/AddAiRequestLogSource.sql), dbo.ExchangeRates ve AiRequestLogs.LocalCurrencyCode /
     /// ExchangeRate / LocalCost (AddAiLocalCost.sql); ortak bilgi bankası dbo.KnowledgeBaseTypes / KnowledgeBaseEntries
     /// ve AI Sohbet'in varsayılan talimatları (Migrations/Ai/2026-12-12/AddKnowledgeBase.sql; AI Sohbet talimatını
-    /// buradan okur), Soru &amp; Cevap ve E-Ticaret AI Asistanı kayıtlarının bu tabloya bir kerelik taşınması
+    /// buradan okur), Soru &amp; Cevap ve Web Sitesi AI Asistanı kayıtlarının bu tabloya bir kerelik taşınması
     /// (Migrations/Ai/2026-12-12/MoveAppKnowledgeToKnowledgeBase.sql; tablolardan sonra çalışır), AI uygulamalarının modeli
     /// dbo.AiAppModelSettings ve asistan / AI Sohbet Ayarları'ndan bir kerelik taşıma
     /// (Migrations/Ai/2026-12-12/AddAiAppModelSettings.sql), AI Sohbet'in özel raporları (AddAiReports.sql) ve kayıtlı Nebim

@@ -6,7 +6,7 @@ using Storefront.Application.DTOs.Customer;
 namespace Storefront.Application.Services;
 
 /// <summary>
-/// Panel: E-Ticaret AI Asistanı'nın sohbetten kaydettiği müşteriler (salt okunur). Şirket oturumdaki kullanıcıdan
+/// Panel: Web Sitesi AI Asistanı'nın sohbetten kaydettiği müşteriler (salt okunur). Şirket oturumdaki kullanıcıdan
 /// çözülür; başka şirketin müşterisi bulunamadı (STOREFRONT_022) sayılır. Müşteriyi sohbette açan / güncelleyen servis
 /// <see cref="IStorefrontCustomerService"/>'tir.
 /// </summary>

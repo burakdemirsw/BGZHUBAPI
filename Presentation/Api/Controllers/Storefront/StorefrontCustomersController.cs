@@ -13,13 +13,13 @@ using Storefront.Application.Services;
 namespace Api.Controllers.Storefront;
 
 /// <summary>
-/// Panel: E-Ticaret AI Asistanı'nın sohbetten kaydettiği müşteriler (Müşteriler ekranı, salt okunur). Şirket istekte
+/// Panel: Web Sitesi AI Asistanı'nın sohbetten kaydettiği müşteriler (Müşteriler ekranı, salt okunur). Şirket istekte
 /// gelmez, oturumdaki kullanıcıdan okunur; başka şirketin müşterisi bulunamadı sayılır.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [AppAccessRequired("STOREFRONT_ASSISTANT")]
 [ApiController]
-[AiActionApp("E-Ticaret AI Asistanı")]
+[AiActionApp("Web Sitesi AI Asistanı")]
 [Route("api/[controller]")]
 public class StorefrontCustomersController(IStorefrontCustomerPanelService customerService) : ControllerBase
 {

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Storefront.Persistance.Concretes.Services.Chat;
 
@@ -31,10 +32,16 @@ internal static class StorefrontWelcomeMessage
     private const string Outro = "Size nasıl yardımcı olabilirim?";
     private const string Bullet = "• ";
 
-    public static string Build(StorefrontWelcomeFeatures features)
+    public static string Build(StorefrontWelcomeFeatures features) => Build(Skills(features));
+
+    /// <summary>Ürün gösterilmeyen sitenin mesajı: maddeler çalışma şekline göredir.</summary>
+    public static string Build(StorefrontModeProfile profile, bool canCollectLead)
+        => Build(canCollectLead ? profile.Skills.Append(profile.LeadSkill) : profile.Skills);
+
+    private static string Build(IEnumerable<string> skills)
     {
         var lines = new List<string> { Intro };
-        foreach (var skill in Skills(features))
+        foreach (var skill in skills)
             lines.Add(Bullet + skill);
 
         lines.Add(string.Empty);

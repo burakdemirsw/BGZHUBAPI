@@ -8,7 +8,7 @@ using Storefront.Application.DTOs.Conversation;
 namespace Storefront.Application.Services;
 
 /// <summary>
-/// Panel: E-Ticaret AI Asistanı sohbetlerini listeleme, okuma ve temsilci olarak cevaplama. Şirket her zaman oturumdaki
+/// Panel: Web Sitesi AI Asistanı sohbetlerini listeleme, okuma ve temsilci olarak cevaplama. Şirket her zaman oturumdaki
 /// kullanıcıdan çözülür; başka şirketin sohbeti bulunamadı (STOREFRONT_019) sayılır.
 /// </summary>
 public interface IStorefrontConversationService

@@ -1,0 +1,11 @@
+Sürüm 1.0.0.150 - 17.12.2026 19:13
+
+Web Sitesi AI Asistanı
+- "E-Ticaret AI Asistanı" uygulamasının adı "Web Sitesi AI Asistanı" oldu. Ayarlarınız, kayıtlarınız ve lisansınız aynen durur.
+- Asistan artık her siteye kurulabilir: sitenizi kendiniz yaptırdıysanız (Ticimax, ikas ya da Shopify değilse) bağlantı bilgisi
+  girmeden "Kendi Sitem"i seçersiniz. Bu sitelerde ürün ve stok okunmaz; asistan Bilgi Bankası'na yazdıklarınıza göre cevap verir.
+- Ürün satmayan firmalar için çalışma şekli: "Hizmet veriyor" (danışmanlık, klinik, ajans, eğitim) ve "Yazılım satıyor". Asistan
+  ürün ve sepet yerine hizmetinizi ya da yazılımınızı anlatır; bilmediği fiyatı ve özelliği uydurmaz, sağlık, hukuk ve yatırım
+  konularında kişiye özel görüş vermez.
+- Talep toplama (varsayılan kapalı): teklif, demo ya da görüşme isteyen ziyaretçi sohbetteki formu doldurur (ad soyad, telefon,
+  isterse e-posta, açıklama ve uygun zaman). Talep size bildirim olarak gelir, Talepler ekranında izlenir.

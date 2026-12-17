@@ -8,7 +8,7 @@ namespace Ai.Application.Services;
 
 /// <summary>
 /// Tarayıcıların kaydettiği ses biçimleri. Tür dosyanın ilk baytlarından anlaşılır; dosya adına ve bildirilen türe
-/// güvenilmez. Sesli mesaj (E-Ticaret AI Asistanı) ve sesli sohbet (AI Sohbet) birlikte kullanır.
+/// güvenilmez. Sesli mesaj (Web Sitesi AI Asistanı) ve sesli sohbet (AI Sohbet) birlikte kullanır.
 /// </summary>
 public static class AudioClipFormats
 {

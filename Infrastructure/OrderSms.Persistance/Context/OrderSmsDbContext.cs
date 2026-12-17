@@ -34,7 +34,7 @@ public class OrderSmsDbContext : DbContext
     /// <summary>Eklentilerden gelen bildirimler — yalnız okuma.</summary>
     public DbSet<OrderSmsExtensionWebhookEventRef> ExtensionWebhookEvents => Set<OrderSmsExtensionWebhookEventRef>();
 
-    /// <summary>E-Ticaret AI Asistanı ayarları — yalnız okuma (siparişlerinin kaynağı).</summary>
+    /// <summary>Web Sitesi AI Asistanı ayarları — yalnız okuma (siparişlerinin kaynağı).</summary>
     public DbSet<OrderSmsAssistantWidgetRef> AssistantWidgets => Set<OrderSmsAssistantWidgetRef>();
 
     /// <summary>Eklenti tanımları — yalnız okuma.</summary>

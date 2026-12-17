@@ -24,7 +24,7 @@ public sealed record OrderSmsCompanyExtensionInfo(
     bool? IsConnectionTestPassed);
 
 /// <summary>
-/// Ana sistem tablolarından (Users, Companies, CompanyExtensions, CompanyExtensionWebhooks, ExtensionWebhookEvents, ExtensionDefinitions) ve E-Ticaret AI
+/// Ana sistem tablolarından (Users, Companies, CompanyExtensions, CompanyExtensionWebhooks, ExtensionWebhookEvents, ExtensionDefinitions) ve Web Sitesi AI
 /// Asistanı'nın ayarından (StorefrontWidgets) salt okunur bilgiler. Yazma onların işidir.
 /// </summary>
 public interface IOrderSmsReferenceRepository
@@ -71,7 +71,7 @@ public interface IOrderSmsReferenceRepository
     IQueryable<OrderSmsExtensionWebhookEventRef> GetExtensionWebhookEvents(Guid companyId, IReadOnlyCollection<string> resources);
 
     /// <summary>
-    /// E-Ticaret AI Asistanı'nın bu siteye yazdığı siparişlerin kaynağı; firma kaynak seçmediyse ya da asistan bu siteye
+    /// Web Sitesi AI Asistanı'nın bu siteye yazdığı siparişlerin kaynağı; firma kaynak seçmediyse ya da asistan bu siteye
     /// bağlı değilse null.
     /// </summary>
     Task<string?> GetAssistantOrderSourceAsync(Guid companyExtensionId, CancellationToken cancellationToken = default);

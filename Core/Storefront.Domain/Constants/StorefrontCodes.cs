@@ -52,6 +52,33 @@ public static class StorefrontCodes
         public const byte Failed = 3;
     }
 
+    /// <summary>
+    /// dbo.StorefrontWidgets.AssistantMode: sitenin ne yaptığı. Asistanın kendini tanıtması, konuştuğu konular ve ürün araçları buna
+    /// göre değişir; yeni çalışma şekli burada, StorefrontModeProfile'da ve panelde (assistant-modes.ts) tanımlanır.
+    /// </summary>
+    public static class AssistantModes
+    {
+        /// <summary>Ürün satan site: ürün bulur, sipariş alır.</summary>
+        public const string Sales = "sales";
+        /// <summary>Hizmet satan site (danışmanlık, ajans, eğitim vb.): hizmeti anlatır, talep toplar.</summary>
+        public const string Service = "service";
+        /// <summary>Yazılım satan site: özelliği ve kullanımı anlatır, demo / teklif talebi toplar.</summary>
+        public const string Software = "software";
+
+        public static readonly string[] All = [Sales, Service, Software];
+    }
+
+    /// <summary>dbo.StorefrontLeads.StatusCode: sohbetten bırakılan talebin panelde izlenen durumu.</summary>
+    public static class LeadStatuses
+    {
+        public const byte New = 1;
+        /// <summary>Kişiyle görüşüldü, sonucu belli değil.</summary>
+        public const byte Contacted = 2;
+        public const byte Won = 3;
+        /// <summary>Olumsuz sonuçlandı ya da vazgeçildi.</summary>
+        public const byte Lost = 4;
+    }
+
     /// <summary>"try_on_image" kartındaki durum (TryOnStatuses'un widget'taki adı).</summary>
     public static class TryOnCardStatuses
     {
@@ -342,9 +369,17 @@ public static class StorefrontCodes
         public const string Ticimax = "ticimax";
         public const string Ikas = "ikas";
         public const string Shopify = "shopify";
+        /// <summary>
+        /// Firmanın kendi yazdırdığı (ya da listede olmayan bir altyapıdaki) sitesi. Bağlantı bilgisi yoktur: asistan ürün ve sipariş
+        /// okumaz, Bilgi Bankası'ndan cevaplar. Şirketin eklenti satırı, ayar bu siteyle kaydedilince açılır.
+        /// </summary>
+        public const string OwnSite = "customsite";
 
-        /// <summary>Sohbetin bağlanabileceği siteler (ürün okunur). Sipariş alınıp alınmadığı ayrıdır: sipariş uyarlayıcısı olan platformda alınır.</summary>
-        public static readonly string[] Supported = [Ticimax, Ikas, Shopify];
+        /// <summary>Ürünleri okunabilen siteler; asistan yalnız bunlarda ürün gösterir.</summary>
+        public static readonly string[] WithCatalog = [Ticimax, Ikas, Shopify];
+
+        /// <summary>Sohbetin bağlanabileceği siteler. Sipariş alınıp alınmadığı ayrıdır: sipariş uyarlayıcısı olan platformda alınır.</summary>
+        public static readonly string[] Supported = [.. WithCatalog, OwnSite];
 
         /// <summary>Ürün sayfasına "Bedenimi Bul" düğmesi konabilen siteler (widget.js → PRODUCT_PAGES).</summary>
         public static readonly string[] WithSizeFinder = [Ticimax];
@@ -355,6 +390,7 @@ public static class StorefrontCodes
             Ticimax => "Ticimax",
             Ikas => "ikas",
             Shopify => "Shopify",
+            OwnSite => "Kendi Sitem",
             _ => code,
         };
     }
@@ -410,6 +446,8 @@ public static class StorefrontCodes
         public const string TryOnImage = "try_on_image";
         /// <summary>"Yetkiliye bildireyim mi?": onay düğmesi; bildirilince aynı kart onay olarak gelir.</summary>
         public const string OperatorRequest = "operator_request";
+        /// <summary>Talep formu (teklif, demo, görüşme): ad soyad, telefon ve isteğe bağlı bilgiler; gönderilince aynı kart onay olarak gelir.</summary>
+        public const string LeadForm = "lead_form";
         /// <summary>Kurala bağlı indirim kuponu: kod ve indirimi.</summary>
         public const string Coupon = "coupon";
         /// <summary>Ziyaretçi mesajında: yazarken detayına baktığı ürün.</summary>
@@ -468,6 +506,9 @@ public static class StorefrontCodes
 
         /// <summary>"Yetkiliye bildireyim mi?" kartındaki "Evet, bildir". Sipariş gerektirmez.</summary>
         public const string RequestOperator = "request_operator";
+
+        /// <summary>Talep formu gönderildi (phone: oturumdakinden farklıysa; lead). Sipariş gerektirmez.</summary>
+        public const string CreateLead = "create_lead";
 
         /// <summary>Beden formu gönderildi (productId, size). Sipariş gerektirmez.</summary>
         public const string RecommendSize = "recommend_size";

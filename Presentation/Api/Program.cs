@@ -177,7 +177,7 @@ builder.Services.AddScoped<ITokenService, TokenService>();
 
 // Real-time chat notifications (SignalR) — arka plan AI işleyicisi tarafından kullanılır
 builder.Services.AddScoped<IChatNotificationService, ChatNotificationService>();
-// E-Ticaret AI Asistanı Sohbetler ekranının canlı bildirimi (StorefrontChatHub)
+// Web Sitesi AI Asistanı Sohbetler ekranının canlı bildirimi (StorefrontChatHub)
 builder.Services.AddScoped<Storefront.Application.Services.IStorefrontChatNotifier, StorefrontChatNotifier>();
 // Zil simgesinin canlı yenilenmesi (PresenceHub, kullanıcı grubu)
 builder.Services.AddScoped<INotificationInboxNotifier, NotificationInboxNotifier>();

@@ -50,6 +50,7 @@ public class StorefrontChatService(
     IStorefrontTryOnService tryOnService,
     IStorefrontPageToolService pageToolService,
     IStorefrontOperatorRequestService operatorRequestService,
+    IStorefrontLeadService leadService,
     IStorefrontMemberLookupQueue memberLookupQueue,
     IStorefrontBlockedPhoneService blockedPhoneService,
     IStorefrontFileGuardService fileGuardService,
@@ -65,6 +66,7 @@ public class StorefrontChatService(
     IStorefrontPushNotifier pushNotifier,
     IAiCreditService aiCreditService,
     StorefrontOrderGatewayResolver gatewayResolver,
+    StorefrontProductScope productScope,
     IOptions<StorefrontChatOptions> options,
     ILogger<StorefrontChatService> logger) : IStorefrontChatService
 {
@@ -86,22 +88,24 @@ public class StorefrontChatService(
         var (isVisible, changesInSeconds) = StorefrontWorkingHours.GetVisibility(widget, DateTime.UtcNow);
         var shortcuts = await shortcutService.GetButtonsAsync(widget, cancellationToken);
         var canOrder = await CanOrderAsync(widget, cancellationToken);
-        var welcomeMessage = string.IsNullOrWhiteSpace(widget.WelcomeMessage)
-            ? await DefaultWelcomeMessageAsync(widget, shortcuts, canOrder, cancellationToken)
-            : widget.WelcomeMessage;
+        var hasProducts = await productScope.HasProductsAsync(widget, cancellationToken);
+        var welcomeMessage = !string.IsNullOrWhiteSpace(widget.WelcomeMessage) ? widget.WelcomeMessage
+            : hasProducts ? await DefaultWelcomeMessageAsync(widget, shortcuts, canOrder, cancellationToken)
+            : StorefrontWelcomeMessage.Build(StorefrontModeProfile.For(widget.AssistantMode), leadService.IsEnabled(widget));
         return new StorefrontChatConfigResponse(
             widget.Title, welcomeMessage, widget.Position, widget.AccentColor,
             widget.IsLauncherTextEnabled ? widget.LauncherText : null, CanSendPhoto(widget),
             isVisible, changesInSeconds, shortcuts, widget.ThemeCode,
             widget.PrivacyNoticeUrl, canOrder,
             await CanSendVoiceAsync(widget, cancellationToken), _options.MaxVoiceSeconds,
-            widget.LauncherStyle, widget.IsSizeFinderEnabled, widget.IsSizeFinderInChat,
-            await pageToolService.HasAnyAsync(widget, cancellationToken),
+            widget.LauncherStyle, hasProducts && widget.IsSizeFinderEnabled, widget.IsSizeFinderInChat,
+            hasProducts && await pageToolService.HasAnyAsync(widget, cancellationToken),
             canOrder && StorefrontAdvertSmsConsent.IsAsked(widget),
-            StorefrontPageTeasers.GetActive(widget),
+            hasProducts ? StorefrontPageTeasers.GetActive(widget) : [],
             widget.LogoUrl, widget.Subtitle, widget.LauncherDelaySeconds, widget.IsRatingEnabled, widget.IsFeedbackEnabled,
             widget.IsTeaserShortcutsEnabled, widget.IsPoweredByEnabled, widget.PoweredByUrl ?? StorefrontCodes.PoweredBy.DefaultUrl,
-            widget.IsPrivacyConsentRequired && widget.PrivacyNoticeUrl is not null);
+            widget.IsPrivacyConsentRequired && widget.PrivacyNoticeUrl is not null,
+            hasProducts);
     }
 
     /// <summary>Mağaza fotoğrafla aramayı kapatmadı ve sunucuda resimle arama çalışıyor.</summary>
@@ -491,7 +495,7 @@ public class StorefrontChatService(
         foreach (var photo in GetPhotos(request))
             await EnsureFileAllowedAsync(session, photo, fileName: null, cancellationToken);
 
-        // "Gelince haber ver", beden önerisi, tahmini görsel, yetkiliye bildirme ve sipariş durumu sepet gerektirmez; sipariş alınmayan platformda (ikas) da çalışır.
+        // "Gelince haber ver", beden önerisi, tahmini görsel, yetkiliye bildirme, talep ve sipariş durumu sepet gerektirmez; sipariş alınmayan platformda (ikas) da çalışır.
         var result = action switch
         {
             StorefrontCodes.ChatActions.CreateStockAlert => await stockAlertService.RegisterAsync(widget, session, request, cancellationToken),
@@ -499,6 +503,7 @@ public class StorefrontChatService(
             StorefrontCodes.ChatActions.RecommendSize => await sizeAdviceService.HandleAsync(widget, session, request, cancellationToken),
             StorefrontCodes.ChatActions.CreateTryOn => await tryOnService.HandleAsync(widget, session, request, cancellationToken),
             StorefrontCodes.ChatActions.RequestOperator => await operatorRequestService.HandleAsync(widget, session, cancellationToken),
+            StorefrontCodes.ChatActions.CreateLead => await leadService.HandleAsync(widget, session, request, client, cancellationToken),
             StorefrontCodes.ChatActions.StopCartReminders => await cartResumeService.StopAsync(session, cancellationToken),
             _ when orderStatusService.CanHandle(action) => await orderStatusService.HandleAsync(action, widget, session, request, client, cancellationToken),
             _ => await ExecuteOrderActionAsync(action, widget, session, request, client, cancellationToken),

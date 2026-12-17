@@ -8,7 +8,7 @@ using Storefront.Application.Services;
 namespace Api.Hubs;
 
 /// <summary>
-/// E-Ticaret AI Asistanı Sohbetler ekranının canlı bildirimleri (/hubs/storefront-chat). Bağlanan panel kullanıcısı
+/// Web Sitesi AI Asistanı Sohbetler ekranının canlı bildirimleri (/hubs/storefront-chat). Bağlanan panel kullanıcısı
 /// şirketinin grubuna alınır; sohbete yazılan her mesaj ve durum değişikliği "StorefrontChatActivity" olayıyla gelir.
 /// İstemci hub'a bir şey göndermez; şirket token'daki kullanıcıdan çözülür.
 /// </summary>

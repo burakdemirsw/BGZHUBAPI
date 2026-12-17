@@ -34,7 +34,7 @@ internal static class KnowledgeBaseDraftPrompt
     {
         [KnowledgeBaseApps.AiChat] = "AI Sohbet: firma çalışanlarının şirketin verileri (satış, stok, sipariş, pazaryeri, ERP) hakkında soru sorduğu iç asistan.",
         [KnowledgeBaseApps.MarketplaceQuestions] = "Soru & Cevap Merkezi: pazaryerlerinde (Trendyol, Hepsiburada…) müşterilerin ürünlere sorduğu soruları cevaplayan asistan; cevaplar herkese açık yayınlanır.",
-        [KnowledgeBaseApps.StorefrontAssistant] = "E-Ticaret AI Asistanı: firmanın e-ticaret sitesinde ziyaretçilerin sorularını cevaplayan satış asistanı.",
+        [KnowledgeBaseApps.StorefrontAssistant] = "Web Sitesi AI Asistanı: firmanın e-ticaret sitesinde ziyaretçilerin sorularını cevaplayan satış asistanı.",
     };
 
     public const string Instructions = """

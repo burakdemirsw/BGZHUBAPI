@@ -25,7 +25,7 @@ public class CannedAnswersController(ICannedAnswerService cannedAnswerService) :
             : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
 
     /// <summary>Kullanıcının şirketinin o uygulamadaki hazır cevapları (pasifler dahil), aktifler önce.</summary>
-    [AiAction("canned_answers.list", AiAppActionKind.Read, "Bir uygulamanın hazır cevapları (başlık, kısayol, metin, aktif mi).", Guidance = "appCode: MARKETPLACE_QUESTIONS (Soru & Cevap Merkezi) ya da STOREFRONT_ASSISTANT (E-Ticaret AI Asistanı).")]
+    [AiAction("canned_answers.list", AiAppActionKind.Read, "Bir uygulamanın hazır cevapları (başlık, kısayol, metin, aktif mi).", Guidance = "appCode: MARKETPLACE_QUESTIONS (Soru & Cevap Merkezi) ya da STOREFRONT_ASSISTANT (Web Sitesi AI Asistanı).")]
     [HttpPost("list")]
     public async Task<ActionResult<ApiResponse<List<CannedAnswerResponse>>>> GetListAsync([FromBody] CannedAnswerListRequest request, CancellationToken cancellationToken)
     {

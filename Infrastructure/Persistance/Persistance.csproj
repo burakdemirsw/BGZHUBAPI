@@ -62,7 +62,7 @@
     <EmbeddedResource Include="Migrations\Ai\2026-12-11\AddAiLocalCost.sql" LogicalName="AiLocalCost.Tables.sql" />
     <!-- Ortak bilgi bankası (AI modüllerinin bilgi ve talimatları) + AI Sohbet'in varsayılan talimatları -->
     <EmbeddedResource Include="Migrations\Ai\2026-12-12\AddKnowledgeBase.sql" LogicalName="KnowledgeBase.Tables.sql" />
-    <!-- Soru & Cevap ve E-Ticaret AI Asistanı kayıtlarının ortak bilgi bankasına taşınması (bir kerelik) -->
+    <!-- Soru & Cevap ve Web Sitesi AI Asistanı kayıtlarının ortak bilgi bankasına taşınması (bir kerelik) -->
     <EmbeddedResource Include="Migrations\Ai\2026-12-12\MoveAppKnowledgeToKnowledgeBase.sql" LogicalName="KnowledgeBase.AppMove.sql" />
     <!-- AI uygulamalarının modeli (uygulama + şirket bazında) ve asistandan bir kerelik taşıma -->
     <EmbeddedResource Include="Migrations\Ai\2026-12-12\AddAiAppModelSettings.sql" LogicalName="AiAppModelSettings.Tables.sql" />
@@ -134,6 +134,8 @@
     <EmbeddedResource Include="Migrations\Storefront\2026-12-17\AddStorefrontAttributedCart.sql" LogicalName="StorefrontAttributedCart.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-17\AddStorefrontOrderCancelStatuses.sql" LogicalName="StorefrontOrderCancelStatuses.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-17\AddStorefrontSizeFinderInChat.sql" LogicalName="StorefrontSizeFinderInChat.Fields.sql" />
+    <EmbeddedResource Include="Migrations\Storefront\2026-12-17\AddStorefrontAssistantMode.sql" LogicalName="StorefrontAssistantMode.Fields.sql" />
+    <EmbeddedResource Include="Migrations\Storefront\2026-12-17\AddStorefrontLeads.sql" LogicalName="StorefrontLeads.Tables.sql" />
     <EmbeddedResource Include="Migrations\2026-12-15\AddUserSessions.sql" LogicalName="UserSessions.Tables.sql" />
     <!-- Kartla ödemenin deneme ortamı (Lisanslar > Kartla Ödeme) -->
     <EmbeddedResource Include="Migrations\2026-12-16\AddPayTrSimulation.sql" LogicalName="PayTrSimulation.Fields.sql" />

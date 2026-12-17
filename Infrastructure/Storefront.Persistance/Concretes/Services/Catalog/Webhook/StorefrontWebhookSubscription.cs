@@ -13,7 +13,7 @@ using Storefront.Persistance.Concretes.Services.TransferFollowUp;
 namespace Storefront.Persistance.Concretes.Services.Catalog.Webhook;
 
 /// <summary>
-/// Adresleri sitenin API'sinden bizim kaydettiğimiz sitede (ikas) E-Ticaret AI Asistanı'nın beklediği bildirimleri siteye kaydeder:
+/// Adresleri sitenin API'sinden bizim kaydettiğimiz sitede (ikas) Web Sitesi AI Asistanı'nın beklediği bildirimleri siteye kaydeder:
 /// ürün ve stok (ürün dizini), değişen sipariş (havale takibi, satış raporu), yeni sipariş (satış raporu). Ürün dizininin taraması
 /// başlarken çağrılır, böylece asistanı açılan site ve önceden açık siteler kendiliğinden kaydedilir; kayıtlıysa yalnız kontrol edilir
 /// (tek istek). Kayıt yapılamazsa asistan bildirimsiz çalışmayı sürdürür (tarama ve havale kontrolü zamanlanmış işlerdedir), hata loglanır.
@@ -40,7 +40,7 @@ public sealed class StorefrontWebhookSubscription(IExtensionWebhookService webho
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogWarning(ex, "E-Ticaret AI Asistanı'nın bildirim adresleri siteye kaydedilemedi; site bildirimsiz taranmaya devam eder. Extension={ExtensionId}, Provider={Provider}",
+            logger.LogWarning(ex, "Web Sitesi AI Asistanı'nın bildirim adresleri siteye kaydedilemedi; site bildirimsiz taranmaya devam eder. Extension={ExtensionId}, Provider={Provider}",
                 target.CompanyExtensionId, target.ProviderCode);
         }
     }

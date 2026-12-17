@@ -35,7 +35,7 @@ namespace Persistance.Concretes.Services
             new("ORDER_SMS", "E-Ticaret SMS", true, "OrderSms"),
             new("SMART_ALERTS", "Akıllı Uyarılar", true, "SmartAlert"),
             new("CART_REMINDER", "Sepet Hatırlatma", true, "CartReminder"),
-            new("STOREFRONT_ASSISTANT", "E-Ticaret AI Asistanı", true, "Storefront"),
+            new("STOREFRONT_ASSISTANT", "Web Sitesi AI Asistanı", true, "Storefront"),
             // WMS 100'den çok tablodur; tek diyagramda okunmadığı için konularına bölünür
             new("WMS_ITEM", "WMS · Ürün", true, "WmsItem", "WmsBatch", "WmsColor", "WmsLabel"),
             new("WMS_CUSTOMER", "WMS · Müşteri & Adres", true,

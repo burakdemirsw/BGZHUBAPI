@@ -247,6 +247,14 @@ public static class StorefrontErrors
     public static AppException TryOnProductUnsupported => new("STOREFRONT_205", "Bu ürün için tahmini görsel oluşturulamıyor.", (int)HttpStatusCode.BadRequest);
     public static AppException TryOnInputInvalid(string message) => new("STOREFRONT_206", message, (int)HttpStatusCode.BadRequest);
 
+    // ── Çalışma şekli ve talepler ──
+    public static AppException AssistantModeInvalid => new("STOREFRONT_260", "Sitenizin ne yaptığını listeden seçin.", (int)HttpStatusCode.BadRequest);
+    public static AppException OwnSiteUnavailable => new("STOREFRONT_261", "\"Kendi Sitem\" seçeneği şu anda kullanılamıyor; lütfen destek ile görüşün.", (int)HttpStatusCode.Conflict);
+    public static AppException LeadFormUnavailable => new("STOREFRONT_262", "Talep formu şu anda kullanılamıyor.", (int)HttpStatusCode.BadRequest);
+    public static AppException LeadLimitReached => new("STOREFRONT_263", "Talebinizi aldık; ekibimiz sizinle iletişime geçecek. Eklemek istediklerinizi bu sohbete yazabilirsiniz.", (int)HttpStatusCode.TooManyRequests);
+    public static AppException LeadNotFound => new("STOREFRONT_264", "Talep bulunamadı.", (int)HttpStatusCode.NotFound);
+    public static AppException LeadStatusInvalid => new("STOREFRONT_265", "Talebin durumunu listeden seçin.", (int)HttpStatusCode.BadRequest);
+
     // ── Sepet (sohbet içi) ──
     /// <summary>Widget'ın bağlı olduğu platforma sipariş yazılamıyor (ürün danışmanı); sepet ve sipariş düğmeleri gösterilmez.</summary>
     public static AppException OrderingNotAvailable => new("STOREFRONT_144", "Sohbetten sipariş alınmıyor; ürünü sitedeki sayfasından satın alabilirsiniz.", (int)HttpStatusCode.BadRequest);

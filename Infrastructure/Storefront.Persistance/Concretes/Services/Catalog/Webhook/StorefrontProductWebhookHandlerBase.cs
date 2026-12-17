@@ -11,7 +11,7 @@ using Storefront.Application.Services;
 namespace Storefront.Persistance.Concretes.Services.Catalog.Webhook;
 
 /// <summary>
-/// Sitenin ürün bildirimini E-Ticaret AI Asistanı'nın ürün dizinine veren işleyicilerin ortak kısmı. Bildirimdeki değerler dizine
+/// Sitenin ürün bildirimini Web Sitesi AI Asistanı'nın ürün dizinine veren işleyicilerin ortak kısmı. Bildirimdeki değerler dizine
 /// yazılmaz; yalnız hangi ürünün değiştiği okunur (<see cref="ReadLookups"/>), ürün siteden alınır. Asistan o sitede açık değilse
 /// bildirim yalnız kaydedilir.
 /// </summary>
@@ -20,7 +20,7 @@ public abstract class StorefrontProductWebhookHandlerBase(
     IStorefrontProductNoticeQueue queue) : IExtensionWebhookHandler
 {
     /// <inheritdoc />
-    public string AppName => "E-Ticaret AI Asistanı";
+    public string AppName => "Web Sitesi AI Asistanı";
 
     /// <inheritdoc />
     public abstract string ProviderCode { get; }

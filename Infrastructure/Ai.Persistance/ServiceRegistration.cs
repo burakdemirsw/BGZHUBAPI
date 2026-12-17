@@ -167,7 +167,7 @@ namespace Ai.Persistance
             services.AddSingleton<AiChatLiveVoiceMonitor>();
             services.AddSingleton<IAiChatLiveVoiceMonitor>(sp => sp.GetRequiredService<AiChatLiveVoiceMonitor>());
             services.AddHostedService(sp => sp.GetRequiredService<AiChatLiveVoiceMonitor>());
-            // Görsel üretme (E-Ticaret AI Asistanı'nda ürünün müşteride nasıl duracağı)
+            // Görsel üretme (Web Sitesi AI Asistanı'nda ürünün müşteride nasıl duracağı)
             services.Configure<ImageGenerationOptions>(configuration.GetSection(ImageGenerationOptions.SectionName));
             services.AddScoped<IImageGenerationService, OpenAiImageGenerationService>();
             services.Configure<AiChatLlmOptions>(configuration.GetSection("AiChatLlm"));

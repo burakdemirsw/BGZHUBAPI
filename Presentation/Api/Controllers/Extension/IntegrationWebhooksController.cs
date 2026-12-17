@@ -24,7 +24,7 @@ public class IntegrationWebhooksController(IExtensionWebhookService webhookServi
 {
     /// <summary>
     /// Bildirimi kaydeder ve o türü işleyen uygulamalara verir (sipariş ve yeni sipariş → E-Ticaret SMS; ürün, stok, ödeme,
-    /// havale bildirimi ve sipariş → E-Ticaret AI Asistanı; ürün, stok ve sipariş → Akıllı Uyarılar).
+    /// havale bildirimi ve sipariş → Web Sitesi AI Asistanı; ürün, stok ve sipariş → Akıllı Uyarılar).
     /// Adres bilinmiyorsa 404, anahtar / kullanıcı adı / şifre hatalıysa 401; aksi hâlde 200 (işleyen uygulama yoksa da).
     /// </summary>
     [AllowAnonymous]

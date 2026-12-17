@@ -5,7 +5,7 @@ namespace Extension.Application.DTOs.Marketplace;
 /// <summary>
 /// ikas siparişinin durumu tek kodda. ikas durumu üç alanda tutar: sipariş durumu (<c>status</c>) iptal / iade / taslağı, paket
 /// durumu (<c>orderPackageStatus</c>) gönderim aşamasını, ödeme durumu (<c>orderPaymentStatus</c>) paranın alındığını söyler.
-/// Sipariş Takip ve E-Ticaret AI Asistanı aynı kodu okur.
+/// Sipariş Takip ve Web Sitesi AI Asistanı aynı kodu okur.
 /// </summary>
 public static class IkasOrderStatusKeys
 {

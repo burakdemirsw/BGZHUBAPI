@@ -20,7 +20,7 @@ using Storefront.Domain.Entities;
 namespace Inbox.Persistance.Concretes.Services.Adapters;
 
 /// <summary>
-/// Web sitesi sohbeti (E-Ticaret AI Asistanı). Oturum konuşmadır; kanal hesabı sitenin sohbet penceresidir (widget). Okundu,
+/// Web sitesi sohbeti (Web Sitesi AI Asistanı). Oturum konuşmadır; kanal hesabı sitenin sohbet penceresidir (widget). Okundu,
 /// atama, arşiv, sabitleme ve AI durumu oturumda tutulur: Sohbetler ekranıyla Mesaj Merkezi hep aynı durumu gösterir.
 /// </summary>
 public sealed class StorefrontChatInboxAdapter(

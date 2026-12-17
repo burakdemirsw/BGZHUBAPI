@@ -34,7 +34,7 @@ public class KnowledgeBaseController : ControllerBase
             : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
 
     /// <summary>Uygulamanın seçilebilecek tipleri, koşulları, eklentileri ve kullanıcının Sistem Yöneticisi olup olmadığı.</summary>
-    [AiAction("knowledge_base.get_options", AiAppActionKind.Read, "Bilgi Bankası’nda seçilebilecek kayıt tipleri, koşullar ve eklentiler.", Guidance = "appCode: AI_CHAT (AI Sohbet), MARKETPLACE_QUESTIONS (Soru & Cevap Merkezi) ya da STOREFRONT_ASSISTANT (E-Ticaret AI Asistanı).")]
+    [AiAction("knowledge_base.get_options", AiAppActionKind.Read, "Bilgi Bankası’nda seçilebilecek kayıt tipleri, koşullar ve eklentiler.", Guidance = "appCode: AI_CHAT (AI Sohbet), MARKETPLACE_QUESTIONS (Soru & Cevap Merkezi) ya da STOREFRONT_ASSISTANT (Web Sitesi AI Asistanı).")]
     [HttpPost("meta")]
     public async Task<ActionResult<ApiResponse<KnowledgeBaseMetaResponse>>> GetMetaAsync([FromBody] KnowledgeBaseAppRequest request, CancellationToken cancellationToken)
     {

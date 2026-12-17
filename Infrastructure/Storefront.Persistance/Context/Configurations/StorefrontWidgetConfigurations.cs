@@ -11,6 +11,7 @@ internal sealed class StorefrontWidgetConfiguration : IEntityTypeConfiguration<S
         entity.ToTable("StorefrontWidgets", "dbo");
         entity.HasKey(e => e.Id);
         entity.Property(e => e.PublicKey).HasMaxLength(64).IsRequired();
+        entity.Property(e => e.AssistantMode).HasMaxLength(20).IsRequired();
         entity.Property(e => e.AllowedDomains).HasMaxLength(1000).IsRequired();
         entity.Property(e => e.Position).HasMaxLength(10).IsRequired();
         entity.Property(e => e.Title).HasMaxLength(100).IsRequired();

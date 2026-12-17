@@ -35,6 +35,7 @@ public partial class StorefrontWidgetService(
     IStorefrontPaymentMethodService paymentMethodService,
     StorefrontSourceFeatures sourceFeatures,
     StorefrontOrderGatewayResolver gatewayResolver,
+    StorefrontOwnSite ownSite,
     IAppSetupService appSetupService) : IStorefrontWidgetService
 {
     private const int MaxTitleLength = 100;
@@ -67,7 +68,11 @@ public partial class StorefrontWidgetService(
         var sources = new List<StorefrontSourceOptionResponse>();
         foreach (var source in await referenceRepository.GetSourceExtensionsAsync(companyId, StorefrontCodes.SourceProviders.Supported, cancellationToken))
             sources.Add(await DescribeSourceAsync(userId, companyId, source, cancellationToken));
-        var catalog = widget is null ? null : await catalogService.GetStatusAsync(userId, cancellationToken);
+        if (await ownSite.FindNewOptionAsync(sources, cancellationToken) is { } newOption)
+            sources.Add(sourceFeatures.Describe(newOption));
+        // Ürünleri okunmayan sitede ürün listesinin durumu yoktur.
+        var hasCatalog = sources.Any(s => s.CompanyExtensionId == widget?.CompanyExtensionId && s.HasCatalog);
+        var catalog = hasCatalog ? await catalogService.GetStatusAsync(userId, cancellationToken) : null;
 
         var orderTrackingUrl = widget is null ? null : await shortcutService.GetOrderTrackingUrlAsync(widget, cancellationToken);
 
@@ -151,6 +156,8 @@ public partial class StorefrontWidgetService(
             throw StorefrontErrors.LauncherStyleInvalid;
         if (request.OrderCancelMode is not null && !StorefrontCodes.OrderCancelModes.All.Contains(request.OrderCancelMode))
             throw StorefrontErrors.OrderCancelModeInvalid;
+        if (request.AssistantMode is not null && !StorefrontCodes.AssistantModes.All.Contains(request.AssistantMode))
+            throw StorefrontErrors.AssistantModeInvalid;
         if (request.MaxAiCostPerChat is < MinAiCostLimit or > MaxAiCostLimit)
             throw StorefrontErrors.MaxAiCostPerChatInvalid(MaxAiCostLimit);
         if (request.CriticalStock is < 0 or > MaxCriticalStock)
@@ -168,6 +175,9 @@ public partial class StorefrontWidgetService(
         var messageFooter = StorefrontMessageFooterRules.Normalize(request.MessageFooter);
         var orderSourceName = NormalizeOrderSourceName(request.OrderSourceName);
 
+        // "Kendi Sitem" seçeneğinin eklenti satırı ilk kayıtta açılır.
+        if (request.CompanyExtensionId == Guid.Empty)
+            request = request with { CompanyExtensionId = await ownSite.EnsureAsync(companyId, cancellationToken) };
         var sources = await referenceRepository.GetSourceExtensionsAsync(companyId, StorefrontCodes.SourceProviders.Supported, cancellationToken);
         var source = sources.FirstOrDefault(s => s.CompanyExtensionId == request.CompanyExtensionId && s.IsEnabled)
             ?? throw StorefrontErrors.SourceExtensionInvalid;
@@ -231,6 +241,8 @@ public partial class StorefrontWidgetService(
         if (widget.CompanyExtensionId != request.CompanyExtensionId)
             widget.ProductPairsDate = null;
         widget.CompanyExtensionId = request.CompanyExtensionId;
+        widget.AssistantMode = request.AssistantMode ?? widget.AssistantMode;
+        widget.IsLeadFormEnabled = request.IsLeadFormEnabled ?? widget.IsLeadFormEnabled;
         widget.IsOrderEnabled = isOrderEnabled;
         widget.AllowedDomains = string.Join(',', domains);
         widget.Position = position;
@@ -535,7 +547,9 @@ public partial class StorefrontWidgetService(
         w.MessageFooter,
         w.AddFooterToOperatorMessages,
         w.IsPrivacyConsentRequired,
-        w.IsCombinationEnabled);
+        w.IsCombinationEnabled,
+        w.AssistantMode,
+        w.IsLeadFormEnabled);
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexColorRegex();

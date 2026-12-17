@@ -70,7 +70,7 @@ public record AiAppUsageReportResponse(
 
 /// <summary>
 /// AppCode: kaydın uygulaması (KnowledgeBaseApps). RecordId: AI Sohbet'te konuşma, Soru &amp; Cevap Merkezi'nde soru,
-/// E-Ticaret AI Asistanı'nda sohbet oturumu.
+/// Web Sitesi AI Asistanı'nda sohbet oturumu.
 /// </summary>
 public record AiRecordUsageRequest(string AppCode, Guid RecordId);
 

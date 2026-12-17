@@ -24,7 +24,7 @@ public static class OrderTrackingServiceRegistration
         // için IOrderTrackingOrderProvider eklenir ve kodu OrderTrackingProviderCodes.Supported'a yazılır.
         services.AddScoped<IOrderTrackingOrderProvider, TicimaxOrderTrackingProvider>();
         services.AddScoped<IOrderTrackingOrderProvider, IkasOrderTrackingProvider>();
-        // Shopify: yalnız E-Ticaret AI Asistanı okur (sipariş durumu ve iptal); uygulama bu sitede açılmaz.
+        // Shopify: yalnız Web Sitesi AI Asistanı okur (sipariş durumu ve iptal); uygulama bu sitede açılmaz.
         services.AddScoped<IOrderTrackingOrderProvider, ShopifyOrderTrackingProvider>();
         services.AddScoped<IOrderTrackingOrderReader, OrderTrackingOrderReader>();
         services.AddScoped<IOrderTrackingService, OrderTrackingService>();
@@ -72,7 +72,7 @@ public static class OrderTrackingServiceRegistration
         services.AddScoped<IWmsReturnClaimExchangeService, WmsReturnClaimExchangeService>();
         services.AddScoped<IWmsReturnClaimGiftVoucherService, WmsReturnClaimGiftVoucherService>();
         services.AddScoped<IWmsReturnClaimResolutionService, WmsReturnClaimResolutionService>();
-        // Talep açma akışının başka uygulamalara (E-Ticaret AI Asistanı) açılan yüzü.
+        // Talep açma akışının başka uygulamalara (Web Sitesi AI Asistanı) açılan yüzü.
         services.AddScoped<IOrderReturnRequestService, WmsOrderReturnRequestService>();
         // Telefon bildirimleri (Sipariş Takip & İade): tipler API açılırken yazılır, yeni talep bildirimi.
         services.AddSingleton<global::Application.Services.IPushNotificationTypeProvider, OrderTrackingPushNotificationTypeProvider>();

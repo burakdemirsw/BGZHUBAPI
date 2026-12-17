@@ -85,6 +85,13 @@ public class StorefrontReferenceRepository(StorefrontDbContext context) : IStore
             .FirstOrDefaultAsync(cancellationToken);
 
     /// <inheritdoc />
+    public Task<StorefrontExtensionRef?> FindExtensionDefinitionAsync(string code, CancellationToken cancellationToken = default)
+        => context.ExtensionDefinitions.AsNoTracking()
+            .Where(d => d.Code == code && d.IsActive)
+            .Select(d => new StorefrontExtensionRef(d.Id, d.Code))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    /// <inheritdoc />
     public async Task<List<StorefrontCatalogTarget>> GetCatalogTargetsAsync(
         IReadOnlyCollection<string> providerCodes, Guid? companyId = null, CancellationToken cancellationToken = default)
     {

@@ -3,7 +3,7 @@ using System;
 namespace Storefront.Application.DTOs.Order;
 
 /// <summary>
-/// E-Ticaret AI Asistanı'nın telefon bildirimi tipleri (dbo.PushNotificationTypes.Code). Tipler
+/// Web Sitesi AI Asistanı'nın telefon bildirimi tipleri (dbo.PushNotificationTypes.Code). Tipler
 /// StorefrontPushNotificationTypeProvider'da tanımlıdır; şirket Bildirim Ayarları'ndan aç / kapatır.
 /// </summary>
 public static class StorefrontPushTypes
@@ -34,6 +34,12 @@ public static class StorefrontPushTypes
 
     /// <summary>Asistan konuyu çözemedi, müşteri yetkiliye bildirilmesini istedi. Kapalıysa asistan bildirmeyi önermez.</summary>
     public const string OperatorRequested = "SF_OPERATOR_REQUESTED";
+
+    /// <summary>Talepler ekranı; yeni talep bildirimi burayı açar ve bu menüyü görenler alır.</summary>
+    public const string LeadsUrl = "/storefront/leads";
+
+    /// <summary>Ziyaretçi sohbetten talep bıraktı (teklif, demo, görüşme).</summary>
+    public const string NewLead = "SF_NEW_LEAD";
 
     /// <summary>Ürün listesi siteden okunamıyor (yalnız sorun ilk başladığında).</summary>
     public const string CatalogSyncFailed = "SF_CATALOG_SYNC_FAILED";

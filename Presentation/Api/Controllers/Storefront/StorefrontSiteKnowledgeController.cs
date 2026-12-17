@@ -12,7 +12,7 @@ using Storefront.Application.Services;
 namespace Api.Controllers.Storefront;
 
 /// <summary>
-/// Panel: E-Ticaret AI Asistanı'nın Bilgi Bankası'nı mağazanın sitesinden doldurma ("AI ile Yap"). Kayıtlar
+/// Panel: Web Sitesi AI Asistanı'nın Bilgi Bankası'nı mağazanın sitesinden doldurma ("AI ile Yap"). Kayıtlar
 /// api/KnowledgeBase ile yönetilir.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]

@@ -8,7 +8,7 @@
  *
  * - Bağımlılığı yoktur. Görünüm Shadow DOM içinde çizilir; sitenin stilleri widget'ı, widget'ın stilleri siteyi etkilemez.
  * - Sunucudan gelen metin her zaman metin olarak basılır (innerHTML yalnız sabit SVG simgeleri ve stil için kullanılır).
- * - Uçlar: POST {api}/storefront-chat/config | session | resume-cart | phone | message | action | history | typing | rate | feedback | click | site-order | page-tools. Fiyat istekte gönderilmez; sunucu canlı okur.
+ * - Uçlar: POST {api}/storefront-chat/config | session | resume-cart | phone | message | action | history | typing | rate | feedback | click | site-order | page-tools | size-advice. Fiyat istekte gönderilmez; sunucu canlı okur.
  * - Widget ayarında "sohbetten önce telefon" açıksa (session cevabında isPhoneRequired) yazma alanı kapalı kalır; ziyaretçi
  *   ad soyadını (tek kutu) ve cep telefonunu girince (phone) açılır. Sunucu telefonsuz mesajı / kart işlemini STOREFRONT_129 ile reddeder; widget o
  *   durumda telefon kartını yeniden gösterir. Numara sitedeki üyelerde arka planda aranır (phone isteği beklemez); kayıtlı bir
@@ -167,6 +167,11 @@
  * - Yetkiliye bildirme: asistan çözemediği konuda "operator_request" kartıyla sorar; "Evet, bildir" (request_operator)
  *   mağazanın yetkilisine bildirim gönderir, aynı kart (isSent) onay olarak döner ve cevap bu sohbete yazılır. "Hayır" yalnız
  *   kartı kaldırır, sunucuya gitmez.
+ * - Talep toplama: teklif, demo ya da görüşme isteyen ziyaretçiye asistan "lead_form" kartını gösterir (konusu asistandan gelir);
+ *   gönderilince (create_lead) aynı kart (isSent) onay olarak döner. Form başka mesaj yazılınca kapanmaz, yenisi gelince ya da
+ *   gönderilince kalkar. Yazılanlar sohbete değil talebe gider.
+ * - Ürünsüz site: config.hasProducts false ise (hizmet / yazılım sitesi, ürünleri okunamayan site) tanıtım ve fotoğraf yazıları
+ *   üründen söz etmez.
  * - Engelleme: mağaza ziyaretçiyi ya da yazdığı numarayı engellediyse (session / phone / history cevabında isBlocked, mesajda
  *   STOREFRONT_143) yazma alanı kapanır; geçmiş mesajlar görünmeye devam eder.
  * - PDF (örn. havale dekontu): aynı düğmeyle seçilir (message document: base64, documentName), "attachment" kartı olarak görünür.
@@ -316,6 +321,7 @@
     start_return: 'Siparişinize bakılıyor…',
     create_return: 'Talebiniz oluşturuluyor…',
     request_operator: 'Yetkiliye bildiriliyor…',
+    create_lead: 'Talebiniz gönderiliyor…',
     create_try_on: 'Görseliniz sıraya alınıyor…',
     recommend_size: 'Bedeninize bakılıyor…',
   };
@@ -1069,7 +1075,7 @@ textarea.sf-input { resize: vertical; }
 .sf-order-cancel_requested { background: var(--sf-soft); color: var(--sf-muted); }
 .sf-order-cancel { display: flex; flex-direction: column; gap: 10px; }
 .sf-order-return { display: flex; flex-direction: column; gap: 10px; }
-.sf-order-cancel.sf-stale, .sf-order-return.sf-stale, .sf-operator-ask.sf-stale { display: none; }
+.sf-order-cancel.sf-stale, .sf-order-return.sf-stale, .sf-operator-ask.sf-stale, .sf-lead-form.sf-stale { display: none; }
 .sf-return-item { border: 1px solid var(--sf-border); border-radius: 12px; transition: border-color .15s ease; }
 .sf-return-selected { border-color: var(--sf-accent); }
 .sf-return-head { display: flex; align-items: center; gap: 12px; padding: 10px 12px; cursor: pointer; }
@@ -2077,7 +2083,7 @@ label.sf-star:hover { transform: scale(1.12); }
     const canSendPhoto = !!(config && config.canSendPhoto);
     const fileInput = el('input', { type: 'file', accept: 'image/*,application/pdf,.pdf', hidden: true, tabindex: -1, 'aria-hidden': 'true', onchange: () => pickFile() });
     const attach = el('button', {
-      type: 'button', class: 'sf-attach', 'aria-label': 'Fotoğraf ya da PDF ekle', title: 'Fotoğraf ya da PDF ekle: fotoğraftaki ürünü ya da benzerlerini bulalım',
+      type: 'button', class: 'sf-attach', 'aria-label': 'Fotoğraf ya da PDF ekle', title: config && config.hasProducts === false ? 'Fotoğraf ya da PDF ekle' : 'Fotoğraf ya da PDF ekle: fotoğraftaki ürünü ya da benzerlerini bulalım',
       hidden: !canSendPhoto, onclick: () => fileInput.click(),
     }, icon('camera'));
     const photoDraft = el('div', { class: 'sf-photo-draft', hidden: true });
@@ -2916,9 +2922,11 @@ label.sf-star:hover { transform: scale(1.12); }
         appendNode(el('div', { class: 'sf-hero' },
           avatar(false),
           el('div', { class: 'sf-hero-title' }, ui.title),
-          el('div', { class: 'sf-hero-text' }, canOrder()
-            ? 'Ürünlerimiz hakkında sorularınızı yanıtlar, size uygun ürünü bulur; siparişinizi de buradan verebilirsiniz.'
-            : 'Ürünlerimiz hakkında sorularınızı yanıtlar, size uygun ürünü bulur.')));
+          el('div', { class: 'sf-hero-text' }, !hasProducts()
+            ? 'Merak ettiklerinizi sorun, hemen yanıtlayalım.'
+            : canOrder()
+              ? 'Ürünlerimiz hakkında sorularınızı yanıtlar, size uygun ürünü bulur; siparişinizi de buradan verebilirsiniz.'
+              : 'Ürünlerimiz hakkında sorularınızı yanıtlar, size uygun ürünü bulur.')));
         // Telefon bekleniyorsa açılış mesajı telefon girildikten sonra gelir.
         if (!needsPhone) addWelcome();
         showShortcuts(needsPhone);
@@ -3002,7 +3010,9 @@ label.sf-star:hover { transform: scale(1.12); }
           }, icon('close'))),
         el('div', { class: 'sf-photo-hint' }, ui.document
           ? [el('div', { class: 'sf-file-name' }, ui.document.name), sizeLabel(ui.document.size)]
-          : 'Fotoğraftaki ürünü ya da benzerlerini sizin için arayalım. İsterseniz bir not da yazabilirsiniz.'));
+          : hasProducts()
+            ? 'Fotoğraftaki ürünü ya da benzerlerini sizin için arayalım. İsterseniz bir not da yazabilirsiniz.'
+            : 'Sorunuzu da yazarsanız daha iyi yardımcı oluruz.'));
     }
     updateSend();
   }
@@ -3275,7 +3285,7 @@ label.sf-star:hover { transform: scale(1.12); }
   };
 
   /** Ziyaretçiden zaten bir şey isteyen ya da alışverişi süren kartlar; altlarında ayrıca telefon istenmez, sonraki cevap beklenir. */
-  const NO_PHONE_OFFER_CARDS = STATEFUL_CARDS.concat(ALERT_CARDS, ORDER_CARDS, ['cart_added', 'size_form', 'try_on_form', 'operator_request']);
+  const NO_PHONE_OFFER_CARDS = STATEFUL_CARDS.concat(ALERT_CARDS, ORDER_CARDS, ['cart_added', 'size_form', 'try_on_form', 'operator_request', 'lead_form']);
 
   /** Yazma alanını telefon girilene kadar kapatır / açar. */
   function setPhoneRequired(required) {
@@ -4332,7 +4342,7 @@ label.sf-star:hover { transform: scale(1.12); }
   /** Asistanın yazdığı cevap değerlendirilir; kaydı olmayan açılış mesajı ve düğme işleminin sonucu (sepet, sipariş adımı) değil. */
   function canRate(message) {
     return ui.config.isFeedbackEnabled !== false && message.role === 'assistant' && !!message.id && !!message.text
-      && !list(message.cards).some((card) => card.type === 'cart_added' || ORDER_CARDS.indexOf(card.type) >= 0 || (card.type === 'operator_request' && card.isSent) || (ALERT_CARDS.indexOf(card.type) >= 0 && card.isRegistered) || STATEFUL_CARDS.indexOf(card.type) >= 0);
+      && !list(message.cards).some((card) => card.type === 'cart_added' || ORDER_CARDS.indexOf(card.type) >= 0 || (['operator_request', 'lead_form'].indexOf(card.type) >= 0 && card.isSent) || (ALERT_CARDS.indexOf(card.type) >= 0 && card.isRegistered) || STATEFUL_CARDS.indexOf(card.type) >= 0);
   }
 
   /** Cevabın altındaki Yeterli / Yetersiz düğmeleri; seçili olana yeniden basınca değerlendirme kalkar. */
@@ -4515,6 +4525,8 @@ label.sf-star:hover { transform: scale(1.12); }
 
   /** Sohbetten sepete ekleme ve sipariş yapılabilir; sunucu belirtmediyse (eski önbellek) yapılabilir sayılır. */
   const canOrder = () => ui.config.canOrder !== false;
+  /** Asistan ürün gösterebiliyor; ürünsüz sitede (hizmet, yazılım) yazılar üründen söz etmez. */
+  const hasProducts = () => ui.config.hasProducts !== false;
 
   /**
    * "Sitede aç": ürünün sayfası aynı sekmede açılır. Telefonda sohbet tam ekran olduğundan yeni sayfada kapalı açılır;
@@ -6278,12 +6290,56 @@ svg { width: 18px; height: 18px; }
     const view = el('div', { class: 'sf-card sf-operator-ask', 'data-stateful': '' },
       el('div', { class: 'sf-card-title' }, icon('bell'), 'Yetkiliye bildireyim mi?'),
       reason,
-      el('div', { class: 'sf-muted' }, `Mağazanın yetkilisine haber verilir, cevabını bu sohbete yazar.${card.isPhoneRequired ? ' Size ulaşabilmesi için önce adınızı ve telefonunuzu soracağız.' : ''}`),
+      el('div', { class: 'sf-muted' }, `${hasProducts() ? 'Mağazanın yetkilisine' : 'Yetkilimize'} haber verilir, cevabını bu sohbete yazar.${card.isPhoneRequired ? ' Size ulaşabilmesi için önce adınızı ve telefonunuzu soracağız.' : ''}`),
       error,
       el('div', { class: 'sf-actions' },
         el('button', { type: 'button', class: 'sf-btn', onclick: () => view.remove() }, 'Hayır'),
         el('button', { type: 'button', class: 'sf-btn sf-btn-primary', onclick: () => runAction('request_operator', {}, error) }, 'Evet, bildir')));
     return view;
+  }
+
+  /**
+   * Talep formu (teklif, demo, görüşme) ve gönderilen talebin onayı. Ziyaretçi soru sorup forma dönebilsin diye eski mesajda da
+   * açık kalır; yeni form ya da onay gelince önceki form kalkar, aynı talep iki kez gönderilmez.
+   */
+  function leadFormCard(card) {
+    ui.messages.querySelectorAll('.sf-lead-form').forEach((form) => form.classList.add('sf-stale'));
+    const topic = card.topic ? el('div', { class: 'sf-notice' }, card.topic) : null;
+    if (card.isSent) {
+      return el('div', { class: 'sf-card' },
+        el('div', { class: 'sf-card-title' }, icon('check'), 'Talebiniz alındı'),
+        topic,
+        el('div', { class: 'sf-muted' }, `Size ${card.maskedPhone ? `${card.maskedPhone} numarasından` : 'verdiğiniz numaradan'} ulaşacağız.`));
+    }
+
+    const form = formCard({
+      title: 'Size ulaşalım',
+      icon: 'user',
+      intro: card.maskedPhone
+        ? `Bilgilerinizi bırakın, size ${card.maskedPhone} numarasından ulaşalım.`
+        : 'Bilgilerinizi bırakın, ekibimiz size ulaşsın.',
+      body: () => [
+        topic,
+        field('Ad Soyad', input('fullName', card.fullName, { autocomplete: 'name', maxlength: 200 })),
+        alertPhoneField(card),
+        field('E-posta (isteğe bağlı)', input('email', '', { type: 'email', inputmode: 'email', autocomplete: 'email', maxlength: 150 })),
+        field('Açıklama (isteğe bağlı)', el('textarea', { class: 'sf-input', name: 'message', rows: 2, maxlength: 1000 })),
+        field('Size uygun zaman (isteğe bağlı)', input('preferredTime', '', { placeholder: 'Örn. hafta içi öğleden sonra', maxlength: 100 })),
+        privacyNotice(),
+      ],
+      required: [
+        { name: 'fullName', label: 'Ad Soyad' },
+        card.maskedPhone ? null : { name: 'phone', label: 'Cep telefonu' },
+      ].filter(Boolean),
+      submitLabel: 'Talebi gönder',
+      action: 'create_lead',
+      payload: (v) => ({
+        phone: v.phone || null,
+        lead: { fullName: v.fullName, email: v.email || null, message: v.message || null, preferredTime: v.preferredTime || null, topic: card.topic || null },
+      }),
+    });
+    form.classList.add('sf-lead-form');
+    return form;
   }
 
   /** Panoya yazar; tarayıcı izin vermezse seçili metni kopyalar. Kopyalanamadıysa false. */
@@ -6786,6 +6842,7 @@ svg { width: 18px; height: 18px; }
     return_form: returnFormCard,
     return_result: returnResultCard,
     operator_request: operatorRequestCard,
+    lead_form: leadFormCard,
     coupon: couponCard,
     size_form: sizeFormCard,
     size_result: sizeResultCard,

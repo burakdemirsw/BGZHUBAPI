@@ -33,16 +33,16 @@ public static class AiRequestSources
     /// <summary>Site chatbotu: e-ticaret sitesindeki ziyaretçiye verilen cevap (SourceRecordId: sohbet oturumu).</summary>
     public const string StorefrontChat = "storefront-chat";
 
-    /// <summary>E-Ticaret AI Asistanı: seçilen sohbetlerden Bilgi Bankası önerisi çıkarma.</summary>
+    /// <summary>Web Sitesi AI Asistanı: seçilen sohbetlerden Bilgi Bankası önerisi çıkarma.</summary>
     public const string StorefrontKnowledge = "storefront-knowledge";
 
-    /// <summary>E-Ticaret AI Asistanı: mağazanın sitesinden Bilgi Bankası kaydı hazırlama.</summary>
+    /// <summary>Web Sitesi AI Asistanı: mağazanın sitesinden Bilgi Bankası kaydı hazırlama.</summary>
     public const string StorefrontSiteKnowledge = "storefront-site";
 
-    /// <summary>E-Ticaret AI Asistanı: sohbetteki sesli mesajı yazıya dökme (SourceRecordId: sohbet oturumu).</summary>
+    /// <summary>Web Sitesi AI Asistanı: sohbetteki sesli mesajı yazıya dökme (SourceRecordId: sohbet oturumu).</summary>
     public const string StorefrontVoice = "storefront-voice";
 
-    /// <summary>E-Ticaret AI Asistanı: ürünün müşteride nasıl duracağını gösteren tahmini görsel (SourceRecordId: sohbet oturumu).</summary>
+    /// <summary>Web Sitesi AI Asistanı: ürünün müşteride nasıl duracağını gösteren tahmini görsel (SourceRecordId: sohbet oturumu).</summary>
     public const string StorefrontTryOn = "storefront-try-on";
 
     /// <summary>AI Sohbet Bilgi Bankası: başlıktan kayıt metni yazdırma ("AI ile Yaz").</summary>
@@ -51,7 +51,7 @@ public static class AiRequestSources
     /// <summary>Soru &amp; Cevap Merkezi Bilgi Bankası: başlıktan kayıt metni yazdırma ("AI ile Yaz").</summary>
     public const string MarketplaceQuestionKnowledgeDraft = "mq-kb-draft";
 
-    /// <summary>E-Ticaret AI Asistanı Bilgi Bankası: başlıktan kayıt metni yazdırma ("AI ile Yaz").</summary>
+    /// <summary>Web Sitesi AI Asistanı Bilgi Bankası: başlıktan kayıt metni yazdırma ("AI ile Yaz").</summary>
     public const string StorefrontKnowledgeDraft = "storefront-kb-draft";
 
     /// <summary>Bilgi Bankası'nda "AI ile Yaz" isteğinin uygulamaya göre kaynağı (KnowledgeBaseApps).</summary>

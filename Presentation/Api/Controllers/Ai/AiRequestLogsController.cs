@@ -182,7 +182,7 @@ public class AiRequestLogsController : ControllerBase
     }
 
     /// <summary>
-    /// Tek sohbetin / sorunun AI maliyeti: toplam ve istek istek döküm (AI Sohbet, Soru &amp; Cevap Merkezi, E-Ticaret AI
+    /// Tek sohbetin / sorunun AI maliyeti: toplam ve istek istek döküm (AI Sohbet, Soru &amp; Cevap Merkezi, Web Sitesi AI
     /// Asistanı). Maliyet yalnız Sistem Yöneticisi'ne gösterilir.
     /// </summary>
     [HttpPost("reports/record")]

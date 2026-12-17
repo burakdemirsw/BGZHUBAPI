@@ -13,13 +13,13 @@ using Storefront.Application.Services;
 namespace Api.Controllers.Storefront;
 
 /// <summary>
-/// Panel: E-Ticaret AI Asistanı'nın gönderdiği SMS'ler (SMS Raporu ekranı, salt okunur). Şirket istekte gelmez, oturumdaki
+/// Panel: Web Sitesi AI Asistanı'nın gönderdiği SMS'ler (SMS Raporu ekranı, salt okunur). Şirket istekte gelmez, oturumdaki
 /// kullanıcıdan okunur.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [AppAccessRequired("STOREFRONT_ASSISTANT")]
 [ApiController]
-[AiActionApp("E-Ticaret AI Asistanı")]
+[AiActionApp("Web Sitesi AI Asistanı")]
 [Route("api/[controller]")]
 public class StorefrontSmsReportsController(IStorefrontSmsReportService reportService) : ControllerBase
 {

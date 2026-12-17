@@ -12,7 +12,7 @@ using OrderTracking.Application.Services;
 namespace OrderTracking.Persistance.Concretes.Services.Providers
 {
     /// <summary>
-    /// Shopify siparişini (<see cref="ShopifySiteOrder"/>) sipariş takip modeline çevirir. Bugün yalnız E-Ticaret AI Asistanı'nın
+    /// Shopify siparişini (<see cref="ShopifySiteOrder"/>) sipariş takip modeline çevirir. Bugün yalnız Web Sitesi AI Asistanı'nın
     /// sipariş durumu ve iptali okur; Sipariş Takip &amp; İade Shopify'da açılmaz (<see cref="OrderTrackingProviderCodes.Supported"/>).
     /// </summary>
     public sealed class ShopifyOrderTrackingProvider : IOrderTrackingOrderProvider

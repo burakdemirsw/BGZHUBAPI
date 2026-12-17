@@ -37,6 +37,7 @@ public sealed class StorefrontSourceFeatures(
             CanUseCombinations = platform.CanUseCombinations,
             HasCancelRequestStatus = gateway is IStorefrontOrderCancelGateway { HasCancelRequestStatus: true },
             OrderCancelStatuses = (gateway as IStorefrontOrderCancelGateway)?.CancelStatuses ?? [],
+            HasCatalog = platform.HasCatalog,
         };
     }
 
@@ -64,7 +65,11 @@ public sealed class StorefrontSourceFeatures(
         CanWriteOrders: gateway is not null && StorefrontPaymentRules.WritesOrders(gateway),
         CanTrackOrders: CanTrackOrders(code),
         CanUseCombinations: combinationReaders.Any(r => IsSame(r.ProviderCode, code)),
-        CanReturnOrder: OrderTrackingProviderCodes.IsSupported(code));
+        CanReturnOrder: OrderTrackingProviderCodes.IsSupported(code),
+        HasCatalog: HasCatalog(code));
+
+    /// <summary>Sitenin ürünleri okunur; okunamayan sitede asistan ürün göstermez.</summary>
+    public static bool HasCatalog(string code) => StorefrontCodes.SourceProviders.WithCatalog.Contains(code, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Müşteri siparişinin durumunu sohbetten sorabilir: sitenin siparişi okunabiliyor. İptal ve iade / değişim talebi de bu sorgunun

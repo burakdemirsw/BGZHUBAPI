@@ -20,7 +20,7 @@ public sealed class StorefrontImageIndexJob(
 
     public BackgroundJobDefinition Definition => new(
         BackgroundJobCodes.StorefrontImageIndex,
-        "E-Ticaret AI Asistanı ürün görselleri",
+        "Web Sitesi AI Asistanı ürün görselleri",
         "Ürün görsellerini müşterinin gönderdiği fotoğrafla ürün bulunabilsin diye tarar (takip: dbo.StorefrontCatalogImages).",
         _defaults.Enabled,
         _defaults.PollSeconds,

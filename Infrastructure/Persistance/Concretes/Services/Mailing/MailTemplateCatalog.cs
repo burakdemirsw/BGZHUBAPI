@@ -110,7 +110,7 @@ namespace Persistance.Concretes.Services.Mailing
                 """,
                 "Yeni Şifre Belirle", ResetPasswordUrl, MailVariables.Email, MailVariables.ChangeDate),
 
-            Account(MailTemplateCodes.SetupCompleted, "Kurulum tamamlandı", "Uygulamanın kurulum sihirbazı bitince; E-Ticaret AI Asistanı'nda asistan ilk kez açılınca. Her uygulama için bir kez gider.",
+            Account(MailTemplateCodes.SetupCompleted, "Kurulum tamamlandı", "Uygulamanın kurulum sihirbazı bitince; Web Sitesi AI Asistanı'nda asistan ilk kez açılınca. Her uygulama için bir kez gider.",
                 "{{AppName}} kurulumu tamamlandı", "{{AppName}} kullanıma hazır",
                 """
                 Merhaba {{UserName}},
