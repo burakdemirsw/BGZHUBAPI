@@ -29,7 +29,7 @@ public sealed class InstagramAccountService(
         var accessToken = credentials.Get(InstagramCodes.SettingKeys.AccessToken) ?? throw InstagramErrors.AccessTokenMissing;
 
         var account = await graphClient.GetAccountAsync(accessToken, cancellationToken);
-        await graphClient.SubscribeToMessagesAsync(accessToken, cancellationToken);
+        await graphClient.SubscribeToMessagesAsync(accessToken, account.UserId, cancellationToken);
 
         var extensionId = await definitionRepository
             .GetWhere(d => d.Code.ToLower() == InstagramCodes.ProviderCode, tracking: false)

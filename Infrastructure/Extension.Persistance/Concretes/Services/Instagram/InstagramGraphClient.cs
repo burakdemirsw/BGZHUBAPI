@@ -15,27 +15,45 @@ namespace Extension.Persistance.Concretes.Services.Instagram;
 public sealed record InstagramAccountProfile(string UserId, string? Username, string? Name);
 
 /// <summary>
-/// Instagram Graph API (Instagram ile giriş, graph.instagram.com): hesap bilgisi, mesaj bildirimi aboneliği, kişi bilgisi ve
-/// mesaj gönderme. Erişim anahtarı adrese değil Authorization başlığına yazılır, istek kayıtlarına düşmez. Instagram'ın
-/// hata mesajı <see cref="InstagramErrors.RequestFailed"/> ile müşteriye gösterilir.
+/// Instagram Graph API: hesap bilgisi, mesaj bildirimi aboneliği, kişi bilgisi ve mesaj gönderme. İki tür erişim anahtarı
+/// kabul edilir: Instagram ile girişin anahtarı ("IG…", graph.instagram.com, /me hesabın kendisidir) ve Meta'nın birleşik
+/// girişinden (Unified login) gelen iş entegrasyonu anahtarı ("EAA…", graph.facebook.com, /me sistem kullanıcısıdır; hesap
+/// kimliği /me/assigned_instagram_accounts'tan okunur). Erişim anahtarı adrese değil Authorization başlığına yazılır, istek
+/// kayıtlarına düşmez. Instagram'ın hata mesajı <see cref="InstagramErrors.RequestFailed"/> ile müşteriye gösterilir.
 /// </summary>
 public sealed class InstagramGraphClient(IHttpClientFactory httpClientFactory, IOptionsMonitor<InstagramOptions> options)
 {
-    private const string BaseUrl = "https://graph.instagram.com";
+    private const string InstagramLoginHost = "https://graph.instagram.com";
+    private const string UnifiedLoginHost = "https://graph.facebook.com";
     private const string HttpClientName = "extension-http-logger";
 
+    /// <summary>
+    /// Anahtarın bağlı olduğu Instagram hesabı. Birleşik girişte bir anahtar birden çok hesabı kapsayabilir; ilki bağlanır.
+    /// </summary>
     public async Task<InstagramAccountProfile> GetAccountAsync(string accessToken, CancellationToken cancellationToken)
     {
-        using var document = await SendAsync(HttpMethod.Get, "me?fields=user_id,username,name", accessToken, null, cancellationToken);
-        var root = document.RootElement;
-        var userId = ReadString(root, "user_id") ?? throw InstagramErrors.RequestFailed("Hesap kimliği okunamadı.");
-        return new InstagramAccountProfile(userId, ReadString(root, "username"), ReadString(root, "name"));
+        if (IsInstagramLoginToken(accessToken))
+        {
+            using var document = await SendAsync(HttpMethod.Get, "me?fields=user_id,username,name", accessToken, null, cancellationToken);
+            var root = document.RootElement;
+            var userId = ReadString(root, "user_id") ?? throw InstagramErrors.RequestFailed("Hesap kimliği okunamadı.");
+            return new InstagramAccountProfile(userId, ReadString(root, "username"), ReadString(root, "name"));
+        }
+
+        using var accounts = await SendAsync(HttpMethod.Get, "me/assigned_instagram_accounts?fields=id,username,name", accessToken, null, cancellationToken);
+        var first = accounts.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array && data.GetArrayLength() > 0
+            ? data[0]
+            : default;
+        var accountId = ReadString(first, "id")
+            ?? throw InstagramErrors.RequestFailed("Anahtar hiçbir Instagram hesabına erişemiyor. Meta'da anahtarı oluştururken hesabı seçin.");
+        return new InstagramAccountProfile(accountId, ReadString(first, "username"), ReadString(first, "name"));
     }
 
     /// <summary>Hesaba gelen mesajların bildirimini (webhook) bu uygulamaya açar; tekrar çağrılması zararsızdır.</summary>
-    public async Task SubscribeToMessagesAsync(string accessToken, CancellationToken cancellationToken)
+    public async Task SubscribeToMessagesAsync(string accessToken, string accountId, CancellationToken cancellationToken)
     {
-        using var document = await SendAsync(HttpMethod.Post, "me/subscribed_apps?subscribed_fields=messages", accessToken, null, cancellationToken);
+        var account = IsInstagramLoginToken(accessToken) ? "me" : Uri.EscapeDataString(accountId);
+        using var document = await SendAsync(HttpMethod.Post, $"{account}/subscribed_apps?subscribed_fields=messages", accessToken, null, cancellationToken);
         if (document.RootElement.TryGetProperty("success", out var success) && success.ValueKind == JsonValueKind.False)
             throw InstagramErrors.RequestFailed("Mesaj bildirimlerine abone olunamadı.");
     }
@@ -57,7 +75,8 @@ public sealed class InstagramGraphClient(IHttpClientFactory httpClientFactory, I
 
     private async Task<JsonDocument> SendAsync(HttpMethod method, string path, string accessToken, object? body, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(method, $"{BaseUrl}/{options.CurrentValue.GraphApiVersion}/{path}");
+        var host = IsInstagramLoginToken(accessToken) ? InstagramLoginHost : UnifiedLoginHost;
+        using var request = new HttpRequestMessage(method, $"{host}/{options.CurrentValue.GraphApiVersion}/{path}");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         if (body is not null)
             request.Content = JsonContent.Create(body);
@@ -85,6 +104,10 @@ public sealed class InstagramGraphClient(IHttpClientFactory httpClientFactory, I
             throw InstagramErrors.RequestFailed(message ?? $"HTTP {(int)response.StatusCode}");
         }
     }
+
+    /// <summary>Instagram ile girişin anahtarı "IG" ile başlar; başka her anahtar birleşik girişin (graph.facebook.com) sayılır.</summary>
+    internal static bool IsInstagramLoginToken(string accessToken)
+        => accessToken.TrimStart().StartsWith("IG", StringComparison.Ordinal);
 
     /// <summary>Instagram kimlikleri bazen sayı, bazen metin döner; ikisi de metin olarak okunur.</summary>
     internal static string? ReadString(JsonElement element, string name)

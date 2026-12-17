@@ -1,0 +1,5 @@
+Sürüm 1.0.0.156 - 17.12.2026 21:43
+
+Eklenti Ayarları
+- Instagram'ın erişim anahtarı Meta'nın yeni giriş yöntemiyle (Instagram ya da Facebook ile giriş) alındıysa da hesap
+  bağlanıyor.
