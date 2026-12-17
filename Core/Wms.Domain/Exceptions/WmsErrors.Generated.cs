@@ -13,6 +13,12 @@ namespace Wms.Domain.Exceptions
         /// <summary>İade sonrası işlem bulunamadı.</summary>
         public static AppException WmsAfterReturnClaimActionNotFound => new("WMS_AFTERRETURNCLAIMACTION_001", "İade sonrası işlem bulunamadı.", (int)HttpStatusCode.NotFound);
 
+        /// <summary>Fiyat tipi bulunamadı.</summary>
+        public static AppException WmsBasePriceNotFound => new("WMS_BASEPRICE_001", "Fiyat tipi bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        /// <summary>Fiyat tipi açıklaması bulunamadı.</summary>
+        public static AppException WmsBasePriceDescNotFound => new("WMS_BASEPRICEDESC_001", "Fiyat tipi açıklaması bulunamadı.", (int)HttpStatusCode.NotFound);
+
         /// <summary>Parti bulunamadı.</summary>
         public static AppException WmsBatchNotFound => new("WMS_BATCH_001", "Parti bulunamadı.", (int)HttpStatusCode.NotFound);
 
@@ -46,6 +52,9 @@ namespace Wms.Domain.Exceptions
         /// <summary>Renk açıklaması bulunamadı.</summary>
         public static AppException WmsColorDescNotFound => new("WMS_COLORDESC_001", "Renk açıklaması bulunamadı.", (int)HttpStatusCode.NotFound);
 
+        /// <summary>İletişim tipi bulunamadı.</summary>
+        public static AppException WmsCommunicationTypeNotFound => new("WMS_COMMUNICATIONTYPE_001", "İletişim tipi bulunamadı.", (int)HttpStatusCode.NotFound);
+
         /// <summary>Şirket ayarı bulunamadı.</summary>
         public static AppException WmsCompanySettingNotFound => new("WMS_COMPANYSETTING_001", "Şirket ayarı bulunamadı.", (int)HttpStatusCode.NotFound);
 
@@ -55,44 +64,41 @@ namespace Wms.Domain.Exceptions
         /// <summary>Ülke açıklaması bulunamadı.</summary>
         public static AppException WmsCountryDescNotFound => new("WMS_COUNTRYDESC_001", "Ülke açıklaması bulunamadı.", (int)HttpStatusCode.NotFound);
 
+        /// <summary>Cari hesap bulunamadı.</summary>
+        public static AppException WmsCurrAccNotFound => new("WMS_CURRACC_001", "Cari hesap bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        /// <summary>Cari özniteliği bulunamadı.</summary>
+        public static AppException WmsCurrAccAttributeNotFound => new("WMS_CURRACCATTRIBUTE_001", "Cari özniteliği bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        /// <summary>Cari öznitelik tipi bulunamadı.</summary>
+        public static AppException WmsCurrAccAttributeTypeNotFound => new("WMS_CURRACCATTRIBUTETYPE_001", "Cari öznitelik tipi bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        /// <summary>Cari öznitelik tipi açıklaması bulunamadı.</summary>
+        public static AppException WmsCurrAccAttributeTypeDescNotFound => new("WMS_CURRACCATTRIBUTETYPEDESC_001", "Cari öznitelik tipi açıklaması bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        /// <summary>Cari iletişim bilgisi bulunamadı.</summary>
+        public static AppException WmsCurrAccCommunicationNotFound => new("WMS_CURRACCCOMMUNICATION_001", "Cari iletişim bilgisi bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        /// <summary>Cari varsayılanı bulunamadı.</summary>
+        public static AppException WmsCurrAccDefaultNotFound => new("WMS_CURRACCDEFAULT_001", "Cari varsayılanı bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        /// <summary>Cari açıklaması bulunamadı.</summary>
+        public static AppException WmsCurrAccDescNotFound => new("WMS_CURRACCDESC_001", "Cari açıklaması bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        /// <summary>Cari adresi bulunamadı.</summary>
+        public static AppException WmsCurrAccPostalAddressNotFound => new("WMS_CURRACCPOSTALADDRESS_001", "Cari adresi bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        /// <summary>Cari tipi bulunamadı.</summary>
+        public static AppException WmsCurrAccTypeNotFound => new("WMS_CURRACCTYPE_001", "Cari tipi bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        /// <summary>Cari tipi açıklaması bulunamadı.</summary>
+        public static AppException WmsCurrAccTypeDescNotFound => new("WMS_CURRACCTYPEDESC_001", "Cari tipi açıklaması bulunamadı.", (int)HttpStatusCode.NotFound);
+
         /// <summary>Döviz bulunamadı.</summary>
         public static AppException WmsCurrencyNotFound => new("WMS_CURRENCY_001", "Döviz bulunamadı.", (int)HttpStatusCode.NotFound);
 
         /// <summary>Döviz açıklaması bulunamadı.</summary>
         public static AppException WmsCurrencyDescNotFound => new("WMS_CURRENCYDESC_001", "Döviz açıklaması bulunamadı.", (int)HttpStatusCode.NotFound);
-
-        /// <summary>Müşteri bulunamadı.</summary>
-        public static AppException WmsCustomerNotFound => new("WMS_CUSTOMER_001", "Müşteri bulunamadı.", (int)HttpStatusCode.NotFound);
-
-        /// <summary>Müşteri adresi bulunamadı.</summary>
-        public static AppException WmsCustomerAddressNotFound => new("WMS_CUSTOMERADDRESS_001", "Müşteri adresi bulunamadı.", (int)HttpStatusCode.NotFound);
-
-        /// <summary>Müşteri özniteliği bulunamadı.</summary>
-        public static AppException WmsCustomerAttributeNotFound => new("WMS_CUSTOMERATTRIBUTE_001", "Müşteri özniteliği bulunamadı.", (int)HttpStatusCode.NotFound);
-
-        /// <summary>Müşteri öznitelik tipi bulunamadı.</summary>
-        public static AppException WmsCustomerAttributeTypeNotFound => new("WMS_CUSTOMERATTRIBUTETYPE_001", "Müşteri öznitelik tipi bulunamadı.", (int)HttpStatusCode.NotFound);
-
-        /// <summary>Müşteri öznitelik tipi açıklaması bulunamadı.</summary>
-        public static AppException WmsCustomerAttributeTypeDescNotFound => new("WMS_CUSTOMERATTRIBUTETYPEDESC_001", "Müşteri öznitelik tipi açıklaması bulunamadı.", (int)HttpStatusCode.NotFound);
-
-        /// <summary>Müşteri iletişim bilgisi bulunamadı.</summary>
-        public static AppException WmsCustomerCommunicationNotFound => new("WMS_CUSTOMERCOMMUNICATION_001", "Müşteri iletişim bilgisi bulunamadı.", (int)HttpStatusCode.NotFound);
-
-        /// <summary>Müşteri iletişim tipi bulunamadı.</summary>
-        public static AppException WmsCustomerCommunicationTypeNotFound => new("WMS_CUSTOMERCOMMUNICATIONTYPE_001", "Müşteri iletişim tipi bulunamadı.", (int)HttpStatusCode.NotFound);
-
-        /// <summary>Müşteri varsayılanı bulunamadı.</summary>
-        public static AppException WmsCustomerDefaultNotFound => new("WMS_CUSTOMERDEFAULT_001", "Müşteri varsayılanı bulunamadı.", (int)HttpStatusCode.NotFound);
-
-        /// <summary>Müşteri açıklaması bulunamadı.</summary>
-        public static AppException WmsCustomerDescNotFound => new("WMS_CUSTOMERDESC_001", "Müşteri açıklaması bulunamadı.", (int)HttpStatusCode.NotFound);
-
-        /// <summary>Müşteri tipi bulunamadı.</summary>
-        public static AppException WmsCustomerTypeNotFound => new("WMS_CUSTOMERTYPE_001", "Müşteri tipi bulunamadı.", (int)HttpStatusCode.NotFound);
-
-        /// <summary>Müşteri tipi açıklaması bulunamadı.</summary>
-        public static AppException WmsCustomerTypeDescNotFound => new("WMS_CUSTOMERTYPEDESC_001", "Müşteri tipi açıklaması bulunamadı.", (int)HttpStatusCode.NotFound);
 
         /// <summary>Kargo firması bulunamadı.</summary>
         public static AppException WmsDeliveryCompanyNotFound => new("WMS_DELIVERYCOMPANY_001", "Kargo firması bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -162,12 +168,6 @@ namespace Wms.Domain.Exceptions
 
         /// <summary>Ürün fiyatı bulunamadı.</summary>
         public static AppException WmsItemBasePriceNotFound => new("WMS_ITEMBASEPRICE_001", "Ürün fiyatı bulunamadı.", (int)HttpStatusCode.NotFound);
-
-        /// <summary>Fiyat listesi bulunamadı.</summary>
-        public static AppException WmsItemBasePriceDescNotFound => new("WMS_ITEMBASEPRICEDESC_001", "Fiyat listesi bulunamadı.", (int)HttpStatusCode.NotFound);
-
-        /// <summary>Fiyat listesi açıklaması bulunamadı.</summary>
-        public static AppException WmsItemBasePriceDescriptionNotFound => new("WMS_ITEMBASEPRICEDESCRIPTION_001", "Fiyat listesi açıklaması bulunamadı.", (int)HttpStatusCode.NotFound);
 
         /// <summary>Ürün açıklaması bulunamadı.</summary>
         public static AppException WmsItemDescriptionNotFound => new("WMS_ITEMDESCRIPTION_001", "Ürün açıklaması bulunamadı.", (int)HttpStatusCode.NotFound);
@@ -280,9 +280,6 @@ namespace Wms.Domain.Exceptions
         /// <summary>Toplama sepeti bulunamadı.</summary>
         public static AppException WmsPickingBasketNotFound => new("WMS_PICKINGBASKET_001", "Toplama sepeti bulunamadı.", (int)HttpStatusCode.NotFound);
 
-        /// <summary>Raf hareketi bulunamadı.</summary>
-        public static AppException WmsPickingHeaderNotFound => new("WMS_PICKINGHEADER_001", "Raf hareketi bulunamadı.", (int)HttpStatusCode.NotFound);
-
         /// <summary>Toplama fatura okutması bulunamadı.</summary>
         public static AppException WmsPickingInvoiceLineNotFound => new("WMS_PICKINGINVOICELINE_001", "Toplama fatura okutması bulunamadı.", (int)HttpStatusCode.NotFound);
 
@@ -348,6 +345,9 @@ namespace Wms.Domain.Exceptions
 
         /// <summary>Raf stoğu bulunamadı.</summary>
         public static AppException WmsShelfStockNotFound => new("WMS_SHELFSTOCK_001", "Raf stoğu bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        /// <summary>Raf hareketi bulunamadı.</summary>
+        public static AppException WmsShelfTransactionNotFound => new("WMS_SHELFTRANSACTION_001", "Raf hareketi bulunamadı.", (int)HttpStatusCode.NotFound);
 
         /// <summary>Sevkiyat yöntemi bulunamadı.</summary>
         public static AppException WmsShipmentMethodNotFound => new("WMS_SHIPMENTMETHOD_001", "Sevkiyat yöntemi bulunamadı.", (int)HttpStatusCode.NotFound);

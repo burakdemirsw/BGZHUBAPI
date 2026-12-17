@@ -20,6 +20,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.PaymentMethodCode).HasMaxLength(20).IsRequired();
             builder.Property(e => e.CurrencyCode).HasMaxLength(10).IsRequired();
             builder.Property(e => e.Amount).HasColumnType("decimal(18,4)").IsRequired();
+            builder.Property(e => e.PaidAmount).HasColumnType("decimal(18,4)").IsRequired();
+            builder.Property(e => e.CanceledAmount).HasColumnType("decimal(18,4)").IsRequired();
             builder.Property(e => e.CreatedUserId).IsRequired();
             builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.OrderHeaderId, e.SortOrder }).IsUnique();

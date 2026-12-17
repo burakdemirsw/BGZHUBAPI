@@ -51,15 +51,15 @@ namespace Wms.Persistance.Concretes.Services
             ["PickingLineId"] = typeof(WmsPickingLine),
             ["LabelId"] = typeof(WmsLabel),
             ["ShelfCountId"] = typeof(WmsShelfCount),
-            ["PostalAddressId"] = typeof(WmsCustomerAddress),
-            ["ShippingAddressId"] = typeof(WmsCustomerAddress),
-            ["BillingAddressId"] = typeof(WmsCustomerAddress),
-            ["ShippingPostalAddressId"] = typeof(WmsCustomerAddress),
-            ["BillingPostalAddressId"] = typeof(WmsCustomerAddress),
-            ["CommunicationId"] = typeof(WmsCustomerCommunication),
-            ["PersonalMobileId"] = typeof(WmsCustomerCommunication),
-            ["EArchiveEMailCommunicationId"] = typeof(WmsCustomerCommunication),
-            ["EArchiveMobileCommunicationId"] = typeof(WmsCustomerCommunication)
+            ["PostalAddressId"] = typeof(WmsCurrAccPostalAddress),
+            ["ShippingAddressId"] = typeof(WmsCurrAccPostalAddress),
+            ["BillingAddressId"] = typeof(WmsCurrAccPostalAddress),
+            ["ShippingPostalAddressId"] = typeof(WmsCurrAccPostalAddress),
+            ["BillingPostalAddressId"] = typeof(WmsCurrAccPostalAddress),
+            ["CommunicationId"] = typeof(WmsCurrAccCommunication),
+            ["PersonalMobileId"] = typeof(WmsCurrAccCommunication),
+            ["EArchiveEMailCommunicationId"] = typeof(WmsCurrAccCommunication),
+            ["EArchiveMobileCommunicationId"] = typeof(WmsCurrAccCommunication)
         };
 
         /// <inheritdoc />

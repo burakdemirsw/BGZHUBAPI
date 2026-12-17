@@ -21,7 +21,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
 {
     /// <summary>
     /// Şirket + extension bazlı sipariş aktarım ayarları. Belge kodları (süreç, tür, ofis/depo, para birimi),
-    /// müşteri tipi ve müşteri eşleştirme kuralları tablodan çözülür; tabloda satır yoksa veya alan boşsa
+    /// cari tipi ve cari eşleştirme kuralları tablodan çözülür; tabloda satır yoksa veya alan boşsa
     /// appsettings → "WmsOrderSync" değerleri kullanılır. Sevkiyat yöntemi, KDV, kod tablosu otomatik açma
     /// ve aktarım filtreleri tablo bazında tutulmaz; senkron penceresi (InitialLookbackDays, OverlapMinutes, MaxOrdersPerRun,
     /// IntervalMinutes) dbo.BackgroundJobSettings'ten (WMS_ORDER_SYNC), yoksa appsettings/sabit varsayılandan gelir.
@@ -33,11 +33,11 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
     public sealed class WmsOrderImportSettingService : IWmsOrderImportSettingService
     {
         // Hiç ayar satırı yokken geçerli olan davranış; tablodaki DEFAULT değerleriyle birebir aynıdır.
-        private const bool DefaultIsNewCustomerPerOrder = false;
-        private const bool DefaultIsMatchCustomer = true;
+        private const bool DefaultIsNewCurrAccPerOrder = false;
+        private const bool DefaultIsMatchCurrAcc = true;
 
         // Tabloda tutulmayan davranışların sabit varsayılanları.
-        private const bool DefaultIsUpdateCustomerFromSource = true;
+        private const bool DefaultIsUpdateCurrAccFromSource = true;
         private const bool DefaultIsShippingFeeAsLine = true;
         private const bool DefaultIsCreateMissing = true;
         private const bool DefaultIsUpdateExistingOrders = true;
@@ -99,16 +99,16 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                 OrderTypeCode: Pick(x => x.OrderTypeCode, options.DefaultOrderTypeCode),
                 OfficeCode: PickText(x => x.OfficeCode),
                 WarehouseCode: PickText(x => x.WarehouseCode),
-                CustomerTypeCode: Pick(x => x.CustomerTypeCode, (byte)WmsCustomerTypeCode.RetailCustomer),
-                IsNewCustomerPerOrder: flags?.IsNewCustomerPerOrder ?? DefaultIsNewCustomerPerOrder,
-                IsMatchCustomerByExternalId: flags?.IsMatchCustomerByExternalId ?? DefaultIsMatchCustomer,
-                IsMatchCustomerByEmail: flags?.IsMatchCustomerByEmail ?? DefaultIsMatchCustomer,
+                CurrAccTypeCode: Pick(x => x.CurrAccTypeCode, (byte)WmsCurrAccTypeCode.RetailCustomer),
+                IsNewCurrAccPerOrder: flags?.IsNewCurrAccPerOrder ?? DefaultIsNewCurrAccPerOrder,
+                IsMatchCurrAccByExternalId: flags?.IsMatchCurrAccByExternalId ?? DefaultIsMatchCurrAcc,
+                IsMatchCurrAccByEmail: flags?.IsMatchCurrAccByEmail ?? DefaultIsMatchCurrAcc,
                 DefaultCurrencyCode: (PickText(x => x.DefaultCurrencyCode) ?? WmsDefaults.LocalCurrencyCode).ToUpperInvariant(),
 
                 // Aşağıdakiler tabloda tutulmuyor: appsettings ve sabit varsayılanlar.
                 ShipmentMethodCode: WmsDefaults.ShipmentMethodCargo,
-                IsMatchCustomerByPhone: DefaultIsMatchCustomer,
-                IsUpdateCustomerFromSource: DefaultIsUpdateCustomerFromSource,
+                IsMatchCurrAccByPhone: DefaultIsMatchCurrAcc,
+                IsUpdateCurrAccFromSource: DefaultIsUpdateCurrAccFromSource,
                 DefaultVatRate: options.DefaultVatRate,
                 ShippingFeeVatRate: options.ShippingFeeVatRate,
                 IsShippingFeeAsLine: DefaultIsShippingFeeAsLine,
@@ -197,8 +197,8 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
 
             await ApplyAsync(entity, new UpdateWmsOrderImportSettingRequest(
                 request.IsActive, request.ProcessCode, request.OrderTypeCode, request.OfficeCode, request.WarehouseCode,
-                request.CustomerTypeCode, request.IsNewCustomerPerOrder,
-                request.IsMatchCustomerByExternalId, request.IsMatchCustomerByEmail,
+                request.CurrAccTypeCode, request.IsNewCurrAccPerOrder,
+                request.IsMatchCurrAccByExternalId, request.IsMatchCurrAccByEmail,
                 request.DefaultCurrencyCode), userId);
 
             await _settingRepository.AddAsync(entity);
@@ -262,8 +262,8 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                     throw WmsErrors.OrderImportInvalidRequest($"Depo '{warehouseCode}' '{warehouse.OfficeCode}' ofisine bağlı; ofis kodu uyuşmuyor.");
             }
 
-            if (request.CustomerTypeCode is { } customerTypeCode && !await _context.Set<WmsCustomerType>().AnyAsync(x => x.CustomerTypeCode == customerTypeCode))
-                throw WmsErrors.OrderImportInvalidRequest($"Müşteri tipi WmsCustomerType'ta tanımlı değil: {customerTypeCode}");
+            if (request.CurrAccTypeCode is { } currAccTypeCode && !await _context.Set<WmsCurrAccType>().AnyAsync(x => x.CurrAccTypeCode == currAccTypeCode))
+                throw WmsErrors.OrderImportInvalidRequest($"Cari tipi WmsCurrAccType'ta tanımlı değil: {currAccTypeCode}");
 
             var currencyCode = WmsImportText.Trim(request.DefaultCurrencyCode)?.ToUpperInvariant();
             if (currencyCode is not null && !await _context.Set<WmsCurrency>().AnyAsync(x => x.CurrencyCode == currencyCode && x.IsActive))
@@ -274,10 +274,10 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             entity.OrderTypeCode = request.OrderTypeCode;
             entity.OfficeCode = officeCode;
             entity.WarehouseCode = warehouseCode;
-            entity.CustomerTypeCode = request.CustomerTypeCode;
-            entity.IsNewCustomerPerOrder = request.IsNewCustomerPerOrder;
-            entity.IsMatchCustomerByExternalId = request.IsMatchCustomerByExternalId;
-            entity.IsMatchCustomerByEmail = request.IsMatchCustomerByEmail;
+            entity.CurrAccTypeCode = request.CurrAccTypeCode;
+            entity.IsNewCurrAccPerOrder = request.IsNewCurrAccPerOrder;
+            entity.IsMatchCurrAccByExternalId = request.IsMatchCurrAccByExternalId;
+            entity.IsMatchCurrAccByEmail = request.IsMatchCurrAccByEmail;
             entity.DefaultCurrencyCode = currencyCode;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
@@ -308,10 +308,10 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             entity.OrderTypeCode,
             entity.OfficeCode,
             entity.WarehouseCode,
-            entity.CustomerTypeCode,
-            entity.IsNewCustomerPerOrder,
-            entity.IsMatchCustomerByExternalId,
-            entity.IsMatchCustomerByEmail,
+            entity.CurrAccTypeCode,
+            entity.IsNewCurrAccPerOrder,
+            entity.IsMatchCurrAccByExternalId,
+            entity.IsMatchCurrAccByEmail,
             entity.DefaultCurrencyCode,
             entity.CreatedDate,
             entity.UpdatedDate);

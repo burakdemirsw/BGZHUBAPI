@@ -1,0 +1,5 @@
+Sürüm 1.0.0.155 - 17.12.2026 21:22
+
+RAFTAKİP (WMS)
+- Müşteri kartları Nebim'deki gibi "cari hesap" oldu: müşteri, tedarikçi ve mağaza aynı kart yapısında tutulur, tipiyle
+  ayrılır. Var olan kayıtlar korunur; pazaryerinden gelen siparişler yine kendiliğinden cari kart açar.

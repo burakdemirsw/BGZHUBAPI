@@ -16,5 +16,7 @@ namespace Wms.Domain.Entities
         public string? ItemDim1Code { get; set; }
         public bool UseInternet { get; set; }
         public bool IsActive { get; set; }
+        public bool IsSalesOrderClosed { get; set; }
+        public bool IsPurchaseOrderClosed { get; set; }
     }
 }

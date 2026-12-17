@@ -37,9 +37,9 @@ namespace Persistance.Concretes.Services
             new("CART_REMINDER", "Sepet Hatırlatma", true, "CartReminder"),
             new("STOREFRONT_ASSISTANT", "Web Sitesi AI Asistanı", true, "Storefront"),
             // WMS 100'den çok tablodur; tek diyagramda okunmadığı için konularına bölünür
-            new("WMS_ITEM", "WMS · Ürün", true, "WmsItem", "WmsBatch", "WmsColor", "WmsLabel"),
-            new("WMS_CUSTOMER", "WMS · Müşteri & Adres", true,
-                "WmsCustomer", "WmsCountry", "WmsState", "WmsCity", "WmsDistrict", "WmsQuarter", "WmsTaxOffice"),
+            new("WMS_ITEM", "WMS · Ürün", true, "WmsItem", "WmsBasePrice", "WmsBatch", "WmsColor", "WmsLabel"),
+            new("WMS_CUSTOMER", "WMS · Cari & Adres", true,
+                "WmsCurrAcc", "WmsCommunicationType", "WmsCountry", "WmsState", "WmsCity", "WmsDistrict", "WmsQuarter", "WmsTaxOffice"),
             new("WMS_ORDER", "WMS · Sipariş", true,
                 "WmsOrder", "WmsClaim", "WmsPaymentMethod", "WmsShipmentMethod", "WmsDeliveryCompany"),
             new("WMS_INVOICE", "WMS · Fatura & Para Birimi", true, "WmsInvoice", "WmsCurrency"),

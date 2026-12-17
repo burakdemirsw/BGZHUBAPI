@@ -126,6 +126,7 @@ namespace Wms.Persistance.Concretes.Services
                 WarehouseTypeCode = request.WarehouseTypeCode,
                 IsDefault = request.IsDefault,
                 IsActive = request.IsActive,
+                UseShelf = true,  // veritabanında varsayılanı açık: raf takibi var
                 CreatedUserId = userId,
                 LastUpdatedUserId = userId,
                 CreatedDate = now,

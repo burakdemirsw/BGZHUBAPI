@@ -17,10 +17,10 @@ namespace Wms.Domain.Entities
         public byte? OrderTypeCode { get; set; }
         public string? OfficeCode { get; set; }
         public string? WarehouseCode { get; set; }
-        public byte? CustomerTypeCode { get; set; }
-        public bool IsNewCustomerPerOrder { get; set; }
-        public bool IsMatchCustomerByExternalId { get; set; }
-        public bool IsMatchCustomerByEmail { get; set; }
+        public byte? CurrAccTypeCode { get; set; }
+        public bool IsNewCurrAccPerOrder { get; set; }
+        public bool IsMatchCurrAccByExternalId { get; set; }
+        public bool IsMatchCurrAccByEmail { get; set; }
         public string? DefaultCurrencyCode { get; set; }
     }
 }

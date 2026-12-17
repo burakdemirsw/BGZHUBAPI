@@ -50,7 +50,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                     (x.InvoiceLink != null && x.InvoiceLink.ToLower().Contains(searchTerm)) ||
                     (x.Description != null && x.Description.ToLower().Contains(searchTerm)) ||
                     (x.InternalDescription != null && x.InternalDescription.ToLower().Contains(searchTerm)) ||
-                    x.CustomerCode.ToLower().Contains(searchTerm) ||
+                    x.CurrAccCode.ToLower().Contains(searchTerm) ||
                     (x.ShipmentMethodCode != null && x.ShipmentMethodCode.ToLower().Contains(searchTerm)) ||
                     (x.DeliveryCompanyCode != null && x.DeliveryCompanyCode.ToLower().Contains(searchTerm)) ||
                     (x.DeliveryCompanyBarcode != null && x.DeliveryCompanyBarcode.ToLower().Contains(searchTerm)) ||
@@ -88,8 +88,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 "sendinvoicebysms" => request.SortDescending ? query.OrderByDescending(x => x.SendInvoiceBySMS) : query.OrderBy(x => x.SendInvoiceBySMS),
                 "description" => request.SortDescending ? query.OrderByDescending(x => x.Description) : query.OrderBy(x => x.Description),
                 "internaldescription" => request.SortDescending ? query.OrderByDescending(x => x.InternalDescription) : query.OrderBy(x => x.InternalDescription),
-                "customertypecode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerTypeCode) : query.OrderBy(x => x.CustomerTypeCode),
-                "customercode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerCode) : query.OrderBy(x => x.CustomerCode),
+                "curracctypecode" => request.SortDescending ? query.OrderByDescending(x => x.CurrAccTypeCode) : query.OrderBy(x => x.CurrAccTypeCode),
+                "curracccode" => request.SortDescending ? query.OrderByDescending(x => x.CurrAccCode) : query.OrderBy(x => x.CurrAccCode),
                 "shippingpostaladdressid" => request.SortDescending ? query.OrderByDescending(x => x.ShippingPostalAddressId) : query.OrderBy(x => x.ShippingPostalAddressId),
                 "billingpostaladdressid" => request.SortDescending ? query.OrderByDescending(x => x.BillingPostalAddressId) : query.OrderBy(x => x.BillingPostalAddressId),
                 "shipmentmethodcode" => request.SortDescending ? query.OrderByDescending(x => x.ShipmentMethodCode) : query.OrderBy(x => x.ShipmentMethodCode),
@@ -160,8 +160,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 SendInvoiceBySMS = request.SendInvoiceBySMS,
                 Description = request.Description,
                 InternalDescription = request.InternalDescription,
-                CustomerTypeCode = request.CustomerTypeCode,
-                CustomerCode = request.CustomerCode,
+                CurrAccTypeCode = request.CurrAccTypeCode,
+                CurrAccCode = request.CurrAccCode,
                 ShippingPostalAddressId = request.ShippingPostalAddressId,
                 BillingPostalAddressId = request.BillingPostalAddressId,
                 ShipmentMethodCode = request.ShipmentMethodCode,
@@ -220,8 +220,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.SendInvoiceBySMS = request.SendInvoiceBySMS;
             entity.Description = request.Description;
             entity.InternalDescription = request.InternalDescription;
-            entity.CustomerTypeCode = request.CustomerTypeCode;
-            entity.CustomerCode = request.CustomerCode;
+            entity.CurrAccTypeCode = request.CurrAccTypeCode;
+            entity.CurrAccCode = request.CurrAccCode;
             entity.ShippingPostalAddressId = request.ShippingPostalAddressId;
             entity.BillingPostalAddressId = request.BillingPostalAddressId;
             entity.ShipmentMethodCode = request.ShipmentMethodCode;
@@ -283,8 +283,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.SendInvoiceBySMS,
                 entity.Description,
                 entity.InternalDescription,
-                entity.CustomerTypeCode,
-                entity.CustomerCode,
+                entity.CurrAccTypeCode,
+                entity.CurrAccCode,
                 entity.ShippingPostalAddressId,
                 entity.BillingPostalAddressId,
                 entity.ShipmentMethodCode,

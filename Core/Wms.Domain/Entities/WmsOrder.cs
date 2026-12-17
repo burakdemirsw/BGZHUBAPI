@@ -20,8 +20,8 @@ namespace Wms.Domain.Entities
         public TimeOnly OrderTime { get; set; }
         public string? Description { get; set; }
         public string? InternalDescription { get; set; }
-        public byte CustomerTypeCode { get; set; }
-        public string CustomerCode { get; set; } = string.Empty;
+        public byte CurrAccTypeCode { get; set; }
+        public string CurrAccCode { get; set; } = string.Empty;
         public Guid? ShippingPostalAddressId { get; set; }
         public Guid? BillingPostalAddressId { get; set; }
         public bool IsCommercial { get; set; }
@@ -50,5 +50,10 @@ namespace Wms.Domain.Entities
         public bool IsGiftBoxRequested { get; set; }
         public string? GiftMessage { get; set; }
         public DateTime LastSyncedDate { get; set; }
+        public short? PaymentTerm { get; set; }
+        public DateOnly? AverageDueDate { get; set; }
+        public string? SalesUrl { get; set; }
+        public string? PaymentAgent { get; set; }
+        public DateOnly? SendDate { get; set; }
     }
 }

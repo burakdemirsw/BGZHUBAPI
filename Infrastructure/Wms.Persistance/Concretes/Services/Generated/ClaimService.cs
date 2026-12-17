@@ -45,7 +45,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 query = query.Where(x =>
                     x.OfficeCode.ToLower().Contains(searchTerm) ||
                     x.WarehouseCode.ToLower().Contains(searchTerm) ||
-                    (x.CustomerCode != null && x.CustomerCode.ToLower().Contains(searchTerm)) ||
+                    (x.CurrAccCode != null && x.CurrAccCode.ToLower().Contains(searchTerm)) ||
                     x.SourceProvider.ToLower().Contains(searchTerm) ||
                     x.ExternalClaimId.ToLower().Contains(searchTerm) ||
                     (x.SourceOrderKey != null && x.SourceOrderKey.ToLower().Contains(searchTerm)) ||
@@ -65,8 +65,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 "officecode" => request.SortDescending ? query.OrderByDescending(x => x.OfficeCode) : query.OrderBy(x => x.OfficeCode),
                 "warehousecode" => request.SortDescending ? query.OrderByDescending(x => x.WarehouseCode) : query.OrderBy(x => x.WarehouseCode),
                 "orderheaderid" => request.SortDescending ? query.OrderByDescending(x => x.OrderHeaderId) : query.OrderBy(x => x.OrderHeaderId),
-                "customertypecode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerTypeCode) : query.OrderBy(x => x.CustomerTypeCode),
-                "customercode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerCode) : query.OrderBy(x => x.CustomerCode),
+                "curracctypecode" => request.SortDescending ? query.OrderByDescending(x => x.CurrAccTypeCode) : query.OrderBy(x => x.CurrAccTypeCode),
+                "curracccode" => request.SortDescending ? query.OrderByDescending(x => x.CurrAccCode) : query.OrderBy(x => x.CurrAccCode),
                 "sourceprovider" => request.SortDescending ? query.OrderByDescending(x => x.SourceProvider) : query.OrderBy(x => x.SourceProvider),
                 "companyextensionid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyExtensionId) : query.OrderBy(x => x.CompanyExtensionId),
                 "externalclaimid" => request.SortDescending ? query.OrderByDescending(x => x.ExternalClaimId) : query.OrderBy(x => x.ExternalClaimId),
@@ -117,8 +117,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 OfficeCode = request.OfficeCode,
                 WarehouseCode = request.WarehouseCode,
                 OrderHeaderId = request.OrderHeaderId,
-                CustomerTypeCode = request.CustomerTypeCode,
-                CustomerCode = request.CustomerCode,
+                CurrAccTypeCode = request.CurrAccTypeCode,
+                CurrAccCode = request.CurrAccCode,
                 SourceProvider = request.SourceProvider,
                 CompanyExtensionId = request.CompanyExtensionId,
                 ExternalClaimId = request.ExternalClaimId,
@@ -157,8 +157,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.OfficeCode = request.OfficeCode;
             entity.WarehouseCode = request.WarehouseCode;
             entity.OrderHeaderId = request.OrderHeaderId;
-            entity.CustomerTypeCode = request.CustomerTypeCode;
-            entity.CustomerCode = request.CustomerCode;
+            entity.CurrAccTypeCode = request.CurrAccTypeCode;
+            entity.CurrAccCode = request.CurrAccCode;
             entity.SourceProvider = request.SourceProvider;
             entity.CompanyExtensionId = request.CompanyExtensionId;
             entity.ExternalClaimId = request.ExternalClaimId;
@@ -200,8 +200,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.OfficeCode,
                 entity.WarehouseCode,
                 entity.OrderHeaderId,
-                entity.CustomerTypeCode,
-                entity.CustomerCode,
+                entity.CurrAccTypeCode,
+                entity.CurrAccCode,
                 entity.SourceProvider,
                 entity.CompanyExtensionId,
                 entity.ExternalClaimId,

@@ -27,5 +27,7 @@ namespace Wms.Domain.Entities
         public decimal CostPrice { get; set; }
         public decimal CostAmount { get; set; }
         public string? LineDescription { get; set; }
+        public string? ScrapReasonCode { get; set; }
+        public Guid? InnerOrderLineId { get; set; }
     }
 }

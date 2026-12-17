@@ -18,5 +18,8 @@ namespace Wms.Domain.Entities
         public decimal Amount { get; set; }
         public byte? InstallmentCount { get; set; }
         public DateTime? PaymentDate { get; set; }
+        public DateOnly? DueDate { get; set; }
+        public decimal PaidAmount { get; set; }
+        public decimal CanceledAmount { get; set; }
     }
 }

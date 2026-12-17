@@ -25,8 +25,8 @@ namespace Wms.Domain.Entities
         public string? BatchCode { get; set; }
         public DateOnly? ManufactureDate { get; set; }
         public DateOnly? ExpiryDate { get; set; }
-        public byte? CustomerTypeCode { get; set; }
-        public string? CustomerCode { get; set; }
+        public byte? CurrAccTypeCode { get; set; }
+        public string? CurrAccCode { get; set; }
         public string OfficeCode { get; set; } = string.Empty;
         public string WarehouseCode { get; set; } = string.Empty;
         public string? StoreCode { get; set; }
@@ -37,5 +37,8 @@ namespace Wms.Domain.Entities
         public string ApplicationCode { get; set; } = string.Empty;
         public Guid? ApplicationId { get; set; }
         public string? LineDescription { get; set; }
+        public byte? ItemTypeCode { get; set; }
+        public string? InnerProcessCode { get; set; }
+        public string? FromStoreCode { get; set; }
     }
 }

@@ -344,7 +344,7 @@ namespace Wms.Persistance.Concretes.Services.Queries
 
             var basePriceCodes = WmsDescriptionLookups.DistinctCodes(prices.Select(p => p.BasePriceCode));
             var basePriceDescriptions = await _context.GetBasePriceDescriptionsAsync(basePriceCodes, cancellationToken);
-            var basePriceDefinitions = await _context.Set<WmsItemBasePriceDesc>().AsNoTracking()
+            var basePriceDefinitions = await _context.Set<WmsBasePrice>().AsNoTracking()
                 .Where(d => basePriceCodes.Contains(d.BasePriceCode))
                 .Select(d => new { d.BasePriceCode, d.CurrencyCode, d.IsVatIncluded })
                 .ToListAsync(cancellationToken);

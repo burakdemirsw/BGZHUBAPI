@@ -50,15 +50,15 @@
         Error = 2
     }
 
-    /// <summary>WmsCustomerAddresses / WmsOrderPostalAddresses.AddressTypeCode.</summary>
+    /// <summary>WmsCurrAccPostalAddresses / WmsOrderPostalAddresses.AddressTypeCode.</summary>
     public enum WmsAddressType : byte
     {
         Shipping = 1,
         Billing = 2
     }
 
-    /// <summary>WmsCustomerCommunicationTypes seed kodları.</summary>
-    public enum WmsCommunicationType : byte
+    /// <summary>WmsCommunicationTypes seed kodları.</summary>
+    public enum WmsCommunicationTypeCode : byte
     {
         Email = 1,
         Mobile = 2,
@@ -67,8 +67,8 @@
         Website = 5
     }
 
-    /// <summary>WmsCustomerType seed kodları (Nebim bsCurrAccType).</summary>
-    public enum WmsCustomerTypeCode : byte
+    /// <summary>WmsCurrAccType seed kodları (Nebim bsCurrAccType).</summary>
+    public enum WmsCurrAccTypeCode : byte
     {
         Supplier = 1,
         Prospect = 2,

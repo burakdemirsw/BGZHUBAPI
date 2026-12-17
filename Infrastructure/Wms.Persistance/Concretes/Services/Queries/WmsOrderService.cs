@@ -25,8 +25,8 @@ namespace Wms.Persistance.Concretes.Services.Queries
         private const string Lang = WmsDefaults.LangCode;
         private const byte ShippingAddressType = (byte)WmsAddressType.Shipping;
         private const byte BillingAddressType = (byte)WmsAddressType.Billing;
-        private const byte EmailCommunicationType = (byte)WmsCommunicationType.Email;
-        private const byte MobileCommunicationType = (byte)WmsCommunicationType.Mobile;
+        private const byte EmailCommunicationType = (byte)WmsCommunicationTypeCode.Email;
+        private const byte MobileCommunicationType = (byte)WmsCommunicationTypeCode.Mobile;
 
         private readonly WmsDbContext _context;
         private readonly WmsHubDbContext _hubContext;
@@ -58,8 +58,8 @@ namespace Wms.Persistance.Concretes.Services.Queries
             var addresses = _context.Set<WmsOrderPostalAddress>();
             var payments = _context.Set<WmsOrderPayment>();
             var cargos = _context.Set<WmsOrderCargo>();
-            var customers = _context.Set<WmsCustomer>();
-            var customerDescs = _context.Set<WmsCustomerDesc>();
+            var customers = _context.Set<WmsCurrAcc>();
+            var customerDescs = _context.Set<WmsCurrAccDesc>();
 
             // Sayfa önce kesilir, özet alanlar yalnızca sayfadaki siparişler için hesaplanır.
             var rows = await ApplySorting(query, request)
@@ -67,13 +67,13 @@ namespace Wms.Persistance.Concretes.Services.Queries
                 .Select(o => new
                 {
                     Order = o,
-                    CustomerId = customers
-                        .Where(c => c.CompanyId == o.CompanyId && c.CustomerTypeCode == o.CustomerTypeCode && c.CustomerCode == o.CustomerCode)
+                    CurrAccId = customers
+                        .Where(c => c.CompanyId == o.CompanyId && c.CurrAccTypeCode == o.CurrAccTypeCode && c.CurrAccCode == o.CurrAccCode)
                         .Select(c => (Guid?)c.Id)
                         .FirstOrDefault(),
-                    CustomerName = customerDescs
-                        .Where(d => d.CompanyId == o.CompanyId && d.CustomerTypeCode == o.CustomerTypeCode && d.CustomerCode == o.CustomerCode && d.LangCode == Lang)
-                        .Select(d => d.CustomerDescription)
+                    CurrAccName = customerDescs
+                        .Where(d => d.CompanyId == o.CompanyId && d.CurrAccTypeCode == o.CurrAccTypeCode && d.CurrAccCode == o.CurrAccCode && d.LangCode == Lang)
+                        .Select(d => d.CurrAccDescription)
                         .FirstOrDefault(),
                     Shipping = addresses
                         .Where(a => a.OrderHeaderId == o.Id && a.AddressTypeCode == ShippingAddressType)
@@ -131,10 +131,10 @@ namespace Wms.Persistance.Concretes.Services.Queries
                     statusDescriptions.Describe(r.Order.StatusCode),
                     r.Order.StatusDate,
                     r.Order.IsCancelOrder,
-                    r.CustomerId,
-                    r.Order.CustomerTypeCode,
-                    r.Order.CustomerCode,
-                    r.CustomerName,
+                    r.CurrAccId,
+                    r.Order.CurrAccTypeCode,
+                    r.Order.CurrAccCode,
+                    r.CurrAccName,
                     r.Shipping is null ? null : FullName(r.Shipping.FirstLastName, r.Shipping.FirstName, r.Shipping.LastName),
                     cityDescriptions.Describe(r.Shipping?.CityCode),
                     districtDescriptions.Describe(r.Shipping?.DistrictCode),
@@ -180,10 +180,10 @@ namespace Wms.Persistance.Concretes.Services.Queries
                 query = query.Where(o => o.WarehouseCode == request.WarehouseCode);
             if (!string.IsNullOrWhiteSpace(request.StoreCode))
                 query = query.Where(o => o.StoreCode == request.StoreCode);
-            if (request.CustomerTypeCode is { } customerTypeCode)
-                query = query.Where(o => o.CustomerTypeCode == customerTypeCode);
-            if (!string.IsNullOrWhiteSpace(request.CustomerCode))
-                query = query.Where(o => o.CustomerCode == request.CustomerCode);
+            if (request.CurrAccTypeCode is { } customerTypeCode)
+                query = query.Where(o => o.CurrAccTypeCode == customerTypeCode);
+            if (!string.IsNullOrWhiteSpace(request.CurrAccCode))
+                query = query.Where(o => o.CurrAccCode == request.CurrAccCode);
             if (request.IsCancelOrder is { } isCancelOrder)
                 query = query.Where(o => o.IsCancelOrder == isCancelOrder);
             if (request.StartDate is { } startDate)
@@ -202,7 +202,7 @@ namespace Wms.Persistance.Concretes.Services.Queries
             {
                 // Kolon collation'ı büyük/küçük harf duyarsız olduğu için ToLower kullanılmaz (index korunur).
                 var term = request.SearchTerm.Trim();
-                var customerDescs = _context.Set<WmsCustomerDesc>();
+                var customerDescs = _context.Set<WmsCurrAccDesc>();
                 var addresses = _context.Set<WmsOrderPostalAddress>();
                 var cargos = _context.Set<WmsOrderCargo>();
 
@@ -212,9 +212,9 @@ namespace Wms.Persistance.Concretes.Services.Queries
                     o.SourceOrderKey.Contains(term) ||
                     (o.ExternalOrderId != null && o.ExternalOrderId.Contains(term)) ||
                     (o.ExternalPackageId != null && o.ExternalPackageId.Contains(term)) ||
-                    o.CustomerCode.Contains(term) ||
-                    customerDescs.Any(d => d.CompanyId == o.CompanyId && d.CustomerTypeCode == o.CustomerTypeCode
-                        && d.CustomerCode == o.CustomerCode && d.CustomerDescription.Contains(term)) ||
+                    o.CurrAccCode.Contains(term) ||
+                    customerDescs.Any(d => d.CompanyId == o.CompanyId && d.CurrAccTypeCode == o.CurrAccTypeCode
+                        && d.CurrAccCode == o.CurrAccCode && d.CurrAccDescription.Contains(term)) ||
                     addresses.Any(a => a.OrderHeaderId == o.Id
                         && ((a.FirstLastName != null && a.FirstLastName.Contains(term)) || (a.Phone != null && a.Phone.Contains(term)))) ||
                     cargos.Any(c => c.OrderHeaderId == o.Id && c.CargoTrackingNumber == term));
@@ -234,7 +234,7 @@ namespace Wms.Persistance.Concretes.Services.Queries
                 "ordernumber" => query.OrderByDirection(o => o.OrderNumber, descending),
                 "orderdate" => query.OrderByDirection(o => o.OrderDate, descending).ThenByDirection(o => o.OrderTime, descending),
                 "statuscode" => query.OrderByDirection(o => o.StatusCode, descending),
-                "customercode" => query.OrderByDirection(o => o.CustomerCode, descending),
+                "curracccode" => query.OrderByDirection(o => o.CurrAccCode, descending),
                 "extensioncode" => query.OrderByDirection(o => o.ExtensionCode, descending),
                 "createddate" => query.OrderByDirection(o => o.CreatedDate, descending),
                 "updateddate" => query.OrderByDirection(o => o.UpdatedDate, descending),
@@ -291,7 +291,7 @@ namespace Wms.Persistance.Concretes.Services.Queries
                 .ThenByDescending(c => c.CreatedDate)
                 .ToListAsync(cancellationToken);
 
-            var customer = await GetCustomerSummaryAsync(order, cancellationToken);
+            var customer = await GetCurrAccSummaryAsync(order, cancellationToken);
             var invoices = await GetInvoicesAsync(order, cancellationToken);
             var claims = await GetClaimsAsync(order, cancellationToken);
 
@@ -463,39 +463,39 @@ namespace Wms.Persistance.Concretes.Services.Queries
                 order.UpdatedDate);
         }
 
-        /// <summary>Sipariş müşteri kartına (CompanyId, CustomerTypeCode, CustomerCode) ile bağlıdır; kart silinmişse null döner.</summary>
-        private async Task<WmsOrderCustomerSummary?> GetCustomerSummaryAsync(WmsOrder order, CancellationToken cancellationToken)
+        /// <summary>Sipariş cari karta (CompanyId, CurrAccTypeCode, CurrAccCode) ile bağlıdır; kart silinmişse null döner.</summary>
+        private async Task<WmsOrderCurrAccSummary?> GetCurrAccSummaryAsync(WmsOrder order, CancellationToken cancellationToken)
         {
-            var customer = await _context.Set<WmsCustomer>().AsNoTracking()
+            var customer = await _context.Set<WmsCurrAcc>().AsNoTracking()
                 .FirstOrDefaultAsync(c => c.CompanyId == order.CompanyId
-                    && c.CustomerTypeCode == order.CustomerTypeCode
-                    && c.CustomerCode == order.CustomerCode, cancellationToken);
+                    && c.CurrAccTypeCode == order.CurrAccTypeCode
+                    && c.CurrAccCode == order.CurrAccCode, cancellationToken);
             if (customer is null)
                 return null;
 
-            var customerName = await _context.Set<WmsCustomerDesc>().AsNoTracking()
-                .Where(d => d.CompanyId == customer.CompanyId && d.CustomerTypeCode == customer.CustomerTypeCode
-                    && d.CustomerCode == customer.CustomerCode && d.LangCode == Lang)
-                .Select(d => d.CustomerDescription)
+            var customerName = await _context.Set<WmsCurrAccDesc>().AsNoTracking()
+                .Where(d => d.CompanyId == customer.CompanyId && d.CurrAccTypeCode == customer.CurrAccTypeCode
+                    && d.CurrAccCode == customer.CurrAccCode && d.LangCode == Lang)
+                .Select(d => d.CurrAccDescription)
                 .FirstOrDefaultAsync(cancellationToken);
 
-            var communications = await _context.Set<WmsCustomerCommunication>().AsNoTracking()
-                .Where(c => c.CompanyId == customer.CompanyId && c.CustomerTypeCode == customer.CustomerTypeCode
-                    && c.CustomerCode == customer.CustomerCode
+            var communications = await _context.Set<WmsCurrAccCommunication>().AsNoTracking()
+                .Where(c => c.CompanyId == customer.CompanyId && c.CurrAccTypeCode == customer.CurrAccTypeCode
+                    && c.CurrAccCode == customer.CurrAccCode
                     && (c.CommunicationTypeCode == EmailCommunicationType || c.CommunicationTypeCode == MobileCommunicationType))
                 .OrderByDescending(c => c.UpdatedDate)
                 .Select(c => new { c.CommunicationTypeCode, c.CommAddress })
                 .ToListAsync(cancellationToken);
 
-            var customerTypeDescriptions = await _context.GetCustomerTypeDescriptionsAsync(cancellationToken);
+            var customerTypeDescriptions = await _context.GetCurrAccTypeDescriptionsAsync(cancellationToken);
             var taxOfficeDescriptions = await _context.GetTaxOfficeDescriptionsAsync(
                 WmsDescriptionLookups.DistinctCodes(new[] { customer.TaxOfficeCode }), cancellationToken);
 
-            return new WmsOrderCustomerSummary(
+            return new WmsOrderCurrAccSummary(
                 customer.Id,
-                customer.CustomerTypeCode,
-                customerTypeDescriptions.Describe(customer.CustomerTypeCode),
-                customer.CustomerCode,
+                customer.CurrAccTypeCode,
+                customerTypeDescriptions.Describe(customer.CurrAccTypeCode),
+                customer.CurrAccCode,
                 customerName ?? customer.FirstLastName,
                 customer.IsIndividualAcc,
                 communications.FirstOrDefault(c => c.CommunicationTypeCode == EmailCommunicationType)?.CommAddress,

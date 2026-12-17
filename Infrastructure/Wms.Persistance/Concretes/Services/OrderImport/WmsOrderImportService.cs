@@ -130,7 +130,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                 if (existing is not null)
                 {
                     return new WmsOrderImportResult(existing.Id, existing.OrderNumber, provider, sourceOrderKey, false, true,
-                        existing.CustomerCode, 0, ["Aynı içerik daha önce işlendi (PayloadHash eşleşti); atlandı."]);
+                        existing.CurrAccCode, 0, ["Aynı içerik daha önce işlendi (PayloadHash eşleşti); atlandı."]);
                 }
             }
 
@@ -202,8 +202,8 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                         return new WmsOrderImportResult(Guid.Empty, string.Empty, provider, sourceOrderKey, false, true, null, 0, ctx.Warnings);
                     }
 
-                    var customer = await UpsertCustomerAsync(ctx, ct);
-                    var (order, isCreated, isStale) = await UpsertOrderHeaderAsync(ctx, customer, ct);
+                    var currAcc = await UpsertCurrAccAsync(ctx, ct);
+                    var (order, isCreated, isStale) = await UpsertOrderHeaderAsync(ctx, currAcc, ct);
 
                     if (isStale)
                     {
@@ -216,7 +216,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                         ctx.Warn(staleReason, WmsLogPhases.Order, WmsLogCodes.OrderSkipped, WmsLogSeverityCode.Info);
                         await WriteLogsAsync(ctx, order.Id, ct);
                         return new WmsOrderImportResult(order.Id, order.OrderNumber, provider, sourceOrderKey, false, true,
-                            order.CustomerCode, 0, ctx.Warnings);
+                            order.CurrAccCode, 0, ctx.Warnings);
                     }
 
                     // Sipariş başlığı, kendisine bağlı adres/satır/kargo kayıtlarından önce yazılır.
@@ -239,7 +239,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                     await WriteLogsAsync(ctx, order.Id, ct);
 
                     return new WmsOrderImportResult(order.Id, order.OrderNumber, provider, sourceOrderKey, isCreated, false,
-                        order.CustomerCode, lineCount, ctx.Warnings);
+                        order.CurrAccCode, lineCount, ctx.Warnings);
                 }, cancellationToken);
             }
             catch (Exception ex)
@@ -960,44 +960,44 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
         // MÜŞTERİ: kart, açıklama, iletişim, adresler, varsayılanlar
         // ══════════════════════════════════════════════════════════════════════════════
 
-        private async Task<CustomerRef> UpsertCustomerAsync(ImportContext ctx, CancellationToken ct)
+        private async Task<CurrAccRef> UpsertCurrAccAsync(ImportContext ctx, CancellationToken ct)
         {
             var c = ctx.Request.Customer;
             var companyId = ctx.CompanyId;
-            var customerTypeCode = ctx.Settings.CustomerTypeCode;
+            var currAccTypeCode = ctx.Settings.CurrAccTypeCode;
             var externalId = WmsImportText.Truncate(c.ExternalCustomerId, 100);
             var email = WmsImportText.NormalizeEmail(c.Email);
             var phoneKey = WmsImportText.NormalizePhone(c.Phone);
             var (firstName, lastName) = WmsImportText.SplitName(c.FirstName, c.LastName, c.FullName);
             var isCorporate = c.IsCorporate || !string.IsNullOrWhiteSpace(c.TaxNumber) || !string.IsNullOrWhiteSpace(c.CompanyName);
 
-            var customers = _context.Set<WmsCustomer>();
-            WmsCustomer? customer = null;
+            var currAccs = _context.Set<WmsCurrAcc>();
+            WmsCurrAcc? currAcc = null;
 
             // Eşleştirme kuralları mağaza ayarındadır: "her siparişte yeni müşteri" açıksa hiç aranmaz,
             // her sipariş kendi kartını açar.
-            if (!ctx.Settings.IsNewCustomerPerOrder)
+            if (!ctx.Settings.IsNewCurrAccPerOrder)
             {
                 // 1) Sağlayıcı müşteri kimliği
-                if (externalId is not null && ctx.Settings.IsMatchCustomerByExternalId)
-                    customer = await customers.FirstOrDefaultAsync(x => x.CompanyId == companyId && x.SourceProvider == ctx.Provider && x.ExternalCustomerId == externalId, ct);
+                if (externalId is not null && ctx.Settings.IsMatchCurrAccByExternalId)
+                    currAcc = await currAccs.FirstOrDefaultAsync(x => x.CompanyId == companyId && x.SourceProvider == ctx.Provider && x.ExternalCurrAccId == externalId, ct);
 
                 // 2) E-posta / 3) telefon ile daha önce açılmış kart
-                if (customer is null && email is not null && ctx.Settings.IsMatchCustomerByEmail)
-                    customer = await FindCustomerByCommunicationAsync(companyId, WmsCommunicationType.Email, email, ct);
-                if (customer is null && phoneKey is not null && ctx.Settings.IsMatchCustomerByPhone)
-                    customer = await FindCustomerByCommunicationAsync(companyId, WmsCommunicationType.Mobile, phoneKey, ct);
+                if (currAcc is null && email is not null && ctx.Settings.IsMatchCurrAccByEmail)
+                    currAcc = await FindCurrAccByCommunicationAsync(companyId, WmsCommunicationTypeCode.Email, email, ct);
+                if (currAcc is null && phoneKey is not null && ctx.Settings.IsMatchCurrAccByPhone)
+                    currAcc = await FindCurrAccByCommunicationAsync(companyId, WmsCommunicationTypeCode.Mobile, phoneKey, ct);
             }
 
-            if (customer is null)
+            if (currAcc is null)
             {
-                var customerCode = await BuildCustomerCodeAsync(ctx, customerTypeCode, ct);
-                customer = new WmsCustomer
+                var currAccCode = await BuildCurrAccCodeAsync(ctx, currAccTypeCode, ct);
+                currAcc = new WmsCurrAcc
                 {
                     Id = Guid.NewGuid(),
                     CompanyId = companyId,
-                    CustomerTypeCode = customerTypeCode,
-                    CustomerCode = customerCode,
+                    CurrAccTypeCode = currAccTypeCode,
+                    CurrAccCode = currAccCode,
                     OfficeCode = ctx.OfficeCode,
                     FirstName = WmsImportText.Truncate(firstName, 60),
                     LastName = WmsImportText.Truncate(lastName, 60),
@@ -1011,97 +1011,97 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                     IsSendAdvertSMS = c.AcceptsMarketing ?? false,
                     IsSendAdvertMail = c.AcceptsMarketing ?? false,
                     SourceProvider = ctx.Provider,
-                    ExternalCustomerId = externalId,
+                    ExternalCurrAccId = externalId,
                     IsActive = true,
                     CreatedUserId = ctx.UserId,
                     LastUpdatedUserId = ctx.UserId,
                     CreatedDate = ctx.Now,
                     UpdatedDate = ctx.Now
                 };
-                customers.Add(customer);
+                currAccs.Add(currAcc);
             }
-            else if (ctx.Settings.IsUpdateCustomerFromSource)
+            else if (ctx.Settings.IsUpdateCurrAccFromSource)
             {
                 // Sağlayıcıdan gelen dolu alanlar kartı tazeler; boş alanlar mevcut değeri ezmez.
-                customer.FirstName = WmsImportText.Truncate(firstName, 60) ?? customer.FirstName;
-                customer.LastName = WmsImportText.Truncate(lastName, 60) ?? customer.LastName;
-                customer.TaxOfficeCode = ResolveTaxOfficeCode(c.TaxOffice) ?? customer.TaxOfficeCode;
-                customer.TaxNumber = WmsImportText.Truncate(c.TaxNumber, 20) ?? customer.TaxNumber;
-                customer.IdentityNum = WmsImportText.Truncate(c.IdentityNumber, 20) ?? customer.IdentityNum;
+                currAcc.FirstName = WmsImportText.Truncate(firstName, 60) ?? currAcc.FirstName;
+                currAcc.LastName = WmsImportText.Truncate(lastName, 60) ?? currAcc.LastName;
+                currAcc.TaxOfficeCode = ResolveTaxOfficeCode(c.TaxOffice) ?? currAcc.TaxOfficeCode;
+                currAcc.TaxNumber = WmsImportText.Truncate(c.TaxNumber, 20) ?? currAcc.TaxNumber;
+                currAcc.IdentityNum = WmsImportText.Truncate(c.IdentityNumber, 20) ?? currAcc.IdentityNum;
                 if (isCorporate)
-                    customer.IsIndividualAcc = false;
+                    currAcc.IsIndividualAcc = false;
                 if (c.AcceptsMarketing.HasValue)
                 {
-                    customer.IsSendAdvertSMS = c.AcceptsMarketing.Value;
-                    customer.IsSendAdvertMail = c.AcceptsMarketing.Value;
+                    currAcc.IsSendAdvertSMS = c.AcceptsMarketing.Value;
+                    currAcc.IsSendAdvertMail = c.AcceptsMarketing.Value;
                 }
-                if (customer.ExternalCustomerId is null && externalId is not null && customer.SourceProvider == ctx.Provider)
-                    customer.ExternalCustomerId = externalId;
-                customer.LastUpdatedUserId = ctx.UserId;
-                customer.UpdatedDate = ctx.Now;
+                if (currAcc.ExternalCurrAccId is null && externalId is not null && currAcc.SourceProvider == ctx.Provider)
+                    currAcc.ExternalCurrAccId = externalId;
+                currAcc.LastUpdatedUserId = ctx.UserId;
+                currAcc.UpdatedDate = ctx.Now;
             }
 
             // Cari kartı; açıklama, iletişim ve adres kayıtlarının FK hedefi olduğu için önce yazılır.
             await FlushAsync(ct);
 
-            var reference = new CustomerRef(customer.CustomerTypeCode, customer.CustomerCode);
+            var reference = new CurrAccRef(currAcc.CurrAccTypeCode, currAcc.CurrAccCode);
 
             // Ünvan / görünen ad
             var displayName = WmsImportText.Truncate(isCorporate ? WmsImportText.FirstNonEmpty(c.CompanyName, c.FullName, WmsImportText.JoinName(firstName, lastName))
                                                                   : WmsImportText.FirstNonEmpty(WmsImportText.JoinName(firstName, lastName), c.FullName, c.CompanyName), 200);
             if (displayName is not null)
-                await UpsertCustomerDescAsync(ctx, reference, displayName, ct);
+                await UpsertCurrAccDescAsync(ctx, reference, displayName, ct);
 
             // İletişim
-            Guid? emailId = email is null ? null : await UpsertCommunicationAsync(ctx, reference, WmsCommunicationType.Email, email, c.AcceptsMarketing ?? false, ct);
-            Guid? mobileId = phoneKey is null ? null : await UpsertCommunicationAsync(ctx, reference, WmsCommunicationType.Mobile, phoneKey, c.AcceptsMarketing ?? false, ct);
+            Guid? emailId = email is null ? null : await UpsertCommunicationAsync(ctx, reference, WmsCommunicationTypeCode.Email, email, c.AcceptsMarketing ?? false, ct);
+            Guid? mobileId = phoneKey is null ? null : await UpsertCommunicationAsync(ctx, reference, WmsCommunicationTypeCode.Mobile, phoneKey, c.AcceptsMarketing ?? false, ct);
 
             // Adresler (hash ile; farklı adres yeni satır açar, eskisi sipariş geçmişi için kalır)
             var shipping = ctx.Request.ShippingAddress;
             var billing = ctx.Request.BillingAddress ?? shipping;
-            Guid? shippingId = shipping is null ? null : await UpsertCustomerAddressAsync(ctx, reference, WmsAddressType.Shipping, shipping, ct);
-            Guid? billingId = billing is null ? null : await UpsertCustomerAddressAsync(ctx, reference, WmsAddressType.Billing, billing, ct);
+            Guid? shippingId = shipping is null ? null : await UpsertCurrAccAddressAsync(ctx, reference, WmsAddressType.Shipping, shipping, ct);
+            Guid? billingId = billing is null ? null : await UpsertCurrAccAddressAsync(ctx, reference, WmsAddressType.Billing, billing, ct);
 
             // Varsayılanlar adres/iletişim id'lerine FK ile bağlıdır; o satırlar önce yazılır.
             await FlushAsync(ct);
-            await UpsertCustomerDefaultAsync(ctx, reference, shippingId, billingId, emailId, mobileId, ct);
+            await UpsertCurrAccDefaultAsync(ctx, reference, shippingId, billingId, emailId, mobileId, ct);
 
             return reference with { ShippingAddressId = shippingId, BillingAddressId = billingId, DisplayName = displayName, Email = email, Phone = WmsImportText.Truncate(c.Phone, 50) };
         }
 
-        private async Task<WmsCustomer?> FindCustomerByCommunicationAsync(Guid companyId, WmsCommunicationType type, string address, CancellationToken ct)
+        private async Task<WmsCurrAcc?> FindCurrAccByCommunicationAsync(Guid companyId, WmsCommunicationTypeCode type, string address, CancellationToken ct)
         {
             var code = (byte)type;
-            var communication = await _context.Set<WmsCustomerCommunication>().AsNoTracking()
+            var communication = await _context.Set<WmsCurrAccCommunication>().AsNoTracking()
                 .Where(x => x.CompanyId == companyId && x.CommunicationTypeCode == code && x.CommAddress == address)
                 .OrderByDescending(x => x.UpdatedDate)
                 .FirstOrDefaultAsync(ct);
             if (communication is null)
                 return null;
 
-            return await _context.Set<WmsCustomer>()
-                .FirstOrDefaultAsync(x => x.CompanyId == companyId && x.CustomerTypeCode == communication.CustomerTypeCode && x.CustomerCode == communication.CustomerCode, ct);
+            return await _context.Set<WmsCurrAcc>()
+                .FirstOrDefaultAsync(x => x.CompanyId == companyId && x.CurrAccTypeCode == communication.CurrAccTypeCode && x.CurrAccCode == communication.CurrAccCode, ct);
         }
 
         /// <summary>
-        /// Cari kodu: <c>1-{CustomerTypeCode}-{sıra}</c> (ör. 1-4-1, 1-4-2). Sıra numarası şirket ve
+        /// Cari kodu: <c>1-{CurrAccTypeCode}-{sıra}</c> (ör. 1-4-1, 1-4-2). Sıra numarası şirket ve
         /// müşteri tipi başına WmsCodeSequences'ten alınır; satır UPDLOCK ile kilitlendiği için
         /// eşzamanlı aktarımlar aynı kodu üretemez. Sağlayıcı kimliği koda karışmaz, kartta
-        /// ExternalCustomerId alanında durur.
+        /// ExternalCurrAccId alanında durur.
         /// </summary>
-        private async Task<string> BuildCustomerCodeAsync(ImportContext ctx, byte customerTypeCode, CancellationToken ct)
+        private async Task<string> BuildCurrAccCodeAsync(ImportContext ctx, byte currAccTypeCode, CancellationToken ct)
         {
-            var sequenceCode = "Customer-" + customerTypeCode.ToString(CultureInfo.InvariantCulture);
+            var sequenceCode = "CurrAcc-" + currAccTypeCode.ToString(CultureInfo.InvariantCulture);
             var next = await NextSequenceNumberAsync(ctx, sequenceCode, ct);
 
-            var code = string.Format(CultureInfo.InvariantCulture, "1-{0}-{1}", customerTypeCode, next);
+            var code = string.Format(CultureInfo.InvariantCulture, "1-{0}-{1}", currAccTypeCode, next);
 
             // Elle açılmış kartla çakışırsa sıra ilerletilir (kod şirket + tip içinde tekildir).
-            while (await _context.Set<WmsCustomer>().AsNoTracking()
-                       .AnyAsync(x => x.CompanyId == ctx.CompanyId && x.CustomerTypeCode == customerTypeCode && x.CustomerCode == code, ct))
+            while (await _context.Set<WmsCurrAcc>().AsNoTracking()
+                       .AnyAsync(x => x.CompanyId == ctx.CompanyId && x.CurrAccTypeCode == currAccTypeCode && x.CurrAccCode == code, ct))
             {
                 next = await NextSequenceNumberAsync(ctx, sequenceCode, ct);
-                code = string.Format(CultureInfo.InvariantCulture, "1-{0}-{1}", customerTypeCode, next);
+                code = string.Format(CultureInfo.InvariantCulture, "1-{0}-{1}", currAccTypeCode, next);
             }
 
             return code;
@@ -1117,42 +1117,42 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
         private Task<long> NextSequenceNumberAsync(ImportContext ctx, string sequenceCode, CancellationToken ct)
             => _codeSequenceService.NextNumberAsync(ctx.CompanyId, sequenceCode, ctx.UserId, ct);
 
-        private async Task UpsertCustomerDescAsync(ImportContext ctx, CustomerRef customer, string description, CancellationToken ct)
+        private async Task UpsertCurrAccDescAsync(ImportContext ctx, CurrAccRef currAcc, string description, CancellationToken ct)
         {
-            var set = _context.Set<WmsCustomerDesc>();
-            var desc = set.Local.FirstOrDefault(x => x.CompanyId == ctx.CompanyId && x.CustomerTypeCode == customer.CustomerTypeCode && x.CustomerCode == customer.CustomerCode && x.LangCode == TrLang)
-                ?? await set.FirstOrDefaultAsync(x => x.CompanyId == ctx.CompanyId && x.CustomerTypeCode == customer.CustomerTypeCode && x.CustomerCode == customer.CustomerCode && x.LangCode == TrLang, ct);
+            var set = _context.Set<WmsCurrAccDesc>();
+            var desc = set.Local.FirstOrDefault(x => x.CompanyId == ctx.CompanyId && x.CurrAccTypeCode == currAcc.CurrAccTypeCode && x.CurrAccCode == currAcc.CurrAccCode && x.LangCode == TrLang)
+                ?? await set.FirstOrDefaultAsync(x => x.CompanyId == ctx.CompanyId && x.CurrAccTypeCode == currAcc.CurrAccTypeCode && x.CurrAccCode == currAcc.CurrAccCode && x.LangCode == TrLang, ct);
 
             if (desc is null)
             {
-                set.Add(new WmsCustomerDesc
+                set.Add(new WmsCurrAccDesc
                 {
                     Id = Guid.NewGuid(),
                     CompanyId = ctx.CompanyId,
-                    CustomerTypeCode = customer.CustomerTypeCode,
-                    CustomerCode = customer.CustomerCode,
+                    CurrAccTypeCode = currAcc.CurrAccTypeCode,
+                    CurrAccCode = currAcc.CurrAccCode,
                     LangCode = TrLang,
-                    CustomerDescription = description,
+                    CurrAccDescription = description,
                     CreatedUserId = ctx.UserId,
                     LastUpdatedUserId = ctx.UserId,
                     CreatedDate = ctx.Now,
                     UpdatedDate = ctx.Now
                 });
             }
-            else if (!string.Equals(desc.CustomerDescription, description, StringComparison.Ordinal))
+            else if (!string.Equals(desc.CurrAccDescription, description, StringComparison.Ordinal))
             {
-                desc.CustomerDescription = description;
+                desc.CurrAccDescription = description;
                 desc.LastUpdatedUserId = ctx.UserId;
                 desc.UpdatedDate = ctx.Now;
             }
         }
 
-        private async Task<Guid> UpsertCommunicationAsync(ImportContext ctx, CustomerRef customer, WmsCommunicationType type, string address, bool canSendAdvert, CancellationToken ct)
+        private async Task<Guid> UpsertCommunicationAsync(ImportContext ctx, CurrAccRef currAcc, WmsCommunicationTypeCode type, string address, bool canSendAdvert, CancellationToken ct)
         {
             var code = (byte)type;
-            var set = _context.Set<WmsCustomerCommunication>();
-            var communication = set.Local.FirstOrDefault(x => x.CompanyId == ctx.CompanyId && x.CustomerTypeCode == customer.CustomerTypeCode && x.CustomerCode == customer.CustomerCode && x.CommunicationTypeCode == code && x.CommAddress == address)
-                ?? await set.FirstOrDefaultAsync(x => x.CompanyId == ctx.CompanyId && x.CustomerTypeCode == customer.CustomerTypeCode && x.CustomerCode == customer.CustomerCode && x.CommunicationTypeCode == code && x.CommAddress == address, ct);
+            var set = _context.Set<WmsCurrAccCommunication>();
+            var communication = set.Local.FirstOrDefault(x => x.CompanyId == ctx.CompanyId && x.CurrAccTypeCode == currAcc.CurrAccTypeCode && x.CurrAccCode == currAcc.CurrAccCode && x.CommunicationTypeCode == code && x.CommAddress == address)
+                ?? await set.FirstOrDefaultAsync(x => x.CompanyId == ctx.CompanyId && x.CurrAccTypeCode == currAcc.CurrAccTypeCode && x.CurrAccCode == currAcc.CurrAccCode && x.CommunicationTypeCode == code && x.CommAddress == address, ct);
 
             if (communication is not null)
             {
@@ -1165,12 +1165,12 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                 return communication.Id;
             }
 
-            communication = new WmsCustomerCommunication
+            communication = new WmsCurrAccCommunication
             {
                 Id = Guid.NewGuid(),
                 CompanyId = ctx.CompanyId,
-                CustomerTypeCode = customer.CustomerTypeCode,
-                CustomerCode = customer.CustomerCode,
+                CurrAccTypeCode = currAcc.CurrAccTypeCode,
+                CurrAccCode = currAcc.CurrAccCode,
                 CommunicationTypeCode = code,
                 CommAddress = address,
                 CanSendAdvert = canSendAdvert,
@@ -1184,7 +1184,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             return communication.Id;
         }
 
-        private async Task<Guid> UpsertCustomerAddressAsync(ImportContext ctx, CustomerRef customer, WmsAddressType type, WmsImportAddress address, CancellationToken ct)
+        private async Task<Guid> UpsertCurrAccAddressAsync(ImportContext ctx, CurrAccRef currAcc, WmsAddressType type, WmsImportAddress address, CancellationToken ct)
         {
             var geo = ResolveGeography(ctx, address);
             var (firstName, lastName) = WmsImportText.SplitName(address.FirstName, address.LastName, address.FullName);
@@ -1202,9 +1202,9 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                 WmsImportText.NormalizeKey(address.TaxNumber)));
 
             var typeCode = (byte)type;
-            var set = _context.Set<WmsCustomerAddress>();
-            var existing = set.Local.FirstOrDefault(x => x.CompanyId == ctx.CompanyId && x.CustomerTypeCode == customer.CustomerTypeCode && x.CustomerCode == customer.CustomerCode && x.AddressTypeCode == typeCode && x.AddressHash == hash)
-                ?? await set.FirstOrDefaultAsync(x => x.CompanyId == ctx.CompanyId && x.CustomerTypeCode == customer.CustomerTypeCode && x.CustomerCode == customer.CustomerCode && x.AddressTypeCode == typeCode && x.AddressHash == hash, ct);
+            var set = _context.Set<WmsCurrAccPostalAddress>();
+            var existing = set.Local.FirstOrDefault(x => x.CompanyId == ctx.CompanyId && x.CurrAccTypeCode == currAcc.CurrAccTypeCode && x.CurrAccCode == currAcc.CurrAccCode && x.AddressTypeCode == typeCode && x.AddressHash == hash)
+                ?? await set.FirstOrDefaultAsync(x => x.CompanyId == ctx.CompanyId && x.CurrAccTypeCode == currAcc.CurrAccTypeCode && x.CurrAccCode == currAcc.CurrAccCode && x.AddressTypeCode == typeCode && x.AddressHash == hash, ct);
 
             if (existing is not null)
             {
@@ -1215,12 +1215,12 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                 return existing.Id;
             }
 
-            var entity = new WmsCustomerAddress
+            var entity = new WmsCurrAccPostalAddress
             {
                 Id = Guid.NewGuid(),
                 CompanyId = ctx.CompanyId,
-                CustomerTypeCode = customer.CustomerTypeCode,
-                CustomerCode = customer.CustomerCode,
+                CurrAccTypeCode = currAcc.CurrAccTypeCode,
+                CurrAccCode = currAcc.CurrAccCode,
                 AddressTypeCode = typeCode,
                 ExternalAddressId = WmsImportText.Truncate(address.ExternalAddressId, 100),
                 Address = AddressLineWithDistrict(address, geo.DistrictCode),
@@ -1246,20 +1246,20 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             return entity.Id;
         }
 
-        private async Task UpsertCustomerDefaultAsync(ImportContext ctx, CustomerRef customer, Guid? shippingId, Guid? billingId, Guid? emailId, Guid? mobileId, CancellationToken ct)
+        private async Task UpsertCurrAccDefaultAsync(ImportContext ctx, CurrAccRef currAcc, Guid? shippingId, Guid? billingId, Guid? emailId, Guid? mobileId, CancellationToken ct)
         {
-            var set = _context.Set<WmsCustomerDefault>();
-            var entity = set.Local.FirstOrDefault(x => x.CompanyId == ctx.CompanyId && x.CustomerTypeCode == customer.CustomerTypeCode && x.CustomerCode == customer.CustomerCode)
-                ?? await set.FirstOrDefaultAsync(x => x.CompanyId == ctx.CompanyId && x.CustomerTypeCode == customer.CustomerTypeCode && x.CustomerCode == customer.CustomerCode, ct);
+            var set = _context.Set<WmsCurrAccDefault>();
+            var entity = set.Local.FirstOrDefault(x => x.CompanyId == ctx.CompanyId && x.CurrAccTypeCode == currAcc.CurrAccTypeCode && x.CurrAccCode == currAcc.CurrAccCode)
+                ?? await set.FirstOrDefaultAsync(x => x.CompanyId == ctx.CompanyId && x.CurrAccTypeCode == currAcc.CurrAccTypeCode && x.CurrAccCode == currAcc.CurrAccCode, ct);
 
             if (entity is null)
             {
-                entity = new WmsCustomerDefault
+                entity = new WmsCurrAccDefault
                 {
                     Id = Guid.NewGuid(),
                     CompanyId = ctx.CompanyId,
-                    CustomerTypeCode = customer.CustomerTypeCode,
-                    CustomerCode = customer.CustomerCode,
+                    CurrAccTypeCode = currAcc.CurrAccTypeCode,
+                    CurrAccCode = currAcc.CurrAccCode,
                     CreatedUserId = ctx.UserId,
                     CreatedDate = ctx.Now
                 };
@@ -1375,7 +1375,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
         // SİPARİŞ BAŞLIĞI
         // ══════════════════════════════════════════════════════════════════════════════
 
-        private async Task<(WmsOrder Order, bool IsCreated, bool IsStale)> UpsertOrderHeaderAsync(ImportContext ctx, CustomerRef customer, CancellationToken ct)
+        private async Task<(WmsOrder Order, bool IsCreated, bool IsStale)> UpsertOrderHeaderAsync(ImportContext ctx, CurrAccRef currAcc, CancellationToken ct)
         {
             var r = ctx.Request;
             var orders = _context.Set<WmsOrder>();
@@ -1435,10 +1435,10 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             order.OrderDate = DateOnly.FromDateTime(r.OrderDate);
             order.OrderTime = TimeOnly.FromDateTime(r.OrderDate);
             order.Description = r.CustomerNote;
-            order.CustomerTypeCode = customer.CustomerTypeCode;
-            order.CustomerCode = customer.CustomerCode;
-            order.ShippingPostalAddressId = customer.ShippingAddressId ?? order.ShippingPostalAddressId;
-            order.BillingPostalAddressId = customer.BillingAddressId ?? order.BillingPostalAddressId;
+            order.CurrAccTypeCode = currAcc.CurrAccTypeCode;
+            order.CurrAccCode = currAcc.CurrAccCode;
+            order.ShippingPostalAddressId = currAcc.ShippingAddressId ?? order.ShippingPostalAddressId;
+            order.BillingPostalAddressId = currAcc.BillingAddressId ?? order.BillingPostalAddressId;
             order.IsCommercial = r.IsCommercial || !string.IsNullOrWhiteSpace(r.BillingAddress?.TaxNumber);
             order.Doc_CurrencyCode = currency;
             order.LocalCurrencyCode = WmsDefaults.LocalCurrencyCode;
@@ -2095,7 +2095,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             public sealed record LogEntry(string Message, string? Phase, string Code, WmsLogSeverityCode Severity);
         }
 
-        private sealed record CustomerRef(byte CustomerTypeCode, string CustomerCode)
+        private sealed record CurrAccRef(byte CurrAccTypeCode, string CurrAccCode)
         {
             public Guid? ShippingAddressId { get; init; }
             public Guid? BillingAddressId { get; init; }

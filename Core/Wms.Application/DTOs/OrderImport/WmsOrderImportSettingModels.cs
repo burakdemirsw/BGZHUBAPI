@@ -15,10 +15,10 @@ namespace Wms.Application.DTOs.OrderImport
         byte? OrderTypeCode,
         string? OfficeCode,
         string? WarehouseCode,
-        byte? CustomerTypeCode,
-        bool IsNewCustomerPerOrder,
-        bool IsMatchCustomerByExternalId,
-        bool IsMatchCustomerByEmail,
+        byte? CurrAccTypeCode,
+        bool IsNewCurrAccPerOrder,
+        bool IsMatchCurrAccByExternalId,
+        bool IsMatchCurrAccByEmail,
         string? DefaultCurrencyCode,
         DateTime CreatedDate,
         DateTime UpdatedDate);
@@ -31,10 +31,10 @@ namespace Wms.Application.DTOs.OrderImport
         byte? OrderTypeCode = null,
         string? OfficeCode = null,
         string? WarehouseCode = null,
-        byte? CustomerTypeCode = null,
-        bool IsNewCustomerPerOrder = false,
-        bool IsMatchCustomerByExternalId = true,
-        bool IsMatchCustomerByEmail = true,
+        byte? CurrAccTypeCode = null,
+        bool IsNewCurrAccPerOrder = false,
+        bool IsMatchCurrAccByExternalId = true,
+        bool IsMatchCurrAccByEmail = true,
         string? DefaultCurrencyCode = null);
 
     public sealed record UpdateWmsOrderImportSettingRequest(
@@ -43,16 +43,16 @@ namespace Wms.Application.DTOs.OrderImport
         byte? OrderTypeCode = null,
         string? OfficeCode = null,
         string? WarehouseCode = null,
-        byte? CustomerTypeCode = null,
-        bool IsNewCustomerPerOrder = false,
-        bool IsMatchCustomerByExternalId = true,
-        bool IsMatchCustomerByEmail = true,
+        byte? CurrAccTypeCode = null,
+        bool IsNewCurrAccPerOrder = false,
+        bool IsMatchCurrAccByExternalId = true,
+        bool IsMatchCurrAccByEmail = true,
         string? DefaultCurrencyCode = null);
 
     /// <summary>
     /// Aktarımda kullanılan çözülmüş ayar seti.
     ///
-    /// Belge kodları ve müşteri kuralları <c>WmsOrderImportSettings</c>'ten gelir; çözümleme sırası
+    /// Belge kodları ve cari kuralları <c>WmsOrderImportSettings</c>'ten gelir; çözümleme sırası
     /// (CompanyId, ExtensionCode) satırı → (CompanyId, NULL) şirket geneli satırı → appsettings "WmsOrderSync".
     /// KDV oranları, kargo satırı, kod tablosu otomatik açma, aktarım filtreleri ve senkron penceresi
     /// şu an tablo bazında tutulmaz; değerleri appsettings ve sabit varsayılanlardan gelir.
@@ -66,12 +66,12 @@ namespace Wms.Application.DTOs.OrderImport
         string? OfficeCode,
         string? WarehouseCode,
         string ShipmentMethodCode,
-        byte CustomerTypeCode,
-        bool IsNewCustomerPerOrder,
-        bool IsMatchCustomerByExternalId,
-        bool IsMatchCustomerByEmail,
-        bool IsMatchCustomerByPhone,
-        bool IsUpdateCustomerFromSource,
+        byte CurrAccTypeCode,
+        bool IsNewCurrAccPerOrder,
+        bool IsMatchCurrAccByExternalId,
+        bool IsMatchCurrAccByEmail,
+        bool IsMatchCurrAccByPhone,
+        bool IsUpdateCurrAccFromSource,
         string DefaultCurrencyCode,
         decimal DefaultVatRate,
         decimal ShippingFeeVatRate,

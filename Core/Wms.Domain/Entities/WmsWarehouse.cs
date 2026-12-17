@@ -18,5 +18,7 @@ namespace Wms.Domain.Entities
         public byte WarehouseTypeCode { get; set; }
         public bool IsDefault { get; set; }
         public bool IsActive { get; set; }
+        public bool UseShelf { get; set; }
+        public bool PermitNegativeStock { get; set; }
     }
 }

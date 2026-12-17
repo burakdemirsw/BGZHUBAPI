@@ -18,7 +18,14 @@ namespace Wms.Domain.Entities.Common
             typeof(WmsOrderPostalAddress),
             typeof(WmsOrderLineCurrency),
             typeof(WmsInvoicePostalAddress),
-            typeof(WmsInvoiceLineCurrency)
+            typeof(WmsInvoiceLineCurrency),
+            typeof(WmsShipmentPostalAddress),
+            typeof(WmsCreditCardPaymentLineCurrency),
+            typeof(WmsCashTransactionLineCurrency),
+            typeof(WmsBankTransactionLineCurrency),
+            typeof(WmsDebitLineCurrency),
+            typeof(WmsPaymentLineCurrency),
+            typeof(WmsCurrAccBookCurrency)
         ];
 
         [GeneratedRegex("^Wms(ReturnClaim|OrderTracking|BeforeReturn|AfterReturn|OrderShipment)")]

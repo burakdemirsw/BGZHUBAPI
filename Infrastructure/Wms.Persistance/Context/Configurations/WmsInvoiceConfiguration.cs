@@ -32,8 +32,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.InvoiceLink).HasMaxLength(1000);
             builder.Property(e => e.SendInvoiceByEMail).IsRequired();
             builder.Property(e => e.SendInvoiceBySMS).IsRequired();
-            builder.Property(e => e.CustomerTypeCode).IsRequired();
-            builder.Property(e => e.CustomerCode).HasMaxLength(30).IsRequired();
+            builder.Property(e => e.CurrAccTypeCode).IsRequired();
+            builder.Property(e => e.CurrAccCode).HasMaxLength(30).IsRequired();
             builder.Property(e => e.ShipmentMethodCode).HasMaxLength(10);
             builder.Property(e => e.DeliveryCompanyCode).HasMaxLength(10);
             builder.Property(e => e.DeliveryCompanyBarcode).HasMaxLength(30);
@@ -51,6 +51,9 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.IsPrinted).IsRequired();
             builder.Property(e => e.IsLocked).IsRequired();
             builder.Property(e => e.ApplicationCode).HasMaxLength(10);
+            builder.Property(e => e.SalesUrl).HasMaxLength(200);
+            builder.Property(e => e.PaymentAgent).HasMaxLength(100);
+            builder.Property(e => e.IsShipmentBase).IsRequired();
             builder.Property(e => e.CreatedUserId).IsRequired();
             builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.CompanyId, e.InvoiceNumber }).IsUnique();

@@ -51,7 +51,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                     (x.StoreCode != null && x.StoreCode.ToLower().Contains(searchTerm)) ||
                     (x.ToOfficeCode != null && x.ToOfficeCode.ToLower().Contains(searchTerm)) ||
                     (x.ToWarehouseCode != null && x.ToWarehouseCode.ToLower().Contains(searchTerm)) ||
-                    (x.CustomerCode != null && x.CustomerCode.ToLower().Contains(searchTerm)) ||
+                    (x.CurrAccCode != null && x.CurrAccCode.ToLower().Contains(searchTerm)) ||
                     (x.ApplicationCode != null && x.ApplicationCode.ToLower().Contains(searchTerm)));
             }
 
@@ -74,8 +74,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 "storecode" => request.SortDescending ? query.OrderByDescending(x => x.StoreCode) : query.OrderBy(x => x.StoreCode),
                 "toofficecode" => request.SortDescending ? query.OrderByDescending(x => x.ToOfficeCode) : query.OrderBy(x => x.ToOfficeCode),
                 "towarehousecode" => request.SortDescending ? query.OrderByDescending(x => x.ToWarehouseCode) : query.OrderBy(x => x.ToWarehouseCode),
-                "customertypecode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerTypeCode) : query.OrderBy(x => x.CustomerTypeCode),
-                "customercode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerCode) : query.OrderBy(x => x.CustomerCode),
+                "curracctypecode" => request.SortDescending ? query.OrderByDescending(x => x.CurrAccTypeCode) : query.OrderBy(x => x.CurrAccTypeCode),
+                "curracccode" => request.SortDescending ? query.OrderByDescending(x => x.CurrAccCode) : query.OrderBy(x => x.CurrAccCode),
                 "isprinted" => request.SortDescending ? query.OrderByDescending(x => x.IsPrinted) : query.OrderBy(x => x.IsPrinted),
                 "islocked" => request.SortDescending ? query.OrderByDescending(x => x.IsLocked) : query.OrderBy(x => x.IsLocked),
                 "completeddate" => request.SortDescending ? query.OrderByDescending(x => x.CompletedDate) : query.OrderBy(x => x.CompletedDate),
@@ -127,8 +127,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 StoreCode = request.StoreCode,
                 ToOfficeCode = request.ToOfficeCode,
                 ToWarehouseCode = request.ToWarehouseCode,
-                CustomerTypeCode = request.CustomerTypeCode,
-                CustomerCode = request.CustomerCode,
+                CurrAccTypeCode = request.CurrAccTypeCode,
+                CurrAccCode = request.CurrAccCode,
                 IsPrinted = request.IsPrinted,
                 IsLocked = request.IsLocked,
                 CompletedDate = request.CompletedDate,
@@ -168,8 +168,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.StoreCode = request.StoreCode;
             entity.ToOfficeCode = request.ToOfficeCode;
             entity.ToWarehouseCode = request.ToWarehouseCode;
-            entity.CustomerTypeCode = request.CustomerTypeCode;
-            entity.CustomerCode = request.CustomerCode;
+            entity.CurrAccTypeCode = request.CurrAccTypeCode;
+            entity.CurrAccCode = request.CurrAccCode;
             entity.IsPrinted = request.IsPrinted;
             entity.IsLocked = request.IsLocked;
             entity.CompletedDate = request.CompletedDate;
@@ -212,8 +212,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.StoreCode,
                 entity.ToOfficeCode,
                 entity.ToWarehouseCode,
-                entity.CustomerTypeCode,
-                entity.CustomerCode,
+                entity.CurrAccTypeCode,
+                entity.CurrAccCode,
                 entity.IsPrinted,
                 entity.IsLocked,
                 entity.CompletedDate,

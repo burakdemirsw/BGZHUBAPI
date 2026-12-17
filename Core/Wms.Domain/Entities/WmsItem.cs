@@ -14,5 +14,17 @@ namespace Wms.Domain.Entities
         public byte ItemTypeCode { get; set; }
         public string ItemCode { get; set; } = string.Empty;
         public bool IsActive { get; set; }
+        public string? UnitOfMeasureCode1 { get; set; }
+        public string? UnitOfMeasureCode2 { get; set; }
+        public decimal? UnitConvertRate { get; set; }
+        public string? ItemTaxGrCode { get; set; }
+        public byte? ProductTypeCode { get; set; }
+        public byte? ItemDimTypeCode { get; set; }
+        public int? ProductHierarchyId { get; set; }
+        public bool UsePOS { get; set; }
+        public bool UseStore { get; set; }
+        public bool UseInternet { get; set; }
+        public bool UseSerialNumber { get; set; }
+        public bool UseBatch { get; set; }
     }
 }

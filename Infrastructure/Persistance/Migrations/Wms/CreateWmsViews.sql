@@ -3,7 +3,7 @@
 
     Nebim'de AllOrders satır bazlıdır: trOrderLine + trOrderHeader + trOrderLineCurrency (Doc/Loc/Com).
     Buradaki WmsAllOrders da aynı şekilde satır bazlıdır; ek olarak WMS'te kodla tutulan alanların
-    açıklamaları (müşteri adı, ürün/renk/beden açıklaması, durum, mağaza/depo) da getirilir, böylece
+    açıklamaları (cari adı, ürün/renk/beden açıklaması, durum, mağaza/depo) da getirilir, böylece
     ekran ve rapor tarafı ayrıca join yazmak zorunda kalmaz.
 
     Açıklamalar TR dilinden okunur (WmsDefaults.LangCode). Başka dil gerekirse LangCode filtreleri
@@ -12,7 +12,7 @@
     Görünümler:
       dbo.WmsAllOrders        — sipariş satırı bazında tüm sipariş verisi (Nebim AllOrders karşılığı)
       dbo.WmsAllOrderHeaders  — sipariş başına tek satır: başlık + adresler + kargo + ödeme + satır özeti
-      dbo.WmsAllCustomers     — müşteri kartı + varsayılan adres/iletişim + sipariş istatistikleri
+      dbo.WmsAllCurrAcc       — cari kartı + varsayılan adres/iletişim + sipariş istatistikleri
 
     Kurulum: CreateWmsDatabase.sql sonrası çalıştırılır. Tekrar çalıştırılabilir (CREATE OR ALTER).
 */
@@ -43,10 +43,10 @@ SELECT
     , oh.Description
     , oh.InternalDescription
 
-    -- ── Müşteri ──
-    , oh.CustomerTypeCode
-    , oh.CustomerCode
-    , CustomerName = cud.CustomerDescription
+    -- ── Cari ──
+    , oh.CurrAccTypeCode
+    , oh.CurrAccCode
+    , CurrAccName = cud.CurrAccDescription
     , cu.TaxNumber
     , cu.TaxOfficeCode
     , cu.IdentityNum
@@ -164,8 +164,8 @@ FROM dbo.WmsOrderLines ol
     INNER JOIN dbo.WmsOrders oh ON oh.OrderHeaderId = ol.OrderHeaderId
     LEFT JOIN dbo.WmsOrderLineCurrencies cdo ON cdo.OrderLineId = ol.OrderLineId AND cdo.CurrencyCode = ol.Doc_CurrencyCode
     LEFT JOIN dbo.WmsOrderLineCurrencies clo ON clo.OrderLineId = ol.OrderLineId AND clo.CurrencyCode = oh.LocalCurrencyCode
-    LEFT JOIN dbo.WmsCustomers cu ON cu.CompanyId = oh.CompanyId AND cu.CustomerTypeCode = oh.CustomerTypeCode AND cu.CustomerCode = oh.CustomerCode
-    LEFT JOIN dbo.WmsCustomerDesc cud ON cud.CompanyId = oh.CompanyId AND cud.CustomerTypeCode = oh.CustomerTypeCode AND cud.CustomerCode = oh.CustomerCode AND cud.LangCode = N'TR'
+    LEFT JOIN dbo.WmsCurrAcc cu ON cu.CompanyId = oh.CompanyId AND cu.CurrAccTypeCode = oh.CurrAccTypeCode AND cu.CurrAccCode = oh.CurrAccCode
+    LEFT JOIN dbo.WmsCurrAccDesc cud ON cud.CompanyId = oh.CompanyId AND cud.CurrAccTypeCode = oh.CurrAccTypeCode AND cud.CurrAccCode = oh.CurrAccCode AND cud.LangCode = N'TR'
     LEFT JOIN dbo.WmsOffices ofc ON ofc.CompanyId = oh.CompanyId AND ofc.OfficeCode = oh.OfficeCode
     LEFT JOIN dbo.WmsWarehouses whs ON whs.CompanyId = oh.CompanyId AND whs.WarehouseCode = oh.WarehouseCode
     LEFT JOIN dbo.WmsStores str ON str.CompanyId = oh.CompanyId AND str.StoreCode = oh.StoreCode
@@ -230,12 +230,12 @@ SELECT
     , oh.IsCancelOrder
     , oh.Description
 
-    -- ── Müşteri ──
-    , oh.CustomerTypeCode
-    , oh.CustomerCode
-    , CustomerName = cud.CustomerDescription
-    , CustomerEmail = eml.CommAddress
-    , CustomerPhone = mbl.CommAddress
+    -- ── Cari ──
+    , oh.CurrAccTypeCode
+    , oh.CurrAccCode
+    , CurrAccName = cud.CurrAccDescription
+    , CurrAccEmail = eml.CommAddress
+    , CurrAccPhone = mbl.CommAddress
     , cu.TaxNumber
     , cu.TaxOfficeCode
     , cu.IdentityNum
@@ -304,8 +304,8 @@ SELECT
     , OrderCreatedDate = oh.CreatedDate
     , OrderUpdatedDate = oh.UpdatedDate
 FROM dbo.WmsOrders oh
-    LEFT JOIN dbo.WmsCustomers cu ON cu.CompanyId = oh.CompanyId AND cu.CustomerTypeCode = oh.CustomerTypeCode AND cu.CustomerCode = oh.CustomerCode
-    LEFT JOIN dbo.WmsCustomerDesc cud ON cud.CompanyId = oh.CompanyId AND cud.CustomerTypeCode = oh.CustomerTypeCode AND cud.CustomerCode = oh.CustomerCode AND cud.LangCode = N'TR'
+    LEFT JOIN dbo.WmsCurrAcc cu ON cu.CompanyId = oh.CompanyId AND cu.CurrAccTypeCode = oh.CurrAccTypeCode AND cu.CurrAccCode = oh.CurrAccCode
+    LEFT JOIN dbo.WmsCurrAccDesc cud ON cud.CompanyId = oh.CompanyId AND cud.CurrAccTypeCode = oh.CurrAccTypeCode AND cud.CurrAccCode = oh.CurrAccCode AND cud.LangCode = N'TR'
     LEFT JOIN dbo.WmsOrderPostalAddresses shp ON shp.OrderHeaderId = oh.OrderHeaderId AND shp.AddressTypeCode = 1
     LEFT JOIN dbo.WmsOrderPostalAddresses bil ON bil.OrderHeaderId = oh.OrderHeaderId AND bil.AddressTypeCode = 2
     LEFT JOIN dbo.WmsOffices ofc ON ofc.CompanyId = oh.CompanyId AND ofc.OfficeCode = oh.OfficeCode
@@ -314,19 +314,19 @@ FROM dbo.WmsOrders oh
     LEFT JOIN dbo.WmsOrderTypeDesc otd ON otd.OrderTypeCode = oh.OrderTypeCode AND otd.LangCode = N'TR'
     LEFT JOIN dbo.WmsProcessDesc prd ON prd.ProcessCode = oh.ProcessCode AND prd.LangCode = N'TR'
     LEFT JOIN dbo.WmsOrderStatusDesc osd ON osd.StatusCode = oh.StatusCode AND osd.LangCode = N'TR'
-    -- Müşterinin varsayılan e-posta / cep telefonu
+    -- Carinin varsayılan e-posta / cep telefonu
     OUTER APPLY (
         SELECT TOP 1 cc.CommAddress
-        FROM dbo.WmsCustomerCommunications cc
-        WHERE cc.CompanyId = oh.CompanyId AND cc.CustomerTypeCode = oh.CustomerTypeCode
-          AND cc.CustomerCode = oh.CustomerCode AND cc.CommunicationTypeCode = 1
+        FROM dbo.WmsCurrAccCommunications cc
+        WHERE cc.CompanyId = oh.CompanyId AND cc.CurrAccTypeCode = oh.CurrAccTypeCode
+          AND cc.CurrAccCode = oh.CurrAccCode AND cc.CommunicationTypeCode = 1
         ORDER BY cc.UpdatedDate DESC
     ) eml
     OUTER APPLY (
         SELECT TOP 1 cc.CommAddress
-        FROM dbo.WmsCustomerCommunications cc
-        WHERE cc.CompanyId = oh.CompanyId AND cc.CustomerTypeCode = oh.CustomerTypeCode
-          AND cc.CustomerCode = oh.CustomerCode AND cc.CommunicationTypeCode = 2
+        FROM dbo.WmsCurrAccCommunications cc
+        WHERE cc.CompanyId = oh.CompanyId AND cc.CurrAccTypeCode = oh.CurrAccTypeCode
+          AND cc.CurrAccCode = oh.CurrAccCode AND cc.CommunicationTypeCode = 2
         ORDER BY cc.UpdatedDate DESC
     ) mbl
     OUTER APPLY (
@@ -359,17 +359,17 @@ FROM dbo.WmsOrders oh
 GO
 
 /* ═══════════════════════════════════════════════════════════════════════
-   MÜŞTERİLER (kart + varsayılanlar + sipariş istatistikleri)
+   CARİ HESAPLAR (kart + varsayılanlar + sipariş istatistikleri)
    ═══════════════════════════════════════════════════════════════════════ */
-CREATE OR ALTER VIEW dbo.WmsAllCustomers
+CREATE OR ALTER VIEW dbo.WmsAllCurrAcc
 AS
 SELECT
-      cu.Id AS CustomerId
+      cu.Id AS CurrAccId
     , cu.CompanyId
-    , cu.CustomerTypeCode
-    , CustomerTypeDescription = ctd.CustomerTypeDescription
-    , cu.CustomerCode
-    , CustomerName = cud.CustomerDescription
+    , cu.CurrAccTypeCode
+    , CurrAccTypeDescription = ctd.CurrAccTypeDescription
+    , cu.CurrAccCode
+    , CurrAccName = cud.CurrAccDescription
     , cu.FirstName
     , cu.LastName
     , cu.IsIndividualAcc
@@ -387,7 +387,7 @@ SELECT
 
     -- ── Kaynak (pazaryeri / website) ──
     , cu.SourceProvider
-    , cu.ExternalCustomerId
+    , cu.ExternalCurrAccId
 
     -- ── Varsayılan iletişim ──
     , Email = eml.CommAddress
@@ -414,17 +414,17 @@ SELECT
     , LastOrderDate = ord.LastOrderDate
     , TotalNetAmount = ord.TotalNetAmount
 
-    , CustomerCreatedDate = cu.CreatedDate
-    , CustomerUpdatedDate = cu.UpdatedDate
-FROM dbo.WmsCustomers cu
-    LEFT JOIN dbo.WmsCustomerDesc cud ON cud.CompanyId = cu.CompanyId AND cud.CustomerTypeCode = cu.CustomerTypeCode AND cud.CustomerCode = cu.CustomerCode AND cud.LangCode = N'TR'
-    LEFT JOIN dbo.WmsCustomerTypeDesc ctd ON ctd.CustomerTypeCode = cu.CustomerTypeCode AND ctd.LangCode = N'TR'
+    , CurrAccCreatedDate = cu.CreatedDate
+    , CurrAccUpdatedDate = cu.UpdatedDate
+FROM dbo.WmsCurrAcc cu
+    LEFT JOIN dbo.WmsCurrAccDesc cud ON cud.CompanyId = cu.CompanyId AND cud.CurrAccTypeCode = cu.CurrAccTypeCode AND cud.CurrAccCode = cu.CurrAccCode AND cud.LangCode = N'TR'
+    LEFT JOIN dbo.WmsCurrAccTypeDesc ctd ON ctd.CurrAccTypeCode = cu.CurrAccTypeCode AND ctd.LangCode = N'TR'
     LEFT JOIN dbo.WmsOffices ofc ON ofc.CompanyId = cu.CompanyId AND ofc.OfficeCode = cu.OfficeCode
-    LEFT JOIN dbo.WmsCustomerDefault cdf ON cdf.CompanyId = cu.CompanyId AND cdf.CustomerTypeCode = cu.CustomerTypeCode AND cdf.CustomerCode = cu.CustomerCode
-    LEFT JOIN dbo.WmsCustomerAddresses sha ON sha.PostalAddressId = cdf.ShippingAddressId
-    LEFT JOIN dbo.WmsCustomerAddresses bia ON bia.PostalAddressId = cdf.BillingAddressId
-    LEFT JOIN dbo.WmsCustomerCommunications eml ON eml.CommunicationId = cdf.CommunicationId
-    LEFT JOIN dbo.WmsCustomerCommunications mbl ON mbl.CommunicationId = cdf.PersonalMobileId
+    LEFT JOIN dbo.WmsCurrAccDefault cdf ON cdf.CompanyId = cu.CompanyId AND cdf.CurrAccTypeCode = cu.CurrAccTypeCode AND cdf.CurrAccCode = cu.CurrAccCode
+    LEFT JOIN dbo.WmsCurrAccPostalAddresses sha ON sha.PostalAddressId = cdf.ShippingAddressId
+    LEFT JOIN dbo.WmsCurrAccPostalAddresses bia ON bia.PostalAddressId = cdf.BillingAddressId
+    LEFT JOIN dbo.WmsCurrAccCommunications eml ON eml.CommunicationId = cdf.CommunicationId
+    LEFT JOIN dbo.WmsCurrAccCommunications mbl ON mbl.CommunicationId = cdf.PersonalMobileId
     OUTER APPLY (
         SELECT OrderCount = COUNT(*),
                FirstOrderDate = MIN(o.OrderDate),
@@ -438,8 +438,117 @@ FROM dbo.WmsCustomers cu
                 WHERE ol.OrderHeaderId = o.OrderHeaderId
             ) t
         WHERE o.CompanyId = cu.CompanyId
-          AND o.CustomerTypeCode = cu.CustomerTypeCode
-          AND o.CustomerCode = cu.CustomerCode
+          AND o.CurrAccTypeCode = cu.CurrAccTypeCode
+          AND o.CurrAccCode = cu.CurrAccCode
           AND o.IsCancelOrder = 0
     ) ord;
+GO
+
+/* ═══════════════════════════════════════════════════════════════════════
+   KALAN MİKTARLAR (Nebim AllProcessFlowLines, stOrder, stShipment karşılığı)
+
+   Sipariş satırı başına zincirin her adımında kaç adet olduğu; siparişsiz irsaliye satırları ayrıca gelir. Miktar ayrı tabloda
+   tutulmaz, belgelerden hesaplanır. İade belgeleri sayılmaz (iade irsaliyesi kalan miktarı açmaz).
+   İrsaliyesiz akışta (e-ticaret, peşin satış: sipariş → toplama → fatura) siparişten doğrudan kesilen fatura irsaliye yerine
+   geçer: o satır sevk edilmiş de sayılır.
+   ═══════════════════════════════════════════════════════════════════════ */
+CREATE OR ALTER VIEW dbo.WmsAllProcessFlowLines
+AS
+SELECT
+      ol.CompanyId
+    , SourceCode = CAST(N'Order' AS NVARCHAR(10))
+    , oh.ProcessCode
+    , oh.OrderHeaderId
+    , oh.OrderNumber
+    , ol.OrderLineId
+    , ShipmentHeaderId = CAST(NULL AS UNIQUEIDENTIFIER)
+    , ShipmentNumber = CAST(NULL AS NVARCHAR(30))
+    , ShipmentLineId = CAST(NULL AS UNIQUEIDENTIFIER)
+    , oh.OfficeCode
+    , oh.WarehouseCode
+    , CurrAccTypeCode = oh.CurrAccTypeCode
+    , CurrAccCode = oh.CurrAccCode
+    , ol.ItemCode
+    , ol.ColorCode
+    , ol.ItemDim1Code
+    , OrderQuantity = q.OrderQuantity
+    , ReservedQuantity = q.ReservedQuantity
+    , PickedQuantity = q.PickedQuantity
+    , ShippedQuantity = q.ShippedQuantity
+    , InvoicedQuantity = q.InvoicedQuantity
+      -- Toplanmadan sevk / fatura edilen satır artık toplanmaz.
+    , RemainingPickingQuantity = IIF(q.OrderQuantity > IIF(q.PickedQuantity > q.ShippedQuantity, q.PickedQuantity, q.ShippedQuantity),
+                                     q.OrderQuantity - IIF(q.PickedQuantity > q.ShippedQuantity, q.PickedQuantity, q.ShippedQuantity), 0)
+    , RemainingShipmentQuantity = IIF(q.OrderQuantity > q.ShippedQuantity, q.OrderQuantity - q.ShippedQuantity, 0)
+    , RemainingInvoiceQuantity = IIF(q.OrderQuantity > q.InvoicedQuantity, q.OrderQuantity - q.InvoicedQuantity, 0)
+    , ShippedNotInvoicedQuantity = IIF(q.ShippedQuantity > q.InvoicedQuantity, q.ShippedQuantity - q.InvoicedQuantity, 0)
+FROM dbo.WmsOrderLines ol
+INNER JOIN dbo.WmsOrders oh ON oh.OrderHeaderId = ol.OrderHeaderId
+CROSS APPLY
+(
+    SELECT
+          OrderQuantity = ol.Quantity - ol.CancelQuantity
+        , ReservedQuantity = ISNULL((SELECT SUM(rl.Quantity - rl.CancelQuantity) FROM dbo.WmsReserveLines rl WHERE rl.OrderLineId = ol.OrderLineId), 0)
+        , PickedQuantity = ISNULL((SELECT SUM(pl.PickedQuantity)
+                                   FROM dbo.WmsPickingLines pl
+                                   INNER JOIN dbo.WmsPickings pk ON pk.Id = pl.PickingId
+                                   WHERE pl.OrderLineId = ol.OrderLineId AND pk.Status <> 9), 0)
+        , ShippedQuantity = ISNULL((SELECT SUM(sl.Quantity)
+                                    FROM dbo.WmsShipmentLines sl
+                                    INNER JOIN dbo.WmsShipments sh ON sh.ShipmentHeaderId = sl.ShipmentHeaderId
+                                    WHERE sl.OrderLineId = ol.OrderLineId AND sh.IsReturn = 0), 0)
+                          + ISNULL((SELECT SUM(il.Quantity)
+                                    FROM dbo.WmsInvoiceLines il
+                                    INNER JOIN dbo.WmsInvoices ih ON ih.InvoiceHeaderId = il.InvoiceHeaderId
+                                    WHERE il.OrderLineId = ol.OrderLineId AND il.ShipmentLineId IS NULL AND ih.IsReturn = 0), 0)
+          -- Fatura satırı siparişe doğrudan ya da irsaliye satırı üzerinden bağlıdır; ikisi birden doluysa bir kez sayılır.
+        , InvoicedQuantity = ISNULL((SELECT SUM(il.Quantity)
+                                     FROM dbo.WmsInvoiceLines il
+                                     INNER JOIN dbo.WmsInvoices ih ON ih.InvoiceHeaderId = il.InvoiceHeaderId
+                                     WHERE il.OrderLineId = ol.OrderLineId AND ih.IsReturn = 0), 0)
+                           + ISNULL((SELECT SUM(il.Quantity)
+                                     FROM dbo.WmsShipmentLines sl
+                                     INNER JOIN dbo.WmsInvoiceLines il ON il.ShipmentLineId = sl.ShipmentLineId AND il.OrderLineId IS NULL
+                                     INNER JOIN dbo.WmsInvoices ih ON ih.InvoiceHeaderId = il.InvoiceHeaderId
+                                     WHERE sl.OrderLineId = ol.OrderLineId AND ih.IsReturn = 0), 0)
+) q
+
+UNION ALL
+
+SELECT
+      sl.CompanyId
+    , SourceCode = CAST(N'Shipment' AS NVARCHAR(10))
+    , sh.ProcessCode
+    , OrderHeaderId = CAST(NULL AS UNIQUEIDENTIFIER)
+    , OrderNumber = CAST(NULL AS NVARCHAR(30))
+    , OrderLineId = CAST(NULL AS UNIQUEIDENTIFIER)
+    , sh.ShipmentHeaderId
+    , sh.ShipmentNumber
+    , sl.ShipmentLineId
+    , sh.OfficeCode
+    , sh.WarehouseCode
+    , sh.CurrAccTypeCode
+    , sh.CurrAccCode
+    , sl.ItemCode
+    , sl.ColorCode
+    , sl.ItemDim1Code
+    , OrderQuantity = 0
+    , ReservedQuantity = 0
+    , PickedQuantity = 0
+    , ShippedQuantity = sl.Quantity
+    , InvoicedQuantity = i.InvoicedQuantity
+    , RemainingPickingQuantity = 0
+    , RemainingShipmentQuantity = 0
+    , RemainingInvoiceQuantity = IIF(sl.Quantity > i.InvoicedQuantity, sl.Quantity - i.InvoicedQuantity, 0)
+    , ShippedNotInvoicedQuantity = IIF(sl.Quantity > i.InvoicedQuantity, sl.Quantity - i.InvoicedQuantity, 0)
+FROM dbo.WmsShipmentLines sl
+INNER JOIN dbo.WmsShipments sh ON sh.ShipmentHeaderId = sl.ShipmentHeaderId
+CROSS APPLY
+(
+    SELECT InvoicedQuantity = ISNULL((SELECT SUM(il.Quantity)
+                                      FROM dbo.WmsInvoiceLines il
+                                      INNER JOIN dbo.WmsInvoices ih ON ih.InvoiceHeaderId = il.InvoiceHeaderId
+                                      WHERE il.ShipmentLineId = sl.ShipmentLineId AND ih.IsReturn = 0), 0)
+) i
+WHERE sl.OrderLineId IS NULL AND sh.IsReturn = 0;
 GO

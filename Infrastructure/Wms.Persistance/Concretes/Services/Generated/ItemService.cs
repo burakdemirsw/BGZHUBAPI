@@ -87,6 +87,10 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 ItemTypeCode = request.ItemTypeCode,
                 ItemCode = request.ItemCode,
                 IsActive = request.IsActive,
+                // Veritabanında varsayılanı açık: EF yazmazsa false gider.
+                UsePOS = true,
+                UseStore = true,
+                UseInternet = true,
                 CreatedUserId = userId,
                 LastUpdatedUserId = userId,
                 CreatedDate = now,

@@ -18,8 +18,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.StoreCode).HasMaxLength(30).IsRequired();
             builder.Property(e => e.OfficeCode).HasMaxLength(30).IsRequired();
             builder.Property(e => e.StoreDescription).HasMaxLength(200).IsRequired();
-            builder.Property(e => e.CustomerTypeCode).IsRequired();
-            builder.Property(e => e.CustomerCode).HasMaxLength(30);
+            builder.Property(e => e.CurrAccTypeCode).IsRequired();
+            builder.Property(e => e.CurrAccCode).HasMaxLength(30);
             builder.Property(e => e.Phone).HasMaxLength(50);
             builder.Property(e => e.Email).HasMaxLength(200);
             builder.Property(e => e.IsActive).IsRequired();

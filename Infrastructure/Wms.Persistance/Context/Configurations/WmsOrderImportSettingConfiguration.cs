@@ -20,9 +20,9 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.ProcessCode).HasMaxLength(10);
             builder.Property(e => e.OfficeCode).HasMaxLength(30);
             builder.Property(e => e.WarehouseCode).HasMaxLength(30);
-            builder.Property(e => e.IsNewCustomerPerOrder).IsRequired();
-            builder.Property(e => e.IsMatchCustomerByExternalId).IsRequired();
-            builder.Property(e => e.IsMatchCustomerByEmail).IsRequired();
+            builder.Property(e => e.IsNewCurrAccPerOrder).IsRequired();
+            builder.Property(e => e.IsMatchCurrAccByExternalId).IsRequired();
+            builder.Property(e => e.IsMatchCurrAccByEmail).IsRequired();
             builder.Property(e => e.DefaultCurrencyCode).HasMaxLength(10);
             builder.Property(e => e.CreatedUserId).IsRequired();
             builder.Property(e => e.LastUpdatedUserId).IsRequired();

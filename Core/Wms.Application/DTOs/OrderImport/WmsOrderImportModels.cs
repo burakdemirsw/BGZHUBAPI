@@ -148,7 +148,7 @@ namespace Wms.Application.DTOs.OrderImport
         string SourceOrderKey,
         bool IsCreated,
         bool IsSkipped,
-        string? CustomerCode,
+        string? CurrAccCode,
         int LineCount,
         List<string> Warnings);
 }

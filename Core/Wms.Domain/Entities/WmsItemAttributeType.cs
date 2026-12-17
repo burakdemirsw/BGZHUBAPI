@@ -14,5 +14,7 @@ namespace Wms.Domain.Entities
         public string AttributeTypeCode { get; set; } = string.Empty;
         public int SortOrder { get; set; }
         public bool IsActive { get; set; }
+        public byte? ItemTypeCode { get; set; }
+        public bool IsRequired { get; set; }
     }
 }

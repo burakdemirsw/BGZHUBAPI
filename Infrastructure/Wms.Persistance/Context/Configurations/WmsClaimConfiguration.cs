@@ -17,7 +17,7 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.CompanyId).IsRequired();
             builder.Property(e => e.OfficeCode).HasMaxLength(30).IsRequired();
             builder.Property(e => e.WarehouseCode).HasMaxLength(30).IsRequired();
-            builder.Property(e => e.CustomerCode).HasMaxLength(30);
+            builder.Property(e => e.CurrAccCode).HasMaxLength(30);
             builder.Property(e => e.SourceProvider).HasMaxLength(50).IsRequired();
             builder.Property(e => e.ExternalClaimId).HasMaxLength(100).IsRequired();
             builder.Property(e => e.SourceOrderKey).HasMaxLength(100);

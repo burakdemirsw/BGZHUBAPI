@@ -24,6 +24,7 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.SourceProvider).HasMaxLength(50);
             builder.Property(e => e.ExternalVariantId).HasMaxLength(100);
             builder.Property(e => e.IsDefault).IsRequired();
+            builder.Property(e => e.UnitOfMeasureCode).HasMaxLength(10);
             builder.Property(e => e.CreatedUserId).IsRequired();
             builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.CompanyId, e.Barcode }).IsUnique();

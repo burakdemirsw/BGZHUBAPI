@@ -14,8 +14,8 @@ namespace Wms.Domain.Entities
         public string OfficeCode { get; set; } = string.Empty;
         public string WarehouseCode { get; set; } = string.Empty;
         public Guid? OrderHeaderId { get; set; }
-        public byte? CustomerTypeCode { get; set; }
-        public string? CustomerCode { get; set; }
+        public byte? CurrAccTypeCode { get; set; }
+        public string? CurrAccCode { get; set; }
         public string SourceProvider { get; set; } = string.Empty;
         public Guid? CompanyExtensionId { get; set; }
         public string ExternalClaimId { get; set; } = string.Empty;

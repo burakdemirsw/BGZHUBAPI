@@ -23,8 +23,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.IsCancelOrder).IsRequired();
             builder.Property(e => e.OrderDate).IsRequired();
             builder.Property(e => e.OrderTime).IsRequired();
-            builder.Property(e => e.CustomerTypeCode).IsRequired();
-            builder.Property(e => e.CustomerCode).HasMaxLength(30).IsRequired();
+            builder.Property(e => e.CurrAccTypeCode).IsRequired();
+            builder.Property(e => e.CurrAccCode).HasMaxLength(30).IsRequired();
             builder.Property(e => e.IsCommercial).IsRequired();
             builder.Property(e => e.OfficeCode).HasMaxLength(30).IsRequired();
             builder.Property(e => e.WarehouseCode).HasMaxLength(30).IsRequired();
@@ -47,6 +47,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.IsGiftBoxRequested).IsRequired();
             builder.Property(e => e.GiftMessage).HasMaxLength(1000);
             builder.Property(e => e.LastSyncedDate).IsRequired();
+            builder.Property(e => e.SalesUrl).HasMaxLength(200);
+            builder.Property(e => e.PaymentAgent).HasMaxLength(100);
             builder.Property(e => e.CreatedUserId).IsRequired();
             builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.CompanyId, e.OrderNumber }).IsUnique();

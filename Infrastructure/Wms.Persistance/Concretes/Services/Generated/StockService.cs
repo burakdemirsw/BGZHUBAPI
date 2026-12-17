@@ -49,7 +49,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                     (x.ColorCode != null && x.ColorCode.ToLower().Contains(searchTerm)) ||
                     (x.ItemDim1Code != null && x.ItemDim1Code.ToLower().Contains(searchTerm)) ||
                     (x.BatchCode != null && x.BatchCode.ToLower().Contains(searchTerm)) ||
-                    (x.CustomerCode != null && x.CustomerCode.ToLower().Contains(searchTerm)) ||
+                    (x.CurrAccCode != null && x.CurrAccCode.ToLower().Contains(searchTerm)) ||
                     x.OfficeCode.ToLower().Contains(searchTerm) ||
                     x.WarehouseCode.ToLower().Contains(searchTerm) ||
                     (x.StoreCode != null && x.StoreCode.ToLower().Contains(searchTerm)) ||
@@ -78,8 +78,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 "batchcode" => request.SortDescending ? query.OrderByDescending(x => x.BatchCode) : query.OrderBy(x => x.BatchCode),
                 "manufacturedate" => request.SortDescending ? query.OrderByDescending(x => x.ManufactureDate) : query.OrderBy(x => x.ManufactureDate),
                 "expirydate" => request.SortDescending ? query.OrderByDescending(x => x.ExpiryDate) : query.OrderBy(x => x.ExpiryDate),
-                "customertypecode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerTypeCode) : query.OrderBy(x => x.CustomerTypeCode),
-                "customercode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerCode) : query.OrderBy(x => x.CustomerCode),
+                "curracctypecode" => request.SortDescending ? query.OrderByDescending(x => x.CurrAccTypeCode) : query.OrderBy(x => x.CurrAccTypeCode),
+                "curracccode" => request.SortDescending ? query.OrderByDescending(x => x.CurrAccCode) : query.OrderBy(x => x.CurrAccCode),
                 "officecode" => request.SortDescending ? query.OrderByDescending(x => x.OfficeCode) : query.OrderBy(x => x.OfficeCode),
                 "warehousecode" => request.SortDescending ? query.OrderByDescending(x => x.WarehouseCode) : query.OrderBy(x => x.WarehouseCode),
                 "storecode" => request.SortDescending ? query.OrderByDescending(x => x.StoreCode) : query.OrderBy(x => x.StoreCode),
@@ -134,8 +134,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 BatchCode = request.BatchCode,
                 ManufactureDate = request.ManufactureDate,
                 ExpiryDate = request.ExpiryDate,
-                CustomerTypeCode = request.CustomerTypeCode,
-                CustomerCode = request.CustomerCode,
+                CurrAccTypeCode = request.CurrAccTypeCode,
+                CurrAccCode = request.CurrAccCode,
                 OfficeCode = request.OfficeCode,
                 WarehouseCode = request.WarehouseCode,
                 StoreCode = request.StoreCode,
@@ -178,8 +178,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.BatchCode = request.BatchCode;
             entity.ManufactureDate = request.ManufactureDate;
             entity.ExpiryDate = request.ExpiryDate;
-            entity.CustomerTypeCode = request.CustomerTypeCode;
-            entity.CustomerCode = request.CustomerCode;
+            entity.CurrAccTypeCode = request.CurrAccTypeCode;
+            entity.CurrAccCode = request.CurrAccCode;
             entity.OfficeCode = request.OfficeCode;
             entity.WarehouseCode = request.WarehouseCode;
             entity.StoreCode = request.StoreCode;
@@ -225,8 +225,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.BatchCode,
                 entity.ManufactureDate,
                 entity.ExpiryDate,
-                entity.CustomerTypeCode,
-                entity.CustomerCode,
+                entity.CurrAccTypeCode,
+                entity.CurrAccCode,
                 entity.OfficeCode,
                 entity.WarehouseCode,
                 entity.StoreCode,

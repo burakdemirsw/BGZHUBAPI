@@ -36,6 +36,10 @@ namespace Wms.Persistance.Concretes.Services.ItemImport
                 ItemTypeCode = (byte)type,
                 ItemCode = itemCode,
                 IsActive = true,
+                // Veritabanında varsayılanı açık: EF yazmazsa false gider.
+                UsePOS = true,
+                UseStore = true,
+                UseInternet = true,
                 CreatedUserId = stamp.UserId,
                 LastUpdatedUserId = stamp.UserId,
                 CreatedDate = stamp.Now,

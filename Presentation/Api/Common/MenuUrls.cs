@@ -87,8 +87,8 @@ public static class MenuUrls
     /// <summary>AI Kullanımı.</summary>
     public const string AiUsage = "/ai-usage";
 
-    /// <summary>RAFTAKİP (WMS) → Müşteriler.</summary>
-    public const string WmsCustomers = "/wms/customers";
+    /// <summary>RAFTAKİP (WMS) → Cari Hesaplar (müşteri, tedarikçi, mağaza...).</summary>
+    public const string WmsCurrAcc = "/wms/curr-acc";
 
     /// <summary>RAFTAKİP (WMS) → Ürünler.</summary>
     public const string WmsItems = "/wms/items";

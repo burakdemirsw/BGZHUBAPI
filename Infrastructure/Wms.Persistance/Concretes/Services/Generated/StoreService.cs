@@ -46,7 +46,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                     x.StoreCode.ToLower().Contains(searchTerm) ||
                     x.OfficeCode.ToLower().Contains(searchTerm) ||
                     x.StoreDescription.ToLower().Contains(searchTerm) ||
-                    (x.CustomerCode != null && x.CustomerCode.ToLower().Contains(searchTerm)) ||
+                    (x.CurrAccCode != null && x.CurrAccCode.ToLower().Contains(searchTerm)) ||
                     (x.Phone != null && x.Phone.ToLower().Contains(searchTerm)) ||
                     (x.Email != null && x.Email.ToLower().Contains(searchTerm)));
             }
@@ -59,8 +59,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 "storecode" => request.SortDescending ? query.OrderByDescending(x => x.StoreCode) : query.OrderBy(x => x.StoreCode),
                 "officecode" => request.SortDescending ? query.OrderByDescending(x => x.OfficeCode) : query.OrderBy(x => x.OfficeCode),
                 "storedescription" => request.SortDescending ? query.OrderByDescending(x => x.StoreDescription) : query.OrderBy(x => x.StoreDescription),
-                "customertypecode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerTypeCode) : query.OrderBy(x => x.CustomerTypeCode),
-                "customercode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerCode) : query.OrderBy(x => x.CustomerCode),
+                "curracctypecode" => request.SortDescending ? query.OrderByDescending(x => x.CurrAccTypeCode) : query.OrderBy(x => x.CurrAccTypeCode),
+                "curracccode" => request.SortDescending ? query.OrderByDescending(x => x.CurrAccCode) : query.OrderBy(x => x.CurrAccCode),
                 "phone" => request.SortDescending ? query.OrderByDescending(x => x.Phone) : query.OrderBy(x => x.Phone),
                 "email" => request.SortDescending ? query.OrderByDescending(x => x.Email) : query.OrderBy(x => x.Email),
                 "isactive" => request.SortDescending ? query.OrderByDescending(x => x.IsActive) : query.OrderBy(x => x.IsActive),
@@ -97,8 +97,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 StoreCode = request.StoreCode,
                 OfficeCode = request.OfficeCode,
                 StoreDescription = request.StoreDescription,
-                CustomerTypeCode = request.CustomerTypeCode,
-                CustomerCode = request.CustomerCode,
+                CurrAccTypeCode = request.CurrAccTypeCode,
+                CurrAccCode = request.CurrAccCode,
                 Phone = request.Phone,
                 Email = request.Email,
                 IsActive = request.IsActive,
@@ -123,8 +123,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.StoreCode = request.StoreCode;
             entity.OfficeCode = request.OfficeCode;
             entity.StoreDescription = request.StoreDescription;
-            entity.CustomerTypeCode = request.CustomerTypeCode;
-            entity.CustomerCode = request.CustomerCode;
+            entity.CurrAccTypeCode = request.CurrAccTypeCode;
+            entity.CurrAccCode = request.CurrAccCode;
             entity.Phone = request.Phone;
             entity.Email = request.Email;
             entity.IsActive = request.IsActive;
@@ -152,8 +152,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.StoreCode,
                 entity.OfficeCode,
                 entity.StoreDescription,
-                entity.CustomerTypeCode,
-                entity.CustomerCode,
+                entity.CurrAccTypeCode,
+                entity.CurrAccCode,
                 entity.Phone,
                 entity.Email,
                 entity.IsActive,

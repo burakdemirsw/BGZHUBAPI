@@ -20,5 +20,6 @@ namespace Wms.Domain.Entities
         public string? SourceProvider { get; set; }
         public string? ExternalVariantId { get; set; }
         public bool IsDefault { get; set; }
+        public string? UnitOfMeasureCode { get; set; }
     }
 }

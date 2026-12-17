@@ -25,8 +25,8 @@ namespace Wms.Domain.Entities
         public string? StoreCode { get; set; }
         public string? ToOfficeCode { get; set; }
         public string? ToWarehouseCode { get; set; }
-        public byte? CustomerTypeCode { get; set; }
-        public string? CustomerCode { get; set; }
+        public byte? CurrAccTypeCode { get; set; }
+        public string? CurrAccCode { get; set; }
         public bool IsPrinted { get; set; }
         public bool IsLocked { get; set; }
         public DateTime? CompletedDate { get; set; }
@@ -34,5 +34,9 @@ namespace Wms.Domain.Entities
         public Guid? TransferApprovedByUserId { get; set; }
         public string? ApplicationCode { get; set; }
         public Guid? ApplicationId { get; set; }
+        public string? Series { get; set; }
+        public decimal? SeriesNumber { get; set; }
+        public string? ToStoreCode { get; set; }
+        public bool IsInnerOrderBase { get; set; }
     }
 }

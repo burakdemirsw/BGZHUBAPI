@@ -44,7 +44,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 var searchTerm = request.SearchTerm.ToLowerInvariant();
                 query = query.Where(x =>
                     x.DeliveryCompanyCode.ToLower().Contains(searchTerm) ||
-                    (x.CustomerCode != null && x.CustomerCode.ToLower().Contains(searchTerm)));
+                    (x.CurrAccCode != null && x.CurrAccCode.ToLower().Contains(searchTerm)));
             }
 
             var totalCount = await query.CountAsync(cancellationToken);
@@ -53,8 +53,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
             {
                 "companyid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyId) : query.OrderBy(x => x.CompanyId),
                 "deliverycompanycode" => request.SortDescending ? query.OrderByDescending(x => x.DeliveryCompanyCode) : query.OrderBy(x => x.DeliveryCompanyCode),
-                "customertypecode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerTypeCode) : query.OrderBy(x => x.CustomerTypeCode),
-                "customercode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerCode) : query.OrderBy(x => x.CustomerCode),
+                "curracctypecode" => request.SortDescending ? query.OrderByDescending(x => x.CurrAccTypeCode) : query.OrderBy(x => x.CurrAccTypeCode),
+                "curracccode" => request.SortDescending ? query.OrderByDescending(x => x.CurrAccCode) : query.OrderBy(x => x.CurrAccCode),
                 "isactive" => request.SortDescending ? query.OrderByDescending(x => x.IsActive) : query.OrderBy(x => x.IsActive),
                 "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
                 "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
@@ -87,8 +87,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 Id = Guid.NewGuid(),
                 CompanyId = request.CompanyId,
                 DeliveryCompanyCode = request.DeliveryCompanyCode,
-                CustomerTypeCode = request.CustomerTypeCode,
-                CustomerCode = request.CustomerCode,
+                CurrAccTypeCode = request.CurrAccTypeCode,
+                CurrAccCode = request.CurrAccCode,
                 IsActive = request.IsActive,
                 CreatedUserId = userId,
                 LastUpdatedUserId = userId,
@@ -109,8 +109,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 throw WmsErrors.WmsDeliveryCompanyNotFound;
 
             entity.DeliveryCompanyCode = request.DeliveryCompanyCode;
-            entity.CustomerTypeCode = request.CustomerTypeCode;
-            entity.CustomerCode = request.CustomerCode;
+            entity.CurrAccTypeCode = request.CurrAccTypeCode;
+            entity.CurrAccCode = request.CurrAccCode;
             entity.IsActive = request.IsActive;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
@@ -134,8 +134,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.Id,
                 entity.CompanyId,
                 entity.DeliveryCompanyCode,
-                entity.CustomerTypeCode,
-                entity.CustomerCode,
+                entity.CurrAccTypeCode,
+                entity.CurrAccCode,
                 entity.IsActive,
                 entity.CreatedUserId,
                 entity.CreatedDate,

@@ -28,6 +28,7 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.CurrencyCode).HasMaxLength(10);
             builder.Property(e => e.CostPrice).HasColumnType("decimal(18,4)").IsRequired();
             builder.Property(e => e.CostAmount).HasColumnType("decimal(18,4)").IsRequired();
+            builder.Property(e => e.ScrapReasonCode).HasMaxLength(10);
             builder.Property(e => e.CreatedUserId).IsRequired();
             builder.Property(e => e.LastUpdatedUserId).IsRequired();
         }

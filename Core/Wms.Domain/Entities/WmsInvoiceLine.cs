@@ -28,5 +28,7 @@ namespace Wms.Domain.Entities
         public decimal Price { get; set; }
         public Guid? OrderLineId { get; set; }
         public Guid? PickingLineId { get; set; }
+        public byte? ItemTypeCode { get; set; }
+        public Guid? ShipmentLineId { get; set; }
     }
 }

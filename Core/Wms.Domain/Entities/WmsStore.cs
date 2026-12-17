@@ -14,8 +14,8 @@ namespace Wms.Domain.Entities
         public string StoreCode { get; set; } = string.Empty;
         public string OfficeCode { get; set; } = string.Empty;
         public string StoreDescription { get; set; } = string.Empty;
-        public byte CustomerTypeCode { get; set; }
-        public string? CustomerCode { get; set; }
+        public byte CurrAccTypeCode { get; set; }
+        public string? CurrAccCode { get; set; }
         public string? Phone { get; set; }
         public string? Email { get; set; }
         public bool IsActive { get; set; }

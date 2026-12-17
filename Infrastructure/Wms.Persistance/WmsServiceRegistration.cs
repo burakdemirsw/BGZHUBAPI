@@ -75,7 +75,7 @@ namespace Wms.Persistance
 
             // Sipariş / müşteri / ürün ekranlarının liste + detay okuma servisleri (salt okunur, WmsDbContext).
             services.AddScoped<IWmsOrderService, WmsOrderService>();
-            services.AddScoped<IWmsCustomerService, WmsCustomerService>();
+            services.AddScoped<IWmsCurrAccService, WmsCurrAccService>();
             services.AddScoped<IWmsItemService, WmsItemService>();
             // Sipariş Takip & İade'nin iade talepleri ve ayarları WMS tablolarını kullanır ama servisleri OrderTracking.Persistance'tadır
             // (AddOrderTrackingServices).

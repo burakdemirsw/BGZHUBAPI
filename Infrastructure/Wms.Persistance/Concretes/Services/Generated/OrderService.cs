@@ -48,7 +48,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                     x.ProcessCode.ToLower().Contains(searchTerm) ||
                     (x.Description != null && x.Description.ToLower().Contains(searchTerm)) ||
                     (x.InternalDescription != null && x.InternalDescription.ToLower().Contains(searchTerm)) ||
-                    x.CustomerCode.ToLower().Contains(searchTerm) ||
+                    x.CurrAccCode.ToLower().Contains(searchTerm) ||
                     x.OfficeCode.ToLower().Contains(searchTerm) ||
                     x.WarehouseCode.ToLower().Contains(searchTerm) ||
                     (x.StoreCode != null && x.StoreCode.ToLower().Contains(searchTerm)) ||
@@ -78,8 +78,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 "ordertime" => request.SortDescending ? query.OrderByDescending(x => x.OrderTime) : query.OrderBy(x => x.OrderTime),
                 "description" => request.SortDescending ? query.OrderByDescending(x => x.Description) : query.OrderBy(x => x.Description),
                 "internaldescription" => request.SortDescending ? query.OrderByDescending(x => x.InternalDescription) : query.OrderBy(x => x.InternalDescription),
-                "customertypecode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerTypeCode) : query.OrderBy(x => x.CustomerTypeCode),
-                "customercode" => request.SortDescending ? query.OrderByDescending(x => x.CustomerCode) : query.OrderBy(x => x.CustomerCode),
+                "curracctypecode" => request.SortDescending ? query.OrderByDescending(x => x.CurrAccTypeCode) : query.OrderBy(x => x.CurrAccTypeCode),
+                "curracccode" => request.SortDescending ? query.OrderByDescending(x => x.CurrAccCode) : query.OrderBy(x => x.CurrAccCode),
                 "shippingpostaladdressid" => request.SortDescending ? query.OrderByDescending(x => x.ShippingPostalAddressId) : query.OrderBy(x => x.ShippingPostalAddressId),
                 "billingpostaladdressid" => request.SortDescending ? query.OrderByDescending(x => x.BillingPostalAddressId) : query.OrderBy(x => x.BillingPostalAddressId),
                 "iscommercial" => request.SortDescending ? query.OrderByDescending(x => x.IsCommercial) : query.OrderBy(x => x.IsCommercial),
@@ -147,8 +147,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 OrderTime = request.OrderTime,
                 Description = request.Description,
                 InternalDescription = request.InternalDescription,
-                CustomerTypeCode = request.CustomerTypeCode,
-                CustomerCode = request.CustomerCode,
+                CurrAccTypeCode = request.CurrAccTypeCode,
+                CurrAccCode = request.CurrAccCode,
                 ShippingPostalAddressId = request.ShippingPostalAddressId,
                 BillingPostalAddressId = request.BillingPostalAddressId,
                 IsCommercial = request.IsCommercial,
@@ -204,8 +204,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.OrderTime = request.OrderTime;
             entity.Description = request.Description;
             entity.InternalDescription = request.InternalDescription;
-            entity.CustomerTypeCode = request.CustomerTypeCode;
-            entity.CustomerCode = request.CustomerCode;
+            entity.CurrAccTypeCode = request.CurrAccTypeCode;
+            entity.CurrAccCode = request.CurrAccCode;
             entity.ShippingPostalAddressId = request.ShippingPostalAddressId;
             entity.BillingPostalAddressId = request.BillingPostalAddressId;
             entity.IsCommercial = request.IsCommercial;
@@ -264,8 +264,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.OrderTime,
                 entity.Description,
                 entity.InternalDescription,
-                entity.CustomerTypeCode,
-                entity.CustomerCode,
+                entity.CurrAccTypeCode,
+                entity.CurrAccCode,
                 entity.ShippingPostalAddressId,
                 entity.BillingPostalAddressId,
                 entity.IsCommercial,

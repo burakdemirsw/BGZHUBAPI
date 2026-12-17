@@ -35,5 +35,6 @@ namespace Wms.Domain.Entities
         public decimal Price { get; set; }
         public decimal? CommissionRate { get; set; }
         public byte StatusCode { get; set; }
+        public byte? ItemTypeCode { get; set; }
     }
 }

@@ -22,6 +22,8 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.WarehouseTypeCode).IsRequired();
             builder.Property(e => e.IsDefault).IsRequired();
             builder.Property(e => e.IsActive).IsRequired();
+            builder.Property(e => e.UseShelf).IsRequired();
+            builder.Property(e => e.PermitNegativeStock).IsRequired();
             builder.Property(e => e.CreatedUserId).IsRequired();
             builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.CompanyId, e.WarehouseCode }).IsUnique();

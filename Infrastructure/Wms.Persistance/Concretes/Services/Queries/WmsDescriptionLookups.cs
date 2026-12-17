@@ -64,11 +64,11 @@ namespace Wms.Persistance.Concretes.Services.Queries
                 .Select(d => new { d.StatusCode, d.StatusDescription })
                 .ToListAsync(cancellationToken), r => r.StatusCode, r => r.StatusDescription);
 
-        public static async Task<Dictionary<byte, string>> GetCustomerTypeDescriptionsAsync(this WmsDbContext context, CancellationToken cancellationToken) =>
-            ToByteMap(await context.Set<WmsCustomerTypeDesc>().AsNoTracking()
+        public static async Task<Dictionary<byte, string>> GetCurrAccTypeDescriptionsAsync(this WmsDbContext context, CancellationToken cancellationToken) =>
+            ToByteMap(await context.Set<WmsCurrAccTypeDesc>().AsNoTracking()
                 .Where(d => d.LangCode == Lang)
-                .Select(d => new { d.CustomerTypeCode, d.CustomerTypeDescription })
-                .ToListAsync(cancellationToken), r => r.CustomerTypeCode, r => r.CustomerTypeDescription);
+                .Select(d => new { d.CurrAccTypeCode, d.CurrAccTypeDescription })
+                .ToListAsync(cancellationToken), r => r.CurrAccTypeCode, r => r.CurrAccTypeDescription);
 
         public static async Task<Dictionary<byte, string>> GetItemTypeDescriptionsAsync(this WmsDbContext context, CancellationToken cancellationToken) =>
             ToByteMap(await context.Set<WmsItemType>().AsNoTracking()
@@ -76,7 +76,7 @@ namespace Wms.Persistance.Concretes.Services.Queries
                 .ToListAsync(cancellationToken), r => r.ItemTypeCode, r => r.ItemTypeDescription);
 
         public static async Task<Dictionary<byte, string>> GetCommunicationTypeDescriptionsAsync(this WmsDbContext context, CancellationToken cancellationToken) =>
-            ToByteMap(await context.Set<WmsCustomerCommunicationType>().AsNoTracking()
+            ToByteMap(await context.Set<WmsCommunicationType>().AsNoTracking()
                 .Select(t => new { t.CommunicationTypeCode, t.CommunicationTypeDescription })
                 .ToListAsync(cancellationToken), r => r.CommunicationTypeCode, r => r.CommunicationTypeDescription);
 
@@ -144,7 +144,7 @@ namespace Wms.Persistance.Concretes.Services.Queries
                 .ToListAsync(cancellationToken), r => r.TaxOfficeCode, r => r.TaxOfficeDescription);
 
         public static async Task<Dictionary<string, string>> GetBasePriceDescriptionsAsync(this WmsDbContext context, IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>
-            codes.Count == 0 ? EmptyCodeMap() : ToCodeMap(await context.Set<WmsItemBasePriceDescription>().AsNoTracking()
+            codes.Count == 0 ? EmptyCodeMap() : ToCodeMap(await context.Set<WmsBasePriceDesc>().AsNoTracking()
                 .Where(d => d.LangCode == Lang && codes.Contains(d.BasePriceCode))
                 .Select(d => new { d.BasePriceCode, d.BasePriceDescription })
                 .ToListAsync(cancellationToken), r => r.BasePriceCode, r => r.BasePriceDescription);

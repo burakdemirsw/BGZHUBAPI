@@ -26,9 +26,9 @@ DECLARE @Force BIT = 0;
 -- Başlangıç verisi taşıyan tabloların öneksiz adları.
 DECLARE @SeedBaseNames TABLE (BaseName SYSNAME PRIMARY KEY);
 INSERT @SeedBaseNames VALUES
-    (N'CustomerType'), (N'CustomerTypeDesc'), (N'Currency'), (N'CurrencyDesc'),
+    (N'CurrAccType'), (N'CurrAccTypeDesc'), (N'Currency'), (N'CurrencyDesc'),
     (N'PaymentMethod'), (N'PaymentMethodDesc'), (N'ShipmentMethod'), (N'ShipmentMethodDesc'),
-    (N'CustomerCommunicationTypes'), (N'ItemBarcodeTypes'), (N'ItemTypes'), (N'OrderStatusMappings'),
+    (N'CommunicationTypes'), (N'ItemBarcodeTypes'), (N'ItemTypes'), (N'OrderStatusMappings'),
     (N'PickingTypes'), (N'ShelfCountTypes'), (N'WarehouseTypes'),
     (N'InnerProcess'), (N'InnerProcessDesc'),
     -- Durum kod tablolari ve eslemeleri.
@@ -46,8 +46,8 @@ INSERT @SeedBaseNames VALUES
     (N'City'), (N'CityDesc'), (N'District'), (N'DistrictDesc'),
     -- SeedWmsQuarters.sql ile dolan mahalle / koy listesi.
     (N'Quarter'),
-    -- Eski kusak adlar: CurrAcc -> Customer yeniden adlandirmasindan onceki veritabaninda da calissin.
-    (N'CurrAccType'), (N'CurrAccTypeDesc');
+    -- Eski kusak adlar: Customer adli donemden kalan (RenameCurrAcc.sql basilmamis) veritabaninda da calissin.
+    (N'CustomerType'), (N'CustomerTypeDesc'), (N'CustomerCommunicationTypes');
 
 DECLARE @Tables TABLE (ObjectId INT PRIMARY KEY, TableName SYSNAME, BaseName SYSNAME);
 

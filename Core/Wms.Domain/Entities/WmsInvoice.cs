@@ -31,8 +31,8 @@ namespace Wms.Domain.Entities
         public bool SendInvoiceBySMS { get; set; }
         public string? Description { get; set; }
         public string? InternalDescription { get; set; }
-        public byte CustomerTypeCode { get; set; }
-        public string CustomerCode { get; set; } = string.Empty;
+        public byte CurrAccTypeCode { get; set; }
+        public string CurrAccCode { get; set; } = string.Empty;
         public Guid? ShippingPostalAddressId { get; set; }
         public Guid? BillingPostalAddressId { get; set; }
         public string? ShipmentMethodCode { get; set; }
@@ -53,5 +53,12 @@ namespace Wms.Domain.Entities
         public bool IsLocked { get; set; }
         public string? ApplicationCode { get; set; }
         public Guid? ApplicationId { get; set; }
+        public short? PaymentTerm { get; set; }
+        public DateOnly? AverageDueDate { get; set; }
+        public string? SalesUrl { get; set; }
+        public string? PaymentAgent { get; set; }
+        public DateOnly? PaymentDate { get; set; }
+        public DateOnly? SendDate { get; set; }
+        public bool IsShipmentBase { get; set; }
     }
 }

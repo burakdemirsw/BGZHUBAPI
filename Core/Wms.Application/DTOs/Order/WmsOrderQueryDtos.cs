@@ -6,7 +6,7 @@ namespace Wms.Application.DTOs.Order
     /// <summary>
     /// Sipariş listeleme isteği. Sayfalama alanları <c>PaginationRequest</c> ile aynıdır; verilmeyen filtre
     /// uygulanmaz. Sıralama verilmezse en yeni sipariş (OrderDate + OrderTime) başa gelir.
-    /// SortBy: ordernumber, orderdate, statuscode, customercode, extensioncode, totalnetamount, createddate, updateddate.
+    /// SortBy: ordernumber, orderdate, statuscode, curracccode, extensioncode, totalnetamount, createddate, updateddate.
     /// </summary>
     public record WmsOrderListRequest(
         Guid CompanyId,
@@ -22,15 +22,15 @@ namespace Wms.Application.DTOs.Order
         string? OfficeCode = null,
         string? WarehouseCode = null,
         string? StoreCode = null,
-        byte? CustomerTypeCode = null,
-        string? CustomerCode = null,
+        byte? CurrAccTypeCode = null,
+        string? CurrAccCode = null,
         string? ItemCode = null,
         bool? IsCancelOrder = null,
         DateOnly? StartDate = null,
         DateOnly? EndDate = null);
 
     /// <summary>
-    /// Sipariş listesi satırı: başlık + müşteri adı + teslimat alıcısı + güncel kargo + ilk ödeme + satır özeti.
+    /// Sipariş listesi satırı: başlık + cari adı + teslimat alıcısı + güncel kargo + ilk ödeme + satır özeti.
     /// Tutarlar belge dövizindedir (<see cref="Doc_CurrencyCode"/>).
     /// </summary>
     public record WmsOrderListItem(
@@ -47,10 +47,10 @@ namespace Wms.Application.DTOs.Order
         string? StatusDescription,
         DateTime? StatusDate,
         bool IsCancelOrder,
-        Guid? CustomerId,
-        byte CustomerTypeCode,
-        string CustomerCode,
-        string? CustomerName,
+        Guid? CurrAccId,
+        byte CurrAccTypeCode,
+        string CurrAccCode,
+        string? CurrAccName,
         string? ShippingRecipient,
         string? ShippingCityDescription,
         string? ShippingDistrictDescription,
@@ -79,7 +79,7 @@ namespace Wms.Application.DTOs.Order
     /// <summary>Sipariş detayı: sipariş ekranının tek istekte ihtiyaç duyduğu tüm bölümler.</summary>
     public record WmsOrderDetailResponse(
         WmsOrderHeaderDetail Header,
-        WmsOrderCustomerSummary? Customer,
+        WmsOrderCurrAccSummary? CurrAcc,
         WmsOrderAddressDetail? ShippingAddress,
         WmsOrderAddressDetail? BillingAddress,
         List<WmsOrderLineDetail> Lines,
@@ -142,13 +142,13 @@ namespace Wms.Application.DTOs.Order
         DateTime CreatedDate,
         DateTime UpdatedDate);
 
-    /// <summary>Siparişin bağlı olduğu müşteri kartının özeti; <see cref="CustomerId"/> müşteri detayına gider.</summary>
-    public record WmsOrderCustomerSummary(
-        Guid CustomerId,
-        byte CustomerTypeCode,
-        string? CustomerTypeDescription,
-        string CustomerCode,
-        string? CustomerName,
+    /// <summary>Siparişin bağlı olduğu cari kartın özeti; <see cref="CurrAccId"/> cari detayına gider.</summary>
+    public record WmsOrderCurrAccSummary(
+        Guid CurrAccId,
+        byte CurrAccTypeCode,
+        string? CurrAccTypeDescription,
+        string CurrAccCode,
+        string? CurrAccName,
         bool IsIndividualAcc,
         string? Email,
         string? Mobile,

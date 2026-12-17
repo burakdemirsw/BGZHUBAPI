@@ -111,8 +111,8 @@ TableGroup Urun {
   "dbo"."WmsItemTestTypeDesc"
   "dbo"."WmsItemBarcodeTypes"
   "dbo"."WmsItemBarcodes"
-  "dbo"."WmsItemBasePriceDesc"
-  "dbo"."WmsItemBasePriceDescriptions"
+  "dbo"."WmsBasePrice"
+  "dbo"."WmsBasePriceDesc"
   "dbo"."WmsItemBasePrices"
 }
 
@@ -130,17 +130,17 @@ TableGroup Stok {
 }
 
 TableGroup Musteri {
-  "dbo"."WmsCustomerType"
-  "dbo"."WmsCustomerTypeDesc"
-  "dbo"."WmsCustomers"
-  "dbo"."WmsCustomerDesc"
-  "dbo"."WmsCustomerAttributeType"
-  "dbo"."WmsCustomerAttributeTypeDesc"
-  "dbo"."WmsCustomerAttributes"
-  "dbo"."WmsCustomerCommunicationTypes"
-  "dbo"."WmsCustomerCommunications"
-  "dbo"."WmsCustomerAddresses"
-  "dbo"."WmsCustomerDefault"
+  "dbo"."WmsCurrAccType"
+  "dbo"."WmsCurrAccTypeDesc"
+  "dbo"."WmsCurrAcc"
+  "dbo"."WmsCurrAccDesc"
+  "dbo"."WmsCurrAccAttributeType"
+  "dbo"."WmsCurrAccAttributeTypeDesc"
+  "dbo"."WmsCurrAccAttributes"
+  "dbo"."WmsCommunicationTypes"
+  "dbo"."WmsCurrAccCommunications"
+  "dbo"."WmsCurrAccPostalAddresses"
+  "dbo"."WmsCurrAccDefault"
 }
 
 TableGroup IcSevk {
@@ -176,7 +176,7 @@ TableGroup Emir {
   "dbo"."WmsPickingBaskets"
   "dbo"."WmsPickings"
   "dbo"."WmsPickingLines"
-  "dbo"."WmsPickingHeaders"
+  "dbo"."WmsShelfTransactions"
 }
 
 TableGroup Etiket {

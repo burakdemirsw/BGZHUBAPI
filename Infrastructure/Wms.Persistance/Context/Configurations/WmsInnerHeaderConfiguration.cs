@@ -30,10 +30,14 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.StoreCode).HasMaxLength(30);
             builder.Property(e => e.ToOfficeCode).HasMaxLength(30);
             builder.Property(e => e.ToWarehouseCode).HasMaxLength(30);
-            builder.Property(e => e.CustomerCode).HasMaxLength(30);
+            builder.Property(e => e.CurrAccCode).HasMaxLength(30);
             builder.Property(e => e.IsPrinted).IsRequired();
             builder.Property(e => e.IsLocked).IsRequired();
             builder.Property(e => e.ApplicationCode).HasMaxLength(10);
+            builder.Property(e => e.Series).HasMaxLength(5);
+            builder.Property(e => e.SeriesNumber).HasColumnType("numeric(19,0)");
+            builder.Property(e => e.ToStoreCode).HasMaxLength(30);
+            builder.Property(e => e.IsInnerOrderBase).IsRequired();
             builder.Property(e => e.CreatedUserId).IsRequired();
             builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.CompanyId, e.InnerNumber }).IsUnique();

@@ -18,6 +18,15 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.ItemTypeCode).IsRequired();
             builder.Property(e => e.ItemCode).HasMaxLength(100).IsRequired();
             builder.Property(e => e.IsActive).IsRequired();
+            builder.Property(e => e.UnitOfMeasureCode1).HasMaxLength(10);
+            builder.Property(e => e.UnitOfMeasureCode2).HasMaxLength(10);
+            builder.Property(e => e.UnitConvertRate).HasColumnType("decimal(18,6)");
+            builder.Property(e => e.ItemTaxGrCode).HasMaxLength(10);
+            builder.Property(e => e.UsePOS).IsRequired();
+            builder.Property(e => e.UseStore).IsRequired();
+            builder.Property(e => e.UseInternet).IsRequired();
+            builder.Property(e => e.UseSerialNumber).IsRequired();
+            builder.Property(e => e.UseBatch).IsRequired();
             builder.Property(e => e.CreatedUserId).IsRequired();
             builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.CompanyId, e.ItemCode }).IsUnique();

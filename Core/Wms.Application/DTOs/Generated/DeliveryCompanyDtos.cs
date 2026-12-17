@@ -11,8 +11,8 @@ namespace Wms.Application.DTOs.Generated
         Guid Id,
         Guid CompanyId,
         string DeliveryCompanyCode,
-        byte? CustomerTypeCode,
-        string? CustomerCode,
+        byte? CurrAccTypeCode,
+        string? CurrAccCode,
         bool IsActive,
         Guid CreatedUserId,
         DateTime CreatedDate,
@@ -22,13 +22,13 @@ namespace Wms.Application.DTOs.Generated
     public record CreateDeliveryCompanyRequest(
         Guid CompanyId,
         string DeliveryCompanyCode,
-        byte? CustomerTypeCode,
-        string? CustomerCode,
+        byte? CurrAccTypeCode,
+        string? CurrAccCode,
         bool IsActive);
 
     public record UpdateDeliveryCompanyRequest(
         string DeliveryCompanyCode,
-        byte? CustomerTypeCode,
-        string? CustomerCode,
+        byte? CurrAccTypeCode,
+        string? CurrAccCode,
         bool IsActive);
 }
