@@ -40,6 +40,7 @@ public class StorefrontClickService(
         StorefrontCodes.ClickPlacements.CartAdded,
         StorefrontCodes.ClickPlacements.ProductTeaser,
         StorefrontCodes.ClickPlacements.CartTeaser,
+        StorefrontCodes.ClickPlacements.Header,
     ];
 
     private static readonly string[] ProductActions =

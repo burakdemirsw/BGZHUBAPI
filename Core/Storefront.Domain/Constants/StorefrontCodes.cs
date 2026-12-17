@@ -290,6 +290,8 @@ public static class StorefrontCodes
         public const string ProductTeaser = "product_teaser";
         /// <summary>Sitenin sepetinde kendiliğinden açılan balon.</summary>
         public const string CartTeaser = "cart_teaser";
+        /// <summary>Sohbetin başlığındaki yönlendirme simgesi (örn. WhatsApp).</summary>
+        public const string Header = "header";
     }
 
     /// <summary>dbo.StorefrontWidgets.PageTeasersJson → page: balonun kendiliğinden açıldığı sayfa.</summary>

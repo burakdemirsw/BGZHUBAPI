@@ -129,6 +129,7 @@ public static class StorefrontErrors
     // ── Yönlendirmeler (panel) ──
     public static AppException ShortcutLimitExceeded(int max) => new("STOREFRONT_032", $"En fazla {max} yönlendirme eklenebilir.", (int)HttpStatusCode.BadRequest);
     public static AppException ShortcutLauncherLimitExceeded(int max) => new("STOREFRONT_033", $"Sohbet düğmesinde en fazla {max} yönlendirme gösterilebilir.", (int)HttpStatusCode.BadRequest);
+    public static AppException ShortcutHeaderLimitExceeded(int max) => new("STOREFRONT_250", $"Sohbetin başlığında en fazla {max} yönlendirme gösterilebilir.", (int)HttpStatusCode.BadRequest);
     public static AppException ShortcutTypeInvalid => new("STOREFRONT_034", "Yönlendirmenin türü yalnız 'order_tracking', 'link' ya da 'message' olabilir.", (int)HttpStatusCode.BadRequest);
     public static AppException ShortcutLabelInvalid(int maxLength) => new("STOREFRONT_035", $"Yönlendirme düğmesinin yazısı boş olamaz ve en fazla {maxLength} karakter olabilir.", (int)HttpStatusCode.BadRequest);
     public static AppException ShortcutUrlInvalid(string label) => new("STOREFRONT_036", $"\"{label}\" yönlendirmesinin adresi geçersiz; https:// ile başlayan bir adres girin.", (int)HttpStatusCode.BadRequest);

@@ -1,0 +1,6 @@
+Sürüm 1.0.0.137 - 17.12.2026 13:36
+
+E-Ticaret AI Asistanı
+- Yönlendirmeler sohbet penceresinin ve Mesajlar ekranının başlığında da gösterilebilir (en fazla 2, simge olarak; üstüne
+  gelince yazısı görünür). WhatsApp bağlantıları sohbette WhatsApp simgesiyle görünür; başlıktaki tıklamalar ayrıca
+  sayılır.

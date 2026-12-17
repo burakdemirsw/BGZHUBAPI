@@ -29,6 +29,8 @@ public class StorefrontShortcutService(
     private const int MaxShortcuts = 6;
     /// <summary>Düğmenin çevresindeki yelpaze okunur kalsın, telefonda balon ekranı kaplamasın.</summary>
     private const int MaxLauncherShortcuts = 4;
+    /// <summary>Telefonda başlıktaki sohbet adı okunur kalsın.</summary>
+    private const int MaxHeaderShortcuts = 2;
     private const int MaxLabelLength = 60;
     private const int MaxUrlLength = 500;
     private const int MaxMessageLength = 200;
@@ -72,6 +74,8 @@ public class StorefrontShortcutService(
             throw StorefrontErrors.ShortcutOrderTrackingRepeated;
         if (normalized.Count(s => s.IsShownInLauncher) > MaxLauncherShortcuts)
             throw StorefrontErrors.ShortcutLauncherLimitExceeded(MaxLauncherShortcuts);
+        if (normalized.Count(s => s.IsShownInHeader) > MaxHeaderShortcuts)
+            throw StorefrontErrors.ShortcutHeaderLimitExceeded(MaxHeaderShortcuts);
 
         widget.ShortcutsJson = JsonSerializer.Serialize(normalized, ShortcutJson);
     }
@@ -97,7 +101,7 @@ public class StorefrontShortcutService(
 
         return settings
             .Where(s => !IsOrderTracking(s) || orderTrackingUrl is not null)
-            .Select(s => new StorefrontShortcutResponse(s.Type, s.Label, IsOrderTracking(s) ? orderTrackingUrl : s.Url, s.Message, s.IsShownInLauncher, s.IsPopup))
+            .Select(s => new StorefrontShortcutResponse(s.Type, s.Label, IsOrderTracking(s) ? orderTrackingUrl : s.Url, s.Message, s.IsShownInLauncher, s.IsPopup, s.IsShownInHeader))
             .ToList();
     }
 
@@ -124,11 +128,13 @@ public class StorefrontShortcutService(
 
         return type switch
         {
-            StorefrontCodes.ShortcutTypes.OrderTracking => new(type, label, IsShownInLauncher: setting.IsShownInLauncher, IsPopup: setting.IsPopup),
+            StorefrontCodes.ShortcutTypes.OrderTracking => new(type, label, IsShownInLauncher: setting.IsShownInLauncher, IsPopup: setting.IsPopup,
+                IsShownInHeader: setting.IsShownInHeader),
             StorefrontCodes.ShortcutTypes.Link => new(type, label, Url: RequireUrl(setting.Url, label),
-                AssistantHint: OptionalHint(setting.AssistantHint), IsShownInLauncher: setting.IsShownInLauncher, IsPopup: setting.IsPopup),
+                AssistantHint: OptionalHint(setting.AssistantHint), IsShownInLauncher: setting.IsShownInLauncher, IsPopup: setting.IsPopup,
+                IsShownInHeader: setting.IsShownInHeader),
             StorefrontCodes.ShortcutTypes.Message => new(type, label, Message: RequireMessage(setting.Message, label),
-                IsShownInLauncher: setting.IsShownInLauncher),
+                IsShownInLauncher: setting.IsShownInLauncher, IsShownInHeader: setting.IsShownInHeader),
             _ => throw StorefrontErrors.ShortcutTypeInvalid,
         };
     }

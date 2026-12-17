@@ -55,7 +55,9 @@
  *   başına ziyarette bir kez. Beden önerilebilen üründe "Bedeninizi bulalım mı?" yazar ve Bedenimi Bul'u açar, diğerlerinde
  *   sohbeti açar ve balonun yazısı asistanın mesajı olarak durur (prompt); ziyaretçinin ilk mesajıyla balonun sayfası da
  *   gider (message pageTeaser), sunucu yazıyı sohbete işler. Boş sepette ve ödeme adımlarında çıkmaz.
- * - Yönlendirmeler: config.shortcuts (type, label, url, message, isShownInLauncher). Fare açma düğmesinin üstüne gelince
+ * - Yönlendirmeler: config.shortcuts (type, label, url, message, isShownInLauncher, isShownInHeader). isShownInHeader olanlar
+ *   sohbetin ve Mesajlar listesinin başlığında simge olarak durur; WhatsApp bağlantısı (wa.me, whatsapp.com) her yerde WhatsApp simgesiyle çıkar.
+ *   Fare açma düğmesinin üstüne gelince
  *   (ya da klavyeyle odaklanınca) isShownInLauncher olanlar düğmenin çevresinde yelpaze gibi açılır (sf-fan); düğmeye ve
  *   balona basınca yine sohbet açılır. Dokunmatik ekranda üstüne gelme olmadığından aynı düğmeler balonun altında durur;
  *   config.isTeaserShortcutsEnabled false ise (ayarda kapalı) balonda yalnız yazı vardır.
@@ -333,6 +335,7 @@
     left: '<path d="m15 18-6-6 6-6"/>',
     right: '<path d="m9 18 6-6-6-6"/>',
     external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+    whatsapp: '<path fill="currentColor" stroke="none" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.304-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z"/>',
     close: '<path d="M18 6 6 18M6 6l12 12"/>',
     send: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
@@ -551,6 +554,7 @@ button:disabled { cursor: default; }
 .sf-icon-btn .sf-icon svg { width: 18px; height: 18px; }
 .sf-chat-header { gap: 8px; padding-left: 8px; }
 .sf-back .sf-icon svg { width: 22px; height: 22px; }
+.sf-head-link { text-decoration: none; }
 
 .sf-avatar {
   position: relative; width: 30px; height: 30px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
@@ -2022,11 +2026,12 @@ label.sf-star:hover { transform: scale(1.12); }
     const chatCount = el('div', { class: 'sf-subtitle' });
     const chats = el('div', { class: 'sf-chats-inner' });
     const newChat = el('button', { type: 'button', class: 'sf-btn sf-btn-primary', onclick: () => startNewChat() }, 'Yeni sohbet başlat');
+    const listActions = headActions();
     const listView = el('div', { class: 'sf-view', hidden: true },
       el('header', { class: 'sf-header sf-list-header' },
         el('div', { class: 'sf-avatar', 'aria-hidden': 'true' }, icon('chat')),
         el('div', { class: 'sf-head-text' }, el('div', { class: 'sf-title' }, 'Mesajlar'), chatCount),
-        headActions()),
+        listActions),
       el('div', { class: 'sf-chats' }, chats),
       el('div', { class: 'sf-list-foot' }, newChat, footnote()));
 
@@ -2067,6 +2072,8 @@ label.sf-star:hover { transform: scale(1.12); }
       // photo: gönderilmeyi bekleyen fotoğraf (JPEG data adresi).
       typing: null, operatorTyping: null, phoneGate: null, teaser: null, shortcuts: null, sheet: null, page: null, lastDay: null, photo: null, title, isBar, config: config || {},
     };
+    // Başlıkta durması seçilen yönlendirmeler (örn. WhatsApp) iki görünümün başlığında da, öteki düğmelerin solunda simge olarak durur.
+    [chatActions, listActions].forEach((actions) => actions.prepend(...shortcutNodes('sf-icon-btn sf-head-link', 'header', inHeader, null, true)));
     updateSend();
 
     // Sayfa değişse de (ör. "Ürünü İncele") açık sohbet açık, tam ekransa tam ekran kalır.
@@ -2429,28 +2436,44 @@ label.sf-star:hover { transform: scale(1.12); }
     schedulePoll();
   }
 
-  /** Süzgece uyan yönlendirmelerin düğmeleri. placement: tıklama verisindeki yeri. onOpen: sayfa açan düğmeye basılınca. */
-  function shortcutNodes(className, placement, filter, onOpen) {
+  /** WhatsApp sohbet bağlantısı (wa.me, api / web / chat.whatsapp.com). */
+  function isWhatsApp(href) {
+    try {
+      return /(^|\.)(wa\.me|whatsapp\.com)$/i.test(new URL(href).hostname);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /**
+   * Süzgece uyan yönlendirmelerin düğmeleri. placement: tıklama verisindeki yeri. onOpen: sayfa açan düğmeye basılınca.
+   * iconOnly: yalnız simge (sohbetin başlığı); yazı ekran okuyucuya ve fareyle üstüne gelince görünür. WhatsApp bağlantısı
+   * her yerde WhatsApp simgesiyle çıkar.
+   */
+  function shortcutNodes(className, placement, filter, onOpen, iconOnly) {
     return list(ui.config.shortcuts).filter(filter).map((shortcut) => {
-      const content = [icon(SHORTCUT_ICONS[shortcut.type] || 'external'), el('span', null, shortcut.label)];
+      const href = shortcut.type === 'message' ? null : safeUrl(shortcut.url);
+      const symbol = icon(href && isWhatsApp(href) ? 'whatsapp' : SHORTCUT_ICONS[shortcut.type] || 'external');
+      const content = iconOnly ? symbol : [symbol, el('span', null, shortcut.label)];
+      const name = { 'aria-label': iconOnly ? shortcut.label : null, title: iconOnly ? shortcut.label : null };
       if (shortcut.type === 'message') {
         const send = () => {
           trackClick(placement, { message: shortcut.message });
           ask(shortcut.message);
         };
-        return shortcut.message ? el('button', { type: 'button', class: className, onclick: send }, content) : null;
+        return shortcut.message ? el('button', Object.assign({ type: 'button', class: className, onclick: send }, name), content) : null;
       }
-      const href = safeUrl(shortcut.url);
       const open = (e) => {
         trackClick(placement, { url: shortcut.url });
         if (onOpen) onOpen();
         if (shortcut.isPopup) openPage(e, href, shortcut.label);
       };
-      return href ? el('a', { class: className, href, target: '_blank', rel: 'noopener', onclick: open }, content) : null;
+      return href ? el('a', Object.assign({ class: className, href, target: '_blank', rel: 'noopener', onclick: open }, name), content) : null;
     }).filter(Boolean);
   }
 
   const inLauncher = (shortcut) => shortcut.isShownInLauncher;
+  const inHeader = (shortcut) => shortcut.isShownInHeader;
 
   function shortcutButtons(placement, filter, onOpen) {
     const buttons = shortcutNodes('sf-shortcut', placement, filter, onOpen);

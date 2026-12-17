@@ -8,6 +8,7 @@ namespace Storefront.Application.DTOs.Widget;
 /// Asistan sipariş takip ve link yönlendirmelerini sohbette kart olarak da gösterir. AssistantHint: asistanın bu sayfayı ne zaman göstereceği (yalnız link; boşsa Label'a göre karar verir).
 /// IsShownInLauncher: fare sohbet düğmesinin üstüne gelince çevresinde, dokunmatik ekranda balonun altında da görünür.
 /// IsPopup: sayfa yeni sekme yerine sitenin üstündeki pencerede (iframe) açılır; message türünde kullanılmaz.
+/// IsShownInHeader: sohbetin başlığında da simge olarak durur (WhatsApp bağlantısı WhatsApp simgesiyle).
 /// </summary>
 public sealed record StorefrontShortcutSetting(
     string Type,
@@ -16,7 +17,8 @@ public sealed record StorefrontShortcutSetting(
     string? Message = null,
     string? AssistantHint = null,
     bool IsShownInLauncher = false,
-    bool IsPopup = false);
+    bool IsPopup = false,
+    bool IsShownInHeader = false);
 
 /// <summary>Widget'a giden yönlendirme: adresi çözülmüş ve şu an kullanılabilir olanlar (asistan notu dönmez).</summary>
 public sealed record StorefrontShortcutResponse(
@@ -25,7 +27,8 @@ public sealed record StorefrontShortcutResponse(
     string? Url,
     string? Message,
     bool IsShownInLauncher,
-    bool IsPopup);
+    bool IsPopup,
+    bool IsShownInHeader);
 
 /// <summary>Şirketin kullandığı eklentinin tanımı (ExtensionDefinitions): müşteriye açık adreslerde Id, sağlayıcı seçiminde Code.</summary>
 public sealed record StorefrontExtensionRef(Guid Id, string Code);

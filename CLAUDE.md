@@ -1497,6 +1497,11 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   - `IsTeaserShortcutsEnabled` (`Migrations/Storefront/2026-12-15/AddStorefrontTeaserShortcuts.sql`, gömülü, `AppSchemaInstaller`
     kurar; varsayılan 1): kapalıyken dokunmatik ekrandaki balonda yönlendirme durmaz (`config.isTeaserShortcutsEnabled`);
     yelpaze ve sohbetin başı değişmez. `save` isteğinde verilmezse kayıtlı değer korunur.
+  - `isShownInHeader` (her türde, en fazla 2; varsayılan kapalı, alanı olmayan eski kayıtta kapalı): yönlendirme sohbetin ve
+    Mesajlar listesinin başlığında, öteki düğmelerin solunda yalnız simge olarak durur (yazısı `title` / `aria-label`).
+    Tıklaması `Placement` `header`'dır (`Migrations/Storefront/2026-12-16/AddStorefrontHeaderShortcuts.sql`).
+    WhatsApp bağlantısı (`wa.me`, `*.whatsapp.com`) her yerde WhatsApp simgesiyle çıkar (widget `isWhatsApp`); ayrı WhatsApp
+    ayarı / numarası yoktur, mağaza `link` yönlendirmesi olarak ekler.
   - `isPopup` (`order_tracking` ve `link`; varsayılan kapalı): sayfa yeni sekme yerine sitenin üstündeki pencerede (iframe,
     widget `openPage`) açılır; `link` kartı ve asistan metnindeki aynı adres de ayara uyar. Mağazanın kendi sayfaları
     `X-Frame-Options: SAMEORIGIN` gönderir: yalnız mağazanın sitesinde açılır, panelin önizlemesinde açılmaz. İframe'e izin
