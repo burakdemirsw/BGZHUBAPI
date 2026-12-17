@@ -23,7 +23,8 @@ namespace Storefront.Persistance.Concretes.Services.Attribution;
 /// <inheritdoc />
 /// <remarks>
 /// Kesin eşleşme (tarayıcının bildirdiği ya da ürünü de tutan) değişmez, yalnız tutarı, durumu ve tarihi güncellenir. Olası
-/// eşleşme her bakışta yeniden kurulur; siparişten önce yazılmış sohbeti yoksa kaydı silinir.
+/// eşleşme her bakışta yeniden kurulur; siparişten önce yazılmış sohbeti yoksa kaydı silinir. Alınan ürünün sohbetin sepetine
+/// eklenmiş olduğu bir kez görülünce kayıtta kalır (direkt katkı).
 /// </remarks>
 public sealed class StorefrontOrderMatchService(
     IStorefrontRepository<StorefrontOrderCheck> checkRepository,
@@ -103,17 +104,16 @@ public sealed class StorefrontOrderMatchService(
 
         var orderDate = ToUtc(order.OrderDate) ?? check.CreatedDate;
         var status = StatusCodeOf(extension.Code, order);
+        var contact = new StorefrontOrderContact(
+            check.CompanyId,
+            check.CompanyExtensionId,
+            orderDate,
+            StorefrontContactRules.TryNormalizeMobile(order.DeliveryAddress?.Phone),
+            check.ExternalMemberId,
+            order.Items.Select(i => i.ExternalProductId).OfType<string>().ToHashSet(StringComparer.Ordinal));
         if (record is null || !MatchTypes.Certain.Contains(record.MatchType))
         {
-            var touch = await touchFinder.FindAsync(
-                new StorefrontOrderContact(
-                    check.CompanyId,
-                    check.CompanyExtensionId,
-                    orderDate,
-                    StorefrontContactRules.TryNormalizeMobile(order.DeliveryAddress?.Phone),
-                    check.ExternalMemberId,
-                    order.Items.Select(i => i.ExternalProductId).OfType<string>().ToHashSet(StringComparer.Ordinal)),
-                cancellationToken);
+            var touch = await touchFinder.FindAsync(contact, cancellationToken);
             if (touch is null)
             {
                 if (record is not null)
@@ -136,6 +136,11 @@ public sealed class StorefrontOrderMatchService(
             record.SessionId = touch.SessionId;
             record.MatchType = touch.MatchType;
             record.TouchDate = touch.TouchDate;
+            record.HasCartProduct = touch.HasCartProduct;
+        }
+        else if (!record.HasCartProduct)
+        {
+            record.HasCartProduct = await touchFinder.HasCartProductAsync(record.SessionId, contact, cancellationToken);
         }
 
         record.ExternalOrderId ??= check.ExternalOrderId;
@@ -209,11 +214,14 @@ public sealed class StorefrontOrderMatchService(
                 .SetProperty(c => c.UpdatedDate, now), cancellationToken);
     }
 
-    /// <summary>Siparişin durumu <see cref="OrderStatuses"/> ölçeğinde.</summary>
+    /// <summary>
+    /// Siparişin durumu <see cref="OrderStatuses"/> ölçeğinde. Ticimax'te ödenmiş sipariş de mağaza onaylayana kadar "ön sipariş"
+    /// kalabilir; onaylı ödemesi olan sipariş satıştır.
+    /// </summary>
     private static int StatusCodeOf(string extensionCode, OrderTrackingProviderOrder order)
     {
         if (OrderTrackingProviderCodes.Normalize(extensionCode) == OrderTrackingProviderCodes.Ticimax)
-            return order.StatusCode;
+            return order is { StatusCode: OrderStatuses.PreOrder, IsPaymentApproved: true } ? OrderStatuses.AwaitingApproval : order.StatusCode;
         if (order.StatusKey is { } key)
             return IkasStorefrontAttributionWebhookHandler.StatusCodes.GetValueOrDefault(key, OrderStatuses.Approved);
         return order.State switch

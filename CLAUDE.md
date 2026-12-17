@@ -1597,17 +1597,26 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   `dbo.StorefrontReportSettings`'tedir (`Migrations/Storefront/2026-12-16/AddStorefrontReportSettings.sql`, gömülü; kayıt
   yoksa 2 dk, 195 saat, maliyet yok): `GET settings`, `POST settings/save` (menü yetkisi ister, `STOREFRONT_231`–`233`).
   AI kredisi kazançtan düşülmez (müşteri ekranında maliyet gösterilmez). AI Sohbet'e açık: `storefront.get_report`,
-  `get_report_settings`, `save_report_settings`.
+  `list_report_sales_orders`, `get_report_settings`, `save_report_settings`.
   - **Sohbetten gelen satış** (yanıtta `sales`; `StorefrontAttributionService`, tablo `dbo.StorefrontAttributedOrders`,
     `Migrations/Storefront/2026-12-16/AddStorefrontAttributedOrders.sql`, gömülü). Pencere 30 gündür
-    (`StorefrontAttributionCodes.WindowDays`): siparişten önceki son ziyaretçi mesajı 30 günü geçmemeli. Üç sayı:
-    sohbette verilen (`StorefrontOrders`, gönderildi), **sitede** (kesin: `MatchTypes.Certain`) ve **olası** (ciroya katılmaz).
+    (`StorefrontAttributionCodes.WindowDays`): siparişten önceki son ziyaretçi mesajı 30 günü geçmemeli.
+    - **Ciro ikiye ayrılır (kullanıcı kararı, 2026-12-17): direkt katkı** (`direct`) = sohbette verilen (`inChat`,
+      `StorefrontOrders`, gönderildi) + ürünü sohbette sepete ekleyip siparişi sitede veren (`fromCart`, `HasCartProduct`);
+      **dolaylı katkı** (`indirect`) = sohbette konuştuğu ürünü sepete eklemeden sitede alan. Sitedekiler kesin eşleşmedir
+      (`MatchTypes.Certain`). **Olası** (`probable`) ciroya katılmaz.
+    - `HasCartProduct`'ı eşleştirme işi yazar (`StorefrontOrderTouchFinder`): siparişteki ürün siparişten önce sohbetin sepetinde
+      (sohbette siparişe dönmemiş sepet) duruyorsa 1; bir kez görülünce geri alınmaz
+      (`Migrations/Storefront/2026-12-17/AddStorefrontAttributedCart.sql`, gömülü; var olan kesin kayıtları sıraya yazar).
+    - Özet ve `POST sales-orders` (dönemin siparişleri; gruplar `StorefrontReportSalesGroups`) aynı satırlardan çıkar
+      (`StorefrontReportSalesReader`): kutudaki sayı açılan listeyle tutar. Yeni grup ikisine birlikte eklenir.
     - **Eşleşme kuralı (kullanıcı kararı, 2026-12-17):** siparişin telefonu ya da üyesi sohbettekiyle aynı **ve** siparişte
       sohbette geçen bir ürün varsa kesin (`product`); ürün tutmuyorsa olası (`phone`, `member`). Tarayıcının bildirdiği (`site`)
       her zaman kesindir. Sohbette geçen ürün: kartlardaki `productId` ya da sohbetteki sepet satırı, siparişten önce.
     - **Karşılaştırmayı arka plan işi yapar:** yeni sipariş `dbo.StorefrontOrderChecks`'e yazılır (`StorefrontOrderCheckQueue`;
       `Migrations/Storefront/2026-12-17/AddStorefrontOrderChecks.sql`, gömülü), `STOREFRONT_ORDER_MATCH` siparişi siteden okur
       (`IOrderTrackingOrderReader`), `StorefrontOrderMatchService` sohbeti `StorefrontOrderTouchFinder` ile bulur ve satırı siler.
+      Ön siparişte (0) kalan ama onaylı ödemesi olan sipariş satıştır (`IsPaymentApproved`, durumu 1 yazılır).
       Okunamayan ya da ödemesi tamamlanmamış (0) siparişe 5 dk – 24 saat aralıklarla 6 kez yeniden bakılır. Telefonu / üyesi bilinen
       sohbeti olmayan sitenin siparişi okunmaz. Kesin eşleşme sonradan değişmez; olası eşleşme her bakışta yeniden kurulur.
     - Tutar siparişten okunan genel toplamdır (KDV ve kargo dahil); `CreatedDate` siparişin sitede verildiği andır (UTC).

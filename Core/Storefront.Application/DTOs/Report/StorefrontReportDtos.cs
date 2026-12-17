@@ -68,15 +68,20 @@ public sealed record StorefrontReportHour(int Hour, int VisitorMessages);
 public sealed record StorefrontReportSalesRow(int Orders, decimal Revenue);
 
 /// <summary>
-/// Sohbetten gelen satış; siparişin tarihine göre. InChat: sohbette verilen. OnSite: ziyaretçi sohbete son yazmasından
-/// WindowDays gün içinde sitede verdi; kesin: telefonu ya da üyeliği sohbettekiyle aynı ve sohbette konuşulan ürünü aldı (ya da
-/// tarayıcısı bildirdi). Probable: telefon ya da üyelik aynı, ama sohbette konuşulan ürün alınmadı (olası); TotalRevenue'ya
+/// Sohbetten gelen satış; siparişin tarihine göre. TotalRevenue iki parçadır: Direct (direkt katkı) = InChat (sohbette
+/// verilen) + FromCart (ürünü sohbette sepete ekledi, siparişi sonra sitede verdi); Indirect (dolaylı katkı) = ürünü sohbette
+/// konuştu, sepete eklemeden sonra sitede aldı. Sitede verilen (OnSite = FromCart + Indirect) ziyaretçinin sohbete son
+/// yazmasından WindowDays gün içindedir ve kesindir: telefonu ya da üyeliği sohbettekiyle aynı ve sohbette konuşulan ürünü aldı
+/// (ya da tarayıcısı bildirdi). Probable: telefon ya da üyelik aynı, ama sohbette konuşulan ürün alınmadı (olası); ciroya
 /// katılmaz. Tutarlar KDV ve kargo dahildir. İptal / iade edilen ve ödemesi tamamlanmayan site siparişi sayılmaz (Cancelled).
 /// UnconfirmedOnSite: tutarı yalnız tarayıcının bildirdiği, siteden henüz okunmamış sipariş.
-/// OrderRate: yüz sohbete düşen sipariş (InChat + OnSite).
+/// OrderRate: yüz sohbete düşen sipariş (Direct + Indirect).
 /// </summary>
 public sealed record StorefrontReportSales(
+    StorefrontReportSalesRow Direct,
     StorefrontReportSalesRow InChat,
+    StorefrontReportSalesRow FromCart,
+    StorefrontReportSalesRow Indirect,
     StorefrontReportSalesRow OnSite,
     StorefrontReportSalesRow Probable,
     decimal TotalRevenue,
@@ -84,6 +89,50 @@ public sealed record StorefrontReportSales(
     int Cancelled,
     decimal OrderRate,
     int WindowDays);
+
+/// <summary>Sohbetten gelen satışın siparişlerinin grupları; adlar <see cref="StorefrontReportSales"/>'in alanlarıyla aynıdır.</summary>
+public static class StorefrontReportSalesGroups
+{
+    /// <summary>Direkt katkı: sohbette verilen sipariş.</summary>
+    public const string InChat = "inChat";
+    /// <summary>Direkt katkı: ürün sohbette sepete eklendi, sipariş sonra sitede verildi.</summary>
+    public const string FromCart = "fromCart";
+    /// <summary>Dolaylı katkı: ürün sohbette konuşuldu, sepete eklenmeden sonra sitede alındı.</summary>
+    public const string Indirect = "indirect";
+    /// <summary>Olası satış; ciroya katılmaz.</summary>
+    public const string Probable = "probable";
+    /// <summary>İptal / iade edilen ya da ödemesi tamamlanmayan site siparişi; sayılmaz.</summary>
+    public const string Cancelled = "cancelled";
+}
+
+/// <summary>
+/// Sohbetten gelen satışı oluşturan tek sipariş. Group: <see cref="StorefrontReportSalesGroups"/>. OrderDate siparişin verildiği
+/// an (UTC). Amount KDV ve kargo dahil TL; sitede verilende tutar henüz okunmadıysa null ya da tarayıcının bildirdiğidir
+/// (IsAmountConfirmed false). MatchType siparişin sohbete neden bağlandığıdır: <c>site</c> ziyaretçinin tarayıcısı bildirdi,
+/// <c>product</c> telefon ya da üyelik aynı ve sohbette konuşulan ürün alındı, <c>phone</c> yalnız telefon, <c>member</c> yalnız
+/// üyelik aynı; sohbette verilende null. StatusName siparişin sitedeki son durumu; sohbette verilende null. CancelStatus: müşteri
+/// sohbette verdiği siparişi sonradan sohbetten iptal ettiyse <c>cancelled</c> / <c>requested</c>. LastMessageDate: siparişten önce
+/// müşterinin sohbete son yazdığı an (UTC); sohbette verilende null.
+/// </summary>
+public sealed record StorefrontReportSalesOrder(
+    string Group,
+    string? MatchType,
+    string? OrderNumber,
+    DateTime OrderDate,
+    decimal? Amount,
+    bool IsAmountConfirmed,
+    string? StatusName,
+    string? CancelStatus,
+    Guid SessionId,
+    DateTime? LastMessageDate,
+    string? CustomerName,
+    string? CustomerPhone);
+
+/// <summary>Dönemin sohbetten gelen siparişleri (en yeni önce). StartDate ve EndDate uygulanan dönemdir.</summary>
+public sealed record StorefrontReportSalesOrdersResponse(
+    DateTime StartDate,
+    DateTime EndDate,
+    IReadOnlyList<StorefrontReportSalesOrder> Orders);
 
 /// <summary>StartDate ve EndDate uygulanan dönemdir.</summary>
 public sealed record StorefrontReportResponse(

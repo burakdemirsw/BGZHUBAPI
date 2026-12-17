@@ -67,6 +67,8 @@ namespace Persistance.Concretes.Services.Settings
             "StorefrontAttributedOrders.Tables.sql",
             // StorefrontAttributedOrders'tan sonra: eşleşme türleri genişler, var olan kayıtlar yeniden bakılmak üzere sıraya yazılır.
             "StorefrontOrderChecks.Tables.sql",
+            // StorefrontOrderChecks'ten sonra: var olan kesin eşleşmeler sıraya yeniden yazılır.
+            "StorefrontAttributedCart.Fields.sql",
             "StorefrontPrivacyConsent.Fields.sql",
             "StorefrontCombinations.Fields.sql",
             "StorefrontPageToolClicks.Fields.sql",

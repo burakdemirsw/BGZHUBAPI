@@ -25,8 +25,7 @@ public class StorefrontReportService(
     IStorefrontRepository<StorefrontChatSession> sessionRepository,
     IStorefrontRepository<StorefrontWidget> widgetRepository,
     IStorefrontRepository<StorefrontReportSetting> settingRepository,
-    IStorefrontRepository<StorefrontOrder> orderRepository,
-    IStorefrontRepository<StorefrontAttributedOrder> attributedRepository) : IStorefrontReportService
+    StorefrontReportSalesReader salesReader) : IStorefrontReportService
 {
     /// <summary>Dönem verilmezse bugünle birlikte son bu kadar gün.</summary>
     private const int DefaultDays = 30;
@@ -59,7 +58,7 @@ public class StorefrontReportService(
             .ToListAsync(cancellationToken);
         var schedules = await ReadSchedulesAsync(companyId, cancellationToken);
         var settings = await ReadSettingsAsync(companyId, cancellationToken);
-        var sales = await ReadSalesAsync(companyId, period, cancellationToken);
+        var sales = await salesReader.GetSummaryAsync(companyId, period, cancellationToken);
 
         var counter = new Counter(start, end);
         foreach (var session in rows.GroupBy(r => r.SessionId))
@@ -89,40 +88,16 @@ public class StorefrontReportService(
             ToSavings(counter.AssistantReplies, (end - start).Days + 1, settings),
             counter.Days(),
             Enumerable.Range(0, HoursPerDay).Select(h => new StorefrontReportHour(h, counter.HourlyVisitorMessages[h])).ToList(),
-            sales with { OrderRate = Percent(sales.InChat.Orders + sales.OnSite.Orders, counter.Conversations) });
+            sales with { OrderRate = Percent(sales.Direct.Orders + sales.Indirect.Orders, counter.Conversations) });
     }
 
-    /// <summary>Sohbette verilen siparişler + sohbetten sonra sitede verilenler (kesin / olası); OrderRate çağıranda yazılır.</summary>
-    private async Task<StorefrontReportSales> ReadSalesAsync(Guid companyId, StorefrontPanelPeriod period, CancellationToken cancellationToken)
+    /// <inheritdoc />
+    public async Task<StorefrontReportSalesOrdersResponse> GetSalesOrdersAsync(Guid userId, StorefrontReportRequest request, CancellationToken cancellationToken = default)
     {
-        var chatOrders = orderRepository.GetWhere(
-            o => o.CompanyId == companyId && o.StatusCode == StorefrontCodes.OrderStatuses.Sent
-                && (o.SentDate ?? o.CreatedDate) >= period.From && (o.SentDate ?? o.CreatedDate) < period.To,
-            tracking: false);
-        var inChat = new StorefrontReportSalesRow(
-            await chatOrders.CountAsync(cancellationToken),
-            await chatOrders.SumAsync(o => (decimal?)o.GrandTotal, cancellationToken) ?? 0);
-
-        var siteOrders = await attributedRepository
-            .GetWhere(a => a.CompanyId == companyId && a.CreatedDate >= period.From && a.CreatedDate < period.To, tracking: false)
-            .Select(a => new { a.MatchType, a.Amount, a.IsAmountConfirmed, a.ExternalStatusCode })
-            .ToListAsync(cancellationToken);
-        var counted = siteOrders
-            .Where(a => a.ExternalStatusCode is not { } status || !StorefrontAttributionCodes.ExcludedTicimaxStatuses.Contains(status))
-            .ToList();
-        var onSite = counted.Where(a => StorefrontAttributionCodes.MatchTypes.Certain.Contains(a.MatchType)).ToList();
-        var probable = counted.Where(a => !StorefrontAttributionCodes.MatchTypes.Certain.Contains(a.MatchType)).ToList();
-        var onSiteRow = new StorefrontReportSalesRow(onSite.Count, onSite.Sum(a => a.Amount ?? 0));
-
-        return new StorefrontReportSales(
-            inChat,
-            onSiteRow,
-            new StorefrontReportSalesRow(probable.Count, probable.Sum(a => a.Amount ?? 0)),
-            inChat.Revenue + onSiteRow.Revenue,
-            onSite.Count(a => !a.IsAmountConfirmed),
-            siteOrders.Count - counted.Count,
-            0,
-            StorefrontAttributionCodes.WindowDays);
+        var companyId = await RequireCompanyIdAsync(userId, cancellationToken);
+        var (start, end) = ResolveRange(request.StartDate, request.EndDate);
+        var orders = await salesReader.GetOrdersAsync(companyId, StorefrontPanelPeriod.Create(start, end), cancellationToken);
+        return new StorefrontReportSalesOrdersResponse(start, end, orders);
     }
 
     /// <inheritdoc />

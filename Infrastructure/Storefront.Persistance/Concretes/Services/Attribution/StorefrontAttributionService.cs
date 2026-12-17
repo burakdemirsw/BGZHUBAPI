@@ -70,6 +70,8 @@ public class StorefrontAttributionService(
             existing.TouchDate = touchDate;
             existing.UpdatedDate = now;
             await SaveAsync(cancellationToken);
+            // Alınan ürün bu sohbetin sepetine eklenmiş miydi, sipariş yeniden okunarak bakılır.
+            await checkQueue.EnqueueAsync(widget.CompanyId, widget.CompanyExtensionId, existing.OrderNumber, existing.ExternalOrderId, null, cancellationToken);
             return;
         }
 

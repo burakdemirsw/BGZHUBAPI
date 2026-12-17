@@ -29,6 +29,8 @@ public static class StorefrontAttributionCodes
     {
         /// <summary>Ödemesi tamamlanmamış sipariş. Ticimax'in "yeni sipariş" bildirimi ödenmiş siparişte de 0 yazar.</summary>
         public const int PreOrder = 0;
+        /// <summary>Onay bekliyor: ödemesi tamam, mağaza henüz onaylamadı. Ön siparişte kalan ödenmiş sipariş de böyle yazılır.</summary>
+        public const int AwaitingApproval = 1;
         public const int Approved = 2;
         public const int Cancelled = 8;
         public const int Refunded = 9;

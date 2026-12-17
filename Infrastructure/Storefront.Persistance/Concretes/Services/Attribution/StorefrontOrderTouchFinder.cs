@@ -23,12 +23,16 @@ public sealed record StorefrontOrderContact(
     string? ExternalMemberId,
     IReadOnlySet<string> ProductIds);
 
-/// <summary>Siparişin bağlandığı sohbet; TouchDate siparişten önceki son ziyaretçi mesajı, MatchType StorefrontAttributionCodes.MatchTypes.</summary>
-public sealed record StorefrontOrderTouch(Guid SessionId, Guid WidgetId, DateTime TouchDate, string MatchType);
+/// <summary>
+/// Siparişin bağlandığı sohbet; TouchDate siparişten önceki son ziyaretçi mesajı, MatchType StorefrontAttributionCodes.MatchTypes,
+/// HasCartProduct siparişteki ürün o sohbetin sepetine eklenmişti.
+/// </summary>
+public sealed record StorefrontOrderTouch(Guid SessionId, Guid WidgetId, DateTime TouchDate, string MatchType, bool HasCartProduct);
 
 /// <summary>
 /// Siparişi veren kişinin, siparişten önceki 30 günde yazdığı sohbeti bulur. Telefonu ya da üyesi aynı olan sohbette siparişteki
-/// bir ürün geçtiyse (kart ya da sohbetteki sepet) eşleşme kesin, geçmediyse olasıdır.
+/// bir ürün geçtiyse (kart ya da sohbetteki sepet) eşleşme kesin, geçmediyse olasıdır. Ürünün sepete eklendiği sohbet, yalnız
+/// konuşulduğu sohbetten önce gelir.
 /// </summary>
 public sealed class StorefrontOrderTouchFinder(
     IStorefrontRepository<StorefrontChatSession> sessionRepository,
@@ -87,12 +91,37 @@ public sealed class StorefrontOrderTouchFinder(
         if (sessions.Count == 0)
             return null;
 
-        var withProduct = await FindSessionsWithProductAsync(sessions.Select(s => s.Id).ToList(), contact.ProductIds, since, until, cancellationToken);
-        var match = sessions.Find(s => withProduct.Contains(s.Id)) ?? sessions[0];
+        var sessionIds = sessions.Select(s => s.Id).ToList();
+        var withCartProduct = await FindSessionsWithCartProductAsync(sessionIds, contact, cancellationToken);
+        var withProduct = await FindSessionsWithProductAsync(sessionIds, contact.ProductIds, since, until, cancellationToken);
+        var match = sessions.Find(s => withCartProduct.Contains(s.Id)) ?? sessions.Find(s => withProduct.Contains(s.Id)) ?? sessions[0];
         var matchType = withProduct.Contains(match.Id)
             ? StorefrontAttributionCodes.MatchTypes.Product
             : match.IsSamePhone ? StorefrontAttributionCodes.MatchTypes.Phone : StorefrontAttributionCodes.MatchTypes.Member;
-        return new StorefrontOrderTouch(match.Id, match.WidgetId, match.TouchDate!.Value, matchType);
+        return new StorefrontOrderTouch(match.Id, match.WidgetId, match.TouchDate!.Value, matchType, withCartProduct.Contains(match.Id));
+    }
+
+    /// <summary>Siparişteki ürünlerden biri, siparişten önce bu sohbetin sepetine eklenmiş miydi?</summary>
+    public async Task<bool> HasCartProductAsync(Guid sessionId, StorefrontOrderContact contact, CancellationToken cancellationToken)
+        => (await FindSessionsWithCartProductAsync([sessionId], contact, cancellationToken)).Count > 0;
+
+    /// <summary>
+    /// Siparişteki ürünlerden birini siparişten önce sepetine ekleyen sohbetler. Sohbette siparişe dönen sepet sayılmaz: o satış
+    /// zaten sohbette verilendir, sitedeki ikinci sipariş o sepetten değildir.
+    /// </summary>
+    private async Task<HashSet<Guid>> FindSessionsWithCartProductAsync(
+        List<Guid> sessionIds, StorefrontOrderContact contact, CancellationToken cancellationToken)
+    {
+        if (contact.ProductIds.Count == 0)
+            return [];
+
+        var products = contact.ProductIds.ToList();
+        var since = contact.OrderDate.AddDays(-StorefrontAttributionCodes.WindowDays);
+        return await cartLineRepository
+            .GetWhere(l => products.Contains(l.ExternalProductId) && l.CreatedDate >= since && l.CreatedDate <= contact.OrderDate
+                && sessionIds.Contains(l.Cart!.SessionId) && l.Cart.StatusCode != StorefrontCodes.CartStatuses.Ordered, tracking: false)
+            .Select(l => l.Cart!.SessionId)
+            .ToHashSetAsync(cancellationToken);
     }
 
     /// <summary>Siparişteki ürünlerden biri, siparişten önce kartta ya da sepette geçen sohbetler.</summary>

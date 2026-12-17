@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using TicimaxOrderService;
 
-namespace Extension.Persistance.Concretes.Services.Website;
+namespace Extension.Application.DTOs.Marketplace;
 
-/// <summary>Ticimax sipariş durumlarının kullanıcıya gösterilen Türkçe adları (AI Sohbet ve Sipariş Takip &amp; İade).</summary>
+/// <summary>Ticimax sipariş durumlarının kullanıcıya gösterilen Türkçe adları (AI Sohbet, Sipariş Takip &amp; İade, asistanın raporu).</summary>
 public static class TicimaxOrderStatusNames
 {
     public static readonly IReadOnlyDictionary<WebSiparisDurumlari, string> All = new Dictionary<WebSiparisDurumlari, string>

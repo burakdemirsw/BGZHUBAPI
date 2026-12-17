@@ -61,6 +61,10 @@ public enum OrderTrackingOrderState
 /// ayırt ederken <see cref="ResolvedStatusKey"/> okunur.
 /// </param>
 /// <param name="IsMarketplace">Sipariş siteye bir pazaryerinden aktarıldı; sağlayıcı bildirmiyorsa false.</param>
+/// <param name="IsPaymentApproved">
+/// Siparişin onaylanmış bir ödemesi var (kapıda ödeme dahil): Ticimax'te durumu "ön sipariş" olan siparişin ödemesi tamamlanmış
+/// olabilir, mağaza henüz onaylamamıştır. Sağlayıcı bildirmiyorsa false.
+/// </param>
 public sealed record OrderTrackingProviderOrder(
     string OrderNumber,
     string? CustomerName,
@@ -86,7 +90,8 @@ public sealed record OrderTrackingProviderOrder(
     List<OrderTrackingProviderItem> Items,
     string? CargoCompanyCode = null,
     string? StatusKey = null,
-    bool IsMarketplace = false)
+    bool IsMarketplace = false,
+    bool IsPaymentApproved = false)
 {
     /// <summary>Siparişin sağlayıcıdaki durumu: metin kodu, yoksa sayısal kodu.</summary>
     public string ResolvedStatusKey => StatusKey ?? StatusCode.ToString(CultureInfo.InvariantCulture);

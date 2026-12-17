@@ -1,0 +1,6 @@
+Sürüm 1.0.0.145 - 17.12.2026 17:47
+
+E-Ticaret AI Asistanı
+- Raporlar'da sohbetten gelen satış direkt ve dolaylı katkıya ayrılır: ürünü sohbette sepete ekleyip siparişini sitede verenler
+  direkt, sohbette konuştuğu ürünü sepete eklemeden sitede alanlar dolaylı katkı sayılır. Satışı oluşturan siparişler
+  listelenir; AI Sohbet'e de sorabilirsiniz (örn. "bu hafta asistanın direkt sattığı siparişler").

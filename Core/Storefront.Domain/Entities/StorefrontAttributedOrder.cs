@@ -16,6 +16,13 @@ public class StorefrontAttributedOrder : BaseEntity
     public Guid WidgetId { get; set; }
     public Guid SessionId { get; set; }
     public string MatchType { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Siparişteki bir ürün, siparişten önce sohbetin sepetine eklenmişti: raporda direkt katkı sayılır, değilse dolaylı. Yalnız
+    /// kesin eşleşmede doğru olur; bir kez görülünce değişmez (sohbetteki sepet sonradan boşaltılabilir).
+    /// </summary>
+    public bool HasCartProduct { get; set; }
+
     public string OrderNumber { get; set; } = string.Empty;
     public string? ExternalOrderId { get; set; }
 

@@ -30,9 +30,9 @@ public class StorefrontReportsController(IStorefrontReportService reportService)
 
     /// <summary>Dönemin özeti; tarih verilmezse son 30 gün.</summary>
     [AiAction("storefront.get_report", AiAppActionKind.Read,
-        "Asistanın raporu: sohbetlerin yüzde kaçını AI tek başına çözdü, temsilci kaç sohbete girdi, ortalama yanıt süresi, mesai dışında cevaplanan mesajlar, saatlik / günlük trafik, kazanılan zaman, kaç çalışanlık iş, maliyet kazancı ve sohbetten gelen satış (sohbette ve sohbetten sonra sitede verilen siparişler, ciro).",
+        "Asistanın raporu: sohbetlerin yüzde kaçını AI tek başına çözdü, temsilci kaç sohbete girdi, ortalama yanıt süresi, mesai dışında cevaplanan mesajlar, saatlik / günlük trafik, kazanılan zaman, kaç çalışanlık iş, maliyet kazancı ve sohbetten gelen satış (direkt ve dolaylı katkı, ciro).",
         MenuUrl = MenuUrls.StorefrontReports,
-        Guidance = "startDate / endDate yyyy-MM-dd (Türkiye günü, ikisi de dahil); boşsa son 30 gün. Kazanç, Hesap Varsayımları'ndaki (storefront.get_report_settings) süre ve maliyete göre tahmindir; bunu söyle. sales.onSite sitede verilen kesin satıştır (telefonu ya da üyeliği sohbettekiyle aynı ve sohbette konuşulan ürünü aldı). sales.probable olası satıştır (telefon ya da üyelik aynı, ama başka ürün aldı), ciroya katılmaz; ayrı söyle.")]
+        Guidance = "startDate / endDate yyyy-MM-dd (Türkiye günü, ikisi de dahil); boşsa son 30 gün. Kazanç, Hesap Varsayımları'ndaki (storefront.get_report_settings) süre ve maliyete göre tahmindir; bunu söyle. sales.totalRevenue iki parçadır: sales.direct direkt katkı (sales.inChat sohbette verilen sipariş + sales.fromCart ürünü sohbette sepete ekleyip siparişi sitede veren), sales.indirect dolaylı katkı (sohbette konuştuğu ürünü sepete eklemeden sonra sitede alan). sales.onSite sitede verilenlerin toplamıdır (fromCart + indirect), ayrıca toplama. sales.probable olası satıştır (telefon ya da üyelik aynı, ama başka ürün aldı), ciroya katılmaz; ayrı söyle.")]
     [HttpPost("summary")]
     public async Task<ActionResult<ApiResponse<StorefrontReportResponse>>> GetReportAsync(
         [FromBody] StorefrontReportRequest request,
@@ -40,6 +40,24 @@ public class StorefrontReportsController(IStorefrontReportService reportService)
     {
         var data = await reportService.GetReportAsync(CurrentUserId, request, cancellationToken);
         return Ok(ApiResponse<StorefrontReportResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Sohbetten gelen satışı oluşturan siparişler (en yeni önce): direkt katkı, dolaylı katkı, olası ve sayılmayan (iptal /
+    /// iade). Dönem özetteki gibidir.
+    /// </summary>
+    [AiAction("storefront.list_report_sales_orders", AiAppActionKind.Read,
+        "Rapordaki sohbetten gelen satışı oluşturan siparişler: sipariş no, müşteri, tutar, durum ve siparişin sohbete neden sayıldığı.",
+        MenuUrl = MenuUrls.StorefrontReports,
+        Guidance = "Dönem storefront.get_report ile aynı verilir. group: direkt katkı inChat (sohbette verilen) ve fromCart (ürünü sohbette sepete ekledi, siparişi sitede verdi), dolaylı katkı indirect (sohbette konuştu, sepete eklemeden sitede aldı); üçü ciroya girer. probable olası satış (ciroya katılmaz), cancelled iptal / iade (sayılmaz). matchType: product telefon ya da üyelik aynı ve sohbette konuşulan ürün alındı, site müşterinin tarayıcısı bildirdi, phone / member yalnız telefon / üyelik aynı.")]
+    [MenuAccessRequired(MenuUrls.StorefrontReports)]
+    [HttpPost("sales-orders")]
+    public async Task<ActionResult<ApiResponse<StorefrontReportSalesOrdersResponse>>> GetSalesOrdersAsync(
+        [FromBody] StorefrontReportRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await reportService.GetSalesOrdersAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<StorefrontReportSalesOrdersResponse>.Success(data));
     }
 
     /// <summary>Kazanç hesabının varsayımları; kayıt yoksa varsayılanlar (isDefault).</summary>

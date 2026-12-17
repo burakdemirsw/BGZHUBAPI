@@ -145,7 +145,8 @@ namespace OrderTracking.Persistance.Concretes.Services.Providers
                 MapAddress(order.TeslimatAdresi),
                 MapItems(order),
                 order.KargoFirmaID > 0 ? order.KargoFirmaID.ToString(CultureInfo.InvariantCulture) : null,
-                IsMarketplace: order.IsMarketplace);
+                IsMarketplace: order.IsMarketplace,
+                IsPaymentApproved: order.Odemeler?.Any(odeme => odeme.Onaylandi == ApprovedPaymentStatus) == true);
         }
 
         /// <summary>
