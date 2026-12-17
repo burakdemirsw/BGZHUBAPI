@@ -1,0 +1,4 @@
+Sürüm 1.0.0.146 - 17.12.2026 17:55
+
+E-Ticaret AI Asistanı
+- Ürün sayfasında kaybolan "Bedenimi Bul", "Gelince Haber Ver" ve "Üzerimde Gör" düğmesi yeniden görünür.

@@ -5441,7 +5441,7 @@ svg { width: 18px; height: 18px; }
 
     const productId = String(page.productId);
     let names;
-    try { names = sortPageTools(list((await post('page-tools', { publicKey, productId })).tools), page.soldOut()); } catch (e) { return; }
+    try { names = sortPageTools((await post('page-tools', { publicKey, productId })).tools || [], page.soldOut()); } catch (e) { return; }
     if (!names.length || destroyed) return;
     pageTools = { productId, names };
 
