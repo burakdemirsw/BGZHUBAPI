@@ -25,3 +25,6 @@ public sealed record AiChatUploadFile(string FileName, long Length, Stream Conte
 /// <param name="Kind">Dosyanın türü (<see cref="AiChatFileKinds"/>).</param>
 /// <param name="PageCount">PDF'te sayfa, Excel'de çalışma sayfası sayısı; diğerlerinde null.</param>
 public sealed record AiChatAttachmentResponse(Guid Id, string FileName, string Kind, long FileSize, string Url, int? PageCount);
+
+/// <summary>İndirilecek sohbet dosyası.</summary>
+public sealed record AiChatAttachmentFile(string FileName, string ContentType, byte[] Content);

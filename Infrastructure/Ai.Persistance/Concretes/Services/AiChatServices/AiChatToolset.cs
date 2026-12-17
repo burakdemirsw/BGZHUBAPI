@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Ai.Application.DTOs.AiAppAnswer;
 using Ai.Application.DTOs.KnowledgeBase;
 using Ai.Application.Services;
+using Ai.Persistance.Concretes.Services.AiChatServices.FileEditing;
 using Ai.Persistance.Concretes.Services.AiChatServices.Files;
 using Ai.Persistance.Concretes.Services.AiChatServices.Mail;
 using Ai.Persistance.Concretes.Services.Reports;
@@ -26,6 +27,7 @@ namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <param name="Memories">Firmanın ve soranın hafızası (soru başında bir kez okunur).</param>
 /// <param name="IsVoice">Soru sesli sohbetten geldi; cevap sesli okunacak.</param>
 /// <param name="IsAppsSelected">Kullanıcı bu soruda <c>@</c> listesinden BGZHUB'ı seçti (<see cref="AiChatAppsMention"/>).</param>
+/// <param name="CanEditFiles">Sohbetteki dosyalar düzenletilebilir (<see cref="AiChatFileEditTool"/>).</param>
 internal sealed record AiChatTurnSetup(
     Guid CompanyId,
     Guid? UserId,
@@ -37,7 +39,8 @@ internal sealed record AiChatTurnSetup(
     AiWebSearchLimits? WebSearch,
     IReadOnlyList<AiMemoryPromptEntry>? Memories = null,
     bool IsVoice = false,
-    bool IsAppsSelected = false)
+    bool IsAppsSelected = false,
+    bool CanEditFiles = false)
 {
     /// <summary>Müşteri kaydına bağlı sohbet yalnız okur.</summary>
     public bool IsReadOnly => SourceInstruction is not null;
@@ -119,6 +122,8 @@ internal sealed class AiChatToolsetBuilder(
         AddShared(reportTool, isReadOnly: true);
         AddReadOnly(await savedReportChatTool.GetToolAsync(setup.CompanyId, setup.UserId, cancellationToken));
         AddReadOnly(AiChatFileTool.GetTool(setup.Files));
+        // Firmanın kaydını değiştirmez, yeni dosya hazırlar: dosyalı soruda da onaysız çalışır
+        AddReadOnly(setup.CanEditFiles ? AiChatFileEditTool.GetTool() : null);
         // Tek kaynak soru başında açıldıysa açılacak başka kaynak yoktur
         if (setup.UsableExtensions.Count > 1 || openExtensions.Count == 0)
             AddReadOnly(AiChatDataSourceTool.GetTool(setup.UsableExtensions));
@@ -236,6 +241,7 @@ internal sealed class AiChatToolsetBuilder(
                 .. openExtensions.Select(BuildClosedToolsInstruction),
                 AiChatStepNote.Instruction,
                 setup.Files.Count > 0 ? AiChatFileTool.Instruction : null,
+                setup.CanEditFiles ? AiChatFileEditInstructions.BuildChatInstruction(setup.Files) : null,
                 // Müşteri sohbetinin paneli dardır ve cevap çoğunlukla müşteriye yazılacak metindir
                 setup.IsReadOnly ? null : AiChatFollowUps.Instruction,
                 setup.IsReadOnly ? null : AiChatInstructionBuilder.FormatInstruction,

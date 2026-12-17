@@ -211,7 +211,7 @@ public sealed class AnthropicChatClient(
                 Pause(AllWorkspaces);
 
             logger.LogWarning("Claude isteği başarısız. Model={Model}, StatusCode={StatusCode}", request.Model, statusCode);
-            return AddUsage(failure, messages) with
+            return AnthropicUsage.AddTo(failure, messages) with
             {
                 Error = $"Claude API hatası: {statusCode}",
                 StatusCode = statusCode,
@@ -221,7 +221,7 @@ public sealed class AnthropicChatClient(
         }
         catch (Exception) when (cancellationToken.IsCancellationRequested)
         {
-            return AddUsage(failure, messages) with { IsCanceled = true, Error = CanceledError, DurationMs = stopwatch.ElapsedMilliseconds };
+            return AnthropicUsage.AddTo(failure, messages) with { IsCanceled = true, Error = CanceledError, DurationMs = stopwatch.ElapsedMilliseconds };
         }
         catch (Exception ex) when (ex is AnthropicException or HttpRequestException or OperationCanceledException or TimeoutException)
         {
@@ -229,7 +229,7 @@ public sealed class AnthropicChatClient(
             if (!IsLongRequest(request) || ex is HttpRequestException)
                 Pause(AllWorkspaces);
             logger.LogWarning(ex, "Claude'a ulaşılamadı. Model={Model}", request.Model);
-            return AddUsage(failure, messages) with { Error = Truncate($"Claude'a ulaşılamadı: {ex.Message}"), DurationMs = stopwatch.ElapsedMilliseconds };
+            return AnthropicUsage.AddTo(failure, messages) with { Error = Truncate($"Claude'a ulaşılamadı: {ex.Message}"), DurationMs = stopwatch.ElapsedMilliseconds };
         }
     }
 
@@ -344,44 +344,12 @@ public sealed class AnthropicChatClient(
         return continuation;
     }
 
-    /// <summary>Yanıtların token ve arama toplamı; hiç yanıt gelmediyse sonuç aynen döner.</summary>
-    private static AnthropicChatResult AddUsage(AnthropicChatResult result, IReadOnlyList<Message> messages)
-    {
-        if (messages.Count == 0)
-            return result;
-
-        var cached = (int)messages.Sum(message => message.Usage.CacheReadInputTokens ?? 0);
-        var written = (int)messages.Sum(message => message.Usage.CacheCreationInputTokens ?? 0);
-        return result with
-        {
-            InputTokens = (int)messages.Sum(message => message.Usage.InputTokens) + cached + written,
-            OutputTokens = (int)messages.Sum(message => message.Usage.OutputTokens),
-            CachedTokens = cached,
-            CacheWriteTokens = written,
-            LongestPromptTokens = messages.Max(EstimateLongestPrompt),
-            WebSearchCount = (int)messages.Sum(message => message.Usage.ServerToolUse?.WebSearchRequests ?? 0)
-        };
-    }
-
-    /// <summary>
-    /// Yanıt üretilirken çalışan istemlerin en uzunu. Claude yalnız toplamı verir: istem her aramada uzar ve yeni kısmı bir kez
-    /// ücretlenir, bu yüzden önbellekten okunmayan giriş ile ortalama istemin büyüğü alınır.
-    /// </summary>
-    private static int EstimateLongestPrompt(Message message)
-    {
-        var usage = message.Usage;
-        var fresh = usage.InputTokens + (usage.CacheCreationInputTokens ?? 0);
-        var total = fresh + (usage.CacheReadInputTokens ?? 0);
-        var webResultCount = message.Content.Count(block => AnthropicMessageMapper.IsWebResult(AnthropicMessageMapper.TypeOf(block.Json)));
-        return (int)(webResultCount == 0 ? total : Math.Max(fresh, total / (webResultCount + 1)));
-    }
-
     /// <param name="messages">Claude'un yanıtı; yarıda bırakıp sürdürdüyse parçaları, sırayla.</param>
     private static AnthropicChatResult ReadMessages(IReadOnlyList<Message> messages, AnthropicChatRequest request, AnthropicChatResult response)
     {
         var message = messages[^1];
         var blocks = messages.SelectMany(part => part.Content).Select(block => block.Json).ToList();
-        var result = AddUsage(response, messages) with
+        var result = AnthropicUsage.AddTo(response, messages) with
         {
             Model = message.Model.Raw(),
             ResponseId = message.ID,

@@ -222,6 +222,7 @@ namespace Domain.Exceptions
         public static AppException AiChatAttachmentInvalid(string message) => new("AI_053", message, (int)HttpStatusCode.BadRequest);
         public static AppException AiChatAttachmentNotFound => new("AI_054", "Eklenen dosya bulunamadı; kaldırıp yeniden ekleyin.", (int)HttpStatusCode.BadRequest);
         public static AppException AiChatAttachmentStoreFailed => new("AI_055", "Dosya şu an yüklenemedi. Birkaç dakika sonra yeniden deneyin.", (int)HttpStatusCode.BadGateway);
+        public static AppException AiChatAttachmentMissing => new("AI_068", "Dosya bulunamadı; silinmiş olabilir.", (int)HttpStatusCode.NotFound);
         public static AppException AiAnswerSettingDenied => new("AI_052", "Bu ayarı yalnız Şirket Yöneticisi değiştirebilir.", (int)HttpStatusCode.Forbidden);
 
         // ── AI Sohbet'te sesli sohbet (konuşulan soru yazıya dökülür) ──

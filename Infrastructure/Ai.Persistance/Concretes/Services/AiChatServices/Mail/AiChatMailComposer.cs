@@ -11,8 +11,8 @@ namespace Ai.Persistance.Concretes.Services.AiChatServices.Mail;
 /// <param name="SenderName">Gönderen kullanıcının adı.</param>
 /// <param name="Note">Kullanıcının mailin başına yazdığı not.</param>
 /// <param name="Question">Gönderilen cevabın sorusu; AI'nın yazdığı mailde null.</param>
-/// <param name="HasAttachment">Cevaptaki liste ekte.</param>
-internal sealed record AiChatMailContent(string Body, string SenderName, string? Note = null, string? Question = null, bool HasAttachment = false);
+/// <param name="AttachmentText">Ekte ne olduğu; ek yoksa null.</param>
+internal sealed record AiChatMailContent(string Body, string SenderName, string? Note = null, string? Question = null, string? AttachmentText = null);
 
 /// <summary>
 /// AI Sohbet mailinin gövdesi. Sohbetteki biçim (# başlık, - / 1. madde, | tablo |, **kalın**, `kod`, [ad](adres)) mail
@@ -40,8 +40,8 @@ internal static partial class AiChatMailComposer
 
         AppendBody(html, content.Body);
 
-        if (content.HasAttachment)
-            html.Append($"<p style=\"margin:14px 0 0;color:{MutedColor};\">Listenin tamamı ekteki Excel dosyasındadır.</p>");
+        if (content.AttachmentText is { } attachmentText)
+            html.Append($"<p style=\"margin:14px 0 0;color:{MutedColor};\">{Encode(attachmentText)}</p>");
 
         html.Append($"<p style=\"margin:20px 0 0;color:{MutedColor};font-size:12px;\">{Encode(DescribeSender(content.SenderName))}</p></div>");
         return html.ToString();

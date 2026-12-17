@@ -11,6 +11,7 @@ using Ai.Application.DTOs.Chat;
 using Ai.Application.Repositories;
 using Ai.Application.Services;
 using Ai.Domain.Entities;
+using Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ai.Persistance.Concretes.Services.AiChatServices.Files;
@@ -20,10 +21,13 @@ internal sealed record AiChatConversationFile(int Number, AiChatAttachment Attac
 {
     /// <summary>Metni read_file ile okunabilir.</summary>
     public bool IsReadable => Attachment.LineCount > 0;
+
+    /// <summary>Kullanıcı eklemedi; AI bir cevabında hazırladı.</summary>
+    public bool IsPrepared { get; init; }
 }
 
 /// <summary>Soruya verilecek dosyalar.</summary>
-/// <param name="Files">Sohbete bugüne kadar eklenen bütün dosyalar.</param>
+/// <param name="Files">Sohbete bugüne kadar eklenen ve AI'nın hazırladığı bütün dosyalar.</param>
 /// <param name="History">Geçmiş; dosya eklenmiş sorularda dosyanın adı, son dosyalarda önizlemesi de vardır.</param>
 /// <param name="QuestionParts">Bu sorudaki dosyalar; yoksa boş.</param>
 internal sealed record AiChatFileContext(
@@ -33,7 +37,7 @@ internal sealed record AiChatFileContext(
 }
 
 /// <summary>Sohbete eklenen dosyaları modele verilecek parçalara çevirir.</summary>
-internal sealed class AiChatFileContextBuilder(IAiChatAttachmentRepository repository, AiChatFileStore fileStore)
+internal sealed class AiChatFileContextBuilder(IAiChatAttachmentRepository repository, IMessageRepository messageRepository, AiChatFileStore fileStore)
 {
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 
@@ -48,13 +52,29 @@ internal sealed class AiChatFileContextBuilder(IAiChatAttachmentRepository repos
         if (attachments.Count == 0)
             return new AiChatFileContext([], history, []);
 
-        var files = attachments.Select((attachment, index) => new AiChatConversationFile(index + 1, attachment)).ToList();
+        var preparedIn = await FindAnswersAsync(attachments, cancellationToken);
+        var files = attachments
+            .Select((attachment, index) => new AiChatConversationFile(index + 1, attachment) { IsPrepared = preparedIn.Contains(attachment.MessageId!.Value) })
+            .ToList();
         var questionFiles = files.Where(file => questionMessageIds.Contains(file.Attachment.MessageId!.Value)).ToList();
         var questionParts = new List<OpenAiContentPart>();
         foreach (var file in questionFiles)
             questionParts.AddRange(await BuildQuestionPartsAsync(file, cancellationToken));
 
-        return new AiChatFileContext(files, await AddToHistoryAsync(history, files.Except(questionFiles).ToList(), cancellationToken), questionParts);
+        // AI'nın hazırladığı dosya geçmişte verilmez, talimatta numarasıyla yazılır
+        var earlierFiles = files.Where(file => !file.IsPrepared).Except(questionFiles).ToList();
+        return new AiChatFileContext(files, await AddToHistoryAsync(history, earlierFiles, cancellationToken), questionParts);
+    }
+
+    /// <summary>Dosyaların bağlı olduğu mesajlardan AI'nın cevapları.</summary>
+    private async Task<HashSet<Guid>> FindAnswersAsync(List<AiChatAttachment> attachments, CancellationToken cancellationToken)
+    {
+        var messageIds = attachments.Select(attachment => attachment.MessageId!.Value).Distinct().ToList();
+        var source = nameof(AiMessageSource.assistant);
+        return await messageRepository
+            .GetWhere(message => messageIds.Contains(message.Id) && message.Source == source, tracking: false)
+            .Select(message => message.Id)
+            .ToHashSetAsync(cancellationToken);
     }
 
     /// <summary>Dosyanın modele söylenen adı, ör. <c>#2 rapor.pdf (PDF, 12 sayfa)</c>.</summary>

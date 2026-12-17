@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Ai.Application.Services;
+using Ai.Persistance.Concretes.Services.AiChatServices.FileEditing;
 using Ai.Persistance.Concretes.Services.AiChatServices.Files;
 using Ai.Persistance.Concretes.Services.AiChatServices.Mail;
 using Ai.Persistance.Concretes.Services.Reports;
@@ -17,12 +18,21 @@ using Microsoft.Extensions.Logging;
 namespace Ai.Persistance.Concretes.Services.AiChatServices;
 
 /// <param name="Toolset">Bu istekte modele sunulan araçlar; sunulmayan araç çalıştırılmaz.</param>
-/// <param name="PreviousExecutions">Bu soruda daha önce çalışan araçlar.</param>
+/// <param name="Question">Kullanıcının bu sorudaki mesajı.</param>
+/// <param name="Files">Sohbetin dosyaları; bu soruda hazırlananlar dahil.</param>
+/// <param name="Outcome">Sorunun o ana kadar biriken durumu.</param>
+/// <param name="OnNote">Uzun süren aracın ara cümleleri ekrana yazılır.</param>
 internal sealed record AiChatToolCallContext(
     AiChatRequest Request,
     AiChatToolset Toolset,
+    string Question,
     IReadOnlyList<AiChatConversationFile> Files,
-    IReadOnlyList<NebimToolExecutionResponse> PreviousExecutions);
+    AiChatAnswerOutcome Outcome,
+    Action<string> OnNote)
+{
+    /// <summary>Bu soruda daha önce çalışan araçlar.</summary>
+    public IReadOnlyList<NebimToolExecutionResponse> PreviousExecutions => Outcome.ToolExecutions;
+}
 
 /// <summary>Modelin çağırdığı aracı çalıştırır; yapılamayan iş modele başarısız sonuç olarak döner.</summary>
 internal sealed class AiChatToolExecutor(
@@ -39,6 +49,7 @@ internal sealed class AiChatToolExecutor(
     IMarketplaceListReader marketplaceListReader,
     IAppActionChatTool appActionChatTool,
     AiChatFileTool fileTool,
+    AiChatFileEditTool fileEditTool,
     ILogger<AiChatToolExecutor> logger)
 {
     private const string ClosedCustomQueryMessage = "Bu sorgu Özel Sorgular ekranından kapatılmış, kullanma. Soruyu " + NebimCustomQueryTools.RunOnce + " ile yeni sorgu yazarak cevapla.";
@@ -81,6 +92,12 @@ internal sealed class AiChatToolExecutor(
         var request = context.Request;
         if (AiChatFileTool.IsFileTool(toolName))
             return await fileTool.ExecuteAsync(context.Files, arguments, cancellationToken);
+
+        if (AiChatFileEditTool.IsEditTool(toolName) && request.UserId is { } userId)
+            return await fileEditTool.ExecuteAsync(
+                new AiChatFileEditContext(
+                    request.CompanyId, userId, request.ConversationId, context.Question, context.Files, context.Outcome, context.OnNote),
+                arguments, cancellationToken);
 
         if (reportChatTool.IsReportTool(toolName))
             return await reportChatTool.ExecuteAsync(new AiReportChatContext(request.CompanyId, request.UserId, request.ConversationId), arguments, cancellationToken);

@@ -178,7 +178,8 @@ internal sealed class AiChatAnswerLoop(
             else
             {
                 execution = await toolExecutor.ExecuteAsync(
-                    new AiChatToolCallContext(request, toolset, context.FileContext.Files, outcome.ToolExecutions),
+                    new AiChatToolCallContext(
+                        request, toolset, context.Question, [.. context.FileContext.Files, .. outcome.PreparedFiles], outcome, run.AddNote),
                     toolName, arguments, isReadOnly ? run.Token : cancellationToken);
                 run.Finish(stepId, execution.Success, AiChatStepDescriber.DescribeResult(execution));
                 await gapRecorder.RecordExecutionAsync(

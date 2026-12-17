@@ -10,7 +10,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace Api.Controllers;
 
 /// <summary>
-/// AI Sohbet'te soruya eklenen dosyalar. Dosya soru gönderilmeden yüklenir, kimliği soruyla birlikte (attachmentIds) gönderilir.
+/// AI Sohbet'in dosyaları. Soruya eklenecek dosya soru gönderilmeden yüklenir, kimliği soruyla birlikte (attachmentIds) gönderilir;
+/// AI'nın hazırladığı dosya cevabın ekidir.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [AppAccessRequired("AI_CHAT")]
@@ -43,6 +44,14 @@ public class AiChatAttachmentsController(
         var attachment = await attachmentService.UploadAsync(
             companyId, UserId, new AiChatUploadFile(file.FileName, file.Length, stream), cancellationToken);
         return Ok(ApiResponse<AiChatAttachmentResponse>.Success(attachment));
+    }
+
+    /// <summary>Sohbetteki dosyayı ekrandaki adıyla indirir; içerik base64 gelir.</summary>
+    [HttpGet("download/{id:guid}")]
+    public async Task<ActionResult<ApiResponse<AiChatAttachmentFile>>> DownloadAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var companyId = await conversationService.GetUserCompanyIdAsync(UserId);
+        return Ok(ApiResponse<AiChatAttachmentFile>.Success(await attachmentService.DownloadAsync(companyId, id, cancellationToken)));
     }
 
     /// <summary>Henüz gönderilmemiş dosyayı siler.</summary>

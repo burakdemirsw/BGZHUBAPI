@@ -35,7 +35,7 @@ internal static class AiChatMailKinds
 /// <param name="Recipients">Denetlenmiş adresler.</param>
 /// <param name="Subject">Konu.</param>
 /// <param name="HtmlBody">Mailin gövdesi (<see cref="AiChatMailComposer"/>).</param>
-/// <param name="Attachment">Cevaptaki listenin Excel'i; yoksa null.</param>
+/// <param name="Attachment">Cevaptaki listenin Excel'i ya da AI'nın hazırladığı dosya; yoksa null.</param>
 internal sealed record AiChatMailRequest(
     Guid CompanyId,
     Guid ConversationId,

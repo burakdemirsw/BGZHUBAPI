@@ -22,7 +22,7 @@ internal static class ExportFileBuilder
             isTruncated);
 
     /// <summary>"Trendyol Siparişleri" → "trendyol-siparisleri".</summary>
-    private static string ToFileName(string title)
+    internal static string ToFileName(string title)
     {
         var name = new StringBuilder(title.Length);
         foreach (var character in title.Replace('ı', 'i').Normalize(NormalizationForm.FormD))

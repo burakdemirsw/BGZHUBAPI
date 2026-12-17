@@ -7,6 +7,7 @@ using Ai.Persistance.Concretes.Repositories;
 using Ai.Persistance.Concretes.Services;
 using Ai.Persistance.Concretes.Services.AiChatServices;
 using Ai.Persistance.Concretes.Services.AiChatServices.Export;
+using Ai.Persistance.Concretes.Services.AiChatServices.FileEditing;
 using Ai.Persistance.Concretes.Services.AiChatServices.Files;
 using Ai.Persistance.Concretes.Services.AiChatServices.LiveVoice;
 using Ai.Persistance.Concretes.Services.AiChatServices.Mail;
@@ -89,6 +90,10 @@ namespace Ai.Persistance
             services.AddScoped<AiChatFileStore>();
             services.AddScoped<AiChatFileContextBuilder>();
             services.AddScoped<AiChatFileTool>();
+            // Dosyayı Claude'un kod ortamında düzenletme (edit_file)
+            services.AddSingleton<AnthropicFileEditClient>();
+            services.AddScoped<AiChatFileEditor>();
+            services.AddScoped<AiChatFileEditTool>();
 
             // AI Sohbet'in özel raporları: hazırlama aracı, kaydetme, mail ve zamanlama
             services.AddScoped<IAiReportRepository, AiReportRepository>();

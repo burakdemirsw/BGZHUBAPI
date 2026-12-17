@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using Ai.Application.DTOs.Ai;
 using Ai.Application.Services;
+using Ai.Persistance.Concretes.Services.AiChatServices.Files;
 using Extension.Application.DTOs.Nebim;
 
 namespace Ai.Persistance.Concretes.Services.AiChatServices;
@@ -16,17 +17,20 @@ internal sealed class AiChatUsageTotals
     public int TotalTokens { get; private set; }
     public decimal? CostUsd { get; private set; }
 
-    public void Add(OpenAiCallResult result)
+    public void Add(OpenAiCallResult result) => Add(result.InputTokens, result.OutputTokens, result.CostUsd, result.TotalTokens);
+
+    /// <param name="totalTokens">Boşsa giriş ve çıkışın toplamı.</param>
+    public void Add(int? inputTokens, int? outputTokens, decimal? costUsd, int? totalTokens = null)
     {
-        var input = result.InputTokens ?? 0;
-        var output = result.OutputTokens ?? 0;
+        var input = inputTokens ?? 0;
+        var output = outputTokens ?? 0;
 
         InputTokens += input;
         OutputTokens += output;
-        TotalTokens += result.TotalTokens ?? (input + output);
+        TotalTokens += totalTokens ?? (input + output);
 
-        if (result.CostUsd.HasValue || CostUsd.HasValue)
-            CostUsd = (CostUsd ?? 0m) + (result.CostUsd ?? 0m);
+        if (costUsd.HasValue || CostUsd.HasValue)
+            CostUsd = (CostUsd ?? 0m) + (costUsd ?? 0m);
     }
 }
 
@@ -43,6 +47,9 @@ internal sealed class AiChatAnswerOutcome
     public AiChatUsageTotals Usage { get; } = new();
     public List<NebimToolExecutionResponse> ToolExecutions { get; } = [];
     public List<CreateAiMessageRequest> PendingAiMessages { get; } = [];
+
+    /// <summary>Bu soruda hazırlanan dosyalar; saklandı, cevaba henüz bağlanmadı.</summary>
+    public List<AiChatConversationFile> PreparedFiles { get; } = [];
     public AiChatResponse? Failure { get; private set; }
 
     /// <summary>Model çağrılmadan sunucunun yazdığı cevap (ör. "/kısayol"); kullanım ve maliyet yoktur.</summary>

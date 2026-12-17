@@ -44,6 +44,14 @@ internal static class AiChatExportSourceBuilder
         return new AiChatExportSource(rendered.ToolName, rendered.RouteType, arguments);
     }
 
+    /// <summary>Aracın getirdiği aktarılabilir listelerin argümanları, sayfa alanları çıkarılmış; liste getirmediyse boş.</summary>
+    internal static List<string> GetArguments(string toolName, IReadOnlyList<NebimToolExecutionResponse> executions)
+        => executions
+            .Where(execution => execution is { Success: true, IsExportable: true } && execution.ToolName.Equals(toolName, StringComparison.OrdinalIgnoreCase))
+            .Select(execution => Describe(execution.ArgumentsJson, []))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
     /// <summary>Argümanların sayfa alanları (ve verilen alanlar) çıkarılmış, ada göre sıralı hâli.</summary>
     private static string Describe(string? argumentsJson, HashSet<string> ignoredArguments)
     {

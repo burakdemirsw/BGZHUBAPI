@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Ai.Application.DTOs.AiToolGap;
 using Ai.Application.Services;
+using Ai.Persistance.Concretes.Services.AiChatServices.FileEditing;
 using Ai.Persistance.Concretes.Services.AiChatServices.Files;
 using Domain.Enums;
 using Extension.Application.DTOs.Nebim;
@@ -29,8 +30,8 @@ internal sealed class AiChatToolGapRecorder(IAiToolGapService gapService)
     public async Task RecordExecutionAsync(
         AiChatToolGapScope scope, Guid? extensionId, string? toolName, string? argumentsJson, NebimToolExecutionResponse execution, CancellationToken cancellationToken)
     {
-        // Kaynak açma ve dosya okuma firmanın verisiyle ilgili bir eksik göstermez
-        if (AiChatDataSourceTool.IsOpenTool(toolName) || AiChatFileTool.IsFileTool(toolName ?? string.Empty))
+        // Kaynak açma, dosya okuma ve düzenleme firmanın verisiyle ilgili bir eksik göstermez
+        if (AiChatDataSourceTool.IsOpenTool(toolName) || AiChatFileTool.IsFileTool(toolName ?? string.Empty) || AiChatFileEditTool.IsEditTool(toolName))
             return;
 
         if (AiToolGapDetector.DetectExecutionGap(execution) is { } reason)

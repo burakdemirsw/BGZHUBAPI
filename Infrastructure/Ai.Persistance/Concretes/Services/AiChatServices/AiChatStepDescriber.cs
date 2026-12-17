@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Ai.Application.DTOs.Chat;
 using Ai.Application.Services;
+using Ai.Persistance.Concretes.Services.AiChatServices.FileEditing;
 using Ai.Persistance.Concretes.Services.AiChatServices.Files;
 using Ai.Persistance.Concretes.Services.AiChatServices.Mail;
 using Ai.Persistance.Concretes.Services.Reports;
@@ -47,10 +48,18 @@ internal static class AiChatStepDescriber
         [NebimCustomQueryTools.Save] = new(AiChatStepKinds.Tool, "Kayıtlı sorgu", "Sorgu kaydediliyor"),
         [NebimCustomQueryTools.Read] = new(AiChatStepKinds.Tool, "Kayıtlı sorgu", "Sorgu inceleniyor"),
         [AiChatFileTool.ToolName] = new(AiChatStepKinds.File, "Dosya", "Dosya okunuyor"),
+        [AiChatFileEditTool.ToolName] = new(AiChatStepKinds.File, "Dosya", "Dosya düzenleniyor"),
         [AppActionChatTool.ListToolName] = new(AiChatStepKinds.Tool, "Uygulamalar", "Yapılabilecek işlere bakılıyor"),
         [AppActionChatTool.DescribeToolName] = new(AiChatStepKinds.Tool, "Uygulamalar", "Ayarlar okunuyor"),
         [AppActionChatTool.ReadToolName] = new(AiChatStepKinds.Tool, "Uygulamalar", "Bilgi alınıyor"),
         [AppActionChatTool.ChangeToolName] = new(AiChatStepKinds.Tool, "Uygulamalar", "Değişiklik hazırlanıyor"),
+    };
+
+    /// <summary>Sonucu kayıt olarak sayılmayan araçlar.</summary>
+    private static readonly IReadOnlyDictionary<string, string> ResultUnits = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        [AiChatFileTool.ToolName] = "satır",
+        [AiChatFileEditTool.ToolName] = "dosya",
     };
 
     /// <param name="owner">Aracın ait olduğu açık kaynak; bilinmiyorsa null.</param>
@@ -69,7 +78,7 @@ internal static class AiChatStepDescriber
         if (execution.ModelResultJson?.Contains($"\"{AiChatActionApproval.WaitingStatus}\"", StringComparison.Ordinal) == true)
             return WaitingApprovalResult;
 
-        var unit = AiChatFileTool.IsFileTool(execution.ToolName) ? "satır" : "kayıt";
+        var unit = ResultUnits.GetValueOrDefault(execution.ToolName, "kayıt");
         return (execution.RowCount, execution.TotalCount) switch
         {
             (_, { } total) when total > 0 && !execution.IsShownOnScreen => $"{Format(total)} {unit}",

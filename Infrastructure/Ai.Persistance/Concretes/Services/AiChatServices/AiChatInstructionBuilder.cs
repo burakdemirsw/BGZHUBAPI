@@ -20,7 +20,7 @@ internal static class AiChatInstructionBuilder
         "EXCEL: Ekranda gösterilen listenin ve özel raporun altında \"Excel indir\" düğmesi çıkar; dosyada yalnız ekrandaki ilk kayıtlar değil listenin tamamı bulunur. " +
         "Kullanıcı Excel, dosya ya da çıktı isterse Excel alınamadığını söyleme: istediği listeyi getiren aracı süzgeçleriyle çağır (önceki cevapta yalnız sayısı " +
         "verilmiş ya da liste daha önce gösterilmiş olsa da yeniden çağır) ve cevabın altındaki düğmeye yönlendir. Hangi listeyi istediği önceki mesajlardan " +
-        "anlaşılıyorsa sorma, söylediğin süzgeçle getir. Dosyayı kendin hazırladığını ya da gönderdiğini söyleme, bağlantı yazma. Sonuçta excelDownload yoksa o sonucun " +
+        "anlaşılıyorsa sorma, söylediğin süzgeçle getir. Bu dosyayı kendin hazırladığını ya da gönderdiğini söyleme, bağlantı yazma. Sonuçta excelDownload yoksa o sonucun " +
         "Excel olarak alınamadığını söyle.";
 
     /// <summary>Ekranın biçim yeteneği; yalnız AI Sohbet'te verilir, müşteriye yazılacak metin düz kalır.</summary>

@@ -14,6 +14,7 @@ using Ai.Application.DTOs.Report;
 using Ai.Application.Repositories;
 using Ai.Application.Services;
 using Ai.Domain.Entities;
+using Ai.Persistance.Concretes.Services.AiChatServices.FileEditing;
 using Ai.Persistance.Concretes.Services.AiChatServices.Files;
 using Ai.Persistance.Concretes.Services.Reports;
 using Application.DTOs.Billing;
@@ -43,6 +44,7 @@ internal sealed class AiChatService(
     IAiChatContextService contextService,
     IAiAppModelService appModelService,
     IAiAppAnswerSettingService answerSettingService,
+    AiChatFileEditor fileEditor,
     IAiMemoryService memoryService,
     IAiCreditService aiCreditService,
     IAiChatConcurrencyLimiter concurrencyLimiter,
@@ -189,6 +191,10 @@ internal sealed class AiChatService(
         var files = await fileContextBuilder.BuildAsync(
             request.ConversationId, turn.MessageIds.Count > 0 ? turn.MessageIds : [userMessageId], turn.History, cancellationToken);
 
+        // Müşteri sohbeti yalnız okur; dosyayı yalnız Claude düzenleyebilir
+        var canEditFiles = files.Files.Count > 0 && sourceInstruction is null && request.UserId is not null
+            && await fileEditor.IsAvailableAsync(request.CompanyId, cancellationToken);
+
         // Hafıza soru başında bir kez okunur; bu soruda yazılan kayıt aracın sonucuyla modele gider
         var memories = await memoryService.GetPromptEntriesAsync(request.CompanyId, request.UserId, KnowledgeBaseApps.AiChat, cancellationToken);
 
@@ -201,7 +207,7 @@ internal sealed class AiChatService(
             run,
             new AiChatTurnSetup(
                 request.CompanyId, request.UserId, usableExtensions, resolution.Selected, files.Files, sourceInstruction, rules, webSearch, memories,
-                request.IsVoice, AiChatAppsMention.IsMentioned(turn.Message)),
+                request.IsVoice, AiChatAppsMention.IsMentioned(turn.Message), canEditFiles),
             openExtensions,
             files,
             question,
@@ -282,6 +288,11 @@ internal sealed class AiChatService(
             Source: nameof(AiMessageSource.assistant),
             CreatedUserId: request.UserId,
             RenderPayloadJson: render.Json));
+
+        // Durdurulan cevabın dosyası verilmez; bağlanmayan dosya gönderilmemiş ek gibi silinir
+        if (!summary.IsStopped && request.UserId is { } preparedForUserId)
+            await attachmentService.LinkAsync(
+                preparedForUserId, request.ConversationId, assistantMessage.Id, outcome.PreparedFiles.ConvertAll(file => file.Attachment.Id));
 
         // Yalnız bu iki alan yazılır: kayıt sorudan önce okundu, cevap yazılırken arşivlenen sohbet arşivden çıkmamalı
         await conversationRepository

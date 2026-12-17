@@ -1,6 +1,8 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
@@ -27,6 +29,7 @@ internal sealed class AiChatMailService(
     IUserRepository userRepository,
     IAiChatExportService exportService,
     IAiReportService reportService,
+    IAiChatAttachmentService attachmentService,
     AiCompanyMailLimit mailLimit,
     AiChatMailer mailer,
     ILogger<AiChatMailService> logger) : IAiChatMailService
@@ -35,6 +38,7 @@ internal sealed class AiChatMailService(
     private const int SubjectQuestionLength = 80;
     private const int MaxAttachmentBytes = 10 * 1024 * 1024;
     private const string DefaultSubject = "AI Sohbet cevabı";
+    private const string ArchiveName = "dosyalar.zip";
 
     private sealed record Answer(string? Text, string? PayloadJson, DateTime CreatedDate);
 
@@ -52,12 +56,15 @@ internal sealed class AiChatMailService(
             : await ValidateRecipientsAsync(companyId, request.Recipients, request.AllowExternal, cancellationToken);
         await mailLimit.EnsureAsync(companyId, recipients.Count, cancellationToken);
 
-        var attachment = await TryExportAsync(userId, request, answer.PayloadJson, cancellationToken);
+        var preparedFiles = await attachmentService.GetFilesAsync(companyId, request.MessageId, cancellationToken);
+        var attachment = preparedFiles.Count > 0
+            ? ToAttachment(preparedFiles)
+            : await TryExportAsync(userId, request, answer.PayloadJson, cancellationToken);
         if (string.IsNullOrWhiteSpace(answer.Text) && attachment is null)
             throw AppErrors.AiChatMailAnswerNotFound;
 
         var question = await FindQuestionAsync(request.ConversationId, answer.CreatedDate, cancellationToken);
-        var body = AiChatMailComposer.Compose(new AiChatMailContent(answer.Text ?? string.Empty, AiReportMapper.FullName(sender), note, question, attachment is not null));
+        var body = AiChatMailComposer.Compose(new AiChatMailContent(answer.Text ?? string.Empty, AiReportMapper.FullName(sender), note, question, DescribeAttachment(attachment, preparedFiles.Count)));
         var subject = BuildSubject(request.Subject, question);
 
         var mail = await mailer.SendAsync(
@@ -89,6 +96,37 @@ internal sealed class AiChatMailService(
             .FirstOrDefaultAsync(cancellationToken);
 
         return string.IsNullOrWhiteSpace(question) ? null : question.Trim();
+    }
+
+    private static string? DescribeAttachment(OutgoingMailAttachment? attachment, int preparedFileCount) => (attachment, preparedFileCount) switch
+    {
+        (null, _) => null,
+        (_, 0) => "Listenin tamamı ekteki Excel dosyasındadır.",
+        (_, 1) => "Hazırlanan dosya ektedir.",
+        _ => "Hazırlanan dosyalar ekteki arşivdedir."
+    };
+
+    /// <summary>AI'nın hazırladığı dosya; birden çoksa hepsi tek arşivde. Mail sınırını aşan dosya eklenmez.</summary>
+    private static OutgoingMailAttachment? ToAttachment(List<AiChatAttachmentFile> files)
+    {
+        var attachment = files is [var file]
+            ? new OutgoingMailAttachment(file.FileName, file.ContentType, file.Content)
+            : new OutgoingMailAttachment(ArchiveName, "application/zip", Zip(files));
+        return attachment.Content.Length <= MaxAttachmentBytes ? attachment : null;
+    }
+
+    private static byte[] Zip(List<AiChatAttachmentFile> files)
+    {
+        using var buffer = new MemoryStream();
+        using (var archive = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var file in files)
+            {
+                using var entry = archive.CreateEntry(file.FileName).Open();
+                entry.Write(file.Content);
+            }
+        }
+        return buffer.ToArray();
     }
 
     /// <summary>

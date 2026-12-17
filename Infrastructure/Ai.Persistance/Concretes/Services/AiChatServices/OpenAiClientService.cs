@@ -734,14 +734,6 @@ public class OpenAiClientService : IOpenAiClientService
         return result.IsCanceled ? throw new OperationCanceledException(cancellationToken) : result;
     }
 
-    /// <summary>Claude isteğinin maliyeti: token'lar modelin, internet araması sağlayıcının fiyatıyla.</summary>
-    private sealed record AnthropicPricing(AiChatModelInfo? Model, AiChatProviderSettings Provider)
-    {
-        public decimal? CalculateCostUsd(AnthropicChatResult result) => Provider.AddWebSearchCost(
-            Model?.CalculateCostUsd(result.InputTokens, result.OutputTokens, result.CachedTokens, result.CacheWriteTokens, result.LongestPromptTokens),
-            result.WebSearchCount);
-    }
-
     /// <summary>İsteği loglar. Gönderilmeyen istek (Claude kısa süre atlanıyor) loglanmaz; reddedilen cevabın token'ı da maliyete girer.</summary>
     private async Task LogAnthropicAsync(AiRequestLogContext? logContext, AnthropicChatResult result, AnthropicPricing pricing)
     {

@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Ai.Application.Services;
+using Ai.Persistance.Concretes.Services.AiChatServices.FileEditing;
 using Ai.Persistance.Concretes.Services.AiChatServices.Files;
 using Ai.Persistance.Concretes.Services.Reports;
 using Domain.Enums;
@@ -73,7 +74,7 @@ internal sealed class AiChatExtensionLoader(
     private static readonly HashSet<string> SharedToolNames = new(StringComparer.OrdinalIgnoreCase)
     {
         AiReportChatTool.ToolName, AiSavedReportChatTool.ToolName, AiReportMailChatTool.ToolName,
-        AiMemoryChatTool.SaveToolName, AiMemoryChatTool.ForgetToolName, AiChatFileTool.ToolName, AiChatToolCatalog.ToolName
+        AiMemoryChatTool.SaveToolName, AiMemoryChatTool.ForgetToolName, AiChatFileTool.ToolName, AiChatFileEditTool.ToolName, AiChatToolCatalog.ToolName
     };
 
     /// <summary>Geçmişte çağrılan araçların adları: devam sorusunda aynı araçlar baştan yüklenir.</summary>

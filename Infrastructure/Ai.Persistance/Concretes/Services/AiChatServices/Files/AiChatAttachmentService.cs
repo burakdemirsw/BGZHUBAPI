@@ -57,15 +57,47 @@ internal sealed class AiChatAttachmentService(
             content = imageNormalizer.ToJpeg(content, ImageMaxDimension) ?? throw AppErrors.AiChatAttachmentInvalid("Resim okunamadı; JPG, PNG ya da WebP ekleyin.");
 
         await DeleteExpiredAsync(userId, cancellationToken);
-        var attachment = await StoreAsync(companyId, userId, fileName, type, content, cancellationToken);
-        attachment.PageCount = text?.PageCount;
-        attachment.LineCount = text?.Lines.Count ?? 0;
+        return AiChatAttachmentMapper.ToResponse(await SaveAsync(companyId, userId, fileName, type, content, text, cancellationToken));
+    }
 
-        await repository.AddAsync(attachment);
-        await repository.SaveChangesAsync();
-        if (text is not null)
-            fileStore.Remember(attachment.Id, text);
-        return AiChatAttachmentMapper.ToResponse(attachment);
+    /// <inheritdoc />
+    public async Task<AiChatAttachment> AddPreparedAsync(Guid companyId, Guid userId, string fileName, byte[] content, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+
+        var name = CleanName(fileName);
+        if (AiChatFileTypes.Find(name) is not { Read: { } read } type)
+            throw AppErrors.AiChatAttachmentInvalid("Bu dosya türü sohbette verilemez; Excel, CSV, Word, PDF ya da metin olmalı.");
+        if (content.Length == 0 || !type.MatchesHeader(content))
+            throw AppErrors.AiChatAttachmentInvalid("Dosya boş ya da bozuk.");
+
+        return await SaveAsync(companyId, userId, name, type, content, TryReadText(type, read, content), cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<AiChatAttachmentFile> DownloadAsync(Guid companyId, Guid attachmentId, CancellationToken cancellationToken = default)
+    {
+        var attachment = await repository
+            .GetWhere(a => a.Id == attachmentId && a.CompanyId == companyId && a.MessageId != null, tracking: false)
+            .FirstOrDefaultAsync(cancellationToken) ?? throw AppErrors.AiChatAttachmentMissing;
+        return await ReadFileAsync(attachment, cancellationToken) ?? throw AppErrors.AiChatAttachmentMissing;
+    }
+
+    /// <inheritdoc />
+    public async Task<List<AiChatAttachmentFile>> GetFilesAsync(Guid companyId, Guid messageId, CancellationToken cancellationToken = default)
+    {
+        var attachments = await repository
+            .GetWhere(a => a.MessageId == messageId && a.CompanyId == companyId, tracking: false)
+            .OrderBy(a => a.CreatedDate)
+            .ToListAsync(cancellationToken);
+
+        var files = new List<AiChatAttachmentFile>();
+        foreach (var attachment in attachments)
+        {
+            if (await ReadFileAsync(attachment, cancellationToken) is { } file)
+                files.Add(file);
+        }
+        return files;
     }
 
     /// <inheritdoc />
@@ -139,6 +171,31 @@ internal sealed class AiChatAttachmentService(
         }
     }
 
+    /// <summary>
+    /// Hazırlanan dosyanın metni. Okunamayan ya da sohbete eklenebilecek boyutu aşan dosya yine kullanıcıya verilir, yalnız sohbette
+    /// içinden okunamaz.
+    /// </summary>
+    private AiChatFileText? TryReadText(AiChatFileType type, Func<byte[], AiChatFileText> read, byte[] content)
+    {
+        if (content.Length > type.MaxBytes)
+            return null;
+
+        try
+        {
+            return read(content);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Hazırlanan dosyanın metni okunamadı. Kind={Kind}, Length={Length}", type.Kind, content.Length);
+            return null;
+        }
+    }
+
+    private async Task<AiChatAttachmentFile?> ReadFileAsync(AiChatAttachment attachment, CancellationToken cancellationToken)
+        => await fileStore.GetBytesAsync(attachment, cancellationToken) is { } content
+            ? new AiChatAttachmentFile(attachment.FileName, attachment.ContentType, content)
+            : null;
+
     /// <summary>Metni olmayan dosyadan AI bir şey okuyamaz; yalnız kısa taranmış PDF görüntü olarak verilebilir.</summary>
     private static void EnsureReadable(AiChatFileType type, AiChatFileText? text, int fileSize)
     {
@@ -149,6 +206,21 @@ internal sealed class AiChatAttachmentService(
         if (!AiChatFileLimits.CanSendAsDocument(fileSize, text.PageCount ?? 0, hasText: false))
             throw AppErrors.AiChatAttachmentInvalid(
                 $"Bu PDF taranmış, metni okunamıyor. Taranmış PDF en fazla {AiChatFileLimits.MaxScannedPages} sayfa ve {AiChatFileLimits.MaxDocumentBytes / BytesPerMegabyte} MB olabilir.");
+    }
+
+    /// <summary>Dosyayı saklar ve kaydeder; mesaja henüz bağlanmaz.</summary>
+    private async Task<AiChatAttachment> SaveAsync(
+        Guid companyId, Guid userId, string fileName, AiChatFileType type, byte[] content, AiChatFileText? text, CancellationToken cancellationToken)
+    {
+        var attachment = await StoreAsync(companyId, userId, fileName, type, content, cancellationToken);
+        attachment.PageCount = text?.PageCount;
+        attachment.LineCount = text?.Lines.Count ?? 0;
+
+        await repository.AddAsync(attachment);
+        await repository.SaveChangesAsync();
+        if (text is not null)
+            fileStore.Remember(attachment.Id, text);
+        return attachment;
     }
 
     private async Task<AiChatAttachment> StoreAsync(

@@ -1,0 +1,7 @@
+Sürüm 1.0.0.136 - 17.12.2026 13:18
+
+AI Sohbet
+- Eklediğiniz dosyayı artık düzenler: Excel, CSV, Word, PDF ya da metin dosyasını ekleyip ne değişeceğini yazmanız yeter
+  (örn. "fiyatlara %10 zam yap", "barkodların yanına güncel stoğu yaz"). Hazırlanan dosya cevabın altında çıkar, sizin
+  eklediğiniz dosya değişmez. Aynı sohbette "bir de toplam satırı ekle" diyerek devam edebilirsiniz. Düzenleme AI
+  kredisinden düşer.
