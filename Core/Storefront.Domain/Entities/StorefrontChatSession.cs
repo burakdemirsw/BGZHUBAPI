@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq.Expressions;
 using Domain.Entities.Common;
 
 namespace Storefront.Domain.Entities;
@@ -10,6 +11,12 @@ namespace Storefront.Domain.Entities;
 /// </summary>
 public class StorefrontChatSession : BaseEntity
 {
+    /// <summary>
+    /// Panelde listelenen oturum: yazışması olan ya da telefonunu bırakıp hiç yazmayan (mağaza arayabilsin). Pencereyi açıp
+    /// hiçbir şey bırakmadan kapatan ziyaretçi listelenmez. Sohbetler'in iki listesi de (oturumlar ve Inbox) bu kuralı kullanır.
+    /// </summary>
+    public static readonly Expression<Func<StorefrontChatSession, bool>> IsListed = s => s.LastMessageDate != null || s.VisitorPhone != null;
+
     public Guid CompanyId { get; set; }
     public Guid WidgetId { get; set; }
     public string TokenHash { get; set; } = string.Empty;
@@ -69,7 +76,7 @@ public class StorefrontChatSession : BaseEntity
     public bool IsAiPaused { get; set; }
     public Guid? AiPausedByUserId { get; set; }
     public DateTime? AiPausedDate { get; set; }
-    /// <summary>Son mesajın tarihi; mesajı olmayan oturum panelde listelenmez.</summary>
+    /// <summary>Son mesajın tarihi; hiç mesaj yoksa null (o zaman yalnız telefonunu bırakan listelenir, bkz. <see cref="IsListed"/>).</summary>
     public DateTime? LastMessageDate { get; set; }
     /// <summary>Son mesajın listede görünen kısa metni.</summary>
     public string? LastMessagePreview { get; set; }

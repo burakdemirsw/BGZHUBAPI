@@ -13,7 +13,8 @@ using Storefront.Persistance.Concretes.Services.Common;
 namespace Storefront.Persistance.Concretes.Services.Chat;
 
 /// <summary>
-/// Sohbete asistan mesajı yazar, sohbetin özetini günceller ve açık panel ekranlarına bildirir.
+/// Sohbete asistan mesajı ve kart işlemlerinin ziyaretçi adına yazdığı mesajı yazar, sohbetin özetini günceller ve açık panel
+/// ekranlarına bildirir.
 /// </summary>
 public class StorefrontAssistantMessageWriter(
     IStorefrontRepository<StorefrontChatMessage> messageRepository,
@@ -54,6 +55,31 @@ public class StorefrontAssistantMessageWriter(
         session.UpdatedDate = now;
         if (updatesSummary)
             StorefrontConversationRules.ApplyMessage(session, message);
+        await messageRepository.SaveChangesAsync();
+        await NotifyAsync(session, message);
+        return message;
+    }
+
+    /// <summary>
+    /// Kart işlemi ziyaretçi adına sohbete bir mesaj yazar (tahmini görselin fotoğrafı, "Bedenimi Bul" isteği, yazdığı ölçüler):
+    /// asistan sonraki cevapta bilir, temsilci panelde görür. Yanıtta asistanın mesajından önce döner.
+    /// </summary>
+    public async Task<StorefrontChatMessage> AddVisitorAsync(StorefrontChatSession session, string text, IReadOnlyList<StorefrontChatCard> cards)
+    {
+        var now = DateTime.UtcNow;
+        var message = new StorefrontChatMessage
+        {
+            Id = Guid.NewGuid(),
+            SessionId = session.Id,
+            RoleCode = StorefrontCodes.MessageRoles.Visitor,
+            Content = text,
+            CardsJson = SerializeCards(cards),
+            CreatedDate = now,
+            UpdatedDate = now,
+        };
+        await messageRepository.AddAsync(message);
+        session.UpdatedDate = now;
+        StorefrontConversationRules.ApplyMessage(session, message);
         await messageRepository.SaveChangesAsync();
         await NotifyAsync(session, message);
         return message;

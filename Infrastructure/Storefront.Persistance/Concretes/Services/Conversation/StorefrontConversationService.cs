@@ -63,8 +63,7 @@ public partial class StorefrontConversationService(
         // AI kredisi biten şirkette asistan hiçbir sohbete cevap vermez: cevapsız kalan her ziyaretçi temsilciyi bekler.
         var isAiOutOfCredit = !await aiCreditService.HasCreditAsync(companyId, AppCodes.StorefrontAssistant, cancellationToken);
 
-        // Mesajı olmayan oturum (widget açılıp yazılmadan kapatılan) listelenmez.
-        var companySessions = sessionRepository.GetWhere(s => s.CompanyId == companyId && s.LastMessageDate != null, tracking: false);
+        var companySessions = sessionRepository.GetWhere(s => s.CompanyId == companyId, tracking: false).Where(StorefrontChatSession.IsListed);
         if (request.WidgetId is { } widgetId)
             companySessions = companySessions.Where(s => s.WidgetId == widgetId);
 
@@ -102,7 +101,7 @@ public partial class StorefrontConversationService(
 
         var rows = await query
             .OrderByDescending(s => s.IsPinned)
-            .ThenByDescending(s => s.LastMessageDate)
+            .ThenByDescending(s => s.LastMessageDate ?? s.CreatedDate)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(s => new
@@ -233,18 +232,18 @@ public partial class StorefrontConversationService(
         };
     }
 
-    /// <summary>Son mesaj tarihine göre, Türkiye günü (bitiş günü dahil).</summary>
+    /// <summary>Son mesaj tarihine göre, Türkiye günü (bitiş günü dahil); telefonunu bırakıp yazmayanda sohbetin açıldığı tarih.</summary>
     private static IQueryable<StorefrontChatSession> ApplyDates(IQueryable<StorefrontChatSession> query, DateTime? startDate, DateTime? endDate)
     {
         if (startDate is { } start)
         {
             var from = TurkeyDayStartUtc(start);
-            query = query.Where(s => s.LastMessageDate >= from);
+            query = query.Where(s => (s.LastMessageDate ?? s.CreatedDate) >= from);
         }
         if (endDate is { } end)
         {
             var to = TurkeyDayStartUtc(end).AddDays(1);
-            query = query.Where(s => s.LastMessageDate < to);
+            query = query.Where(s => (s.LastMessageDate ?? s.CreatedDate) < to);
         }
         return query;
     }

@@ -188,10 +188,9 @@ public sealed class StorefrontBlockedPhoneService(
                 .Select(c => new { c.CustomerId, Phone = c.NormalizedAddress })
                 .ToListAsync(cancellationToken))
             .ToLookup(c => c.Phone, c => c.CustomerId);
-        // Mesajı olmayan oturum Sohbetler'de açılmaz
         var sessions = await (await SessionsOfAsync(companyId, phones, tracking: false, cancellationToken))
-            .Where(s => s.LastMessageDate != null)
-            .OrderByDescending(s => s.LastMessageDate)
+            .Where(StorefrontChatSession.IsListed)
+            .OrderByDescending(s => s.LastMessageDate ?? s.CreatedDate)
             .Select(s => new { s.Id, s.VisitorPhone, s.VisitorName, s.CustomerId })
             .ToListAsync(cancellationToken);
         var userNames = await referenceRepository.GetUserNamesAsync(

@@ -106,7 +106,7 @@ internal static partial class StorefrontConversationRules
         session.OperatorWaitMessageDate = null;
     }
 
-    /// <summary>Oturumun son mesaj özetini yazar; mesaj kalmadıysa (hepsi silindi) boşalır ve sohbet listelenmez.</summary>
+    /// <summary>Oturumun son mesaj özetini yazar; mesaj kalmadıysa (hepsi silindi) boşalır ve telefonu da yoksa sohbet listelenmez.</summary>
     public static void SetLastMessage(StorefrontChatSession session, StorefrontChatMessage? message)
     {
         session.LastMessageDate = message?.CreatedDate;

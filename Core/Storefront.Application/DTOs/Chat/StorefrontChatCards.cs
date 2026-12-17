@@ -329,7 +329,7 @@ public sealed record StorefrontAssistantReply(string Text, IReadOnlyList<Storefr
 
 /// <summary>
 /// Kart düğmesi işleminin sonucu: asistan mesajının metni ve kartı. VisitorMessage: işlem ziyaretçi adına sohbete bir mesaj
-/// yazdıysa (tahmini görsel formundan seçilen fotoğraf); yanıtta asistanın mesajından önce döner.
+/// yazdıysa (tahmini görsel formundan seçilen fotoğraf, "Bedenimi Bul" isteği, yazılan ölçüler); yanıtta asistanın mesajından önce döner.
 /// </summary>
 public sealed record StorefrontActionResult(string Text, StorefrontChatCard Card, Storefront.Domain.Entities.StorefrontChatMessage? VisitorMessage = null);
 

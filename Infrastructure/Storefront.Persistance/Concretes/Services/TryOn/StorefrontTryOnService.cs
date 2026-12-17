@@ -174,7 +174,8 @@ public sealed class StorefrontTryOnService(
         {
             photoUrl = await photoService.StoreAsync(widget.CompanyId, session.Id, pickedPhoto, cancellationToken)
                 ?? throw StorefrontErrors.TryOnUnavailable;
-            photoMessage = await AddPhotoMessageAsync(session, photoUrl);
+            // Temsilci görselin hangi fotoğrafta hazırlandığını görür, sonraki formda bu fotoğraf seçili gelir.
+            photoMessage = await messageWriter.AddVisitorAsync(session, string.Empty, [new StorefrontPhotoCard(photoUrl)]);
         }
 
         var record = new StorefrontTryOnImage
@@ -228,31 +229,6 @@ public sealed class StorefrontTryOnService(
             throw StorefrontErrors.PhotoLimitReached;
 
         return photoService.Read(base64);
-    }
-
-    /// <summary>
-    /// Formdan seçilen fotoğraf sohbete ziyaretçinin mesajı olarak yazılır: temsilci görselin hangi fotoğrafta hazırlandığını görür,
-    /// sonraki formda bu fotoğraf seçili gelir.
-    /// </summary>
-    private async Task<StorefrontChatMessage> AddPhotoMessageAsync(StorefrontChatSession session, string photoUrl)
-    {
-        var now = DateTime.UtcNow;
-        var message = new StorefrontChatMessage
-        {
-            Id = Guid.NewGuid(),
-            SessionId = session.Id,
-            RoleCode = StorefrontCodes.MessageRoles.Visitor,
-            Content = string.Empty,
-            CardsJson = StorefrontAssistantMessageWriter.SerializeCards([new StorefrontPhotoCard(photoUrl)]),
-            CreatedDate = now,
-            UpdatedDate = now,
-        };
-        await messageRepository.AddAsync(message);
-        session.UpdatedDate = now;
-        StorefrontConversationRules.ApplyMessage(session, message);
-        await messageRepository.SaveChangesAsync();
-        await messageWriter.NotifyAsync(session, message);
-        return message;
     }
 
     /// <inheritdoc />

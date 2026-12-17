@@ -23,6 +23,13 @@ internal static class StorefrontPhoneRequestRules
     public static bool IsRequiredForOperator(StorefrontWidget widget, StorefrontChatSession session)
         => session.OperatorRequestedDate is null && IsAskedAfterAnswer(widget, session);
 
+    /// <summary>
+    /// Ürün sayfasındaki "Bedenimi Bul": mağazanın telefon ayarı ne olursa olsun ad soyad ve telefon alınmadan beden sorulmaz.
+    /// Siparişte müşteri kaydı açıldıysa ikisi de bellidir.
+    /// </summary>
+    public static bool IsContactMissing(StorefrontChatSession session)
+        => session.CustomerId is null && (string.IsNullOrWhiteSpace(session.VisitorName) || !HasPhone(session));
+
     /// <summary>Telefon başta girilmemiş olsa da sipariş durumunda doğrulanmış ya da sipariş bilgilerinde yazılmış olabilir.</summary>
     private static bool HasPhone(StorefrontChatSession session)
         => !string.IsNullOrEmpty(session.VisitorPhone) || !string.IsNullOrEmpty(session.VerifiedPhone) || session.CustomerId is not null;

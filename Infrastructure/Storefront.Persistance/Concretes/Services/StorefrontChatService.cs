@@ -230,6 +230,8 @@ public class StorefrontChatService(
         await ApplyPhoneBlockAsync(session, cancellationToken);
         Touch(session, now);
         await sessionRepository.SaveChangesAsync();
+        // Telefonunu bırakan kişi hiç yazmasa da Sohbetler'de listelenir; açık ekran hemen yenilensin.
+        await notifier.NotifyAsync(session.CompanyId, new StorefrontChatActivityNotification(session.Id, StorefrontCodes.ActivityKinds.State, null));
 
         // Numara sitede kayıtlıysa sohbet o üyeyle sürer. Sitenin araması saniyeler sürdüğü için istek onu beklemez: arama
         // sıraya yazılır (StorefrontMemberLookupWorker), sonucu widget yoklamada öğrenir (history → IsRecognized).
@@ -295,14 +297,11 @@ public class StorefrontChatService(
         var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
         if (!widget.IsSizeFinderEnabled)
             return new StorefrontSizeAdviceResponse();
-        if (request.Size is null)
-            return new StorefrontSizeAdviceResponse(Form: await sizeAdviceService.FindPageFormAsync(widget, request.ProductId, cancellationToken));
+        // Önbellekte kalmış eski widget bedeni ad ve telefon almadan sorar; beden yalnız sohbette söylenir.
+        if (request.Size is not null)
+            throw StorefrontErrors.SizeAdviceInChatOnly;
 
-        var advice = await sizeAdviceService.AdviseAsync(widget, request.ProductId, request.Size, cancellationToken);
-        // Ziyaretçi zaten ürünün sayfasında: kartın "Sepete ekle" seçenekleri gösterilmez.
-        return advice.Card is StorefrontSizeResultCard result
-            ? new StorefrontSizeAdviceResponse(Result: result with { Product = null })
-            : new StorefrontSizeAdviceResponse(Form: advice.Card as StorefrontSizeFormCard);
+        return new StorefrontSizeAdviceResponse(await sizeAdviceService.FindPageFormAsync(widget, request.ProductId, cancellationToken));
     }
 
     private static void EnsurePhone(StorefrontWidget widget, StorefrontChatSession session)
@@ -445,7 +444,7 @@ public class StorefrontChatService(
         {
             StorefrontCodes.ChatActions.CreateStockAlert => await stockAlertService.RegisterAsync(widget, session, request, cancellationToken),
             StorefrontCodes.ChatActions.CreatePriceAlert => await priceAlertService.RegisterAsync(widget, session, request, cancellationToken),
-            StorefrontCodes.ChatActions.RecommendSize => await sizeAdviceService.HandleFormAsync(widget, request, cancellationToken),
+            StorefrontCodes.ChatActions.RecommendSize => await sizeAdviceService.HandleAsync(widget, session, request, cancellationToken),
             StorefrontCodes.ChatActions.CreateTryOn => await tryOnService.HandleAsync(widget, session, request, cancellationToken),
             StorefrontCodes.ChatActions.RequestOperator => await operatorRequestService.HandleAsync(widget, session, cancellationToken),
             StorefrontCodes.ChatActions.StopCartReminders => await cartResumeService.StopAsync(session, cancellationToken),
@@ -809,8 +808,8 @@ public class StorefrontChatService(
         var session = await FindActiveSessionAsync(widget.Id, request.SessionToken, DateTime.UtcNow, cancellationToken)
             ?? throw StorefrontErrors.SessionNotFound;
 
-        // Mesajı olmayan sohbet panelde listelenmez
-        if (session.IsBlocked || session.LastMessageDate is null)
+        // Mesajı da telefonu da olmayan sohbet panelde listelenmez (StorefrontChatSession.IsListed)
+        if (session.IsBlocked || (session.LastMessageDate is null && session.VisitorPhone is null))
             return;
         await notifier.NotifyAsync(session.CompanyId, new StorefrontChatActivityNotification(session.Id, StorefrontCodes.ActivityKinds.Typing, null));
     }

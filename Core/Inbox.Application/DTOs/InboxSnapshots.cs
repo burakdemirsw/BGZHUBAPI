@@ -40,7 +40,10 @@ public sealed record InboxMessageSnapshot(Guid Id, byte RoleCode, string Content
     public bool? IsLiked { get; init; }
 }
 
-/// <summary>Kaynak kaydın Mesaj Merkezi'ndeki karşılığı.</summary>
+/// <summary>
+/// Kaynak kaydın Mesaj Merkezi'ndeki karşılığı. Messages boş olabilir (telefonunu bırakıp yazmayan site ziyaretçisi): konuşma
+/// CreatedDate ile, son mesajı boş listelenir. Listelenmeyecek kayıt için adaptör boş liste değil null döner.
+/// </summary>
 public sealed record InboxConversationSnapshot(
     Guid Id,
     Guid CompanyId,

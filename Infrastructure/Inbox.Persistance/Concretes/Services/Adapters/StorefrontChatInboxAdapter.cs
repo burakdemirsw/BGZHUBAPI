@@ -58,7 +58,8 @@ public sealed class StorefrontChatInboxAdapter(
     /// <inheritdoc />
     public async Task<IReadOnlyList<InboxSourceChange>> GetChangesAsync(DateTime? since, int take, CancellationToken cancellationToken = default)
         => await sessionRepository
-            .GetWhere(s => s.LastMessageDate != null && (since == null || s.UpdatedDate > since), tracking: false)
+            .GetWhere(s => since == null || s.UpdatedDate > since, tracking: false)
+            .Where(StorefrontChatSession.IsListed)
             .OrderBy(s => s.UpdatedDate)
             .Take(take)
             .Select(s => new InboxSourceChange(s.Id, s.UpdatedDate))
@@ -67,7 +68,8 @@ public sealed class StorefrontChatInboxAdapter(
     /// <inheritdoc />
     public async Task<IReadOnlyList<InboxSourceChange>> GetChangesAtAsync(DateTime updatedDate, CancellationToken cancellationToken = default)
         => await sessionRepository
-            .GetWhere(s => s.LastMessageDate != null && s.UpdatedDate == updatedDate, tracking: false)
+            .GetWhere(s => s.UpdatedDate == updatedDate, tracking: false)
+            .Where(StorefrontChatSession.IsListed)
             .Select(s => new InboxSourceChange(s.Id, s.UpdatedDate))
             .ToListAsync(cancellationToken);
 
@@ -89,8 +91,8 @@ public sealed class StorefrontChatInboxAdapter(
             .GetWhere(m => m.SessionId == sourceId, tracking: false)
             .OrderBy(m => m.CreatedDate)
             .ToListAsync(cancellationToken);
-        // Hiç mesajı olmayan oturum (pencere açılıp yazılmadan kapandı) konuşma sayılmaz.
-        if (messages.Count == 0)
+        // Pencereyi açıp hiçbir şey bırakmadan kapatan ziyaretçi konuşma sayılmaz; telefonunu bırakan yazmasa da listelenir.
+        if (messages.Count == 0 && string.IsNullOrEmpty(session.VisitorPhone))
             return null;
 
         var customer = await GetCustomerAsync(session, cancellationToken);

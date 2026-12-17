@@ -1,0 +1,10 @@
+Sürüm 1.0.0.142 - 17.12.2026 16:23
+
+E-Ticaret AI Asistanı
+- Ürün sayfasındaki "Bedenimi Bul" artık sohbeti açar: müşteri önce adını ve telefonunu, sonra boyunu ve kilosunu yazar; önerilen
+  bedeni sohbette görür, oradan sepete ekler ya da sorusuna devam eder. Formu yarıda bırakan müşteri de baktığı ürünle birlikte
+  Sohbetler'de görünür.
+- Beden formuna yazılan boy ve kilo sohbette kalır: müşteri başka bir ürünün bedenini sorunca asistan yeniden sormaz.
+
+Sohbetler
+- Sitedeki sohbette adını ve telefonunu bırakıp hiç yazmayan ziyaretçi de listelenir; daha önce numara bırakanlar da eklendi.

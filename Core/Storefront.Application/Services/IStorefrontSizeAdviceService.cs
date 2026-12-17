@@ -8,7 +8,8 @@ namespace Storefront.Application.Services;
 
 /// <summary>
 /// Ziyaretçiye ürün için beden önerir. Hesap sunucudadır (aynı bilgiye hep aynı cevap): ziyaretçinin ölçüleri, ürün
-/// açıklamasındaki ölçüler, kalıp, esneklik ve manken bilgisi kullanılır. Ziyaretçinin ölçüleri ayrıca kaydedilmez.
+/// açıklamasındaki ölçüler, kalıp, esneklik ve manken bilgisi kullanılır. Forma yazılan ölçüler sohbete ziyaretçinin mesajı olarak
+/// yazılır (asistan sonraki soruda bilir, temsilci görür); başka yerde saklanmaz.
 /// </summary>
 public interface IStorefrontSizeAdviceService
 {
@@ -21,11 +22,13 @@ public interface IStorefrontSizeAdviceService
     /// </summary>
     Task<StorefrontSizeFormCard?> FindPageFormAsync(StorefrontWidget widget, string? productId, CancellationToken cancellationToken = default);
 
-    /// <summary>Ürünü canlı okuyup beden önerir (Card her zaman doludur). Ürün bulunamazsa, önerilemiyorsa ya da ölçü geçersizse hata fırlatır.</summary>
-    Task<StorefrontSizeAdvice> AdviseAsync(StorefrontWidget widget, string? productId, StorefrontSizeInput input, CancellationToken cancellationToken = default);
-
-    /// <summary>Beden formunun gönderilmesi (AI çağrılmaz). Geçersiz ölçüde STOREFRONT_157 fırlatır.</summary>
-    Task<StorefrontActionResult> HandleFormAsync(StorefrontWidget widget, StorefrontChatActionRequest request, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// recommend_size işlemi (AI çağrılmaz): ürün sayfasındaki "Bedenimi Bul"dan gelen istekte formu gösterir, gönderilen formda bedeni
+    /// hesaplar. Sayfadan gelen istekte ziyaretçinin adı ya da telefonu yoksa STOREFRONT_129, geçersiz ölçüde STOREFRONT_157, ürüne beden
+    /// önerilemiyorsa STOREFRONT_158 fırlatır.
+    /// </summary>
+    Task<StorefrontActionResult> HandleAsync(
+        StorefrontWidget widget, StorefrontChatSession session, StorefrontChatActionRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Ürünü erkek mi giyer: adından / kategorisinden, yazmıyorsa mağazanın ne sattığından anlaşılır. İkisini de satan mağazada

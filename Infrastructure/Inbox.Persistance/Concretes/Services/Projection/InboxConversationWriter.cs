@@ -207,11 +207,12 @@ public sealed class InboxConversationWriter(
             .Where(m => m.RoleCode != InboxCodes.MessageRoles.Agent || m.SenderUserId is not null)
             .OrderBy(m => m.SentDate)
             .ToList();
-        // Reddedilen cevap müşteriye ulaşmamıştır; listede sorunun kendisi görünür.
-        var last = counted.LastOrDefault(m => m.DeliveryStatus != InboxCodes.DeliveryStatuses.Failed) ?? snapshot.Messages[^1];
-        conversation.LastMessageDate = last.SentDate;
-        conversation.LastMessageRoleCode = last.RoleCode;
-        conversation.LastMessagePreview = InboxText.Preview(last.Preview ?? last.Content);
+        // Reddedilen cevap müşteriye ulaşmamıştır; listede sorunun kendisi görünür. Hiç yazışma yoksa (yalnız telefonunu bırakan
+        // ziyaretçi) konuşma açıldığı tarihle listelenir, son mesajı boştur.
+        var last = counted.LastOrDefault(m => m.DeliveryStatus != InboxCodes.DeliveryStatuses.Failed) ?? snapshot.Messages.LastOrDefault();
+        conversation.LastMessageDate = last?.SentDate ?? snapshot.CreatedDate;
+        conversation.LastMessageRoleCode = last?.RoleCode;
+        conversation.LastMessagePreview = last is null ? null : InboxText.Preview(last.Preview ?? last.Content);
         conversation.FirstResponseDate = counted
             .FirstOrDefault(m => m.RoleCode != InboxCodes.MessageRoles.Customer && m.DeliveryStatus != InboxCodes.DeliveryStatuses.Failed)?.SentDate;
     }

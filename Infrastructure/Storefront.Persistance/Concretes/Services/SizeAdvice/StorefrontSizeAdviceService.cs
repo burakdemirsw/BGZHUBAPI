@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,6 +13,7 @@ using Storefront.Application.Repositories;
 using Storefront.Application.Services;
 using Storefront.Domain.Entities;
 using Storefront.Domain.Exceptions;
+using Storefront.Persistance.Concretes.Services.Chat;
 using Storefront.Persistance.Concretes.Services.Common;
 
 namespace Storefront.Persistance.Concretes.Services.SizeAdvice;
@@ -19,11 +22,19 @@ namespace Storefront.Persistance.Concretes.Services.SizeAdvice;
 public class StorefrontSizeAdviceService(
     IStorefrontProductService productService,
     IStorefrontRepository<StorefrontCatalogProduct> productRepository,
+    StorefrontAssistantMessageWriter messageWriter,
     IOptions<SizeAdviceOptions> options) : IStorefrontSizeAdviceService
 {
+    private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
+
     /// <summary>Ölçüler açıklamanın sonunda olabilir; AI'a verilen kısa metin yerine açıklamanın tamamına yakını okunur.</summary>
     private const int MaxDescriptionLength = 20000;
     private const string UnsupportedText = "Bu ürün için boy ve kiloya göre beden önerilemiyor.";
+    private const string NeedsInputText = "Size uygun bedeni bulmam için boyunuzu ve kilonuzu yazar mısınız?";
+    /// <summary>"Bedenimi Bul"a basan ziyaretçinin sohbete yazılan isteği.</summary>
+    private const string PageRequestText = "Bedenimi bulmak istiyorum.";
+    /// <summary>Sonucun ardından ziyaretçiyi sohbete devam etmeye çağırır; sonraki soruyu asistan cevaplar.</summary>
+    private const string ContinueText = "Kumaş, stok ya da teslimat gibi merak ettiklerinizi buradan yazabilirsiniz.";
 
     /// <inheritdoc />
     public async Task<StorefrontSizeAdvice> AdviseAsync(
@@ -56,7 +67,7 @@ public class StorefrontSizeAdviceService(
         if (advice.Choice is not { } choice)
             return new StorefrontSizeAdvice(
                 SizeAdviceStatuses.NeedsInput,
-                "Size uygun bedeni bulmam için boyunuzu ve kilonuzu yazar mısınız?",
+                NeedsInputText,
                 new StorefrontSizeFormCard(product.ExternalProductId, product.Name,
                     StorefrontDomainRules.ResolveSiteUrl(product.ImageUrl, widget.AllowedDomains), isMale is null, input.HeightCm, input.WeightKg));
 
@@ -70,6 +81,12 @@ public class StorefrontSizeAdviceService(
 
     /// <inheritdoc />
     public async Task<StorefrontSizeFormCard?> FindPageFormAsync(StorefrontWidget widget, string? productId, CancellationToken cancellationToken = default)
+        => await FindPageProductAsync(widget, productId, cancellationToken) is { } product
+            ? await ToFormAsync(widget, product, cancellationToken)
+            : null;
+
+    /// <summary>Ürün sayfasının ürünü, beden önerilebiliyorsa; yalnız ürün dizinine bakılır.</summary>
+    private async Task<PageProduct?> FindPageProductAsync(StorefrontWidget widget, string? productId, CancellationToken cancellationToken)
     {
         var id = productId?.Trim();
         if (string.IsNullOrEmpty(id))
@@ -77,18 +94,20 @@ public class StorefrontSizeAdviceService(
 
         var product = await productRepository
             .GetWhere(p => p.CompanyExtensionId == widget.CompanyExtensionId && p.ExternalProductId == id && p.IsActive, tracking: false)
-            .Select(p => new { p.Name, p.Category, p.ImageUrl, p.SearchText })
+            .Select(p => new PageProduct(id, p.Name, p.Category, p.ImageUrl, p.ProductUrl, p.SearchText))
             .FirstOrDefaultAsync(cancellationToken);
-        if (product is null || GarmentType.Of(product.Name, product.Category) == GarmentKind.Unsupported || !HasSizes(product.SearchText))
-            return null;
-
-        return new StorefrontSizeFormCard(id, product.Name, StorefrontDomainRules.ResolveSiteUrl(product.ImageUrl, widget.AllowedDomains),
-            await IsMaleAsync(widget, product.Name, product.Category, cancellationToken) is null, null, null);
+        return product is null || GarmentType.Of(product.Name, product.Category) == GarmentKind.Unsupported || !HasSizes(product.SearchText)
+            ? null
+            : product;
     }
 
-    /// <inheritdoc />
-    public async Task<StorefrontSizeAdvice> AdviseAsync(
-        StorefrontWidget widget, string? productId, StorefrontSizeInput input, CancellationToken cancellationToken = default)
+    private async Task<StorefrontSizeFormCard> ToFormAsync(StorefrontWidget widget, PageProduct product, CancellationToken cancellationToken)
+        => new(product.Id, product.Name, StorefrontDomainRules.ResolveSiteUrl(product.ImageUrl, widget.AllowedDomains),
+            await IsMaleAsync(widget, product.Name, product.Category, cancellationToken) is null, null, null);
+
+    /// <summary>Ürünü canlı okuyup beden önerir (Card her zaman doludur). Ürün bulunamazsa, önerilemiyorsa ya da ölçü geçersizse hata fırlatır.</summary>
+    private async Task<StorefrontSizeAdvice> AdviseAsync(
+        StorefrontWidget widget, string? productId, StorefrontSizeInput input, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(productId))
             throw StorefrontErrors.ProductNotFound;
@@ -102,11 +121,69 @@ public class StorefrontSizeAdviceService(
     }
 
     /// <inheritdoc />
-    public async Task<StorefrontActionResult> HandleFormAsync(
-        StorefrontWidget widget, StorefrontChatActionRequest request, CancellationToken cancellationToken = default)
+    public async Task<StorefrontActionResult> HandleAsync(
+        StorefrontWidget widget, StorefrontChatSession session, StorefrontChatActionRequest request, CancellationToken cancellationToken = default)
     {
-        var advice = await AdviseAsync(widget, request.ProductId, request.Size ?? new StorefrontSizeInput(), cancellationToken);
-        return new StorefrontActionResult(advice.Summary, advice.Card!);
+        if (request.IsProductPage)
+            return await StartFromPageAsync(widget, session, request.ProductId, cancellationToken);
+
+        var input = request.Size ?? new StorefrontSizeInput();
+        var advice = await AdviseAsync(widget, request.ProductId, input, cancellationToken);
+        if (advice.Card is not StorefrontSizeResultCard)
+            return new StorefrontActionResult(advice.Summary, advice.Card!);
+
+        var measures = DescribeInput(input) is { } text ? await messageWriter.AddVisitorAsync(session, text, []) : null;
+        return new StorefrontActionResult($"{advice.Summary} {ContinueText}", advice.Card, measures);
+    }
+
+    /// <summary>
+    /// "Bedenimi Bul": ziyaretçinin isteği, baktığı ürünle birlikte sohbete yazılır ve form gösterilir. Formu doldurmadan giden
+    /// ziyaretçi de adı, telefonu ve ürünüyle Sohbetler'de görünür.
+    /// </summary>
+    private async Task<StorefrontActionResult> StartFromPageAsync(
+        StorefrontWidget widget, StorefrontChatSession session, string? productId, CancellationToken cancellationToken)
+    {
+        if (StorefrontPhoneRequestRules.IsContactMissing(session))
+            throw StorefrontErrors.PhoneRequiredBeforeChat;
+
+        var product = await FindPageProductAsync(widget, productId, cancellationToken)
+            ?? throw StorefrontErrors.SizeAdviceUnavailable(UnsupportedText);
+        var form = await ToFormAsync(widget, product, cancellationToken);
+        var request = await messageWriter.AddVisitorAsync(session, PageRequestText,
+        [
+            new StorefrontViewedProductCard(product.Id, product.Name, form.ImageUrl,
+                StorefrontDomainRules.ResolveSiteUrl(product.ProductUrl, widget.AllowedDomains), IsPage: true),
+        ]);
+        return new StorefrontActionResult(NeedsInputText, form, request);
+    }
+
+    /// <summary>Forma yazılanlar ziyaretçinin ağzından: "Boyum 165 cm, kilom 60 kg. Bol, rahat dursun." Ölçü yazılmadıysa null.</summary>
+    private static string? DescribeInput(StorefrontSizeInput input)
+    {
+        (string Label, decimal? Value, string Unit)[] measures =
+        [
+            ("boyum", input.HeightCm, "cm"),
+            ("kilom", input.WeightKg, "kg"),
+            ("göğüs çevrem", input.ChestCm, "cm"),
+            ("bel çevrem", input.WaistCm, "cm"),
+            ("basen çevrem", input.HipCm, "cm"),
+        ];
+        var text = string.Join(", ", measures
+            .Where(m => m.Value is not null)
+            .Select(m => $"{m.Label} {m.Value!.Value.ToString("0.##", Turkish)} {m.Unit}"));
+        if (text.Length == 0)
+            return null;
+
+        var sentences = new List<string> { char.ToUpper(text[0], Turkish) + text[1..] + "." };
+        if (input.Gender == SizeGenders.Female)
+            sentences.Add("Kadın için.");
+        else if (input.Gender == SizeGenders.Male)
+            sentences.Add("Erkek için.");
+        if (input.Preference == SizePreferences.Slim)
+            sentences.Add("Vücuda otursun.");
+        else if (input.Preference == SizePreferences.Loose)
+            sentences.Add("Bol, rahat dursun.");
+        return string.Join(' ', sentences);
     }
 
     /// <summary>Dizindeki arama metni varyant değerlerini de taşır; içinde beden adı ("m", "38") yoksa ürün bedensiz ya da tek bedendir.</summary>
@@ -167,4 +244,7 @@ public class StorefrontSizeAdviceService(
         if (value is { } number && (number < min || number > max))
             throw StorefrontErrors.SizeInputInvalid(message);
     }
+
+    /// <summary>Ürün sayfasındaki ürünün dizin kaydından okunanlar.</summary>
+    private sealed record PageProduct(string Id, string Name, string? Category, string? ImageUrl, string? ProductUrl, string SearchText);
 }

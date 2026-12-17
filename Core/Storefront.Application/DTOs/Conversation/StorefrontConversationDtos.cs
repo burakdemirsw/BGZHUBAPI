@@ -44,7 +44,8 @@ public record StorefrontConversationListRequest(
     IReadOnlyList<Guid>? Ids = null);
 
 /// <summary>
-/// Listedeki sohbet satırı. Role: son mesajı yazan (visitor / assistant / operator). VisitorReadDate: ziyaretçi bu tarihe
+/// Listedeki sohbet satırı. LastMessage alanları: telefonunu bırakıp hiç yazmayan ziyaretçide null (tarihi CreatedDate'tir).
+/// Role: son mesajı yazan (visitor / assistant / operator). VisitorReadDate: ziyaretçi bu tarihe
 /// kadarki cevapları gördü (null: bilinmiyor). RatingScore: ziyaretçinin verdiği puan (1-5; vermediyse null).
 /// DislikedCount: ziyaretçinin yetersiz bulduğu cevap sayısı. AssignedUserName: sohbetin atandığı kullanıcı (atanmadıysa null).
 /// IsMarkedUnread: temsilci elle okunmadı işaretledi (UnreadCount 0 olabilir). LabelIds: sohbetin etiketleri.

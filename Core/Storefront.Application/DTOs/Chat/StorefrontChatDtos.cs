@@ -223,7 +223,8 @@ public record StorefrontMessageChange(Guid Id, string? Text, DateTime? EditedDat
 /// update_cart_quantity (LineId, Quantity; 0 satırı çıkarır), remove_from_cart (LineId).
 /// Gelince haber ver: create_stock_alert (ProductId, VariantId; oturumda telefon yoksa Phone).
 /// Fiyatı düşünce haber ver: create_price_alert (ProductId; oturumda telefon yoksa Phone).
-/// Beden önerisi: recommend_size (ProductId, Size).
+/// Beden önerisi: recommend_size (ProductId, Size). Size verilmezse form gelir; IsProductPage: ziyaretçi sitenin ürün sayfasındaki
+/// "Bedenimi Bul"a bastı, ad soyad ve telefon alınmadan form açılmaz.
 /// Sipariş durumu: request_order_code (Phone oturumdakinden farklıysa, OrderNumber), resend_order_code (OrderNumber),
 /// verify_order_code (Code, OrderNumber); IsCancel / IsReturn: ziyaretçi siparişini iptal etmek / iade etmek için bakıyor.
 /// cancel_order (OrderNumber). İade / değişim: start_return (OrderNumber; form gelir), create_return (OrderNumber, Return).
@@ -251,7 +252,8 @@ public record StorefrontChatActionRequest(
     bool IsCancel = false,
     bool IsReturn = false,
     StorefrontReturnInput? Return = null,
-    StorefrontTryOnInput? TryOn = null)
+    StorefrontTryOnInput? TryOn = null,
+    bool IsProductPage = false)
 {
     /// <summary>Sipariş kartlarının isteğinde ziyaretçinin siparişine neden baktığı.</summary>
     [JsonIgnore]
