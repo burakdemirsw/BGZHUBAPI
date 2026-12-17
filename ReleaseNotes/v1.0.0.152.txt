@@ -1,0 +1,4 @@
+Sürüm 1.0.0.152 - 17.12.2026 19:28
+
+Web Sitesi AI Asistanı → Raporlar
+- Tek gün seçilince sohbet sayısı saatlere göre de verilir; ekrandaki yeni sohbet grafiği bunu kullanır.

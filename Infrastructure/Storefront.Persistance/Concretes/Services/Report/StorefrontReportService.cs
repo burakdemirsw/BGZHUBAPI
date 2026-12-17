@@ -89,7 +89,9 @@ public class StorefrontReportService(
                 string.Join("; ", usedSchedules.Select(s => s.Hours.ScheduleText).Distinct())),
             ToSavings(counter.AssistantReplies, (end - start).Days + 1, settings),
             counter.Days(),
-            Enumerable.Range(0, HoursPerDay).Select(h => new StorefrontReportHour(h, counter.HourlyVisitorMessages[h])).ToList(),
+            Enumerable.Range(0, HoursPerDay)
+                .Select(h => new StorefrontReportHour(h, counter.HourlyVisitorMessages[h], counter.HourlyConversations[h]))
+                .ToList(),
             sales with { OrderRate = Percent(sales.Direct.Orders + sales.Indirect.Orders, counter.Conversations) });
     }
 
@@ -235,6 +237,7 @@ public class StorefrontReportService(
         public List<double> AssistantDelays { get; } = [];
         public List<double> OperatorDelays { get; } = [];
         public int[] HourlyVisitorMessages { get; } = new int[HoursPerDay];
+        public int[] HourlyConversations { get; } = new int[HoursPerDay];
 
         /// <summary>
         /// Yanıt süresi: ziyaretçinin cevapsız ilk mesajından sonraki ilk asistan / temsilci mesajına kadar. Ziyaretçi
@@ -261,6 +264,7 @@ public class StorefrontReportService(
                         {
                             hasVisitor = true;
                             day[(int)DayField.Conversations]++;
+                            HourlyConversations[local.Hour]++;
                             if (!inHours)
                                 OutOfHoursConversations++;
                         }

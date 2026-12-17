@@ -63,8 +63,11 @@ public sealed record StorefrontReportSavings(
 /// <summary>Bir günün (Türkiye) sayıları; mesaj olmayan günler de sıfırla döner. Conversations: o gün başlayan sohbetler.</summary>
 public sealed record StorefrontReportDay(DateTime Date, int Conversations, int VisitorMessages, int AssistantReplies, int OperatorReplies);
 
-/// <summary>Günün saatine (Türkiye, 0–23) göre ziyaretçi mesajları; 24 saat de döner.</summary>
-public sealed record StorefrontReportHour(int Hour, int VisitorMessages);
+/// <summary>
+/// Günün saatine (Türkiye, 0–23) göre ziyaretçi mesajları ve sohbetler; 24 saat de döner. Conversations: ziyaretçinin dönemdeki
+/// ilk mesajını o saatte yazdığı sohbetler; toplamı <see cref="StorefrontReportTotals.Conversations"/>'tır.
+/// </summary>
+public sealed record StorefrontReportHour(int Hour, int VisitorMessages, int Conversations);
 
 /// <summary>Sipariş sayısı ve tutarı (TL).</summary>
 public sealed record StorefrontReportSalesRow(int Orders, decimal Revenue);
