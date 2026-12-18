@@ -1,0 +1,7 @@
+Sürüm 1.0.0.197 - 19.12.2026 02:14
+
+AI Sohbet
+- ikas siparişlerinin etiketleri (ikas panelinde siparişe eklediğiniz "Değişim", "Erp Aktarıldı" gibi) artık okunuyor: etikete
+  göre sipariş sorulabiliyor (örn. "son bir haftada Değişim etiketli kaç sipariş var", "Değişim etiketli siparişleri listele"),
+  siparişlerin etiketleri cevapta yazılabiliyor, satış özetinde etiketlere göre dağılım da var. Önceden etiket okunmadığı için
+  bu sorulara "sipariş yok" cevabı veriliyordu.

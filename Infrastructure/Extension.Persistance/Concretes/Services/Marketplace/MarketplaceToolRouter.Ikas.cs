@@ -61,7 +61,7 @@ public partial class MarketplaceToolRouter
                 "İkas'ta verilen tarih aralığının satış özeti: sipariş adedi, brüt ciro, ödemesi alınmış siparişlerin net cirosu (iptal / iade "
                 + "hariç; ödemesi bekleyenler ayrı), ortalama sepet; sipariş, "
                 + "gönderim ve ödeme durumuna, satış kanalına, ödeme tipine (kapıda ödeme, havale…), kargo yöntemine, depoya, kupon koduna, "
-                + "fatura durumuna (faturalı / faturasız) göre dağılım ve faturasız siparişlerin numaraları; iadeler düşülmüş net ciro, kargo "
+                + "sipariş etiketine (ikas panelindeki etiket, örn. Değişim), fatura durumuna (faturalı / faturasız) göre dağılım ve faturasız siparişlerin numaraları; iadeler düşülmüş net ciro, kargo "
                 + "ücreti ve KDV toplamı; en çok satan 10 ürün (adet). \"Bu ay ne kadar sattık\", \"en çok satan ürünler\", \"faturası "
                 + "kesilmemiş kaç sipariş var\", \"kaç sipariş kapıda ödemeli\", \"hangi kupon ne kadar kullanıldı\" gibi sorularda kullan. "
                 + "Dönemin bütün siparişleri okunur, sonuç eksik kalmaz; dönemi tek çağrıda iste. "
@@ -265,7 +265,7 @@ public partial class MarketplaceToolRouter
         if (start > end)
             throw AppErrors.IkasInvalidDateRange;
 
-        var totals = new IkasSalesTotals();
+        var totals = new IkasSalesTotals(await TryGetIkasOrderTagsAsync(companyId, cancellationToken));
 
         // Dönemin uzunluğuna sınır yok: parçalar ve sayfalar sırayla okunur, her istek mağazanın istek sınırında sırasını bekler.
         foreach (var (partStart, partEnd) in IkasOrderRange.Split(start, end))
@@ -288,7 +288,7 @@ public partial class MarketplaceToolRouter
     /// Satış özetinin sayaçları: siparişler sayfa sayfa eklenir, bellekte tutulmaz. Okuma sürerken gelen yeni sipariş sayfaları
     /// kaydırabilir; iki sayfada görünen sipariş bir kez sayılır.
     /// </summary>
-    private sealed class IkasSalesTotals
+    private sealed class IkasSalesTotals(IkasOrderTagNames? tags)
     {
         private const string Unspecified = "Belirtilmemiş";
         private const string Invoiced = "Faturalı";
@@ -297,6 +297,7 @@ public partial class MarketplaceToolRouter
         private const string NotInvoicedClosed = "Faturasız: taslak, iptal, iade ya da ödemesi başarısız";
         private const int MaxNotInvoicedOrderNumbers = 100;
         private const int MaxCoupons = 20;
+        private const int MaxTags = 30;
 
         // Paketi kargoya verilmiş (ya da teslim edilmiş, iadesi açılmış) sipariş. Fatura çoğu mağazada kargoya verilince kesilir;
         // listede olmayan (yeni) kod kargoya verilmemiş sayılır.
@@ -320,6 +321,7 @@ public partial class MarketplaceToolRouter
         private readonly Dictionary<string, IkasGroupTotal> _byShippingMethod = [];
         private readonly Dictionary<string, IkasGroupTotal> _byStockLocation = [];
         private readonly Dictionary<string, IkasGroupTotal> _byCoupon = [];
+        private readonly Dictionary<string, IkasGroupTotal> _byTag = [];
         private readonly Dictionary<string, IkasProductTotal> _products = [];
         private int _orderCount;
         private decimal _grossTotal;
@@ -352,6 +354,8 @@ public partial class MarketplaceToolRouter
                 AddToGroup(_byStockLocation, order.StockLocation?.Name, total);
                 if (NullIfBlank(order.CouponCode) is { } coupon)
                     AddToGroup(_byCoupon, coupon, total);
+                foreach (var tagName in tags?.NamesOf(order.OrderTagIds) ?? [])
+                    AddToGroup(_byTag, tagName, total);
 
                 // Birden çok yöntemle ödenen sipariş (ör. hediye kartı + kredi kartı) her yöntemde bir kez sayılır.
                 var paymentTypes = (order.PaymentMethods ?? []).Select(method => method.Type.ToString()).Distinct().ToList();
@@ -406,6 +410,7 @@ public partial class MarketplaceToolRouter
             ToGroups(_byShippingMethod),
             ToGroups(_byStockLocation),
             [.. ToGroups(_byCoupon).Take(MaxCoupons)],
+            [.. ToGroups(_byTag).Take(MaxTags)],
             ToGroups(_byInvoice),
             [.. _notInvoicedOrderNumbers],
             [.. _shippedNotInvoicedOrderNumbers],
@@ -417,7 +422,9 @@ public partial class MarketplaceToolRouter
             + "başarısız ya da iade edilmiş siparişler sayılmaz; netTotal'dan kısmi iadeler düşülmemiştir, netTotalAfterRefunds aynı "
             + "siparişlerin kısmi iadeleri ve sonradan eklenen ürünleri yansıtılmış toplamıdır. shippingFeeTotal ve taxTotal aynı "
             + "siparişlerin kargo ücreti ve KDV toplamıdır. byPaymentMethod'da birden çok yöntemle ödenen sipariş her yöntemde sayılır; "
-            + $"byCoupon en çok kullanılan {MaxCoupons} kupondur. Ödemesi bekleyen ya da kısmen ödenmiş "
+            + $"byCoupon en çok kullanılan {MaxCoupons} kupondur. byTag siparişlerin ikas etiketleridir (en çok {MaxTags}); birden çok "
+            + "etiketli sipariş her etikette sayılır, etiketsiz sipariş yazılmaz. Etiketli siparişlerin listesi istenirse "
+            + $"{IkasGetOrdersTool}'u tags ile çağır. Ödemesi bekleyen ya da kısmen ödenmiş "
             + "siparişler (kapıda ödeme dahil) ciroya girmez, awaitingPaymentCount / awaitingPaymentTotal'da ayrıca verilir; varsa "
             + "cevapta ayrıca söyle. En çok satanlar net siparişlerdendir. Birden çok para birimi varsa toplamlar karışıktır, bunu belirt. "
             + "Fatura durumu (byInvoice) siparişe ikas'ta eklenmiş faturaya göredir: faturayı kesen uygulama (e-fatura entegratörü) "
@@ -560,6 +567,7 @@ public partial class MarketplaceToolRouter
         List<IkasSummaryGroup> ByShippingMethod,
         List<IkasSummaryGroup> ByStockLocation,
         List<IkasSummaryGroup> ByCoupon,
+        List<IkasSummaryGroup> ByTag,
         List<IkasSummaryGroup> ByInvoice,
         List<string> NotInvoicedOrderNumbers,
         List<string> ShippedNotInvoicedOrderNumbers,

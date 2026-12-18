@@ -134,6 +134,11 @@ public sealed class IkasOrderPagination
 }
 
 /// <summary>
+/// Mağazanın sipariş etiketi (ikas panelinde siparişe eklenen etiket, örn. "Değişim"); siparişte yalnız kimliği gelir (<see cref="IkasOrder.OrderTagIds"/>).
+/// </summary>
+public sealed record IkasOrderTagResponse(string Id, string Name);
+
+/// <summary>
 /// listOrder sorgusunun sayfalı sonucu; TotalCount toplam eşleşen sipariş sayısıdır.
 /// </summary>
 public sealed record IkasOrderPage(

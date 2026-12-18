@@ -156,6 +156,16 @@ internal static class IkasGraphQlQueries
         }
         """;
 
+    public const string ListOrderTagsQuery = """
+        query {
+          listOrderTag {
+            id
+            name
+            deleted
+          }
+        }
+        """;
+
     public const string SaveStocksMutation = """
         mutation ($input: SaveStockLocationsInput!) {
           saveProductStockLocations(input: $input)
@@ -257,6 +267,7 @@ internal static class IkasGraphQlQueries
         var idFilter = query.OrderIds is { Count: > 0 }
             ? BuildStringInFilter("id", query.OrderIds)
             : BuildStringEqFilter("id", query.OrderId);
+        var orderTagFilter = BuildStringInFilter("orderTagIds", query.OrderTagIds);
         var orderNumberFilter = string.IsNullOrWhiteSpace(query.OrderNumber) ? string.Empty : $"orderNumber: {{ in: [\"{EscapeString(query.OrderNumber)}\"] }}";
         var customerEmailFilter = string.IsNullOrWhiteSpace(query.CustomerEmail) ? string.Empty : $"customerEmail: {{ in: [\"{EscapeString(query.CustomerEmail)}\"] }}";
         var searchFilter = string.IsNullOrWhiteSpace(query.Search) ? string.Empty : $"search: \"{EscapeString(query.Search.Trim())}\"";
@@ -272,6 +283,7 @@ internal static class IkasGraphQlQueries
             BuildEnumInFilter("status", query.OrderStatuses),
             BuildEnumInFilter("paymentMethodType", query.PaymentMethodTypes),
             BuildEnumInFilter("shippingMethod", query.ShippingMethods),
+            orderTagFilter,
             searchFilter
         }.Where(filter => filter.Length > 0));
     }

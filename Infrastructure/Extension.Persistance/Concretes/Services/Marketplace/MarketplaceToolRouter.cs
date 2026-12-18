@@ -777,19 +777,28 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
             try
             {
                 var query = DeserializeOrDefault<IkasOrderQuery>(payload) ?? new IkasOrderQuery();
+                var tags = await TryGetIkasOrderTagsAsync(companyId, cancellationToken);
 
                 // Render tarafı çıktıyı List<IkasOrder> olarak okuduğu için her iki yolda da düz liste döner; toplam ayrıca verilir.
                 if (!string.IsNullOrWhiteSpace(query.OrderNumber))
                 {
                     var matches = await _ikasService.GetOrderByOrderNumberAsync(companyId, query.OrderNumber, cancellationToken);
                     return MarketplaceToolResult.Ok("ikas", IkasGetOrdersTool, JsonSerializer.Serialize(matches), matches.Count)
-                        with { ModelDataJson = SerializeModelData(ToIkasOrderModel(matches)) };
+                        with { ModelDataJson = SerializeModelData(ToIkasOrderModel(matches, tags)) };
+                }
+
+                if (query.Tags is { Count: > 0 } tagNames)
+                {
+                    var (tagIds, tagError) = ResolveIkasOrderTagFilter(tags, tagNames);
+                    if (tagError is not null)
+                        return MarketplaceToolResult.Fail("ikas", IkasGetOrdersTool, tagError);
+                    query = query with { Tags = null, OrderTagIds = tagIds };
                 }
 
                 query = IkasOrderRange.Apply(query with { EndDate = ExtraInclusiveEnd(query.EndDate) }, DateTime.Now);
                 var orderPage = await _ikasService.GetOrdersAsync(companyId, query, cancellationToken);
                 return MarketplaceToolResult.Ok("ikas", IkasGetOrdersTool, JsonSerializer.Serialize(orderPage.Orders), orderPage.Orders.Count)
-                    with { TotalCount = orderPage.TotalCount, ModelDataJson = SerializeModelData(ToIkasOrderModel(orderPage.Orders)) };
+                    with { TotalCount = orderPage.TotalCount, ModelDataJson = SerializeModelData(ToIkasOrderModel(orderPage.Orders, tags)) };
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -1922,6 +1931,8 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
             Description = "İkas siparişlerini çeker (select); sipariş, gönderim ve ödeme durumuna, ödeme tipine, kargo yöntemine göre süzülebilir, serbest metinle aranabilir. Dönem toplamı için ikas_get_sales_summary kullan. "
                 + $"Tarih verilmezse son {IkasOrderRange.DefaultDays} gün gelir, cevapta bunu belirt. Dönem toplamı, adet ya da en çok satanlar için siparişleri sayfa sayfa okuma, {IkasGetSalesSummaryTool} kullan. "
                 + "Her siparişte faturasının kesilip kesilmediği (isInvoiced) ve faturaları (numara, kesen uygulama, tarih) gelir. "
+                + "Siparişin ikas panelindeki etiketleri (tags, örn. Değişim, Erp Aktarıldı) gelir; etikete göre listelemek ya da saymak için "
+                + "tags ver, etiketi search ile arama (search etiketlere bakmaz). "
                 + $"Faturası kesilmemiş ya da kesilmiş siparişleri listelemek için invoiceStatus ver (notInvoiced / invoiced); faturasızı "
                 + "gönderim durumuyla (UNFULFILLED) tahmin etme. notInvoiced taslak, iptal, iade ve ödemesi başarısız siparişleri saymaz. "
                 + $"Yalnız faturasız sipariş sayısı sorulduysa liste çekme, {IkasGetSalesSummaryTool} kullan. "
@@ -1945,6 +1956,13 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
                     ["paymentMethodTypes"] = BuildIkasStatusFilter<PaymentMethodTypeEnum>("Ödeme tipi (opsiyonel), örn. CASH_ON_DELIVERY / CREDIT_CARD_ON_DELIVERY kapıda ödeme, MONEY_ORDER havale / EFT."),
                     ["shippingMethods"] = BuildIkasStatusFilter<OrderShippingMethodEnum>("Kargo yöntemi (opsiyonel), örn. CLICK_AND_COLLECT mağazadan teslim."),
                     ["search"] = new() { Type = "string", Description = "Serbest metin arama (opsiyonel), örn. müşteri adı." },
+                    ["tags"] = new()
+                    {
+                        Type = "array",
+                        Items = new() { Type = "string" },
+                        Description = "Sipariş etiketi adları (opsiyonel), ikas panelindeki gibi, örn. [\"Değişim\"]. Birden çok verilirse "
+                            + "herhangi birini taşıyan siparişler gelir. Ad bulunamazsa mağazanın etiket listesi döner."
+                    },
                     ["invoiceStatus"] = new()
                     {
                         Type = "string",

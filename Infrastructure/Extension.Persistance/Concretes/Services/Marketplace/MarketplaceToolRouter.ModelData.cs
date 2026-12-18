@@ -89,10 +89,10 @@ public partial class MarketplaceToolRouter
                 IsActive: variant.IsActive ? null : false,
                 SellsWhenOutOfStock: variant.SellIfOutOfStock ? true : null)).ToList())).ToList();
 
-    private static List<IkasModelOrder> ToIkasOrderModel(List<IkasOrder> orders)
-        => orders.Select(ToIkasOrderModel).ToList();
+    private static List<IkasModelOrder> ToIkasOrderModel(List<IkasOrder> orders, IkasOrderTagNames? tags)
+        => orders.Select(order => ToIkasOrderModel(order, tags)).ToList();
 
-    private static IkasModelOrder ToIkasOrderModel(IkasOrder order)
+    private static IkasModelOrder ToIkasOrderModel(IkasOrder order, IkasOrderTagNames? tags)
     {
         var total = order.TotalFinalPrice ?? order.TotalPrice;
         var shippingLines = order.ShippingLines ?? [];
@@ -158,6 +158,7 @@ public partial class MarketplaceToolRouter
                 NullIfBlank(invoice.InvoiceNumber),
                 NullIfBlank(invoice.AppName),
                 FromIkasTime(invoice.CreatedAt))).ToList(),
+            tags?.NamesOf(order.OrderTagIds) is { Count: > 0 } tagNames ? string.Join(", ", tagNames) : null,
             order.ItemCount,
             lines.Count,
             lines.Take(ModelMaxOrderLines).Select(line => new IkasModelOrderLine(
@@ -321,6 +322,7 @@ public partial class MarketplaceToolRouter
         List<IkasModelPackage>? Packages,
         bool IsInvoiced,
         List<IkasModelInvoice>? Invoices,
+        string? Tags,
         double? ItemCount,
         int LineCount,
         List<IkasModelOrderLine> Lines);

@@ -3275,6 +3275,12 @@ Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core
     faturayı kesen uygulama, örn. e-fatura entegratörü, `addOrderInvoice` ile ekler; faturasızda liste boş ya da `null`).
     "Faturası kesilmemiş" sayısı `ikas_get_sales_summary`'nin `byInvoice` dağılımıyla (Faturalı / Faturasız: kargoya verilmemiş /
     kargoya verilmiş / taslak-iptal-iade) ve faturasız sipariş numaralarıyla (en çok 100) cevaplanır.
+  - **Sipariş etiketleri** (panelde siparişe eklenen "Değişim", "Erp Aktarıldı"…): siparişte yalnız `orderTagIds` gelir, adlar
+    `listOrderTag`'dan okunur (`IIkasService.GetOrderTagsAsync`, 10 dk önbellek). `ikas_get_orders` modele etiket adlarını (`Tags`)
+    verir ve `tags` (ad) ile süzer: ad Türkçe büyük / küçük harf gözetmeden eşleşir, router kimliğe çevirip `orderTagIds: { in }`
+    yazar; bilinmeyen adda mağazanın etiket listesi hata olarak döner (model doğru adla yeniden dener). Satış özetinde `byTag`
+    (en çok 30). `search` etiketlere bakmaz (2026-12-19'a kadar model "değişim etiketli"yi search ile arayıp 0 buluyordu). Etiket
+    listesi okunamazsa siparişler etiketsiz gösterilir (`MarketplaceToolRouter.IkasTags.cs`).
   - **ikas'ın listede fatura süzgeci yoktur** (2026-12-19'da denendi): `invoicesStoreAppId`'de `eq: null` / `ne: null` hiçbir şey
     süzmez, `in` / `nin` faturayı kesen uygulamanın kimliğini ister ve mağazanın fatura uygulamaları API'den alınamaz. Bu yüzden
     `ikas_get_orders`'ın `invoiceStatus` süzgeci (`invoiced` / `notInvoiced`, `IkasService.InvoiceFilter.cs`) dönemi yalnız

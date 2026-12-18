@@ -21,7 +21,9 @@ public sealed record IkasOrderQuery(
     IReadOnlyList<string>? ShippingMethods = null,
     string? Search = null,
     string? InvoiceStatus = null,
-    IReadOnlyList<string>? OrderIds = null);
+    IReadOnlyList<string>? OrderIds = null,
+    IReadOnlyList<string>? Tags = null,
+    IReadOnlyList<string>? OrderTagIds = null);
 
 /// <summary>
 /// Sipariş listesinin fatura süzgeci (<see cref="IkasOrderQuery.InvoiceStatus"/>). ikas faturasız siparişi süzemez

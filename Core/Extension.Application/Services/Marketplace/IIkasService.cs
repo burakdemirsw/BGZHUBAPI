@@ -53,6 +53,11 @@ public interface IIkasService
     Task<List<IkasStockLocationResponse>> GetStockLocationsAsync(Guid companyId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Mağazanın sipariş etiketleri (silinmişler hariç); kısa süre önbellekte tutulur.
+    /// </summary>
+    Task<List<IkasOrderTagResponse>> GetOrderTagsAsync(Guid companyId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Varyant/depo stok sayılarını mutlak değer olarak günceller.
     /// </summary>
     Task<bool> UpdateStocksAsync(Guid companyId, UpdateIkasStockRequest request, CancellationToken cancellationToken = default);
