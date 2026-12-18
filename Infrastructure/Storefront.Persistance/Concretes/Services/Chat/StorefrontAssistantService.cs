@@ -213,6 +213,7 @@ public class StorefrontAssistantService(
         turn.CancelPolicy = turn.CanShowOrderStatus ? await orderCancelService.GetPolicyAsync(widget, cancellationToken) : null;
         turn.CanReturn = returnService.IsEnabled(widget);
         turn.CanTryOn = await tryOnService.IsEnabledAsync(widget, cancellationToken);
+        turn.CanAdviseSize = productTools.CanAdviseSize(widget);
         turn.CanCombine = await combinationService.IsEnabledAsync(widget, cancellationToken);
         turn.CanEstimateDelivery = deliveryEstimateService.IsEnabled(widget);
         turn.Coupon = await couponService.GetStateAsync(widget, turn.Session, cancellationToken);
@@ -311,7 +312,8 @@ public class StorefrontAssistantService(
         builder.AppendLine($"- Ürün aramak için {SearchProductsTool} kullan. Aramada kök kelime kullan (\"elbiseler\" yerine \"elbise\"); sonuç yoksa eş anlamlı ya da daha genel bir kelimeyle bir kez daha dene. Ziyaretçi ürün linki, sitedeki ürün numarası, stok kodu ya da barkod yazarsa onu değiştirmeden ara.");
         builder.AppendLine($"- Ürün önerirken ürünleri {ShowProductsTool} ile kart olarak göster (en fazla {_options.MaxProductCards}). Kartta görsel, fiyat, beden/renk seçimi ve \"{(turn.CanOrder ? "Sepete ekle" : "Sitede aç")}\" düğmesi vardır; kartta görünen bilgiyi metinde tekrar sıralama, kısa bir cümleyle kartları tanıt.");
         builder.AppendLine($"- Beden, renk ya da stok sorulursa {GetProductDetailsTool} ile canlı bilgiyi al.");
-        builder.AppendLine(StorefrontSizeAdviceTool.Rule);
+        if (turn.CanAdviseSize)
+            builder.AppendLine(StorefrontSizeAdviceTool.Rule);
         if (turn.CanTryOn)
             builder.AppendLine(StorefrontTryOnTool.Rule(widget.IsTryOnPhotoRequired));
         builder.AppendLine($"- Kumaş, içerik, kalıp, ölçü, bakım gibi ürün özellikleri sorulursa {GetProductDetailsTool} çıktısındaki description alanından (mağazanın ürün açıklaması) yalnız sorulanı kısaca cevapla, açıklamayı olduğu gibi kopyalama. Orada yazmıyorsa ürün açıklamasında belirtilmediğini söyle, tahmin etme. Açıklamada geçen fiyat, stok ve kampanyayı kullanma; güncel fiyat ve stok variants alanındadır.");
@@ -784,7 +786,7 @@ public class StorefrontAssistantService(
             tools.Add(ShowPriceAlertToolDefinition);
         if (turn.CanShowOrderStatus)
             tools.Add(OrderStatusToolDefinition(turn));
-        if (turn.HasProducts)
+        if (turn.CanAdviseSize)
             tools.Add(StorefrontSizeAdviceTool.Definition);
         if (turn.CanTryOn)
             tools.Add(StorefrontTryOnTool.Definition);
@@ -900,7 +902,7 @@ public class StorefrontAssistantService(
                 FindSimilarProductsTool => await productTools.FindSimilarAsync(args, turn, cancellationToken),
                 ViewCartTool when turn.CanOrder => await ViewCartAsync(turn, cancellationToken),
                 ShowLinkTool => ShowLink(GetString(args, "page"), turn),
-                StorefrontSizeAdviceTool.Name => await RecommendSizeAsync(args, turn, cancellationToken),
+                StorefrontSizeAdviceTool.Name when turn.CanAdviseSize => await RecommendSizeAsync(args, turn, cancellationToken),
                 StorefrontTryOnTool.Name when turn.CanTryOn => await ShowTryOnFormAsync(args, turn, cancellationToken),
                 StorefrontCombinationTool.Name when turn.CanCombine => await productTools.GetCombinationAsync(GetString(args, "product_id"), turn, cancellationToken),
                 StorefrontDeliveryEstimateTool.Name when turn.CanEstimateDelivery => await EstimateDeliveryAsync(
@@ -1337,6 +1339,8 @@ public class StorefrontAssistantService(
         public IReadOnlyList<KnowledgeBasePromptEntry> KnowledgeOverflow { get; set; } = [];
         /// <summary>Mağaza tahmini görseli açmış ve sunucuda görsel üretme çalışıyor.</summary>
         public bool CanTryOn { get; set; }
+        /// <summary>Mağaza "Bedenimi Bul"u açmış; asistan boy ve kiloya göre beden önerir.</summary>
+        public bool CanAdviseSize { get; set; }
         /// <summary>Mağaza kombin önerisini açmış ve sitesinin kombinleri okunabiliyor.</summary>
         public bool CanCombine { get; set; }
         /// <summary>Mağaza "Ne Zaman Gelir?"i açmış; tahmini teslimi sunucu hesaplar.</summary>

@@ -32,6 +32,8 @@ public class StorefrontSizeAdviceService(
     /// <summary>Ölçüler açıklamanın sonunda olabilir; AI'a verilen kısa metin yerine açıklamanın tamamına yakını okunur.</summary>
     private const int MaxDescriptionLength = 20000;
     private const string UnsupportedText = "Bu ürün için boy ve kiloya göre beden önerilemiyor.";
+    /// <summary>Kart ya da düğme, mağaza "Bedenimi Bul"u (ya da düğmesini) kapatmadan önce gösterilmiş olabilir.</summary>
+    private const string DisabledText = "Beden önerisi şu anda kullanılamıyor.";
     private const string NeedsInputText = "Size uygun bedeni bulmam için boyunuzu ve kilonuzu yazar mısınız?";
     /// <summary>"Bedenimi Bul"a basan ziyaretçinin sohbete yazılan isteği.</summary>
     private const string PageRequestText = "Bedenimi bulmak istiyorum.";
@@ -39,6 +41,12 @@ public class StorefrontSizeAdviceService(
     private const string ContinueText = "Kumaş, stok ya da teslimat gibi merak ettiklerinizi buradan yazabilirsiniz.";
     /// <summary>Önerilen beden stoktaysa <see cref="ContinueText"/> yerine yazılır: ziyaretçiyi karttaki "Sepete ekle"ye çağırır.</summary>
     private const string AddToCartText = "Beğendiyseniz aşağıdaki karttan sepetinize ekleyebilirsiniz; merak ettiğiniz bir şey varsa buradan yazın.";
+
+    /// <inheritdoc />
+    public bool IsEnabled(StorefrontWidget widget) => widget.IsSizeAdviceEnabled;
+
+    /// <inheritdoc />
+    public bool ShowsPageButton(StorefrontWidget widget) => widget.IsSizeAdviceEnabled && widget.IsSizeFinderEnabled;
 
     /// <inheritdoc />
     public async Task<StorefrontSizeAdvice> AdviseAsync(
@@ -142,6 +150,8 @@ public class StorefrontSizeAdviceService(
     public async Task<StorefrontActionResult> HandleAsync(
         StorefrontWidget widget, StorefrontChatSession session, StorefrontChatActionRequest request, CancellationToken cancellationToken = default)
     {
+        if (request.IsProductPage ? !ShowsPageButton(widget) : !IsEnabled(widget))
+            throw StorefrontErrors.SizeAdviceUnavailable(DisabledText);
         if (request.IsProductPage)
             return await StartFromPageAsync(widget, session, request.ProductId, cancellationToken);
 

@@ -7,7 +7,7 @@ namespace Storefront.Persistance.Concretes.Services.Chat;
 /// Asistanın bir mağazada ziyaretçi için yapabildikleri; hazır açılış mesajı bunlardan kurulur. HasOrderTrackingPage: sohbetin
 /// başında sipariş takip düğmesi var (sipariş durumu sohbette gösterilemiyorsa asistan o sayfaya yönlendirir). CanReturnOrder:
 /// iade ya da değişim talebi açılabiliyor; IsExchangeOnly: yalnız değişim. CanTryOn: giysinin ziyaretçide nasıl duracağını
-/// tahmini görselle gösterebiliyor.
+/// tahmini görselle gösterebiliyor. CanAdviseSize: boy ve kiloya göre beden önerebiliyor ("Bedenimi Bul" açık).
 /// </summary>
 internal sealed record StorefrontWelcomeFeatures(
     bool CanOrder,
@@ -19,7 +19,8 @@ internal sealed record StorefrontWelcomeFeatures(
     bool CanAlertStock,
     bool CanAlertPrice,
     bool IsExchangeOnly = false,
-    bool CanTryOn = false);
+    bool CanTryOn = false,
+    bool CanAdviseSize = true);
 
 /// <summary>
 /// Mağaza açılış mesajı yazmadıysa sohbetin ilk mesajı: asistanın o mağazada yapabildiklerini sayar. Yalnız açık olan
@@ -54,7 +55,8 @@ internal static class StorefrontWelcomeMessage
         yield return "Ürün bulur, sorularınızı yanıtlarım";
         if (features.CanSearchByPhoto)
             yield return "Fotoğraftan ürün ararım";
-        yield return "Boy ve kilonuza göre beden öneririm";
+        if (features.CanAdviseSize)
+            yield return "Boy ve kilonuza göre beden öneririm";
         if (features.CanTryOn)
             yield return "Kıyafeti üzerinizde gösteririm";
         if (features.CanOrder)

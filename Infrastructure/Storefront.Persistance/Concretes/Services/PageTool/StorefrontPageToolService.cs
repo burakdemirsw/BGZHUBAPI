@@ -21,7 +21,7 @@ public sealed class StorefrontPageToolService(
 {
     /// <inheritdoc />
     public async Task<bool> HasAnyAsync(StorefrontWidget widget, CancellationToken cancellationToken = default)
-        => widget.IsSizeFinderEnabled || ShowsStockAlert(widget) || deliveryEstimateService.ShowsPageButton(widget)
+        => sizeAdviceService.ShowsPageButton(widget) || ShowsStockAlert(widget) || deliveryEstimateService.ShowsPageButton(widget)
            || combinationViewService.IsEnabled(widget)
            || (widget.IsTryOnPageButtonEnabled && await tryOnService.IsEnabledAsync(widget, cancellationToken));
 
@@ -39,9 +39,10 @@ public sealed class StorefrontPageToolService(
         if (product is null)
             return [];
 
-        // Her araç sayfada kendi düğmesidir; düğmesi kapatılan araç (Gelince Haber Ver, Ne Zaman Gelir?, Üzerimde Gör) sohbette kalır.
+        // Her araç sayfada kendi düğmesidir; düğmesi kapatılan araç (Bedenimi Bul, Gelince Haber Ver, Ne Zaman Gelir?, Üzerimde Gör)
+        // sohbette kalır.
         var tools = new List<string>();
-        if (widget.IsSizeFinderEnabled && sizeAdviceService.CanAdvise(product.Name, product.Category, product.SearchText))
+        if (sizeAdviceService.ShowsPageButton(widget) && sizeAdviceService.CanAdvise(product.Name, product.Category, product.SearchText))
             tools.Add(StorefrontCodes.PageTools.Size);
         if (ShowsStockAlert(widget))
             tools.Add(StorefrontCodes.PageTools.StockAlert);

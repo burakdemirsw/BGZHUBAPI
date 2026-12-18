@@ -300,6 +300,9 @@ public sealed class StorefrontProductToolkit(
         return (products, notAvailable);
     }
 
+    /// <summary>Mağaza "Bedenimi Bul"u açmış; sitedeki sohbette beden önerme aracı verilir.</summary>
+    public bool CanAdviseSize(StorefrontWidget widget) => sizeAdviceService.IsEnabled(widget);
+
     /// <summary>
     /// Bedeni sunucu hesaplar. Ürün bulunamazsa ya da girilen ölçü geçersizse Error doludur; boy / kilo eksikse Advice'ın durumu
     /// "needs_input"tır (sitede form kartı, sosyal medyada soru).

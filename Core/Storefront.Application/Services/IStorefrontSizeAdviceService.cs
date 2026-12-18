@@ -13,6 +13,12 @@ namespace Storefront.Application.Services;
 /// </summary>
 public interface IStorefrontSizeAdviceService
 {
+    /// <summary>Mağaza "Bedenimi Bul"u açmış; asistan sohbette beden önerir.</summary>
+    bool IsEnabled(StorefrontWidget widget);
+
+    /// <summary>"Bedenimi Bul" açık ve ürün sayfasındaki düğmesi de istenmiş; kapalıyken beden yalnız sohbette önerilir.</summary>
+    bool ShowsPageButton(StorefrontWidget widget);
+
     /// <summary>Canlı okunmuş ürün için öneri; boy / kilo ya da ölçü yoksa form kartı döner.</summary>
     Task<StorefrontSizeAdvice> AdviseAsync(StorefrontWidget widget, StorefrontCatalogProductModel product, StorefrontSizeInput input, CancellationToken cancellationToken = default);
 
@@ -39,7 +45,8 @@ public interface IStorefrontSizeAdviceService
     /// <summary>
     /// recommend_size işlemi (AI çağrılmaz): ürün sayfasındaki "Bedenimi Bul"dan gelen istekte formu gösterir, gönderilen formda bedeni
     /// hesaplar. Sayfadan gelen istekte mağaza ad ve telefon istiyorsa (IsSizeFinderContactRequired) biri yoksa STOREFRONT_129, geçersiz
-    /// ölçüde STOREFRONT_157, ürüne beden önerilemiyorsa STOREFRONT_158 fırlatır.
+    /// ölçüde STOREFRONT_157, ürüne beden önerilemiyorsa ya da "Bedenimi Bul" kapalıysa (sayfadan gelen istekte düğmesi kapalıysa)
+    /// STOREFRONT_158 fırlatır.
     /// </summary>
     Task<StorefrontActionResult> HandleAsync(
         StorefrontWidget widget, StorefrontChatSession session, StorefrontChatActionRequest request, CancellationToken cancellationToken = default);

@@ -1962,8 +1962,12 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     görür. Başka yerde saklanmaz.
   - Formun sonucu sıradaki adımla biter: önerilen beden stoktaysa karttan sepete eklemeye çağırır (`AddToCartText`), değilse ya da
     sohbetten sipariş alınmıyorsa soru sormaya (`ContinueText`). Bu metin AI'dan gelmez, Bilgi Bankası talimatı onu değiştirmez.
-  - **Ürün sayfasındaki "Bedenimi Bul"** (`StorefrontWidget.IsSizeFinderEnabled`, varsayılan açık;
-    `Migrations/Storefront/2026-12-14/AddStorefrontSizeFinder.sql`) "Ürün sayfasındaki düğmeler"in ilk aracıdır (aşağıda).
+  - **"Bedenimi Bul" ile ürün sayfasındaki düğmesi ayrı açılıp kapanır** (kullanıcı isteği, 2026-12-18: kartı açınca düğme de
+    açılmasın). `StorefrontWidget.IsSizeAdviceEnabled` (varsayılan açık; `Migrations/Storefront/2026-12-18/AddStorefrontSizeAdviceEnabled.sql`,
+    gömülü) Bedenimi Bul'un kendisidir: kapalıyken sohbette `recommend_size` verilmez, açılış mesajında beden maddesi çıkmaz, düğme
+    de çıkmaz. Ürün sayfasındaki düğme `IsSizeFinderEnabled`'dır (varsayılan açık; `Migrations/Storefront/2026-12-14/AddStorefrontSizeFinder.sql`),
+    yalnız Bedenimi Bul açıkken çıkar; kapalıyken beden yalnız sohbette önerilir. İkisine `IStorefrontSizeAdviceService.IsEnabled` /
+    `ShowsPageButton` ile bakılır, alanlar ayrıca okunmaz. Düğme "Ürün sayfasındaki düğmeler"in ilk aracıdır (aşağıda).
     - **Müşterinin sohbete aktarılıp aktarılmayacağını mağaza seçer** (`StorefrontWidget.IsSizeFinderInChat`, varsayılan açık; kullanıcı
       kararı, 2026-12-17). Açıksa düğme sohbeti açar ve formu sohbete getirir (`recommend_size`, `IsProductPage`). Kapalıysa form ve
       sonuç ürün sayfasındaki pencerededir (`size-advice`, `AdvisePageAsync`): sohbet açılmaz, sohbete bir şey yazılmaz. "Ne Zaman
@@ -1980,9 +1984,9 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   Gör" (`try_on`). Widget düğmeleri sitenin beden seçeneklerinin altına koyar, sığmayan alt satıra geçer; basılan araç sohbette kendi
   işlemiyle başlar (`recommend_size`, `create_stock_alert`, `estimate_delivery`, `show_combination`, `create_try_on` +
   `IsProductPage`): yalnız formu gelir, kayıt ya da görsel oluşmaz ("Kombinini Gör" ürünleri hemen gösterir).
-  - **Her aracın düğmesi ayrı açılıp kapanır** (Ayarlar → Özellikler): "Bedenimi Bul" (`IsSizeFinderEnabled`) ve "Kombinini Gör"
-    (`IsCombinePageToolEnabled`) yalnız düğmedir, anahtarları düğmenin anahtarıdır. Sohbette de çalışan araçların düğmesi ayrıdır,
-    kapalıyken araç yalnız sohbettedir: "Gelince Haber Ver" `IsStockAlertPageButtonEnabled`, "Üzerimde Gör" `IsTryOnPageButtonEnabled`
+  - **Her aracın düğmesi ayrı açılıp kapanır** (Ayarlar → Özellikler): "Kombinini Gör" (`IsCombinePageToolEnabled`) yalnız düğmedir,
+    anahtarı düğmenin anahtarıdır. Sohbette de çalışan araçların düğmesi ayrıdır, kapalıyken araç yalnız sohbettedir: "Bedenimi Bul"
+    `IsSizeFinderEnabled` (aracın kendisi `IsSizeAdviceEnabled`), "Gelince Haber Ver" `IsStockAlertPageButtonEnabled`, "Üzerimde Gör" `IsTryOnPageButtonEnabled`
     (ikisi varsayılan açık; `Migrations/Storefront/2026-12-18/AddStorefrontPageToolButtons.sql`, gömülü), "Ne Zaman Gelir?"
     `DeliveryEstimateJson.IsPageButtonEnabled`.
   - **Yeni araç da kendi düğmesiyle ve kendi aç / kapa ayarıyla eklenir:** `PageTools`, `StorefrontPageToolService`, `PAGE_TOOLS`,

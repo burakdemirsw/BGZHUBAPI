@@ -107,7 +107,7 @@ public class StorefrontChatService(
             isVisible, changesInSeconds, shortcuts, widget.ThemeCode,
             widget.PrivacyNoticeUrl, canOrder,
             await CanSendVoiceAsync(widget, cancellationToken), _options.MaxVoiceSeconds,
-            widget.LauncherStyle, hasProducts && widget.IsSizeFinderEnabled, widget.IsSizeFinderInChat,
+            widget.LauncherStyle, hasProducts && sizeAdviceService.ShowsPageButton(widget), widget.IsSizeFinderInChat,
             hasProducts && await pageToolService.HasAnyAsync(widget, cancellationToken),
             canOrder && StorefrontAdvertSmsConsent.IsAsked(widget),
             hasProducts ? StorefrontPageTeasers.GetActive(widget) : [],
@@ -142,7 +142,8 @@ public class StorefrontChatService(
             CanAlertStock: stockAlertService.IsEnabled(widget),
             CanAlertPrice: priceAlertService.IsEnabled(widget),
             IsExchangeOnly: widget is { IsOrderReturnEnabled: false, IsOrderExchangeEnabled: true },
-            CanTryOn: await tryOnService.IsEnabledAsync(widget, cancellationToken)));
+            CanTryOn: await tryOnService.IsEnabledAsync(widget, cancellationToken),
+            CanAdviseSize: sizeAdviceService.IsEnabled(widget)));
 
     /// <summary>Sepet ve sipariş düğmeleri, mağaza sohbetten sipariş almıyorsa kabul edilmez.</summary>
     private async Task<bool> CanOrderAsync(StorefrontWidget widget, CancellationToken cancellationToken)
@@ -368,7 +369,7 @@ public class StorefrontChatService(
     public async Task<StorefrontSizeAdviceResponse> GetSizeAdviceAsync(StorefrontSizeAdviceRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
     {
         var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
-        if (!widget.IsSizeFinderEnabled)
+        if (!sizeAdviceService.ShowsPageButton(widget))
             return new StorefrontSizeAdviceResponse();
 
         // Sayfa açılışında oturum gelmez, yalnız ürüne bakılır. Pencere açılınca adın ve telefonun bilinip bilinmediği de döner;

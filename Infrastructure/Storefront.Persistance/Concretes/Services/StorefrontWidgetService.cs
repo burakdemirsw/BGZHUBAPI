@@ -308,6 +308,7 @@ public partial class StorefrontWidgetService(
         widget.IsAdvertSmsConsentAsked = request.IsAdvertSmsConsentAsked ?? widget.IsAdvertSmsConsentAsked;
         widget.IsProductPairingEnabled = request.IsProductPairingEnabled ?? widget.IsProductPairingEnabled;
         widget.IsCombinationEnabled = request.IsCombinationEnabled ?? widget.IsCombinationEnabled;
+        widget.IsSizeAdviceEnabled = request.IsSizeAdviceEnabled ?? widget.IsSizeAdviceEnabled;
         widget.IsSizeFinderEnabled = request.IsSizeFinderEnabled ?? widget.IsSizeFinderEnabled;
         widget.IsSizeFinderInChat = request.IsSizeFinderInChat ?? widget.IsSizeFinderInChat;
         widget.IsSizeFinderContactRequired = request.IsSizeFinderContactRequired ?? widget.IsSizeFinderContactRequired;
@@ -538,6 +539,7 @@ public partial class StorefrontWidgetService(
         w.IsTransferFollowUpEnabled,
         w.IsTransferSmsEnabled,
         w.TransferReminderHours,
+        w.IsSizeAdviceEnabled,
         w.IsSizeFinderEnabled,
         w.IsSizeFinderInChat,
         w.IsSizeFinderContactRequired,

@@ -184,7 +184,15 @@ public class StorefrontWidget : BaseEntity
     public int OperatorWaitMinutes { get; set; } = 15;
     /// <summary>İdare etme modunda yazılan metin; boşsa hazır metin.</summary>
     public string? OperatorWaitMessage { get; set; }
-    /// <summary>Sitenin ürün sayfasında "Bedenimi Bul" düğmesi görünsün (varsayılan açık).</summary>
+    /// <summary>
+    /// "Bedenimi Bul" (beden önerisi) açık (varsayılan açık): asistan sohbette boy ve kiloya göre beden önerir (recommend_size).
+    /// Kapalıyken sohbette de ürün sayfasında da beden önerilmez. Ürün sayfasındaki düğmesi ayrıca <see cref="IsSizeFinderEnabled"/>'dır.
+    /// </summary>
+    public bool IsSizeAdviceEnabled { get; set; } = true;
+    /// <summary>
+    /// Sitenin ürün sayfasında "Bedenimi Bul" düğmesi görünsün (varsayılan açık); yalnız <see cref="IsSizeAdviceEnabled"/> açıkken.
+    /// Kapalıyken beden yalnız sohbette önerilir.
+    /// </summary>
     public bool IsSizeFinderEnabled { get; set; } = true;
     /// <summary>
     /// "Bedenimi Bul" müşteriyi sohbete aktarır (varsayılan açık); kapalıysa beden ürün sayfasındaki pencerede söylenir, sohbet

@@ -1,0 +1,6 @@
+Sürüm 1.0.0.181 - 18.12.2026 20:59
+
+Web Sitesi AI Asistanı
+- Bedenimi Bul ile ürün sayfasındaki düğmesi ayrı ayarlar oldu. Bedenimi Bul kapalıyken asistan sohbette de beden önermez,
+  açılış mesajında beden maddesi çıkmaz; düğmesi kapalıyken beden yalnız sohbette önerilir. Var olan asistanlarda Bedenimi
+  Bul açık kalır, düğmenin ayarı değişmez.

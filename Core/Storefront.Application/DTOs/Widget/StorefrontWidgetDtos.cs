@@ -42,6 +42,7 @@ public record StorefrontWidgetResponse(
     bool IsTransferFollowUpEnabled,
     bool IsTransferSmsEnabled,
     int TransferReminderHours,
+    bool IsSizeAdviceEnabled,
     bool IsSizeFinderEnabled,
     bool IsSizeFinderInChat,
     bool IsSizeFinderContactRequired,
@@ -214,7 +215,9 @@ public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name
 /// IsPhoneVerificationEnabled: siparişten önce telefon SMS koduyla doğrulanır; açılırken şirketin açık SMS terminali aranır.
 /// IsOrderStatusEnabled: asistan, telefonunu SMS koduyla doğrulayan ziyaretçiye siparişlerinin durumunu gösterir; açıkken
 /// OrderStatusSmsCompanyExtensionId (kodu gönderen SMS terminali) zorunludur. Verilmezse ikisi de korunur.
-/// IsSizeFinderEnabled: sitenin ürün sayfasında "Bedenimi Bul" düğmesi görünür. Verilmezse kayıtlı değer korunur (yeni widget'ta açık).
+/// IsSizeAdviceEnabled: "Bedenimi Bul" açık; asistan sohbette boy ve kiloya göre beden önerir, kapalıyken beden hiç önerilmez.
+/// IsSizeFinderEnabled: sitenin ürün sayfasında "Bedenimi Bul" düğmesi de görünür (yalnız IsSizeAdviceEnabled açıkken). İkisi de
+/// verilmezse kayıtlı değer korunur (yeni widget'ta açık).
 /// IsSizeFinderInChat: düğme müşteriyi sohbete aktarır; değilse beden sayfadaki pencerede söylenir. Verilmezse kayıtlı değer korunur
 /// (yeni widget'ta açık).
 /// IsSizeFinderContactRequired: "Bedenimi Bul" bedeni söylemeden önce ad soyad ve telefon ister (iki yolda da); kapalıyken beden formu
@@ -301,6 +304,7 @@ public record SaveStorefrontWidgetRequest(
     bool? IsTransferFollowUpEnabled = null,
     bool? IsTransferSmsEnabled = null,
     int? TransferReminderHours = null,
+    bool? IsSizeAdviceEnabled = null,
     bool? IsSizeFinderEnabled = null,
     bool? IsSizeFinderInChat = null,
     bool? IsSizeFinderContactRequired = null,
