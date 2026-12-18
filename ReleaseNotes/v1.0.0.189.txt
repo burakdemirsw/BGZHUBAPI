@@ -1,0 +1,6 @@
+Sürüm 1.0.0.189 - 18.12.2026 22:34
+
+Sosyal Medya AI Asistanı
+- Yapay zekânın Instagram'a yazdığı cevaplar Sohbetler'de artık "AI" cevabı olarak görünüyor. Önceden "Instagram üzerinden"
+  yazılmış görünüyor, yapay zekâ da onu sizin cevabınız sanıp o yazışmada ilk cevabından sonra kendiliğinden duruyordu.
+- Önerdiği ürünler Sohbetler'de görseli, adı, fiyatı ve sitedeki sayfasıyla kart olarak gösteriliyor.

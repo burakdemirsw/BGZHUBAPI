@@ -110,8 +110,9 @@ public sealed class InstagramDirectInboxAdapter(
     };
 
     /// <summary>
-    /// Mesajın metni ekranda yazı olarak, ekleri parça olarak (fotoğraf, video, hikâye…) gider; yazısı olmayan mesajın listede
-    /// görünen özeti ilk ekin adıdır. Kişinin yanıtladığı mesaj yazışmada varsa alıntılanır.
+    /// Mesajın metni ekranda yazı olarak, ekleri parça olarak (fotoğraf, video, hikâye, ürün kartı…) gider; yazısı olmayan
+    /// mesajın listede görünen özeti ilk ekin adıdır. Ürün kartlarının metni (adları ve fiyatları, asistan geçmişte onu okur)
+    /// kartların yanında ikinci kez yazılmaz. Kişinin yanıtladığı mesaj yazışmada varsa alıntılanır.
     /// </summary>
     private static InboxMessageSnapshot ToMessage(InstagramMessage message, IReadOnlyDictionary<string, Guid> idsByExternal, string? directLink)
     {
@@ -119,12 +120,14 @@ public sealed class InstagramDirectInboxAdapter(
         var attachments = InstagramAttachment.Read(message);
         var parts = attachments.Select(a => ToPart(a, isFromAccount, directLink)).OfType<InboxMediaPart>().ToList();
         var firstLabel = attachments.Count > 0 ? InstagramCodes.AttachmentLabel(attachments[0].Type, isFromAccount) : null;
+        var isProductCards = parts.Count > 0 && parts.All(p => p.Kind == InboxCodes.MediaKinds.Product);
+        var text = isProductCards ? string.Empty : message.Text;
 
-        return new InboxMessageSnapshot(message.Id, RoleOf(message.RoleCode), message.Text, message.SentDate)
+        return new InboxMessageSnapshot(message.Id, RoleOf(message.RoleCode), text, message.SentDate)
         {
             SenderUserId = message.SenderUserId,
             CardsJson = parts.Count == 0 ? null : JsonSerializer.Serialize(parts, PartJson),
-            Preview = string.IsNullOrWhiteSpace(message.Text) ? firstLabel : null,
+            Preview = string.IsNullOrWhiteSpace(text) ? firstLabel : null,
             Reaction = message.Reaction,
             IsEdited = message.IsEdited,
             ReplyToMessageId = message.ReplyToExternalMessageId is { } replyTo && idsByExternal.TryGetValue(replyTo, out var quotedId) ? quotedId : null,
@@ -133,8 +136,9 @@ public sealed class InstagramDirectInboxAdapter(
     }
 
     /// <summary>
-    /// Instagram ekinin ekrandaki parçası. Ürün kartları (asistanın) parça olmaz: adları mesajın metnindedir. İçeriği verilmeyen
-    /// mesajın açıklaması Instagram'da yazışmayı açan bağlantıyla gider.
+    /// Instagram ekinin ekrandaki parçası. Asistanın ürün kartları (template) Instagram'daki gibi kart olur: görsel, ad, fiyat,
+    /// sitedeki sayfası; adı olmayan kart çizilmez. İçeriği verilmeyen mesajın açıklaması Instagram'da yazışmayı açan bağlantıyla
+    /// gider.
     /// </summary>
     private static InboxMediaPart? ToPart(InstagramAttachment attachment, bool isFromAccount, string? directLink)
     {
@@ -157,7 +161,8 @@ public sealed class InstagramDirectInboxAdapter(
             InstagramCodes.AttachmentTypes.Unsupported => new InboxMediaPart(InboxCodes.MediaKinds.Notice,
                 Label: "Instagram bu mesajın içeriğini paylaşmıyor (ör. paylaşılan bir Reels, gönderi ya da profil). Görmek için Instagram'ı açın.",
                 LinkUrl: directLink),
-            InstagramCodes.AttachmentTypes.Template => null,
+            InstagramCodes.AttachmentTypes.Template => string.IsNullOrWhiteSpace(attachment.Title) ? null
+                : new InboxMediaPart(InboxCodes.MediaKinds.Product, attachment.Url, attachment.Subtitle, attachment.Title, attachment.Link, attachment.MediaType),
             _ => attachment.Url is null ? null : new InboxMediaPart(InboxCodes.MediaKinds.File, attachment.Url, label),
         };
     }

@@ -355,7 +355,7 @@ public sealed class InstagramGraphClient(IHttpClientFactory httpClientFactory, I
             }
             else if (item.TryGetProperty("generic_template", out var template))
             {
-                result.Add(new InstagramAttachment(InstagramCodes.AttachmentTypes.Template) { Title = ReadString(template, "title") });
+                result.Add(ReadTemplate(template));
             }
         }
 
@@ -380,6 +380,40 @@ public sealed class InstagramGraphClient(IHttpClientFactory httpClientFactory, I
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Ürün kartı (asistanın gönderdiği generic template): adı, alt yazısı (fiyat), görseli ve düğmesinin açtığı sayfa. Görseli
+    /// Instagram kendi sunucusundan süreli adresle verir; asıl adres (sitedeki görsel) adresin "url" değerindedir, o saklanır.
+    /// </summary>
+    private static InstagramAttachment ReadTemplate(JsonElement template)
+    {
+        var mediaUrl = HttpUrl(ReadString(template, "media_url") ?? ReadString(template, "image_url"));
+        var link = template.TryGetProperty("cta", out var cta) && cta.ValueKind == JsonValueKind.Array
+            ? cta.EnumerateArray().Select(c => HttpUrl(ReadString(c, "url"))).FirstOrDefault(u => u is not null)
+            : null;
+        return new InstagramAttachment(InstagramCodes.AttachmentTypes.Template, OriginalImageUrl(mediaUrl))
+        {
+            Title = ReadString(template, "title"),
+            Subtitle = ReadString(template, "subtitle"),
+            Link = link,
+            MediaType = mediaUrl is null ? null : "image",
+        };
+    }
+
+    /// <summary>Meta'nın dış görsel aracısının (…/emg1/…?url=…) arkasındaki asıl adres; yoksa adresin kendisi.</summary>
+    private static string? OriginalImageUrl(string? url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || string.IsNullOrEmpty(uri.Query))
+            return url;
+
+        foreach (var pair in uri.Query.TrimStart('?').Split('&'))
+        {
+            var separator = pair.IndexOf('=');
+            if (separator > 0 && pair[..separator] == "url" && HttpUrl(Uri.UnescapeDataString(pair[(separator + 1)..])) is { } original)
+                return original;
+        }
+        return url;
     }
 
     /// <summary>Adres http(s) değilse (Instagram süresi dolan hikâyede boş ya da başka değer yazabiliyor) null.</summary>

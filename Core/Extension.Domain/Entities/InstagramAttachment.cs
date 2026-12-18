@@ -13,10 +13,15 @@ namespace Extension.Domain.Entities;
 /// </summary>
 public sealed record InstagramAttachment(string Type, string? Url = null)
 {
-    /// <summary>Gönderi / Reels / reklam başlığı ya da dosyanın adı.</summary>
+    /// <summary>Gönderi / Reels / reklam başlığı, dosyanın adı ya da ürün kartının (template) ürün adı.</summary>
     public string? Title { get; init; }
 
-    /// <summary>Instagram'daki sayfası (paylaşılan gönderinin bağlantısı); bilinmiyorsa null.</summary>
+    /// <summary>Ürün kartının alt yazısı (fiyat; "805,00 TL (1.140,00 TL yerine)").</summary>
+    public string? Subtitle { get; init; }
+
+    /// <summary>
+    /// Instagram'daki sayfası (paylaşılan gönderinin bağlantısı) ya da ürün kartının açtığı sayfa (sitedeki ürün); bilinmiyorsa null.
+    /// </summary>
     public string? Link { get; init; }
 
     /// <summary>Url'nin türü: "image" ya da "video" (hikâye ve paylaşımda ekran neyle çizeceğini buradan bilir).</summary>

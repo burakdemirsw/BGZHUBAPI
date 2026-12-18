@@ -87,6 +87,8 @@ public static class InboxCodes
         public const string Share = "share";
         public const string Story = "story";
         public const string Notice = "notice";
+        /// <summary>Asistanın gönderdiği ürün kartı: Url görseli, Title ürün adı, Label fiyat yazısı, LinkUrl sitedeki sayfası.</summary>
+        public const string Product = "product";
     }
 
     /// <summary>dbo.InboxMessages.DeliveryStatus; yalnız giden mesajda doludur.</summary>

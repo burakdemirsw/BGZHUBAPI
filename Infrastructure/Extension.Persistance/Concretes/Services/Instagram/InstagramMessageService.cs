@@ -10,6 +10,7 @@ using Extension.Application.Services.Marketplace;
 using Extension.Domain.Entities;
 using Extension.Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Extension.Persistance.Concretes.Services.Instagram;
 
@@ -24,7 +25,8 @@ public sealed class InstagramMessageService(
     IMarketplaceCredentialProvider credentialProvider,
     ICompanyAccessService companyAccessService,
     InstagramGraphClient graphClient,
-    IEnumerable<IInstagramConversationChangeListener> listeners) : IInstagramMessageService
+    IEnumerable<IInstagramConversationChangeListener> listeners,
+    ILogger<InstagramMessageService> logger) : IInstagramMessageService
 {
     /// <inheritdoc />
     public async Task<InstagramReplyState> GetReplyStateAsync(Guid userId, Guid conversationId, CancellationToken cancellationToken = default)
@@ -89,13 +91,24 @@ public sealed class InstagramMessageService(
     /// <inheritdoc />
     public Task<string> SendAssistantCardsAsync(Guid conversationId, IReadOnlyList<InstagramCard> cards, CancellationToken cancellationToken = default)
     {
-        // Yazışmada kartların adları görünür (Sohbetler kartı çizmez).
+        // Kartlar ek olarak saklanır (Sohbetler kart olarak çizer); metinde adları ve fiyatları durur, asistan geçmişte onu okur.
         var sent = cards.Take(InstagramCodes.TemplateLimits.MaxElements).ToList();
         var text = string.Join("\n", sent.Select(c => string.IsNullOrWhiteSpace(c.Subtitle) ? $"• {c.Title}" : $"• {c.Title} ({c.Subtitle})"));
+        var attachments = sent
+            .Select(c => new InstagramAttachment(InstagramCodes.AttachmentTypes.Template, NullIfBlank(c.ImageUrl))
+            {
+                Title = c.Title,
+                Subtitle = NullIfBlank(c.Subtitle),
+                Link = NullIfBlank(c.Url),
+                MediaType = string.IsNullOrWhiteSpace(c.ImageUrl) ? null : ImageAttachmentType,
+            })
+            .ToList();
         return SendAsAssistantAsync(conversationId, text,
             (accessToken, conversation) => graphClient.SendGenericTemplateAsync(accessToken, conversation.AccountExternalId, conversation.CustomerExternalId, sent, cancellationToken),
-            cancellationToken);
+            cancellationToken, attachments);
     }
+
+    private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <inheritdoc />
     public Task<string> SendAssistantQuickRepliesAsync(
@@ -113,16 +126,17 @@ public sealed class InstagramMessageService(
     public Task<string> SendAssistantImageAsync(Guid conversationId, string imageUrl, string note, CancellationToken cancellationToken = default)
         => SendAsAssistantAsync(conversationId, note,
             (accessToken, conversation) => graphClient.SendImageAsync(accessToken, conversation.AccountExternalId, conversation.CustomerExternalId, imageUrl, cancellationToken),
-            cancellationToken, new InstagramSentAttachment(ImageAttachmentType, imageUrl));
+            cancellationToken, [new InstagramAttachment(InstagramCodes.AttachmentTypes.Image, imageUrl) { MediaType = ImageAttachmentType }]);
 
     private const string ImageAttachmentType = "image";
 
-    /// <summary>Giden mesajın eki: türü ve kalıcı adresi (Instagram'ın adresleri bir süre sonra kapanır).</summary>
-    private sealed record InstagramSentAttachment(string Type, string Url);
-
+    /// <summary>
+    /// Asistanın mesajını gönderir ve yazışmaya asistan cevabı olarak yazar. attachments giden mesajın ekleridir (kalıcı
+    /// adresleriyle: Instagram'ın adresleri bir süre sonra kapanır); boşsa yalnız metin.
+    /// </summary>
     private async Task<string> SendAsAssistantAsync(
         Guid conversationId, string text, Func<string, InstagramConversation, Task<string>> send, CancellationToken cancellationToken,
-        InstagramSentAttachment? attachment = null)
+        IReadOnlyList<InstagramAttachment>? attachments = null)
     {
         var conversation = await conversationRepository
             .GetWhere(c => c.Id == conversationId)
@@ -150,17 +164,17 @@ public sealed class InstagramMessageService(
                 ExternalMessageId = messageId,
                 RoleCode = InstagramCodes.MessageRoles.Assistant,
                 Text = text,
-                AttachmentType = attachment?.Type,
-                AttachmentUrl = attachment?.Url,
                 SentDate = now,
                 CreatedDate = now,
                 UpdatedDate = now,
             };
+            if (attachments is { Count: > 0 })
+                InstagramConversationWriter.SetAttachments(added, attachments);
             await messageRepository.AddAsync(added);
         }
         else
         {
-            MarkAsAssistant(echoed, text, now, attachment);
+            MarkAsAssistant(echoed, text, now, attachments);
         }
 
         if (conversation.LastMessageDate is null || now > conversation.LastMessageDate)
@@ -170,7 +184,7 @@ public sealed class InstagramMessageService(
         {
             await conversationRepository.SaveChangesAsync();
         }
-        catch (DbUpdateException) when (added is not null)
+        catch (DbUpdateException ex) when (added is not null)
         {
             // Mesaj gönderildi; Instagram'ın bildirimi aynı anda yazıldı. O kayıt asistan cevabı yapılır (yeniden gönderilmez,
             // temsilci yazmış sayılıp AI durmaz).
@@ -179,7 +193,11 @@ public sealed class InstagramMessageService(
                 .GetWhere(m => m.ConversationId == conversation.Id && m.ExternalMessageId == messageId)
                 .FirstOrDefaultAsync(cancellationToken);
             if (echo is not null)
-                MarkAsAssistant(echo, text, now, attachment);
+                MarkAsAssistant(echo, text, now, attachments);
+            else
+                // Kopya yok: kayıt başka bir nedenle yazılamadı. Mesaj gitti; okuma işi onu Instagram uygulamasından yazılmış
+                // sayıp ekler ve AI konuşmada durur. Sessiz kalmasın.
+                logger.LogWarning(ex, "Asistanın Instagram mesajı gönderildi ama yazışmaya yazılamadı. ConversationId={ConversationId}", conversation.Id);
             await conversationRepository.SaveChangesAsync();
         }
 
@@ -188,16 +206,14 @@ public sealed class InstagramMessageService(
         return messageId;
     }
 
-    private static void MarkAsAssistant(InstagramMessage message, string text, DateTime now, InstagramSentAttachment? attachment = null)
+    /// <summary>Instagram'dan önce okunan kopya asistanın cevabı yapılır; ekleri gönderilenlerle (kalıcı adresleriyle) değişir.</summary>
+    private static void MarkAsAssistant(InstagramMessage message, string text, DateTime now, IReadOnlyList<InstagramAttachment>? attachments = null)
     {
         message.RoleCode = InstagramCodes.MessageRoles.Assistant;
         if (string.IsNullOrWhiteSpace(message.Text))
             message.Text = text;
-        if (attachment is not null)
-        {
-            message.AttachmentType = attachment.Type;
-            message.AttachmentUrl = attachment.Url;
-        }
+        if (attachments is { Count: > 0 })
+            InstagramConversationWriter.SetAttachments(message, attachments);
         message.UpdatedDate = now;
     }
 

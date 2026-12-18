@@ -49,7 +49,8 @@ public sealed record InboxMessageSnapshot(Guid Id, byte RoleCode, string Content
 /// Doğrudan mesajın bir eki; ekran <see cref="Kind"/>'a (<c>InboxCodes.MediaKinds</c>) göre çizer. Url ekin kendisi (fotoğraf,
 /// video, ses, dosya, hikâye, paylaşımın görseli), Label ekranda üstte yazan ad ("Reels paylaştı", "Hikâyenize yanıt verdi") ya da
 /// notice'te açıklamanın kendisi, Title paylaşımın / dosyanın adı, LinkUrl kanalda açan adres, MediaType Url'nin türü
-/// ("image" / "video"; hikâye ve paylaşımda).
+/// ("image" / "video"; hikâye ve paylaşımda). Ürün kartında (product) Url ürünün görseli, Title adı, Label fiyat yazısı, LinkUrl
+/// sitedeki sayfasıdır.
 /// </summary>
 public sealed record InboxMediaPart(
     string Kind, string? Url = null, string? Label = null, string? Title = null, string? LinkUrl = null, string? MediaType = null);

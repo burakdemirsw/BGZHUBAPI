@@ -211,7 +211,7 @@ public sealed class InstagramConversationWriter(
     }
 
     /// <summary>Bütün ekler AttachmentsJson'a, ilki (asistan ona bakar) AttachmentType / AttachmentUrl'ye yazılır.</summary>
-    private static void SetAttachments(InstagramMessage message, IReadOnlyList<InstagramAttachment> attachments)
+    internal static void SetAttachments(InstagramMessage message, IReadOnlyList<InstagramAttachment> attachments)
     {
         message.AttachmentsJson = InstagramAttachment.Serialize(attachments);
         var first = attachments.Count > 0 ? attachments[0] : null;
