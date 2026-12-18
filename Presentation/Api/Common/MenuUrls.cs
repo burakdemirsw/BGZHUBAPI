@@ -15,6 +15,9 @@ public static class MenuUrls
     /// <summary>Akıllı Uyarılar → Otomasyonlar (otomasyonlar ve yakaladıkları olaylar, yani gerçekleşen uyarılar).</summary>
     public const string SmartAlerts = "/smart-alerts";
 
+    /// <summary>Akıllı Uyarılar → Ürün Grupları (otomasyonda seçilen, adlandırılmış ürün grupları).</summary>
+    public const string SmartAlertProductGroups = "/smart-alerts/product-groups";
+
     /// <summary>Sepet Hatırlatma → Hatırlatmalar (gönderilen, bekleyen ve gönderilmeyen SMS'ler).</summary>
     public const string CartReminder = "/cart-reminder";
 

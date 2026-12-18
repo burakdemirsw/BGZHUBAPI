@@ -2741,8 +2741,8 @@ Firmanın kurduğu otomasyon sitede bir olay yakalayınca uyarı açılır, tele
   her değerlendirmede grubun o anki ürünlerini seçili ürünlere katar, gruba eklenen ürün onu kullanan otomasyonlara hemen yansır.
   Ekrandaki seçenekler (bütün ürünler / ürün grubu / tek tek ürün) `SmartAlertProductSelectionDefinition`'dadır; ayrı kolon yoktur:
   grubu olan seçim "ürün grubu"dur, yanına tek tek ürün de eklenebilir.
-  **Otomasyonda kullanılan grup silinmez** (servis `SMARTALERT_029`, FK `NO ACTION`); grup boş kaydedilmez. Ekran: Otomasyonlar sayfasının
-  Ürün Grupları sekmesi (`/smart-alerts?tab=groups`).
+  **Otomasyonda kullanılan grup silinmez** (servis `SMARTALERT_029`, FK `NO ACTION`); grup boş kaydedilmez. Ekran: Akıllı Uyarılar →
+  Ürün Grupları (`/smart-alerts/product-groups`, 2026-12-18'e kadar Otomasyonlar'ın sekmesiydi).
 - **Olaylar** (`SmartAlertTriggerCatalog`; konu, ad, açıklama, ikon, sınırların anahtarı / varsayılanı / alt-üst değeri, ürün seçimi, müşteri
   listesi, uyarı ömrü `Lifetime`, yeniden bildirim sessizliği `RepeatSilence` burada): Ürün → `STOCK_BELOW`, `STOCK_OUT`, `STOCK_ADDED`,
   `BACK_IN_STOCK`, `PRICE_DROP`, `ZERO_PRICE`; Sipariş → `ORDER_CREATED`, `ORDER_CANCELLED`; Müşteri → `BLACKLIST_ORDER`. Yeni olay =
@@ -2766,8 +2766,10 @@ Firmanın kurduğu otomasyon sitede bir olay yakalayınca uyarı açılır, tele
 - **Uçlar** (`api/SmartAlerts`, şirket kullanıcıdan): `GET overview`, `POST settings/save`, `POST products/sync`, `GET automations/catalog`,
   `GET automations`, `POST automations/save`, `POST automations/set-enabled`, `POST automations/delete`, `POST products/paged`,
   `GET product-groups`, `GET product-groups/{id}`, `POST product-groups/save`, `POST product-groups/delete`,
-  `POST alerts/paged`, `POST alerts/dismiss`. Değiştiren uçlar ekranın menüsüne bağlıdır: otomasyon ve ürün grubu uçları, otomasyonda ürün
-  arama (`automations/*`, `product-groups/*`, `products/paged`) Otomasyonlar'ın (`MenuUrls.SmartAlerts`, `/smart-alerts`), uygulama ayarı ve ürün listesini okutma
+  `POST alerts/paged`, `POST alerts/dismiss`. Değiştiren uçlar ekranın menüsüne bağlıdır: otomasyon uçları (`automations/*`)
+  Otomasyonlar'ın (`MenuUrls.SmartAlerts`, `/smart-alerts`), ürün grubu kaydetme / silme (`product-groups/save`, `product-groups/delete`)
+  Ürün Grupları'nın (`MenuUrls.SmartAlertProductGroups`, `/smart-alerts/product-groups`), ürün arama (`products/paged`) ikisinden birinin
+  (`[MenuAccessRequired(ilk, öteki…)]`: biri açıksa yeter, AI işi ilk menüye bakar), uygulama ayarı ve ürün listesini okutma
   (`settings/save`, `products/sync`) Ayarlar'ın (`MenuUrls.SmartAlertSettings`) menüsünü ister (2026-12-16: otomasyonlar Ayarlar'dan
   Otomasyonlar sayfasına taşındı).
   `automations/save`'de `ProductIds`, `ProductGroupIds` ve `Customers` listenin tamamıdır (müşteride `Id`'si tutan güncellenir, olmayan
@@ -2782,7 +2784,8 @@ Firmanın kurduğu otomasyon sitede bir olay yakalayınca uyarı açılır, tele
   tabloları (`SmartAlertRuleSettings`, `…RuleValues`, `…RuleProducts`) silinir; tablolar artık kurulmaz, kalmışsa
   `AddSmartAlertAutomations.sql` açılışta kaldırır. `2026-12-16/AddSmartAlertProductGroups.sql`: ürün grubu tabloları (gömülü,
   `SmartAlertProductGroups.Tables.sql`; API açılırken kurulur). `2026-12-17/AddSmartAlertAutomationDates.sql`: otomasyonun tarih
-  kolonları (gömülü, `SmartAlertAutomationDates.Fields.sql`).
+  kolonları (gömülü, `SmartAlertAutomationDates.Fields.sql`). `2026-12-18/AddSmartAlertProductGroupsMenu.sql`: Ürün Grupları menüsü ve
+  Otomasyonlar'ı gören rollere eşleşmesi (elle, client + API yayınından hemen sonra; çalışmadan kimse grup kaydedemez).
   - **Koddan kalkan bildirim tipi tabloda kalır** (`SyncTypesAsync` yalnız ekler / günceller, silmez; eski bir API açılırsa yeni tipleri
     silmesin diye): olay kaldırılınca `SA_<kod>` satırı scriptle silinir, yoksa Bildirimler bölümünde boşuna görünür.
 

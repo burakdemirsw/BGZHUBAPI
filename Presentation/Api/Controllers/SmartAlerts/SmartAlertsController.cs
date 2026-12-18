@@ -117,10 +117,13 @@ public class SmartAlertsController(
         return Ok(ApiResponse<object>.Success(new { }));
     }
 
-    /// <summary>İzlenen sitelerin ürünleri; otomasyonda elle seçilir. Ürünler sitenin ilk okumasından sonra gelir.</summary>
+    /// <summary>
+    /// İzlenen sitelerin ürünleri; otomasyonda ve ürün grubunda elle seçilir (Otomasyonlar ya da Ürün Grupları menüsü). Ürünler
+    /// sitenin ilk okumasından sonra gelir.
+    /// </summary>
     [AiAction("smart_alerts.list_products", AiAppActionKind.Read, "İzlenen sitelerin ürünleri, ada / stok koduna göre aranır (searchTerm); otomasyonda elle seçilecek ürünün kimliği buradan alınır.")]
     [HttpPost("products/paged")]
-    [MenuAccessRequired(MenuUrls.SmartAlerts)]
+    [MenuAccessRequired(MenuUrls.SmartAlerts, MenuUrls.SmartAlertProductGroups)]
     public async Task<ActionResult<ApiResponse<PagedResult<SmartAlertProductResponse>>>> GetProductsAsync(
         [FromBody] SmartAlertProductPagedRequest request,
         CancellationToken cancellationToken)
@@ -139,7 +142,7 @@ public class SmartAlertsController(
     }
 
     /// <summary>Grubun ürünleri (düzenleme penceresi için).</summary>
-    [AiAction("smart_alerts.get_product_group", AiAppActionKind.Read, "Ürün grubunun ürünleri (ad, stok kodu, stok) ve grubu kullanan otomasyonlar.", MenuUrl = MenuUrls.SmartAlerts)]
+    [AiAction("smart_alerts.get_product_group", AiAppActionKind.Read, "Ürün grubunun ürünleri (ad, stok kodu, stok) ve grubu kullanan otomasyonlar.", MenuUrl = MenuUrls.SmartAlertProductGroups)]
     [HttpGet("product-groups/{id:guid}")]
     public async Task<ActionResult<ApiResponse<SmartAlertProductGroupResponse>>> GetProductGroupAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -150,7 +153,7 @@ public class SmartAlertsController(
     /// <summary>Ürün grubunu kurar ya da düzenler (kimlik varsa); grubu kullanan otomasyonlar değişikliği hemen görür.</summary>
     [AiAction("smart_alerts.save_product_group", AiAppActionKind.Change, "Ürün grubu kurar (id boş) ya da düzenler (id dolu): ad şirkette tekil, productIds gruptaki ürünlerin tamamı (en az 1). Ürün kimliklerini smart_alerts.list_products ile bul. Grubu kullanan otomasyonlar değişikliği hemen görür.", CurrentValueAction = "smart_alerts.list_product_groups")]
     [HttpPost("product-groups/save")]
-    [MenuAccessRequired(MenuUrls.SmartAlerts)]
+    [MenuAccessRequired(MenuUrls.SmartAlertProductGroups)]
     public async Task<ActionResult<ApiResponse<SmartAlertProductGroupSummaryResponse>>> SaveProductGroupAsync(
         [FromBody] SaveSmartAlertProductGroupRequest request,
         CancellationToken cancellationToken)
@@ -161,7 +164,7 @@ public class SmartAlertsController(
 
     /// <summary>Ürün grubunu siler; otomasyonda kullanılan grup silinmez.</summary>
     [HttpPost("product-groups/delete")]
-    [MenuAccessRequired(MenuUrls.SmartAlerts)]
+    [MenuAccessRequired(MenuUrls.SmartAlertProductGroups)]
     public async Task<ActionResult<ApiResponse<object>>> DeleteProductGroupAsync(
         [FromBody] DeleteSmartAlertProductGroupRequest request,
         CancellationToken cancellationToken)
