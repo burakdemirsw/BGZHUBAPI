@@ -32,6 +32,18 @@ namespace Extension.Domain.Entities
         public bool AddFooterToManualAnswers { get; set; }
 
         /// <summary>
+        /// Ürün bilgisinin de okunduğu e-ticaret sitesi (şirketin Ticimax / ikas / Shopify eklentisi); boşsa site kullanılmaz.
+        /// Eklentiye FK yoktur: eklenti silinir ya da kapatılırsa site okunmaz, ayar ekranı seçimi boş gösterir.
+        /// </summary>
+        public Guid? SiteCompanyExtensionId { get; set; }
+
+        /// <summary>
+        /// Siteye ne zaman bakılacağı (MarketplaceQuestionSiteLookupModes): missing = ürün pazaryerinden okunamazsa,
+        /// always = her soruda (pazaryerinde yazmayan bilgi için).
+        /// </summary>
+        public string SiteLookupMode { get; set; } = "missing";
+
+        /// <summary>
         /// AI cevabı hazırlarken soruda şikâyet görürse şikâyeti Müşteri Şikâyetleri'ne kaydeder (varsayılan açık; satır yoksa da
         /// açık sayılır). Test Alanı'ndaki sorular kaydedilmez.
         /// </summary>

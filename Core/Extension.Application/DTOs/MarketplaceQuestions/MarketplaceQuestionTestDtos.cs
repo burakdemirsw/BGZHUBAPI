@@ -53,7 +53,7 @@ public sealed record MarketplaceQuestionTestLog(
 /// <param name="Category">AI'ın belirlediği konu (size_recommendation, shipping…).</param>
 /// <param name="NeedsReview">Cevap gönderilmeden önce kontrol istiyor mu.</param>
 /// <param name="ReviewReason">Kontrol nedeni; kontrol gerekmiyorsa boş.</param>
-/// <param name="HasProductInfo">Ürün bilgisi pazaryerinden alınabildi mi.</param>
+/// <param name="HasProductInfo">Ürün bilgisi pazaryerinden ya da Ürün Bilgisi ayarındaki siteden alınabildi mi.</param>
 /// <param name="Model">Cevabı üreten model.</param>
 /// <param name="WouldAutoSend">Bu soru gerçek olsaydı otomatik cevaplamada gönderilir miydi.</param>
 /// <param name="AutoSendNote">Gönderilir / gönderilmez kararının nedeni.</param>
@@ -62,6 +62,7 @@ public sealed record MarketplaceQuestionTestLog(
 /// <param name="Error">AI çağrısı başarısızsa nedeni.</param>
 /// <param name="Log">AI'a giden metin ve ham cevap; yalnız Sistem Yöneticisi'ne doludur.</param>
 /// <param name="SizeAdvice">Soruda ölçü yazıp beden sorulduysa yapılan beden hesabı; yoksa boş.</param>
+/// <param name="SiteProductContext">AI'a verilen sitedeki ürün bilgisi (Ürün Bilgisi ayarı); site okunmadıysa ya da ürün sitede yoksa boş.</param>
 public sealed record MarketplaceQuestionTestAnswerResponse(
     string? AnswerText,
     string? Category,
@@ -75,7 +76,8 @@ public sealed record MarketplaceQuestionTestAnswerResponse(
     int KnowledgeCount,
     string? Error,
     MarketplaceQuestionTestLog? Log,
-    MarketplaceQuestionSizeAdvice? SizeAdvice = null);
+    MarketplaceQuestionSizeAdvice? SizeAdvice = null,
+    string? SiteProductContext = null);
 
 /// <summary>Test Alanı'nda seçilebilecek ürün: şirketin sorularında geçen ürünler (son soru tarihine göre).</summary>
 public sealed record MarketplaceQuestionTestProductResponse(

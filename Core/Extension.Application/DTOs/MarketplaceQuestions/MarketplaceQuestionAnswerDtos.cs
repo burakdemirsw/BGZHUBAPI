@@ -21,7 +21,7 @@ public sealed record MarketplaceQuestionAiDraftRequest(
 /// <param name="Category">Sorunun konusu (<see cref="MarketplaceQuestionAiCategories"/>).</param>
 /// <param name="NeedsReview">Şikâyet, sipariş sorunu, eksik bilgi ya da kural dışı metin varsa true; taslak dikkatle okunmalıdır.</param>
 /// <param name="ReviewReason">NeedsReview true ise nedeni.</param>
-/// <param name="HasProductInfo">Pazaryerinden ürün bilgisi (açıklama, özellik, stok) alınabildi mi.</param>
+/// <param name="HasProductInfo">Ürün bilgisi (açıklama, özellik, stok) pazaryerinden ya da Ürün Bilgisi ayarındaki siteden alınabildi mi.</param>
 /// <param name="Model">Cevabı üreten model kodu.</param>
 /// <param name="SizeAdvice">Müşteri ölçüsünü yazıp beden sorduysa yapılan beden hesabı; yoksa boş.</param>
 /// <param name="IsReviewMandatory">

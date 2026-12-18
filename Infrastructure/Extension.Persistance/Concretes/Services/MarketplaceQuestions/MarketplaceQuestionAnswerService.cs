@@ -46,6 +46,7 @@ public sealed class MarketplaceQuestionAnswerService(
     IAiCreditService aiCreditService,
     IEnumerable<IMarketplaceQuestionAnswerSender> answerSenders,
     IEnumerable<IMarketplaceQuestionProductContextProvider> productContextProviders,
+    IMarketplaceQuestionSiteProductReader siteProductReader,
     IMarketplaceQuestionSizeAdviceService sizeAdviceService,
     IMarketplaceQuestionPushNotifier pushNotifier,
     IEnumerable<IMarketplaceQuestionChangeListener> changeListeners,
@@ -271,7 +272,7 @@ public sealed class MarketplaceQuestionAnswerService(
             draft?.Category,
             draft?.NeedsReview ?? true,
             draft?.ReviewReason,
-            generation.ProductContext is not null,
+            generation.ProductContext is not null || generation.SiteProductContext is not null,
             draft?.Model ?? generation.Result.Model,
             wouldAutoSend,
             autoSendNote,
@@ -279,7 +280,8 @@ public sealed class MarketplaceQuestionAnswerService(
             generation.KnowledgeCount,
             generation.Error,
             log,
-            generation.SizeAdvice);
+            generation.SizeAdvice,
+            generation.SiteProductContext);
     }
 
     /// <inheritdoc />
@@ -721,10 +723,12 @@ public sealed class MarketplaceQuestionAnswerService(
     {
         var product = await TryGetProductContextAsync(source, cancellationToken);
         var productContext = product?.Text;
-        var sizeAdvice = product is null
+        var site = await TryGetSiteProductAsync(source, setting, product, cancellationToken);
+        var sizeProduct = SizeAdviceProductOf(product, site);
+        var sizeAdvice = sizeProduct is null
             ? null
             : await sizeAdviceService.AdviseAsync(
-                source.CompanyId, product, source.QuestionText, source.CustomerHistory.Select(h => h.Question), cancellationToken);
+                source.CompanyId, sizeProduct, source.QuestionText, source.CustomerHistory.Select(h => h.Question), cancellationToken);
         var knowledge = await knowledgeService.GetActiveForPromptAsync(source.CompanyId, source.ProductCode, cancellationToken);
 
         var input = new MarketplaceQuestionAiPromptInput(
@@ -736,7 +740,8 @@ public sealed class MarketplaceQuestionAnswerService(
             source.CustomerHistory,
             source.ApprovedAnswers,
             knowledge,
-            sizeAdvice);
+            sizeAdvice,
+            site?.Text);
 
         var maxLength = FindSender(source.ProviderCode)?.MaxAnswerLength ?? DefaultMaxAnswerLength;
         // Şirketin cevap sonu metni AI'a yazdırılmaz, cevaba sonradan eklenir; AI'ın sınırından onun yeri düşülür.
@@ -764,6 +769,7 @@ public sealed class MarketplaceQuestionAnswerService(
 
         var generation = new DraftGeneration(null, instructions, message, result, productContext, knowledge.Count, stopwatch.ElapsedMilliseconds, null)
         {
+            SiteProductContext = site?.Text,
             StartedDate = startedDate,
             Tone = style.Tone,
             Length = style.Length,
@@ -789,8 +795,11 @@ public sealed class MarketplaceQuestionAnswerService(
 
         // Bilgiye dayanmayan ya da pazaryerinin reddedeceği cevap, konuda "Otomatik gönder" seçili olsa da onay bekler.
         var mandatoryReasons = new List<string>();
-        if (productContext is null && ProductDependentCategories.Contains(draft.Category))
+        if (product is null && site is null && ProductDependentCategories.Contains(draft.Category))
             mandatoryReasons.Add("Ürün bilgisi pazaryerinden alınamadı; ölçü / stok bilgisini kontrol edin.");
+        // Sitedeki stok ve bedenler pazaryerindekiyle aynı olmayabilir.
+        else if (product is null && VariantDependentCategories.Contains(draft.Category))
+            mandatoryReasons.Add("Ürün bilgisi pazaryerinden alınamadı, sitenizden okundu; pazaryerindeki stok / beden durumunu kontrol edin.");
         else if (product is { IsVariantInfoComplete: false } && VariantDependentCategories.Contains(draft.Category))
             mandatoryReasons.Add("Ürünün bütün beden / renkleri ya da stok durumu pazaryerinden alınamadı; stok / beden bilgisini kontrol edin.");
         if (MarketplaceQuestionAiPromptBuilder.FindRuleViolation(answer, MinAnswerLength, maxLength) is { } violation)
@@ -807,7 +816,7 @@ public sealed class MarketplaceQuestionAnswerService(
                 draft.Category,
                 reasons.Count > 0,
                 reasons.Count > 0 ? string.Join(" ", reasons.Distinct()) : null,
-                productContext is not null,
+                product is not null || site is not null,
                 result.Model,
                 sizeAdvice,
                 mandatoryReasons.Count > 0)
@@ -996,7 +1005,7 @@ public sealed class MarketplaceQuestionAnswerService(
             Model = Truncate(draft?.Model ?? generation?.Result.Model, 200),
             Tone = generation?.Tone,
             Length = generation?.Length,
-            HasProductInfo = generation?.ProductContext is not null,
+            HasProductInfo = generation?.ProductContext is not null || generation?.SiteProductContext is not null,
             KnowledgeCount = generation?.KnowledgeCount ?? 0,
             CustomerHistoryCount = generation?.CustomerHistoryCount ?? 0,
             ApprovedAnswerCount = generation?.ApprovedAnswerCount ?? 0,
@@ -1144,6 +1153,63 @@ public sealed class MarketplaceQuestionAnswerService(
         }
     }
 
+    /// <summary>
+    /// Ürün Bilgisi ayarındaki siteden aynı ürün: "missing" ayarında yalnız ürün pazaryerinden okunamadıysa, "always" ayarında her
+    /// soruda okunur. Ürün önce barkodlarla (soru + pazaryerindeki seçenekler), sonra ürün koduyla aranır. Site okunamazsa taslak
+    /// site bilgisi olmadan üretilir.
+    /// </summary>
+    private async Task<MarketplaceQuestionSiteProduct?> TryGetSiteProductAsync(
+        DraftSource source, MarketplaceQuestionAiSetting? setting, MarketplaceQuestionProductContext? product, CancellationToken cancellationToken)
+    {
+        if (setting?.SiteCompanyExtensionId is not { } siteId)
+            return null;
+        if (product is not null && setting.SiteLookupMode != MarketplaceQuestionSiteLookupModes.Always)
+            return null;
+
+        var barcodes = new[] { source.Barcode }
+            .Concat(product?.Barcodes ?? [])
+            .Select(b => b?.Trim())
+            .Where(b => !string.IsNullOrEmpty(b))
+            .Select(b => b!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var productCode = NullIfBlank(source.ProductCode);
+        if (barcodes.Count == 0 && productCode is null)
+            return null;
+
+        try
+        {
+            return await siteProductReader.FindProductAsync(
+                source.CompanyId, siteId, new MarketplaceQuestionSiteProductQuery(barcodes, productCode), cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Soru için ürün siteden okunamadı. Question={Question}, Site={Site}", source.LogKey, siteId);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Beden hesabının ürünü: pazaryerindeki ürün (bedenler ve stok pazaryerinden); sitedeki açıklama ölçü tablosunu taşıyabileceği için
+    /// sonuna eklenir. Ürün pazaryerinden okunamadıysa sitedeki ürün.
+    /// </summary>
+    private static MarketplaceQuestionProductContext? SizeAdviceProductOf(MarketplaceQuestionProductContext? product, MarketplaceQuestionSiteProduct? site)
+    {
+        if (site is null)
+            return product;
+        if (product is null)
+            return new MarketplaceQuestionProductContext(site.Text, site.SizeProduct, Gender: null);
+
+        var siteDescription = site.SizeProduct.Description;
+        if (string.IsNullOrWhiteSpace(siteDescription))
+            return product;
+
+        var description = string.IsNullOrWhiteSpace(product.SizeProduct.Description)
+            ? siteDescription
+            : product.SizeProduct.Description + "\n" + siteDescription;
+        return product with { SizeProduct = product.SizeProduct with { Description = description } };
+    }
+
     /// <summary>Aynı müşterinin aynı üründe daha önce sorduğu sorular; "M beden mi yani" gibi devam sorularını anlamak için.</summary>
     private async Task<IReadOnlyList<MarketplaceQuestionQaPair>> GetCustomerHistoryAsync(MarketplaceQuestion question, CancellationToken cancellationToken)
     {
@@ -1227,6 +1293,9 @@ public sealed class MarketplaceQuestionAnswerService(
         long DurationMs,
         string? Error)
     {
+        /// <summary>AI'a verilen sitedeki ürün bilgisi (Ürün Bilgisi ayarı); site okunmadıysa ya da ürün sitede yoksa boş.</summary>
+        public string? SiteProductContext { get; init; }
+
         /// <summary>AI çağrısının başladığı an; AI Geçmişi'nde log eşlemesinin alt sınırı.</summary>
         public DateTime StartedDate { get; init; }
 

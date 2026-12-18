@@ -86,7 +86,14 @@ public sealed class HepsiburadaQuestionProductContextProvider(
             Format(asked, family.Variants, family.Listings, family.IsComplete),
             ToSizeProduct(asked, family.Variants, family.Listings),
             FindAttribute(asked, "cinsiyet"),
-            family.IsComplete);
+            family.IsComplete,
+            // Sorulan seçeneğin barkodu önce: sitede aynı ürün önce onunla aranır.
+            family.Variants.Prepend(asked)
+                .Select(v => v.Barcode?.Trim())
+                .Where(b => !string.IsNullOrEmpty(b))
+                .Select(b => b!)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList());
     }
 
     /// <summary>Sorulan seçenekle aynı ürün sayfasındaki seçenekler (bedeni sırasıyla) ve stok durumları.</summary>

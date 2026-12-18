@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Application.Helpers.SizeAdvice;
 using Application.Services.BackgroundJobs;
+using Extension.Application.Services.MarketplaceQuestions;
 using Extension.Application.Services.Webhook;
 using Storefront.Application.DTOs.Catalog;
 using Storefront.Application.DTOs.Chat;
@@ -157,6 +158,10 @@ public static class StorefrontServiceRegistration
         services.AddScoped<IStorefrontProductLookupProvider, TicimaxStorefrontCatalogProvider>();
         // ikas'ın ürün / stok bildirimi de dizini günceller; adresleri ikas'a tarama başlarken API'den kaydedilir.
         services.AddScoped<IStorefrontProductLookupProvider, IkasStorefrontCatalogProvider>();
+        // Shopify ürün bildirimi göndermez; barkod / SKU ile arama Soru & Cevap'ın Ürün Bilgisi ayarı içindir.
+        services.AddScoped<IStorefrontProductLookupProvider, ShopifyStorefrontCatalogProvider>();
+        // Soru & Cevap: pazaryeri sorusunun ürünü şirketin sitesinden (Ürün Bilgisi ayarı).
+        services.AddScoped<IMarketplaceQuestionSiteProductReader, MarketplaceQuestionSiteProductReader>();
         services.AddScoped<IExtensionWebhookHandler, TicimaxStorefrontProductWebhookHandler>();
         services.AddScoped<IExtensionWebhookHandler, IkasStorefrontProductWebhookHandler>();
         services.AddScoped<StorefrontWebhookSubscription>();

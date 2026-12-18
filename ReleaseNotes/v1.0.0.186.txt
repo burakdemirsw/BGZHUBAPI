@@ -1,0 +1,7 @@
+Sürüm 1.0.0.186 - 18.12.2026 22:06
+
+Soru & Cevap Merkezi
+- Ürün bilgisi e-ticaret sitesinden de okunabiliyor (Ayarlar → Ürün Bilgisi): ürün pazaryerinde bulunamazsa ya da seçilirse
+  her soruda, aynı ürün şirketin sitesinde barkodla, bulunamazsa stok koduyla aranır ve yapay zekâya verilir. Pazaryerindeki
+  bilgi önceliklidir, fiyat siteden alınmaz. Ürün yalnız siteden okunabildiyse stok ve beden cevabı onay bekler.
+- Siteye her soruda bakılıyorsa beden hesabı sitedeki açıklamadaki ölçü tablosunu da okur.

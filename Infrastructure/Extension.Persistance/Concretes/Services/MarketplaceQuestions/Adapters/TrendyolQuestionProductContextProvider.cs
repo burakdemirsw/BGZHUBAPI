@@ -45,7 +45,14 @@ public sealed class TrendyolQuestionProductContextProvider(ITrendyolService tren
         return new MarketplaceQuestionProductContext(
             Format(contents, stockByBarcode),
             ToSizeProduct(contents, stockByBarcode),
-            FindAttribute(contents, "cinsiyet"));
+            FindAttribute(contents, "cinsiyet"),
+            Barcodes: contents
+                .SelectMany(c => c.Variants)
+                .Select(v => v.Barcode?.Trim())
+                .Where(b => !string.IsNullOrEmpty(b))
+                .Select(b => b!)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList());
     }
 
     /// <summary>

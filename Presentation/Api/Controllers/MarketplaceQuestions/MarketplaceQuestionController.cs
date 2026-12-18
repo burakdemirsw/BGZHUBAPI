@@ -200,6 +200,27 @@ public class MarketplaceQuestionController : ControllerBase
     }
 
     /// <summary>
+    /// Ürün Bilgisi ayarı: AI'ın ürünü pazaryerinde bulamadığında (ya da her soruda) baktığı e-ticaret sitesi, siteye ne zaman
+    /// bakılacağı ve seçilebilecek siteler (şirketin Eklentiler'de bağlı Ticimax / ikas / Shopify eklentileri).
+    /// </summary>
+    [AiAction("marketplace_questions.get_site_settings", AiAppActionKind.Read, "Ürün bilgisi ayarı: ürün pazaryerinde bulunamazsa ya da bilgisi eksikse AI'ın baktığı e-ticaret sitesi ve seçilebilecek siteler.", MenuUrl = MenuUrls.MarketplaceQuestionSettings)]
+    [HttpGet("ai-settings/site")]
+    public async Task<ActionResult<ApiResponse<MarketplaceQuestionSiteSettingsResponse>>> GetSiteSettingsAsync(CancellationToken cancellationToken)
+    {
+        var data = await _aiSettingService.GetSiteAsync(CurrentUserId, cancellationToken);
+        return Ok(ApiResponse<MarketplaceQuestionSiteSettingsResponse>.Success(data));
+    }
+
+    /// <summary>Ürün Bilgisi ayarını kaydeder (site ve siteye ne zaman bakılacağı); öteki AI ayarları değişmez.</summary>
+    [AiAction("marketplace_questions.save_site_settings", AiAppActionKind.Change, "Ürün bilgisi ayarını kaydeder: AI'ın ürünü pazaryerinde bulamadığında (missing) ya da her soruda (always) bakacağı e-ticaret sitesi; site boşsa siteye bakılmaz.", MenuUrl = MenuUrls.MarketplaceQuestionSettings, CurrentValueAction = "marketplace_questions.get_site_settings")]
+    [HttpPost("ai-settings/site")]
+    public async Task<ActionResult<ApiResponse<MarketplaceQuestionSiteSettingsResponse>>> SaveSiteSettingsAsync([FromBody] SaveMarketplaceQuestionSiteSettingsRequest request, CancellationToken cancellationToken)
+    {
+        var data = await _aiSettingService.SaveSiteAsync(CurrentUserId, request, cancellationToken);
+        return Ok(ApiResponse<MarketplaceQuestionSiteSettingsResponse>.Success(data));
+    }
+
+    /// <summary>
     /// Bir pazaryerinde test modunda hazırlanıp bekleyen AI cevaplarını pazaryerine gönderir (test modu kapatılırken,
     /// kullanıcı onayıyla). Bir çağrıda en fazla 20; kalan sayı döner, ekran bitene kadar yeniden çağırır.
     /// </summary>

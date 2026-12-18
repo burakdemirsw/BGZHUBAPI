@@ -91,6 +91,7 @@ namespace Persistance.Concretes.Services.Settings
             "AiCreditLoadUsd.Fields.sql",
             "MarketplaceQuestionAlwaysSend.Fields.sql",
             "MarketplaceQuestionAnswerFooter.Fields.sql",
+            "MarketplaceQuestionSiteLookup.Fields.sql",
             "MarketplaceQuestionComplaintRecord.Fields.sql",
             "CartReminder.Tables.sql",
             // CartReminder.Tables'tan sonra: kolon tabloya eklenir.

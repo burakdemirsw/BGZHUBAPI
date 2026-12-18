@@ -14,6 +14,8 @@ namespace Extension.Persistance.Concretes.Services.MarketplaceQuestions;
 public sealed record MarketplaceQuestionQaPair(string Question, string? Answer);
 
 /// <summary>AI'a tek mesajda verilen soru bağlamı.</summary>
+/// <param name="ProductContext">Ürünün pazaryerindeki bilgisi; alınamadıysa boş.</param>
+/// <param name="SiteProductContext">Aynı ürünün mağazanın e-ticaret sitesindeki bilgisi (Ürün Bilgisi ayarı); okunmadıysa boş.</param>
 public sealed record MarketplaceQuestionAiPromptInput(
     string ProviderName,
     DateTime QuestionDate,
@@ -23,7 +25,8 @@ public sealed record MarketplaceQuestionAiPromptInput(
     IReadOnlyList<MarketplaceQuestionQaPair> CustomerHistory,
     IReadOnlyList<MarketplaceQuestionQaPair> ApprovedAnswers,
     IReadOnlyList<string>? Knowledge = null,
-    MarketplaceQuestionSizeAdvice? SizeAdvice = null);
+    MarketplaceQuestionSizeAdvice? SizeAdvice = null,
+    string? SiteProductContext = null);
 
 /// <summary>AI çıktısının çözümlenmiş hali.</summary>
 /// <param name="Reasoning">Modelin kısa gerekçesi (AI Geçmişi'nde gösterilir; müşteriye gitmez).</param>
@@ -347,6 +350,7 @@ public static partial class MarketplaceQuestionAiPromptBuilder
         text.AppendLine();
         text.AppendLine("ÜRÜN BİLGİSİ:");
         text.AppendLine(string.IsNullOrWhiteSpace(input.ProductContext) ? "(pazaryerinden alınamadı)" : input.ProductContext.Trim());
+        AppendSiteProduct(text, input.SiteProductContext);
 
         AppendSizeAdvice(text, input.SizeAdvice);
 
@@ -407,6 +411,23 @@ public static partial class MarketplaceQuestionAiPromptBuilder
         if (PhoneRegex().IsMatch(answer))
             return "Cevapta telefon numarası var; pazaryeri reddedebilir.";
         return null;
+    }
+
+    /// <summary>
+    /// Sitedeki aynı ürün ÜRÜN BİLGİSİ'nin parçası olarak yazılır: şirketlerin talimatı "yalnız şu bölümleri kullan" der, ayrı
+    /// başlık yok sayılabilirdi. Nasıl kullanılacağı başlıkta durur (talimat bölümleri şirketin kaydıdır, ayar açılınca değişmez).
+    /// </summary>
+    private static void AppendSiteProduct(StringBuilder text, string? siteProduct)
+    {
+        if (string.IsNullOrWhiteSpace(siteProduct))
+            return;
+
+        text.AppendLine();
+        text.AppendLine("SİTEDEKİ AYNI ÜRÜN (mağazanın kendi e-ticaret sitesinden; ÜRÜN BİLGİSİ'nin parçasıdır. Pazaryeri bilgisinde "
+            + "olmayan ölçü, kumaş, kalıp, beden tablosu gibi bilgiler için kullan; pazaryeri bilgisiyle çelişirse pazaryeri bilgisi "
+            + "geçerlidir. Sitedeki renk / beden stok durumu pazaryerindekinden farklı olabilir: stok sorusuna yalnız buna dayanarak "
+            + "kesin cevap verme. Siteden, adresinden ya da başka bir satış kanalından bahsetme.):");
+        text.AppendLine(siteProduct.Trim());
     }
 
     private static void AppendSizeAdvice(StringBuilder text, MarketplaceQuestionSizeAdvice? advice)

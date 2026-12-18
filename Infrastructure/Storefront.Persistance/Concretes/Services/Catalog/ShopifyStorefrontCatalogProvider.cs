@@ -20,8 +20,9 @@ namespace Storefront.Persistance.Concretes.Services.Catalog;
 /// çizili fiyattır; mağaza fiyatları KDV dahil girdiyse (Türkiye'de olağan) KDV dahildir. KDV oranı okunmaz, 0 döner.
 /// Ürün ve varyant numarası Shopify kimliğinin sayısal kısmıdır (gid://shopify/ProductVariant/123 → 123); sitenin sepeti
 /// (widget.js → SITE_CARTS) varyantı bu numarayla tanır.
+/// Ürün barkod ya da SKU ile de bulunur (<see cref="IStorefrontProductLookupProvider"/>; Soru &amp; Cevap'ın Ürün Bilgisi ayarı).
 /// </summary>
-public class ShopifyStorefrontCatalogProvider(IShopifyService shopifyService) : IStorefrontCatalogProvider
+public class ShopifyStorefrontCatalogProvider(IShopifyService shopifyService) : IStorefrontCatalogProvider, IStorefrontProductLookupProvider
 {
     private const string ProductGidPrefix = "gid://shopify/Product/";
     private const string DefaultCurrency = "TRY";
@@ -79,6 +80,15 @@ public class ShopifyStorefrontCatalogProvider(IShopifyService shopifyService) : 
         query StorefrontCatalogProduct($id: ID!) {
           shop { currencyCode }
           product(id: $id) { ...StorefrontProduct descriptionHtml }
+        }
+        {{ProductFields}}
+        """;
+
+    // Shopify'ın ürün aramasındaki barcode: / sku: süzgeci; benzer kodlu ürünler de dönebilir, birebir tutan seçilir.
+    private const string SearchQuery = $$"""
+        query StorefrontCatalogSearch($query: String!) {
+          shop { currencyCode }
+          products(first: 5, query: $query) { nodes { ...StorefrontProduct descriptionHtml } }
         }
         {{ProductFields}}
         """;
@@ -143,6 +153,25 @@ public class ShopifyStorefrontCatalogProvider(IShopifyService shopifyService) : 
         return data.Product is { } product
             ? Map(product, CurrencyOf(data.Shop)) with { DescriptionHtml = product.DescriptionHtml }
             : null;
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontCatalogProductModel?> FindProductAsync(Guid companyId, StorefrontProductLookup lookup, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(lookup);
+
+        var value = lookup.Value.Trim();
+        if (lookup.Kind == StorefrontProductLookupKind.ProductId)
+            return await GetProductAsync(companyId, value, cancellationToken);
+        if (value.Length == 0)
+            return null;
+
+        var byBarcode = lookup.Kind == StorefrontProductLookupKind.Barcode;
+        var search = $"{(byBarcode ? "barcode" : "sku")}:\"{value.Replace("\\", "\\\\").Replace("\"", "\\\"")}\"";
+        var data = await QueryAsync<PageData>(companyId, SearchQuery, new { query = search }, cancellationToken);
+        var match = (data.Products?.Nodes ?? []).FirstOrDefault(p => (p.Variants?.Nodes ?? [])
+            .Any(v => string.Equals((byBarcode ? v.Barcode : v.Sku)?.Trim(), value, StringComparison.OrdinalIgnoreCase)));
+        return match is null ? null : Map(match, CurrencyOf(data.Shop)) with { DescriptionHtml = match.DescriptionHtml };
     }
 
     /// <inheritdoc />

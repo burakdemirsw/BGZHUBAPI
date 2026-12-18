@@ -158,6 +158,7 @@
     <EmbeddedResource Include="Migrations\2026-12-17\AddAiCreditLoadUsd.sql" LogicalName="AiCreditLoadUsd.Fields.sql" />
     <EmbeddedResource Include="Migrations\Extension\2026-12-15\AddMarketplaceQuestionAlwaysSendCategories.sql" LogicalName="MarketplaceQuestionAlwaysSend.Fields.sql" />
     <EmbeddedResource Include="Migrations\Extension\2026-12-15\AddMarketplaceQuestionAnswerFooter.sql" LogicalName="MarketplaceQuestionAnswerFooter.Fields.sql" />
+    <EmbeddedResource Include="Migrations\Extension\2026-12-18\AddMarketplaceQuestionSiteLookup.sql" LogicalName="MarketplaceQuestionSiteLookup.Fields.sql" />
     <EmbeddedResource Include="Migrations\Extension\2026-12-18\AddMarketplaceQuestionComplaintRecord.sql" LogicalName="MarketplaceQuestionComplaintRecord.Fields.sql" />
   </ItemGroup>
   <ItemGroup>

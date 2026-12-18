@@ -37,6 +37,7 @@ public sealed class MarketplaceQuestionAiSettingService(
     IBackgroundJobRepository backgroundJobRepository,
     IAiChatContextService aiContextService,
     IAiAppModelService appModelService,
+    IMarketplaceQuestionSiteProductReader siteProductReader,
     IConversationComplaintRecorder complaintRecorder,
     IOptions<MarketplaceQuestionAutoAnswerOptions> autoAnswerOptions) : IMarketplaceQuestionAiSettingService
 {
@@ -134,6 +135,54 @@ public sealed class MarketplaceQuestionAiSettingService(
 
         await settingRepository.SaveChangesAsync();
         return await BuildResponseAsync(companyId, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<MarketplaceQuestionSiteSettingsResponse> GetSiteAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var companyId = await GetCompanyIdAsync(userId, cancellationToken);
+        var setting = await settingRepository.GetWhere(s => s.CompanyId == companyId, tracking: false).FirstOrDefaultAsync(cancellationToken);
+        return await BuildSiteResponseAsync(companyId, setting, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<MarketplaceQuestionSiteSettingsResponse> SaveSiteAsync(Guid userId, SaveMarketplaceQuestionSiteSettingsRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var companyId = await GetCompanyIdAsync(userId, cancellationToken);
+        var mode = request.LookupMode?.Trim();
+        if (!string.IsNullOrEmpty(mode) && !MarketplaceQuestionSiteLookupModes.IsKnown(mode))
+            throw AppErrors.MarketplaceQuestionInvalidRequest($"'{request.LookupMode}' geçerli bir seçenek değil.");
+        if (request.CompanyExtensionId is { } siteId
+            && (await siteProductReader.GetSitesAsync(companyId, cancellationToken)).All(s => s.CompanyExtensionId != siteId))
+            throw AppErrors.MarketplaceQuestionInvalidRequest("Seçilen site bulunamadı; sitenizi Eklentiler ekranından bağlayın.");
+
+        var now = DateTime.UtcNow;
+        var setting = await settingRepository.GetWhere(s => s.CompanyId == companyId).FirstOrDefaultAsync(cancellationToken);
+        if (setting is null)
+        {
+            setting = new MarketplaceQuestionAiSetting { Id = Guid.NewGuid(), CompanyId = companyId, CreatedDate = now };
+            await settingRepository.AddAsync(setting);
+        }
+
+        setting.SiteCompanyExtensionId = request.CompanyExtensionId;
+        if (!string.IsNullOrEmpty(mode))
+            setting.SiteLookupMode = mode;
+        setting.UpdatedDate = now;
+
+        await settingRepository.SaveChangesAsync();
+        return await BuildSiteResponseAsync(companyId, setting, cancellationToken);
+    }
+
+    /// <summary>Seçili site listede yoksa (eklenti silindi) seçim boş döner; ekran "Kullanma"yı gösterir.</summary>
+    private async Task<MarketplaceQuestionSiteSettingsResponse> BuildSiteResponseAsync(
+        Guid companyId, MarketplaceQuestionAiSetting? setting, CancellationToken cancellationToken)
+    {
+        var sites = await siteProductReader.GetSitesAsync(companyId, cancellationToken);
+        var selected = setting?.SiteCompanyExtensionId is { } siteId && sites.Any(s => s.CompanyExtensionId == siteId) ? siteId : (Guid?)null;
+        var mode = MarketplaceQuestionSiteLookupModes.IsKnown(setting?.SiteLookupMode) ? setting!.SiteLookupMode : MarketplaceQuestionSiteLookupModes.Missing;
+        return new MarketplaceQuestionSiteSettingsResponse(selected, mode, sites);
     }
 
     /// <inheritdoc />

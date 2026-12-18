@@ -22,6 +22,15 @@ public interface IMarketplaceQuestionAiSettingService
     /// </summary>
     Task<MarketplaceQuestionAiSettingsResponse> SaveAsync(Guid userId, SaveMarketplaceQuestionAiSettingsRequest request, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Ürün Bilgisi ayarı: ürün pazaryerinden okunamadığında (ya da her soruda) bakılan e-ticaret sitesi ve seçilebilecek siteler.
+    /// Kayıt yoksa site seçili değildir.
+    /// </summary>
+    Task<MarketplaceQuestionSiteSettingsResponse> GetSiteAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>Ürün Bilgisi ayarını kaydeder; site şirketin ürün okunabilen sitelerinden biri olmalıdır. Öteki AI ayarları değişmez.</summary>
+    Task<MarketplaceQuestionSiteSettingsResponse> SaveSiteAsync(Guid userId, SaveMarketplaceQuestionSiteSettingsRequest request, CancellationToken cancellationToken = default);
+
     /// <summary>Seçilebilecek aktif AI sağlayıcıları ve aktif modelleri (yalnız Sistem Yöneticisi ekranları).</summary>
     Task<List<MarketplaceQuestionAiProviderOption>> GetModelOptionsAsync(CancellationToken cancellationToken = default);
 

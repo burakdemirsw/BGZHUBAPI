@@ -2764,6 +2764,8 @@ namespace Persistance.Context
                 // Migrations/Extension/2026-12-15/AddMarketplaceQuestionAnswerFooter.sql (API açılırken yoksa kurulur)
                 entity.Property(e => e.AnswerFooter).HasMaxLength(300);
                 entity.Property(e => e.AddFooterToManualAnswers).HasDefaultValue(false);
+                // Migrations/Extension/2026-12-18/AddMarketplaceQuestionSiteLookup.sql (API açılırken yoksa kurulur)
+                entity.Property(e => e.SiteLookupMode).IsRequired().HasMaxLength(20).HasDefaultValue("missing");
 
                 entity.HasOne(e => e.Company)
                     .WithMany()
