@@ -67,7 +67,8 @@ public partial class MarketplaceToolRouter
         new("ikas",
         [
             BuildTool(IkasGetSalesSummaryTool,
-                "İkas'ta verilen tarih aralığının satış özeti: sipariş adedi, brüt ciro, iptal / iade hariç net ciro, ortalama sepet; sipariş, "
+                "İkas'ta verilen tarih aralığının satış özeti: sipariş adedi, brüt ciro, ödemesi alınmış siparişlerin net cirosu (iptal / iade "
+                + "hariç; ödemesi bekleyenler ayrı), ortalama sepet; sipariş, "
                 + "gönderim ve ödeme durumuna, satış kanalına göre dağılım; en çok satan 10 ürün (adet). \"Bu ay ne kadar sattık\", "
                 + "\"en çok satan ürünler\" gibi sorularda kullan. Dönemin bütün siparişleri okunur, sonuç eksik kalmaz; dönemi tek çağrıda iste. "
                 + IkasLongPeriodRule,
@@ -308,6 +309,8 @@ public partial class MarketplaceToolRouter
         private decimal _grossTotal;
         private int _netOrderCount;
         private decimal _netTotal;
+        private int _awaitingPaymentCount;
+        private decimal _awaitingPaymentTotal;
 
         public void Add(IEnumerable<IkasOrder> orders)
         {
@@ -327,8 +330,18 @@ public partial class MarketplaceToolRouter
                 AddToGroup(_byPaymentStatus, order.OrderPaymentStatus?.ToString(), total);
                 AddToGroup(_bySalesChannel, order.SalesChannel?.Name, total);
 
-                if (IkasNonRevenueStatuses.Contains(order.Status) || order.OrderPaymentStatus == OrderPaymentStatusEnum.FAILED)
+                if (IkasNonRevenueStatuses.Contains(order.Status)
+                    || order.OrderPaymentStatus is OrderPaymentStatusEnum.FAILED or OrderPaymentStatusEnum.REFUNDED)
                     continue;
+
+                // Ödemesi gelmemiş (bekleyen, kısmen ödenmiş, durumu bilinmeyen) sipariş ciro sayılmaz; kapıda ödemeli siparişler
+                // kaybolmasın diye ayrı toplanır.
+                if (order.OrderPaymentStatus is not (OrderPaymentStatusEnum.PAID or OrderPaymentStatusEnum.OVER_PAID))
+                {
+                    _awaitingPaymentCount++;
+                    _awaitingPaymentTotal += total;
+                    continue;
+                }
 
                 _netOrderCount++;
                 _netTotal += total;
@@ -344,6 +357,8 @@ public partial class MarketplaceToolRouter
             _netOrderCount,
             _netTotal,
             _netOrderCount == 0 ? 0m : Math.Round(_netTotal / _netOrderCount, 2, MidpointRounding.AwayFromZero),
+            _awaitingPaymentCount,
+            _awaitingPaymentTotal,
             [.. _currencies],
             ToGroups(_byStatus),
             ToGroups(_byPackageStatus),
@@ -353,8 +368,10 @@ public partial class MarketplaceToolRouter
                 .OrderByDescending(product => product.Quantity)
                 .Take(10)
                 .Select(product => new IkasTopProduct(product.Name, product.Sku, product.Quantity, product.OrderCount))],
-            "Tutarlar siparişin genel toplamıdır. Net ciroya taslak, iptal ve tamamı iade edilmiş siparişler ile ödemesi başarısız "
-            + "olanlar sayılmaz; kısmi iadeler düşülmemiştir. Birden çok para birimi varsa toplamlar karışıktır, bunu belirt.");
+            "Tutarlar siparişin genel toplamıdır. Net ciro ödemesi alınmış siparişlerdir: taslak, iptal, tamamı iade edilmiş, ödemesi "
+            + "başarısız ya da iade edilmiş siparişler sayılmaz; kısmi iadeler düşülmemiştir. Ödemesi bekleyen ya da kısmen ödenmiş "
+            + "siparişler (kapıda ödeme dahil) ciroya girmez, awaitingPaymentCount / awaitingPaymentTotal'da ayrıca verilir; varsa "
+            + "cevapta ayrıca söyle. En çok satanlar net siparişlerdendir. Birden çok para birimi varsa toplamlar karışıktır, bunu belirt.");
 
         private void AddProducts(IkasOrder order)
         {
@@ -446,6 +463,8 @@ public partial class MarketplaceToolRouter
         int NetOrderCount,
         decimal NetTotal,
         decimal AverageBasket,
+        int AwaitingPaymentCount,
+        decimal AwaitingPaymentTotal,
         List<string> Currencies,
         List<IkasSummaryGroup> ByStatus,
         List<IkasSummaryGroup> ByPackageStatus,

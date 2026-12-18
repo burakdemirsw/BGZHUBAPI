@@ -230,8 +230,10 @@ public partial class TicimaxService
                     SiparisID = order.ID,
                     SiparisNo = order.SiparisNo,
                     Durum = status,
-                    KargoTakipNo = request.TrackingNumber?.Trim() ?? string.Empty,
-                    KargoTakipLink = request.TrackingLink?.Trim() ?? string.Empty,
+                    // Boş gönderilirse siparişteki takip bilgisi silinebilir (iade akışı da bu yüzden geri yazar); verilmeyen alan
+                    // sitedeki değeriyle gider.
+                    KargoTakipNo = TrimOrDefault(request.TrackingNumber, order.KargoTakipNo),
+                    KargoTakipLink = TrimOrDefault(request.TrackingLink, order.KargoTakipLink),
                     MailBilgilendir = request.NotifyCustomer
                 });
                 EnsureSuccess(response);
@@ -401,6 +403,10 @@ public partial class TicimaxService
         }
     }
 
+    /// <summary>Verilen değer (kırpılmış); boşsa sitedeki değer, o da yoksa boş metin.</summary>
+    private static string TrimOrDefault(string? value, string? current) =>
+        string.IsNullOrWhiteSpace(value) ? current ?? string.Empty : value.Trim();
+
     /// <summary>Siparişin şu anki durumunun WebSiparisDurumlari adı; tanımsız kodda sitenin yazdığı ad.</summary>
     private static string? StatusNameOf(WebSiparis order) =>
         Enum.IsDefined(typeof(WebSiparisDurumlari), order.Durum)
@@ -450,6 +456,13 @@ public partial class TicimaxService
             result = await call(client, webServiceCode);
             completed = true;
             return result;
+        }
+        catch (Exception ex) when (ex is not AppException && IsTooManyRequests(ex))
+        {
+            // İstek sınırı ayrı hatadır: sayfa sayfa okuyan özet bekleyip yeniden dener.
+            errorMessage = ex.Message;
+            logger.LogWarning("Ticimax sipariş servisi istek sınırına (429) takıldı. CompanyId={CompanyId}, Tool={ToolName}", companyId, toolName);
+            throw AppErrors.TicimaxTooManyRequests;
         }
         catch (Exception ex) when (ex is AppException or InvalidOperationException or OperationCanceledException)
         {

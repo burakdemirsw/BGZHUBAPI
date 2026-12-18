@@ -1,0 +1,11 @@
+Sürüm 1.0.0.188 - 18.12.2026 22:32
+
+AI Sohbet
+- Ticimax satış ve ürün özetleri: okuma sürerken gelen yeni sipariş artık iki kez sayılmıyor. Site kısa süreli yoğunluk
+  uyarısı verirse özet bekleyip yeniden deniyor; yine okunamazsa okunan kısım "eksik" notuyla geliyor, yapay zekâ bunu size
+  söylüyor.
+- Ticimax'ta sohbetten sipariş durumu değiştirilirken kargo takip numarası yazılmadıysa siparişteki numara ve takip bağlantısı
+  korunuyor.
+- ikas satış özetinde net ciroya yalnız ödemesi alınmış siparişler giriyor; ödemesi bekleyen ve kısmen ödenmiş siparişler
+  (kapıda ödeme dahil) ayrıca gösteriliyor.
+- Ticimax satış özetinde onay ya da ödeme bekleyen siparişler net ciroya girmiyor, ayrıca gösteriliyor.

@@ -40,6 +40,9 @@ public partial class MarketplaceToolRouter
     private const int TicimaxSummaryPageSize = 100;
     private const int TicimaxSummaryMaxPages = 15;
 
+    /// <summary>Özet sayfası istek sınırına (429) takılınca beklenen süreler (sipariş sayımıyla aynı).</summary>
+    private static readonly TimeSpan[] TicimaxSummaryRetryDelays = [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15)];
+
     // Ürün toplamında listelenen en çok ürün, satırdaki en çok sipariş numarası ve stok kodu
     private const int TicimaxProductSummaryMaxProducts = 100;
     private const int TicimaxProductSummaryMaxOrderNumbers = 20;
@@ -67,6 +70,16 @@ public partial class MarketplaceToolRouter
         WebSiparisDurumlari.IadeUlastiOdemeYapilacak,
         WebSiparisDurumlari.IadeOdemeYapildi,
         WebSiparisDurumlari.TeslimOncesiIptal
+    ];
+
+    /// <summary>
+    /// Satış özetinde ciroya sayılmayıp ayrı toplanan durumlar: onayı ya da ödemesi henüz gelmemiş siparişler (sipariş sayımı da
+    /// bunları saymaz).
+    /// </summary>
+    private static readonly HashSet<WebSiparisDurumlari> TicimaxAwaitingPaymentStatuses =
+    [
+        WebSiparisDurumlari.OnayBekliyor,
+        WebSiparisDurumlari.OdemeBekliyor
     ];
 
     /// <summary>
@@ -147,9 +160,10 @@ public partial class MarketplaceToolRouter
                     ["pageSize"] = new() { Type = "integer", Description = "Sayfa boyutu. Varsayılan 25, en fazla 100." }
                 }),
             BuildTool(TicimaxGetSalesSummaryTool,
-                "Ticimax'ta verilen tarih aralığının satış özeti: sipariş adedi, brüt ciro, iptal / iade hariç net ciro, ortalama sepet, "
+                "Ticimax'ta verilen tarih aralığının satış özeti: sipariş adedi, brüt ciro, iptal / iade hariç net ciro (onayı / ödemesi "
+                + "bekleyenler ayrı), ortalama sepet, "
                 + "duruma ve sipariş kaynağına göre dağılım, en çok satan 10 ürün. \"Bugün kaç sipariş geldi\", \"bu ay ne kadar sattık\", "
-                + "\"en çok satan ürünler\" gibi sorularda kullan. En fazla 1.500 sipariş okunur; isTruncated=true ise aralığı daraltmasını öner.",
+                + "\"en çok satan ürünler\" gibi sorularda kullan. En fazla 1.500 sipariş okunur; isTruncated=true ise toplamlar eksiktir, incompleteReason'daki nedeni kullanıcıya söyle (sipariş sınırıysa aralığı daraltmasını öner).",
                 TicimaxCredentialHint,
                 new()
                 {
@@ -162,7 +176,7 @@ public partial class MarketplaceToolRouter
                 + "\"İptal edilen siparişlerde ortak ürün var mı\", \"en çok iptal / iade edilen ürünler\", \"bu hafta hangi ürünler sipariş "
                 + "edildi\" gibi birden çok siparişin ürünlerine bakan sorularda kullan; siparişleri tek tek açma. Ürünler ürün kartında "
                 + "toplanır (beden / renk varyasyonları tek satır). sharedProductCount birden çok siparişte geçen ürün sayısıdır; yalnız "
-                + "ortak ürünler için minOrderCount=2 ver. En fazla 1.500 sipariş okunur; isTruncated=true ise aralığı daraltmasını öner.",
+                + "ortak ürünler için minOrderCount=2 ver. En fazla 1.500 sipariş okunur; isTruncated=true ise toplamlar eksiktir, incompleteReason'daki nedeni kullanıcıya söyle (sipariş sınırıysa aralığı daraltmasını öner).",
                 TicimaxCredentialHint,
                 new()
                 {
@@ -256,8 +270,8 @@ public partial class MarketplaceToolRouter
                     ["orderId"] = new() { Type = "integer", Description = "Ticimax sipariş ID'si." },
                     ["orderNumber"] = new() { Type = "string", Description = "Sipariş numarası (orderId yoksa)." },
                     ["status"] = new() { Type = "string", Enum = TicimaxAssignableStatusNames, Description = "Yeni durum (zorunlu)." },
-                    ["trackingNumber"] = new() { Type = "string", Description = "Kargo takip numarası (opsiyonel, kargoya verildiğinde)." },
-                    ["trackingLink"] = new() { Type = "string", Description = "Kargo takip bağlantısı (opsiyonel)." },
+                    ["trackingNumber"] = new() { Type = "string", Description = "Kargo takip numarası (opsiyonel, kargoya verildiğinde); verilmezse siparişteki numara korunur." },
+                    ["trackingLink"] = new() { Type = "string", Description = "Kargo takip bağlantısı (opsiyonel); verilmezse siparişteki bağlantı korunur." },
                     ["notifyCustomer"] = new() { Type = "boolean", Description = "true ise müşteriye durum e-postası gider. Varsayılan false." },
                     [MarketplaceChangeApproval.ChangeIdArgument] = ChangeIdParameter()
                 },
@@ -425,12 +439,15 @@ public partial class MarketplaceToolRouter
 
         var start = ToTicimaxTime(args.StartDate)!.Value;
         var end = ToTicimaxInclusiveEnd(args.EndDate)!.Value;
-        var (orders, isTruncated) = await ReadTicimaxOrdersWithItemsAsync(companyId, start, end, status: null, cancellationToken);
+        var (orders, isTruncated, incompleteReason) = await ReadTicimaxOrdersWithItemsAsync(companyId, start, end, status: null, cancellationToken);
 
         bool IsRevenue(WebSiparis order) =>
             !Enum.IsDefined(typeof(WebSiparisDurumlari), order.Durum) || !TicimaxNonRevenueStatuses.Contains((WebSiparisDurumlari)order.Durum);
 
-        var revenueOrders = orders.Where(IsRevenue).ToList();
+        bool IsAwaitingPayment(WebSiparis order) => TicimaxAwaitingPaymentStatuses.Contains((WebSiparisDurumlari)order.Durum);
+
+        var awaitingOrders = orders.Where(IsAwaitingPayment).ToList();
+        var revenueOrders = orders.Where(order => IsRevenue(order) && !IsAwaitingPayment(order)).ToList();
         var lostOrders = orders.Where(order => order.Durum != (int)WebSiparisDurumlari.OnSiparis && !IsRevenue(order)).ToList();
         var netTotal = Round2(revenueOrders.Sum(TicimaxOrderTotal));
 
@@ -453,12 +470,15 @@ public partial class MarketplaceToolRouter
             end,
             orders.Count,
             isTruncated,
+            incompleteReason,
             Round2(orders.Sum(TicimaxOrderTotal)),
             revenueOrders.Count,
             netTotal,
             revenueOrders.Count == 0 ? 0 : Round2(netTotal / revenueOrders.Count),
             lostOrders.Count,
             Round2(lostOrders.Sum(TicimaxOrderTotal)),
+            awaitingOrders.Count,
+            Round2(awaitingOrders.Sum(TicimaxOrderTotal)),
             orders.Select(order => order.ParaBirimi).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct().ToList(),
             orders
                 .GroupBy(order => TicimaxStatusLabel(order.Durum, order.SiparisDurumu) ?? "Bilinmiyor")
@@ -472,7 +492,8 @@ public partial class MarketplaceToolRouter
                 .ToList(),
             topProducts,
             "Tutarlar KDV ve kargo dahil sipariş toplamıdır. Net ciroya ön sipariş, iptal, iade ve silinmiş siparişler sayılmaz; "
-            + "en çok satanlar bu net siparişlerden, satır tutarı KDV dahil hesaplanır.");
+            + "onayı ya da ödemesi bekleyen siparişler de ciroya girmez, awaitingPaymentCount / awaitingPaymentTotal'da ayrıca verilir, "
+            + "varsa cevapta ayrıca söyle. En çok satanlar net siparişlerden, satır tutarı KDV dahil hesaplanır.");
     }
 
     /// <summary>
@@ -488,7 +509,7 @@ public partial class MarketplaceToolRouter
         var status = ParseTicimaxStatus(args.Status);
         var start = ToTicimaxTime(args.StartDate)!.Value;
         var end = ToTicimaxInclusiveEnd(args.EndDate)!.Value;
-        var (orders, isTruncated) = await ReadTicimaxOrdersWithItemsAsync(companyId, start, end, status, cancellationToken);
+        var (orders, isTruncated, incompleteReason) = await ReadTicimaxOrdersWithItemsAsync(companyId, start, end, status, cancellationToken);
 
         var products = orders
             .SelectMany(order => (order.Urunler ?? []).Select(line => (Order: order, Line: line)))
@@ -522,6 +543,7 @@ public partial class MarketplaceToolRouter
             status is { } code ? TicimaxStatusLabel(code, null) : null,
             orders.Count,
             isTruncated,
+            incompleteReason,
             products.Count,
             products.Count(product => product.OrderCount > 1),
             matching.Count,
@@ -531,25 +553,55 @@ public partial class MarketplaceToolRouter
     }
 
     /// <summary>
-    /// Siparişleri ürün satırlarıyla sayfa sayfa okur; üst sınıra (<see cref="TicimaxSummaryMaxPages"/> sayfa) varılırsa
-    /// IsTruncated döner.
+    /// Siparişleri ürün satırlarıyla sayfa sayfa okur. Okuma sürerken gelen yeni sipariş sayfaları kaydırır; iki sayfada görünen
+    /// sipariş bir kez sayılır. Üst sınıra (<see cref="TicimaxSummaryMaxPages"/> sayfa) varılırsa ya da ilk sayfadan sonra bir
+    /// sayfa okunamazsa okunanlarla IsTruncated döner, IncompleteReason nedenini yazar; ilk sayfa okunamazsa hata fırlatılır.
     /// </summary>
-    private async Task<(List<WebSiparis> Orders, bool IsTruncated)> ReadTicimaxOrdersWithItemsAsync(
+    private async Task<TicimaxSummaryOrders> ReadTicimaxOrdersWithItemsAsync(
         Guid companyId, DateTime start, DateTime end, int? status, CancellationToken cancellationToken)
     {
         var orders = new List<WebSiparis>();
+        var orderIds = new HashSet<int>();
 
         for (var page = 1; ; page++)
         {
-            var batch = await _ticimaxService.SearchOrdersAsync(companyId,
-                new TicimaxOrderSearchQuery(start, end, status, IncludeItems: true, Page: page, PageSize: TicimaxSummaryPageSize), cancellationToken);
-            orders.AddRange(batch);
+            List<WebSiparis> batch;
+            try
+            {
+                batch = await SearchTicimaxSummaryPageAsync(companyId,
+                    new TicimaxOrderSearchQuery(start, end, status, IncludeItems: true, Page: page, PageSize: TicimaxSummaryPageSize), cancellationToken);
+            }
+            catch (AppException ex) when (page > 1)
+            {
+                // Okunan sayfalar atılmaz; model toplamın eksik olduğunu ve nedenini görür.
+                return new(orders, true, $"{orders.Count} sipariş okundu, {page}. sayfa okunamadı ({ex.Message}). Toplamlar eksiktir.");
+            }
+
+            orders.AddRange(batch.Where(order => orderIds.Add(order.ID)));
 
             if (batch.Count < TicimaxSummaryPageSize)
-                return (orders, false);
+                return new(orders, false, null);
             if (page == TicimaxSummaryMaxPages)
-                return (orders, true);
+                return new(orders, true, $"En çok {TicimaxSummaryPageSize * TicimaxSummaryMaxPages} sipariş okunur, dönemde daha fazlası var. Toplamlar eksiktir.");
         }
+    }
+
+    /// <summary>Özetin bir sayfası; istek sınırına (429) takılırsa bekleyip yeniden ister, hepsi dolarsa hatayı fırlatır.</summary>
+    private async Task<List<WebSiparis>> SearchTicimaxSummaryPageAsync(Guid companyId, TicimaxOrderSearchQuery query, CancellationToken cancellationToken)
+    {
+        foreach (var delay in TicimaxSummaryRetryDelays)
+        {
+            try
+            {
+                return await _ticimaxService.SearchOrdersAsync(companyId, query, cancellationToken);
+            }
+            catch (AppException ex) when (ex.ErrorCode == AppErrors.TicimaxTooManyRequests.ErrorCode)
+            {
+                await Task.Delay(delay, cancellationToken);
+            }
+        }
+
+        return await _ticimaxService.SearchOrdersAsync(companyId, query, cancellationToken);
     }
 
     /// <summary>
@@ -888,17 +940,23 @@ public partial class MarketplaceToolRouter
 
     private sealed record TicimaxOrderListLine(string? ProductName, string? StockCode, string? Barcode, double Quantity, double UnitPrice);
 
+    /// <summary>Özetin okuduğu siparişler; IncompleteReason doluysa toplam eksiktir (sayfa sınırı ya da okunamayan sayfa).</summary>
+    private sealed record TicimaxSummaryOrders(List<WebSiparis> Orders, bool IsTruncated, string? IncompleteReason);
+
     private sealed record TicimaxSalesSummary(
         DateTime StartDate,
         DateTime EndDate,
         int OrderCount,
         bool IsTruncated,
+        string? IncompleteReason,
         double GrossTotal,
         int NetOrderCount,
         double NetTotal,
         double AverageBasket,
         int CancelledOrReturnedCount,
         double CancelledOrReturnedTotal,
+        int AwaitingPaymentCount,
+        double AwaitingPaymentTotal,
         List<string> Currencies,
         List<TicimaxSummaryGroup> ByStatus,
         List<TicimaxSummaryGroup> BySource,
@@ -913,6 +971,7 @@ public partial class MarketplaceToolRouter
         string? Status,
         int OrderCount,
         bool IsTruncated,
+        string? IncompleteReason,
         int ProductCount,
         int SharedProductCount,
         int MatchingProductCount,
