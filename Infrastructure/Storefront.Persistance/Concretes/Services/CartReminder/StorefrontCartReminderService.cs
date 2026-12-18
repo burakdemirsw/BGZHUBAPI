@@ -52,7 +52,8 @@ public class StorefrontCartReminderService(
     {
         var stopped = (await subscriptionGate.GetStoppedCompanyIdsAsync(AppCodes.StorefrontAssistant, cancellationToken)).ToList();
         var widgets = await widgetRepository
-            .GetWhere(w => w.IsActive && w.IsOrderEnabled && w.IsCartReminderEnabled && w.StockAlertSmsCompanyExtensionId != null && !stopped.Contains(w.CompanyId), tracking: false)
+            // Test modunda gitmez: SMS'teki bağlantı müşteriyi sitede görünmeyen sohbete götürürdü
+            .GetWhere(w => w.IsActive && !w.IsTestMode && w.IsOrderEnabled && w.IsCartReminderEnabled && w.StockAlertSmsCompanyExtensionId != null && !stopped.Contains(w.CompanyId), tracking: false)
             .ToListAsync(cancellationToken);
 
         var due = new List<Guid>();
@@ -80,7 +81,7 @@ public class StorefrontCartReminderService(
         var session = await sessionRepository.GetWhere(s => s.Id == cart.SessionId, tracking: false).FirstAsync(cancellationToken);
         var widget = await widgetRepository.GetWhere(w => w.Id == session.WidgetId, tracking: false).FirstOrDefaultAsync(cancellationToken);
         // Sıra beklerken sipariş verilmiş, ziyaretçi dönmüş ya da aynı numaranın başka sepeti hatırlatılmış olabilir.
-        if (widget is not { IsActive: true, IsCartReminderEnabled: true, StockAlertSmsCompanyExtensionId: { } terminalId }
+        if (widget is not { IsActive: true, IsTestMode: false, IsCartReminderEnabled: true, StockAlertSmsCompanyExtensionId: { } terminalId }
             || !await DueCarts(widget, DateTime.UtcNow).AnyAsync(c => c.Id == cartId, cancellationToken))
             return false;
 

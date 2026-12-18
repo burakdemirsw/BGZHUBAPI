@@ -252,6 +252,11 @@ public class StorefrontWidget : BaseEntity
     /// <summary>Ürünlere baktığı hâlde karar veremeyen ziyaretçiye asistan kupon verebilir.</summary>
     public bool IsCouponForUndecided { get; set; }
     public bool IsActive { get; set; } = true;
+    /// <summary>
+    /// Test modu (varsayılan kapalı): sohbet sitede yayınlanmaz. Sitenin ziyaretçisine hiçbir şey çizilmez; yalnız test bayrağı
+    /// taşıyan istek (panelin önizlemesi, sitede ?bgz_test=1 ile açılan tarayıcı) sohbeti kullanır. Yalnız IsActive açıkken anlamlıdır.
+    /// </summary>
+    public bool IsTestMode { get; set; }
     public Guid? CreatedUserId { get; set; }
     public Guid? LastUpdatedUserId { get; set; }
 }

@@ -6,8 +6,12 @@ using Storefront.Application.DTOs.Widget;
 
 namespace Storefront.Application.DTOs.Chat;
 
-/// <summary>İsteğin geldiği yer: Origin başlığı, istemci IP'si ve tarayıcı bilgisi (controller doldurur).</summary>
-public record StorefrontClientContext(string? Origin, string? Ip, string? UserAgent);
+/// <summary>
+/// İsteğin geldiği yer: Origin başlığı, istemci IP'si ve tarayıcı bilgisi (controller doldurur). IsTest: istek test bayrağı
+/// taşıyor (adreste test=1): panelin önizlemesi ya da sitede ?bgz_test=1 ile açılmış tarayıcı. Test modundaki asistan yalnız
+/// bu istekleri kabul eder.
+/// </summary>
+public record StorefrontClientContext(string? Origin, string? Ip, string? UserAgent, bool IsTest = false);
 
 /// <summary>Widget'ın görünüm ayarlarını ister; anahtar script'teki data-key değeridir.</summary>
 public record StorefrontChatConfigRequest(string PublicKey);
@@ -43,6 +47,8 @@ public record StorefrontChatConfigRequest(string PublicKey);
 /// adres), yazısı adresin alan adıdır.
 /// FeaturedProducts: sohbetin açılışında fotoğraf kartı olarak duran ürünler; yalnız bunu gösteren temada
 /// (StorefrontCodes.WidgetThemes.ShowsFeaturedProducts) ve ürün gösterilen sitede dolar, yoksa boş.
+/// IsTestMode: asistan test modunda; sitede yayınlanmaz. Test bayrağı taşımayan isteğe yalnız görünüm dışı kısa cevap döner
+/// (IsVisible false); widget o tarayıcıda hiçbir şey çizmez.
 /// </summary>
 public record StorefrontChatConfigResponse(
     string Title,
@@ -76,7 +82,8 @@ public record StorefrontChatConfigResponse(
     bool IsPrivacyConsentRequired = false,
     bool HasProducts = true,
     IReadOnlyList<StorefrontFeaturedProductResponse>? FeaturedProducts = null,
-    bool IsDeliveryEstimateInChat = true);
+    bool IsDeliveryEstimateInChat = true,
+    bool IsTestMode = false);
 
 /// <summary>Açılıştaki ürün kartı: ziyaretçi karta basınca asistana bu ürün sorulur (adıyla).</summary>
 public record StorefrontFeaturedProductResponse(string Name, string ImageUrl);

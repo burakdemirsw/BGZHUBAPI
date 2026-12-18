@@ -1,0 +1,6 @@
+Sürüm 1.0.0.176 - 18.12.2026 20:38
+
+Web Sitesi AI Asistanı
+- Test modu: açıkken sohbet sitede yayınlanmaz, yalnız panelden ve deneme adresiyle açılan tarayıcıdan kullanılır;
+  sitenin ziyaretçisinin sohbet istekleri kabul edilmez. Denemedeki tıklamalar Tıklama Verileri'ne yazılmaz, sepet
+  hatırlatma SMS'i gönderilmez.

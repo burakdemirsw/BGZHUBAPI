@@ -89,7 +89,11 @@ public class StorefrontChatService(
     /// <inheritdoc />
     public async Task<StorefrontChatConfigResponse> GetConfigAsync(StorefrontChatConfigRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
     {
-        var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
+        var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken, allowUntested: true);
+        // Test modunda sitenin ziyaretçisine yalnız "gösterme" cevabı döner; mağazanın ayarları ve ürünleri okunmaz
+        if (IsHiddenByTestMode(widget, client))
+            return new StorefrontChatConfigResponse(widget.Title, null, widget.Position, widget.AccentColor, null, IsVisible: false, IsTestMode: true);
+
         var (isVisible, changesInSeconds) = StorefrontWorkingHours.GetVisibility(widget, DateTime.UtcNow);
         var shortcuts = await shortcutService.GetButtonsAsync(widget, cancellationToken);
         var canOrder = await CanOrderAsync(widget, cancellationToken);
@@ -114,7 +118,8 @@ public class StorefrontChatService(
             hasProducts && StorefrontCodes.WidgetThemes.ShowsFeaturedProducts(widget.ThemeCode)
                 ? await featuredProducts.GetAsync(widget, cancellationToken)
                 : [],
-            IsDeliveryEstimateInChat: StorefrontDeliveryEstimateRules.GetSettings(widget).IsInChat);
+            IsDeliveryEstimateInChat: StorefrontDeliveryEstimateRules.GetSettings(widget).IsInChat,
+            IsTestMode: widget.IsTestMode);
     }
 
     /// <summary>Mağaza fotoğrafla aramayı kapatmadı ve sunucuda resimle arama çalışıyor.</summary>
@@ -991,13 +996,17 @@ public class StorefrontChatService(
     public async Task RecordClickAsync(StorefrontClickRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
     {
         var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
+        // Denemenin tıklamaları Tıklama Verileri'ne sayılmaz (panelin önizlemesi de saymaz)
+        if (widget.IsTestMode)
+            return;
         await clickService.RecordAsync(widget, request, cancellationToken);
     }
 
     /// <inheritdoc />
     public async Task RecordSiteOrderAsync(StorefrontSiteOrderRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
     {
-        var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
+        // Test modunda da kabul edilir: daha önce sohbet etmiş müşterinin siteden verdiği sipariş sohbete bağlanmaya devam eder
+        var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken, allowUntested: true);
         await attributionService.RecordSiteOrderAsync(widget, request, cancellationToken);
     }
 
@@ -1025,9 +1034,11 @@ public class StorefrontChatService(
 
     /// <summary>
     /// Anahtarın aktif bir widget'a ait olduğunu ve isteğin izinli bir siteden geldiğini doğrular. Üç durumda da
-    /// aynı hata döner; hangi anahtarın var olduğu dışarı sızmaz.
+    /// aynı hata döner; hangi anahtarın var olduğu dışarı sızmaz. Test modundaki widget test bayrağı taşımayan isteği de
+    /// aynı hatayla reddeder (allowUntested: yalnız config, ziyaretçiye "gösterme" cevabı verir).
     /// </summary>
-    private async Task<StorefrontWidget> ResolveWidgetAsync(string? publicKey, StorefrontClientContext client, CancellationToken cancellationToken)
+    private async Task<StorefrontWidget> ResolveWidgetAsync(
+        string? publicKey, StorefrontClientContext client, CancellationToken cancellationToken, bool allowUntested = false)
     {
         var key = publicKey?.Trim();
         if (string.IsNullOrEmpty(key))
@@ -1044,8 +1055,15 @@ public class StorefrontChatService(
             throw StorefrontErrors.WidgetUnavailable;
         }
 
+        if (!allowUntested && IsHiddenByTestMode(widget, client))
+            throw StorefrontErrors.WidgetUnavailable;
+
         return widget;
     }
+
+    /// <summary>Asistan test modunda ve istek test bayrağı taşımıyor: sitenin sıradan ziyaretçisi.</summary>
+    private static bool IsHiddenByTestMode(StorefrontWidget widget, StorefrontClientContext client)
+        => widget.IsTestMode && !client.IsTest;
 
     private async Task<StorefrontChatSession?> FindActiveSessionAsync(Guid widgetId, string? token, DateTime now, CancellationToken cancellationToken)
     {

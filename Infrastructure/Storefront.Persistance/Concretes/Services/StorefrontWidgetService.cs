@@ -348,6 +348,7 @@ public partial class StorefrontWidgetService(
         // Kurulum sihirbazı yoktur; kurulum, asistan açılınca biter (maili bir kez gider)
         var isOpened = request.IsActive && !widget.IsActive;
         widget.IsActive = request.IsActive;
+        widget.IsTestMode = request.IsTestMode ?? widget.IsTestMode;
         widget.LastUpdatedUserId = userId;
         widget.UpdatedDate = now;
 
@@ -578,7 +579,8 @@ public partial class StorefrontWidgetService(
         w.IsTryOnPageButtonEnabled,
         w.IsStockAlertContactRequired,
         w.IsCombineContactRequired,
-        w.IsTryOnContactRequired);
+        w.IsTryOnContactRequired,
+        w.IsTestMode);
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexColorRegex();

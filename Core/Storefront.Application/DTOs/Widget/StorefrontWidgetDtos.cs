@@ -83,7 +83,8 @@ public record StorefrontWidgetResponse(
     bool IsTryOnPageButtonEnabled = true,
     bool IsStockAlertContactRequired = true,
     bool IsCombineContactRequired = true,
-    bool IsTryOnContactRequired = true);
+    bool IsTryOnContactRequired = true,
+    bool IsTestMode = false);
 
 /// <summary>
 /// Widget'ın bağlanabileceği e-ticaret eklentisi. CanOrder: sohbetten sipariş alınabiliyor; değilse asistan ürün danışmanıdır
@@ -267,6 +268,8 @@ public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name
 /// IsStockAlertContactRequired / IsCombineContactRequired / IsTryOnContactRequired: ürün sayfasındaki "Gelince Haber Ver", "Kombinini
 /// Gör", "Üzerimde Gör" düğmesi aracı göstermeden önce ad soyad ve telefon ister ("Bedenimi Bul"da IsSizeFinderContactRequired, "Ne
 /// Zaman Gelir?"de DeliveryEstimate.IsContactRequired). Verilmezse korunur (yeni widget'ta açık).
+/// IsTestMode: sohbet sitede yayınlanmaz; yalnız panelin önizlemesinde ve sitede ?bgz_test=1 ile açılan tarayıcıda görünür. Verilmezse
+/// korunur (yeni widget'ta kapalı).
 /// </summary>
 public record SaveStorefrontWidgetRequest(
     Guid CompanyExtensionId,
@@ -337,4 +340,5 @@ public record SaveStorefrontWidgetRequest(
     bool? IsTryOnPageButtonEnabled = null,
     bool? IsStockAlertContactRequired = null,
     bool? IsCombineContactRequired = null,
-    bool? IsTryOnContactRequired = null);
+    bool? IsTryOnContactRequired = null,
+    bool? IsTestMode = null);

@@ -98,6 +98,10 @@
  * - Mesai saatleri pencerede sürekli yazmaz ("şu an mesai dışı" yazısı sohbetin kapalı olduğunu düşündürüyordu): ziyaretçi
  *   sorunca asistan söyler. Sohbeti temsilci devraldıysa mesai dışında yazılan mesaja sunucu mesai bilgisiyle cevap verir
  *   (role: operator).
+ * - Test modu (config.isTestMode): sohbet sitede yayınlanmaz. Sitenin ziyaretçisine hiçbir şey çizilmez (sohbet düğmesi, balonlar,
+ *   ürün sayfası düğmeleri; o sekmede sohbet açılmış olsa da); sunucu da test bayrağı taşımayan isteği reddeder. Bayrağı panelin
+ *   önizlemesi ve adresi ?bgz_test=1 ile açılan tarayıcı taşır (TEST_PARAM; tarayıcıda hatırlanır, ?bgz_test=0 siler, parametre
+ *   adresten silinir): istekler adreste test=1 ile gider (apiUrl). Önbellekteki ayar bayrak değişince yeniden okunur.
  * - Görünme saatleri: config.isVisible false ise düğme hiç çizilmez; visibilityChangesInSeconds dolunca ayar yeniden okunur
  *   ve düğme sayfa yenilenmeden görünür / kaybolur (applyVisibility). Sohbeti o sekmede açmış ziyaretçide ve panelin
  *   önizlemesinde saatler uygulanmaz: başlamış konuşma ya da sipariş yarıda kesilmesin.
@@ -265,6 +269,8 @@
   const CART_PARAM = 'bgz_cart';
   /** Sohbetteki site bağlantılarına eklenen sohbet kodunun sorgu adı (API: StorefrontSiteOrderRequest.ChatCode). */
   const CHAT_PARAM = 'bgz_chat';
+  /** Test modundaki sohbeti bu tarayıcıda açan sorgu adı: 1 açar, 0 kapatır (API: StorefrontChatController, istekte test=1). */
+  const TEST_PARAM = 'bgz_test';
   /** Temsilci mesajlarının yoklama aralığı: sohbet açıkken / kapalıyken. */
   const POLL_OPEN_MS = 5000;
   const POLL_CLOSED_MS = 20000;
@@ -1449,10 +1455,34 @@ label.sf-star:hover { transform: scale(1.12); }
     }
   }
 
+  /** Bu tarayıcı test modundaki sohbeti görür: panelin önizlemesi ya da sitede ?bgz_test=1 ile açıldı. */
+  function isTester() {
+    return isPreview || local.get('test') === '1';
+  }
+
+  /** Uç adresi; test eden tarayıcının isteği test bayrağı taşır (başlık değil: CORS ön isteği değişmesin). */
+  function apiUrl(path) {
+    return `${apiBase}/storefront-chat/${path}${isTester() ? '?test=1' : ''}`;
+  }
+
+  /** Adresteki ?bgz_test=1 bu tarayıcıyı test edenlere ekler, 0 çıkarır; parametre adresten silinir. */
+  function readTestParam() {
+    if (isPreview) return;
+    try {
+      const url = new URL(window.location.href);
+      const value = url.searchParams.get(TEST_PARAM);
+      if (value === null) return;
+      if (value === '1') local.set('test', '1');
+      else local.remove('test');
+      url.searchParams.delete(TEST_PARAM);
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    } catch (e) { /* adres okunamadı */ }
+  }
+
   async function post(path, body) {
     let response;
     try {
-      response = await fetch(`${apiBase}/storefront-chat/${path}`, {
+      response = await fetch(apiUrl(path), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -1496,7 +1526,7 @@ label.sf-star:hover { transform: scale(1.12); }
   function trackClick(placement, target) {
     if (isPreview) return;
     try {
-      fetch(`${apiBase}/storefront-chat/click`, {
+      fetch(apiUrl('click'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(Object.assign({ publicKey, visitorId: getVisitorId(), placement }, target)),
@@ -1694,7 +1724,7 @@ label.sf-star:hover { transform: scale(1.12); }
     if (reported.indexOf(purchase.orderNumber) >= 0) return;
     local.set('orders', JSON.stringify(reported.concat(purchase.orderNumber).slice(-MAX_REPORTED_ORDERS)));
     try {
-      fetch(`${apiBase}/storefront-chat/site-order`, {
+      fetch(apiUrl('site-order'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1809,12 +1839,17 @@ label.sf-star:hover { transform: scale(1.12); }
     return seconds > 0 ? entry.at + seconds * 1000 : null;
   }
 
-  /** Görünüm ayarı ve okunduğu an ({ at, data }); önbellek görünme durumu değişince de geçersiz olur. */
+  /**
+   * Görünüm ayarı ve okunduğu an ({ at, data, tester }); önbellek görünme durumu değişince de, tarayıcı test edenlere
+   * eklenince / çıkınca da geçersiz olur (test modunda sunucu test etmeyene kısa cevap verir).
+   */
   async function loadConfig() {
+    const tester = isTester();
     const cached = isPreview ? null : parseJson(local.get('config'));
-    if (cached && cached.data && Date.now() < Math.min(cached.at + CONFIG_TTL_MS, visibilityChangeAt(cached) || Infinity)) return cached;
+    if (cached && cached.data && !!cached.tester === tester
+      && Date.now() < Math.min(cached.at + CONFIG_TTL_MS, visibilityChangeAt(cached) || Infinity)) return cached;
 
-    const entry = { at: Date.now(), data: await post('config', { publicKey }) };
+    const entry = { at: Date.now(), data: await post('config', { publicKey }), tester };
     local.set('config', JSON.stringify(entry));
     return entry;
   }
@@ -7061,6 +7096,13 @@ svg { width: 18px; height: 18px; }
   /** Düğmeyi görünme saatlerine göre çizer / gizler ve durumun değişeceği ana yeniden okuma kurar. */
   function applyVisibility(entry) {
     if (destroyed) return;
+    // Test modu: sitenin ziyaretçisine hiçbir şey çizilmez, açık sohbet de kalkar (sunucu bu tarayıcının isteklerini reddeder)
+    if (entry.data && entry.data.isTestMode && !isTester()) {
+      if (host) host.style.display = 'none';
+      if (pageButton) pageButton.node.hidden = true;
+      console.info('[Sohbet] Asistan test modunda; sitede ziyaretçilere görünmüyor.');
+      return;
+    }
     const hasChatted = !!(state.view || tab.get('view'));
     const isVisible = isPreview || hasChatted || !entry.data || entry.data.isVisible !== false;
     if (isVisible) render(entry.data);
@@ -7080,6 +7122,8 @@ svg { width: 18px; height: 18px; }
   }
 
   function init() {
+    // Ayar okunmadan önce: test bayrağı ilk istekten itibaren gitsin
+    readTestParam();
     readCartCode();
     // Görünme saatleri ve ayar okunamasa da sohbetin bağlantısı saklanır, sipariş bildirilir.
     readChatParam();

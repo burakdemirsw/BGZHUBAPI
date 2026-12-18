@@ -282,8 +282,10 @@ public class StorefrontChatController(IStorefrontChatService chatService) : Cont
         return Ok(ApiResponse<StorefrontLinkPreviewResponse?>.Success(data));
     }
 
+    /// <summary>Test bayrağı adreste durur (başlıkta değil): yeni başlık CORS ön isteğini değiştirirdi.</summary>
     private StorefrontClientContext GetClientContext() => new(
         Request.Headers.Origin.ToString(),
         ClientIp.Get(HttpContext)?.ToString(),
-        Request.Headers.UserAgent.ToString());
+        Request.Headers.UserAgent.ToString(),
+        Request.Query["test"] == "1");
 }

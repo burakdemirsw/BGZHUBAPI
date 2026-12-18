@@ -1614,6 +1614,16 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   isteğinde verilmezse kayıtlı değer korunur. `config` cevabı `IsVisible` + `VisibilityChangesInSeconds` döner, widget
   düğmeyi sayfa yenilenmeden gösterir / gizler. Yalnız görünümdür: uçlar saat dışında da çalışır, sohbeti o sekmede açmış
   ziyaretçide ve panelin önizlemesinde düğme gizlenmez.
+- **Test modu** (`Migrations/Storefront/2026-12-18/AddStorefrontTestMode.sql`, gömülü `StorefrontTestMode.Fields.sql`, kullanıcı
+  isteği 2026-12-18): `StorefrontWidgets.IsTestMode` (varsayılan 0; `save`'de verilmezse korunur; Ayarlar → Genel). Açıkken
+  sohbet sitede yayınlanmaz. **Görünürlüğün aksine uçlarda da uygulanır:** test bayrağı taşımayan istek (`StorefrontClientContext
+  .IsTest`, adreste `test=1`; başlık değil, CORS ön isteği değişmesin) `ResolveWidgetAsync`'te `STOREFRONT_101` alır. `config`
+  ona yalnız kısa "gösterme" cevabı döner (`IsVisible` false, `IsTestMode` true; ayar ve ürün okunmaz; önbellekte kalmış eski
+  widget.js de düğmeyi çizmez). İstisna `site-order`: daha önce sohbet etmiş müşterinin siparişi sohbete bağlanmaya devam eder.
+  Bayrağı widget gönderir: panelin önizlemesi (`data-preview`) ve sitede `?bgz_test=1` ile açılan tarayıcı (`TEST_PARAM`,
+  tarayıcıda hatırlanır, `?bgz_test=0` siler). Panel origin'i bayrak sayılmaz (BGZHUB'ın kendi sitesi panelle aynı adrestedir).
+  Test modundaki tıklamalar Tıklama Verileri'ne yazılmaz, sepet hatırlatma SMS'i gitmez (bağlantısı görünmeyen sohbete götürürdü;
+  stok / fiyat haberi ve havale mesajları sürer); sohbetler ve siparişler gerçektir, Sohbetler'de görünür.
 - **Raporlar** (`StorefrontReportsController`, `api/StorefrontReports`; menü `/storefront/reports`,
   `Migrations/Storefront/2026-12-16/AddStorefrontReportsMenu.sql` client yayınından sonra): `POST summary`
   `{startDate, endDate}` (Türkiye günü, varsayılan 30, en fazla 366 gün, `STOREFRONT_230`). `StorefrontReportService` dönemin

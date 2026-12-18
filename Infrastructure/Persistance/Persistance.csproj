@@ -143,6 +143,7 @@
     <EmbeddedResource Include="Migrations\Storefront\2026-12-18\AddStorefrontAdvertSmsConsentAsked.sql" LogicalName="StorefrontAdvertSmsConsentAsked.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-18\AddStorefrontPageToolButtons.sql" LogicalName="StorefrontPageToolButtons.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-18\AddStorefrontPageToolContact.sql" LogicalName="StorefrontPageToolContact.Fields.sql" />
+    <EmbeddedResource Include="Migrations\Storefront\2026-12-18\AddStorefrontTestMode.sql" LogicalName="StorefrontTestMode.Fields.sql" />
     <EmbeddedResource Include="Migrations\2026-12-15\AddUserSessions.sql" LogicalName="UserSessions.Tables.sql" />
     <!-- Kartla ödemenin deneme ortamı (Lisanslar > Kartla Ödeme) -->
     <EmbeddedResource Include="Migrations\2026-12-16\AddPayTrSimulation.sql" LogicalName="PayTrSimulation.Fields.sql" />
