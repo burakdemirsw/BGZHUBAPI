@@ -119,13 +119,16 @@ public static class StorefrontServiceRegistration
         services.AddScoped<IStorefrontProductPanelService, StorefrontProductPanelService>();
         // Panel: sohbetten verilen siparişler ve siparişe dönüşmemiş sepetler (salt okunur listeler).
         services.AddScoped<StorefrontOrderPanelReader>();
+        services.AddScoped<StorefrontSiteCardOrderReader>();
         services.AddScoped<IStorefrontOrderPanelService, StorefrontOrderPanelService>();
         services.AddScoped<IStorefrontDraftOrderPanelService, StorefrontDraftOrderPanelService>();
         // Panel: sitenin kendi sepetleri (siteden anlık okunur; sipariş uyarlayıcısı IStorefrontSiteCartGateway'i uyguluyorsa).
         services.AddScoped<IStorefrontSiteCartPanelService, StorefrontSiteCartPanelService>();
-        // Panel: sohbette bırakılan stok / fiyat haberi istekleri (salt okunur liste).
+        // Panel: sohbette bırakılan stok / fiyat haberi istekleri (Haber Bekleyenler: salt okunur liste ve rapor).
         services.AddScoped<StorefrontSessionNameReader>();
+        services.AddScoped<StorefrontProductAlertCatalogReader>();
         services.AddScoped<IStorefrontProductAlertPanelService, StorefrontProductAlertPanelService>();
+        services.AddScoped<IStorefrontProductAlertReportService, StorefrontProductAlertReportService>();
         // SMS: asistanın bütün SMS'leri tek yerden gider ve kaydedilir; panelde SMS Raporu bu kayıtları okur.
         services.AddScoped<StorefrontSmsSender>();
         services.AddScoped<IStorefrontSmsReportService, StorefrontSmsReportService>();

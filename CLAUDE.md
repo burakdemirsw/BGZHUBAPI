@@ -2061,8 +2061,13 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     silmez**: sepet doluysa satırlar tek tek gönderilir. Kısa sürede çok istekte "Lütfen Daha Sonra Tekrar Deneyiniz" döner.
   - Yöntem açıksa ödeme **ilk adımda** sorulur: kartı seçen ad, adres ve SMS kodu girmeden siteye geçer. Varsayılan kapalıdır.
     Stok kontrolünde sepet değiştiyse sayfa kendiliğinden açılmaz, ziyaretçi düğmeye basar.
-  - Siparişi site alır; sohbet sonucunu bilmez. Sepet açık kalır ve Taslak Siparişler'de `payment` adımında görünür; Siparişler'de ve
-    bildirimlerde yer almaz. Sohbette verilen kuponu ziyaretçi ödeme sayfasında girer.
+  - Siparişi site alır; sohbet sonucunu bilmez. Sepet açık kalır ve Taslak Siparişler'de `payment` adımında görünür; bildirimlerde yer
+    almaz. Sohbette verilen kuponu ziyaretçi ödeme sayfasında girer.
+  - **Sitede ödenen sipariş Siparişler'de "Kartla ödendi" olarak görünür** (kullanıcı isteği, 2026-12-18; `StorefrontSiteCardOrderReader`,
+    durum `site_paid`): sohbetten sonra sitede verilen, sohbetin sepetindeki ürünü taşıyan sipariş (`StorefrontAttributedOrders`,
+    `HasCartProduct`) aynı sohbette siparişten önce `site_checkout` kartı gösterildiyse sayılır; ön sipariş (ödeme tamamlanmadı), iptal
+    ve iade sayılmaz. Sepet sonradan değişse de listeden düşmez. Listede kimlik eşleşme kaydınındır, ayrıntı aynı `detail` ucundan
+    döner: ürünler ödeme sayfasına giden karttan, tutar sitenin siparişinden. Sipariş sohbetle eşleşince (birkaç dakika) görünür.
   - **Kart bilgisi sohbette istenmez, tutulmaz, loglanmaz**; kural talimattadır.
   - `StorefrontPayments`, `card_payment` kartı ve `payment_failed` sonucu yalnız eski kayıtlar okunsun diye durur. Eski PayTR düzenini
     `Migrations/Storefront/2026-12-14/RemoveStorefrontPayTr.sql` temizler (API yayınlandıktan sonra çalıştırılır).
@@ -2326,7 +2331,8 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   Sekme sayıları arama ve tarihe göre hesaplanır. Ortak okumalar `StorefrontOrderPanelReader`, arama / Türkiye günü
   kuralı `StorefrontPanelFilter`. Menü: `Migrations/Storefront/2026-12-13/AddStorefrontOrderMenus.sql`. Client'ta siparişler,
   taslaklar, iptaller ve haber bekleyenler tek ekrandadır, ayrı menü açılmaz; Taslak Siparişler ve Haber Bekleyenler menülerini
-  `Migrations/Storefront/2026-12-15/MergeStorefrontOrderMenus.sql` kapatır (client yayınlandıktan sonra elle çalıştırılır).
+  `Migrations/Storefront/2026-12-15/MergeStorefrontOrderMenus.sql` kapatır (client yayınlandıktan sonra elle çalıştırılır). Haber
+  Bekleyenler 2026-12-18'de yeniden ayrı ekran oldu (aşağıda).
 - **Sitedeki Sepetler** (panel, salt okunur; client `/storefront/orders?view=carts`): `StorefrontSiteCartsController` (`POST list`;
   `IStorefrontSiteCartPanelService`) sitenin **kendi** sepetlerini döner, sohbeti kullanmayan ziyaretçilerinkiler dahil. Veritabanına
   yazılmaz; şirketin widget'ının bağlı eklentisinin sipariş uyarlayıcısı `IStorefrontSiteCartGateway`'i uyguluyorsa (Ticimax:
@@ -2335,11 +2341,19 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   ulaşılamazsa `STOREFRONT_209`. Ürün görseli ve bağlantısı ürün dizininden (`StorefrontCatalogProducts`) gelir, yoksa sitenin
   görseli. Ticimax'in sayfa numarasının 0'dan mı 1'den mi başladığı belgelenmemiştir: uyarlayıcı 0'dan okur, sepetleri
   kimliğiyle tekilleştirir, en çok 11 sayfa okur (`isTruncated`). Fiyat KDV hariç gelir, orana göre KDV eklenir.
-- **Haber Bekleyenler** (panel, salt okunur; client `/storefront/orders?view=alerts`): `StorefrontProductAlertsController`
+- **Haber Bekleyenler** (panel, salt okunur; client `/storefront/product-alerts`, kendi menüsü `MenuUrls.StorefrontProductAlerts`;
+  2026-12-15 – 2026-12-18 arası Siparişler'in sekmesiydi, kullanıcı isteğiyle yeniden ayrıldı): `StorefrontProductAlertsController`
   (`IStorefrontProductAlertPanelService`) `StorefrontStockAlerts` ve `StorefrontPriceAlerts` kayıtlarını döner; tür istekte
   `type` (`stock` / `price`). `POST list` istekler ve durum sayıları (`waiting` / `sent` / `failed` / `expired`; `sending`
   bekleyenle sayılır), `POST products` yalnız bekleyenlerin ürün özeti (kişi = farklı numara, en çok beklenen önce). Stok ve
-  fiyat dizindeki son taramanındır. Menü: `Migrations/Storefront/2026-12-14/AddStorefrontProductAlertsMenu.sql`.
+  fiyat dizindeki son taramanındır (`StorefrontProductAlertCatalogReader`). Menü: `Migrations/Storefront/2026-12-14/AddStorefrontProductAlertsMenu.sql`;
+  `2026-12-18/SplitStorefrontProductAlertsMenu.sql` menüyü yeniden açar (client + API yayınından hemen sonra elle).
+  - **Rapor** (`POST report`, `IStorefrontProductAlertReportService`; iki tür birlikte, dönem Türkiye günü, varsayılan son 30 gün):
+    dönemde bırakılan istek ve farklı telefon, dönemde giden haber SMS'i ve istekten SMS'e ortalama süre, SMS'ten sonra gelen sipariş
+    ve ciro, bugün bekleyen istek / ürün, tür başına aynı sayılar, dönemin isteklerinin bugünkü durumu, günlük istek / SMS, en çok
+    istenen 10 ürün. **Sipariş telefonla bulunur:** haber SMS'i giden numarayla yazılan (ya da doğrulanan) sohbetlerin, SMS'ten sonraki
+    `StorefrontAttributionCodes.WindowDays` günde verilen siparişleri (sohbette verilen `StorefrontOrders` ya da sitede verilip sohbete
+    bağlanan `StorefrontAttributedOrders`; sitedekinde ön sipariş / iptal / iade sayılmaz); sohbetle eşleşmeyen site siparişi görülmez.
 - **Sipariş kaynağını firma seçer, varsayılanı "BGZHUB"dur** (`StorefrontWidgets.OrderSourceName`, boşsa
   `IStorefrontOrderGateway.DefaultOrderSource` → Ticimax `SiparisKaynagi`; panel Ayarlar → Sipariş ve Stok). API Nebim'e
   sipariş yazmaz: sipariş Nebim'e Ticimax üzerinden gider. 2026-12-13'ten önceki siparişler "Web"dir.

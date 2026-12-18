@@ -60,8 +60,11 @@ public static class MenuUrls
     /// <summary>Web Sitesi AI Asistanı'nın site sohbetleri (gizli menü; kanalı kimin göreceği bu menünün rol eşleşmesinden gelir).</summary>
     public const string StorefrontConversations = "/storefront/conversations";
 
-    /// <summary>Web Sitesi AI Asistanı → Siparişler (taslaklar, iptaller ve haber bekleyenler sekmeleriyle).</summary>
+    /// <summary>Web Sitesi AI Asistanı → Siparişler (taslaklar, sitedeki sepetler ve iptaller sekmeleriyle).</summary>
     public const string StorefrontOrders = "/storefront/orders";
+
+    /// <summary>Web Sitesi AI Asistanı → Haber Bekleyenler (stok / fiyat haberi istekleri ve raporu).</summary>
+    public const string StorefrontProductAlerts = "/storefront/product-alerts";
 
     /// <summary>Web Sitesi AI Asistanı → Talepler (sohbetten bırakılan teklif, demo ve görüşme talepleri).</summary>
     public const string StorefrontLeads = "/storefront/leads";

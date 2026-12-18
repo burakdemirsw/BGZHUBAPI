@@ -1,0 +1,9 @@
+Sürüm 1.0.0.164 - 18.12.2026 13:35
+
+Web Sitesi AI Asistanı → Siparişler
+- Sohbette kartla ödemeyi seçip sitenizin ödeme sayfasında ödeyen müşterilerin siparişleri de Siparişler'de "Kartla ödendi" olarak
+  listelenir; ayrıntısında sohbette sepete eklenen ürünler ve sitenizdeki sipariş tutarı görünür.
+
+Web Sitesi AI Asistanı → Haber Bekleyenler
+- Haber Bekleyenler yeniden ayrı ekran oldu ve raporu eklendi: seçtiğiniz dönemde kaç kişinin haber istediği, kaç haber SMS'i
+  gittiği, haberin ortalama kaç günde verildiği, SMS'ten sonra gelen siparişler ve ciro, en çok istenen ürünler.

@@ -23,8 +23,7 @@ public class StorefrontProductAlertPanelService(
     IStorefrontRepository<StorefrontPriceAlert> priceAlertRepository,
     IStorefrontRepository<StorefrontChatSession> sessionRepository,
     IStorefrontRepository<StorefrontCustomer> customerRepository,
-    IStorefrontRepository<StorefrontCatalogProduct> productRepository,
-    IStorefrontRepository<StorefrontWidget> widgetRepository,
+    StorefrontProductAlertCatalogReader catalogReader,
     StorefrontSessionNameReader nameReader) : IStorefrontProductAlertPanelService
 {
     private const int MaxPageSize = 100;
@@ -87,7 +86,7 @@ public class StorefrontProductAlertPanelService(
             .ToListAsync(cancellationToken);
 
         var names = await nameReader.GetNamesAsync(rows.Select(a => a.SessionId), cancellationToken);
-        var products = await GetCatalogAsync(companyId, rows.Select(a => a.ExternalProductId), cancellationToken);
+        var products = await catalogReader.GetAsync(companyId, rows.Select(a => a.ExternalProductId), cancellationToken);
         var items = rows
             .Select(a =>
             {
@@ -145,7 +144,7 @@ public class StorefrontProductAlertPanelService(
             .ToListAsync(cancellationToken);
 
         var productIds = rows.Select(r => r.ExternalProductId).ToList();
-        var products = await GetCatalogAsync(companyId, productIds, cancellationToken);
+        var products = await catalogReader.GetAsync(companyId, productIds, cancellationToken);
         var variantCounts = await GetVariantCountsAsync(variants, productIds, cancellationToken);
         var items = rows
             .Select(r =>
@@ -223,42 +222,6 @@ public class StorefrontProductAlertPanelService(
                     || customers.Any(c => c.Id == s.CustomerId && (c.FirstName + " " + c.LastName).Contains(term)))));
     }
 
-    /// <summary>Ürünlerin dizindeki güncel bilgisi; adresler mağazanın alan adıyla tamamlanır.</summary>
-    private async Task<Dictionary<(Guid, string), CatalogInfo>> GetCatalogAsync(
-        Guid companyId, IEnumerable<string> productIds, CancellationToken cancellationToken)
-    {
-        var ids = productIds.Distinct().ToList();
-        if (ids.Count == 0)
-            return [];
-
-        var products = await productRepository
-            .GetWhere(p => p.CompanyId == companyId && ids.Contains(p.ExternalProductId), tracking: false)
-            .Select(p => new { p.CompanyExtensionId, p.ExternalProductId, p.ProductUrl, p.ImageUrl, p.TotalStock, p.MinPrice, p.CurrencyCode, p.IsActive })
-            .ToListAsync(cancellationToken);
-        var domains = (await widgetRepository
-                .GetWhere(w => w.CompanyId == companyId, tracking: false)
-                .Select(w => new { w.CompanyExtensionId, w.AllowedDomains })
-                .ToListAsync(cancellationToken))
-            .ToLookup(w => w.CompanyExtensionId, w => w.AllowedDomains);
-
-        return products
-            .GroupBy(p => (p.CompanyExtensionId, p.ExternalProductId))
-            .ToDictionary(
-                g => g.Key,
-                g =>
-                {
-                    var product = g.First();
-                    var allowedDomains = domains[product.CompanyExtensionId].FirstOrDefault();
-                    return new CatalogInfo(
-                        StorefrontDomainRules.ResolveSiteUrl(product.ProductUrl, allowedDomains),
-                        StorefrontDomainRules.ResolveSiteUrl(product.ImageUrl, allowedDomains),
-                        product.TotalStock,
-                        product.MinPrice,
-                        product.CurrencyCode,
-                        product.IsActive);
-                });
-    }
-
     private static bool IsPrice(string? type)
         => string.Equals(type?.Trim(), StorefrontProductAlertTypes.Price, StringComparison.OrdinalIgnoreCase);
 
@@ -276,6 +239,4 @@ public class StorefrontProductAlertPanelService(
     private async Task<Guid> RequireCompanyIdAsync(Guid userId, CancellationToken cancellationToken)
         => await referenceRepository.GetUserCompanyIdAsync(userId, cancellationToken)
             ?? throw StorefrontErrors.CompanyNotResolved;
-
-    private sealed record CatalogInfo(string? ProductUrl, string? ImageUrl, decimal TotalStock, decimal? MinPrice, string? CurrencyCode, bool IsActive);
 }

@@ -20,8 +20,9 @@ public record StorefrontOrderPanelLineResponse(
 // ══════════════════════════════════════════════════════════════════════════════
 
 /// <summary>
-/// Panel: sohbetten onaylanan siparişler. Şirket istekte gelmez. Search: sipariş no, müşteri adı, telefon, e-posta, ürün.
-/// Status: sent / sending / failed, boş hepsi. Tarihler sipariş tarihine göre Türkiye günüdür (bitiş dahil).
+/// Panel: sohbetten onaylanan siparişler ve sohbette kartla ödemeyi seçip sitede ödeyenlerin siparişleri. Şirket istekte gelmez.
+/// Search: sipariş no, müşteri adı, telefon, e-posta, ürün. Status: sent / sending / failed / site_paid
+/// (<see cref="StorefrontPlacedOrderStatuses"/>), boş hepsi. Tarihler sipariş tarihine göre Türkiye günüdür (bitiş dahil).
 /// </summary>
 public record StorefrontOrderListRequest(
     int Page = 1,
@@ -33,8 +34,10 @@ public record StorefrontOrderListRequest(
 
 /// <summary>
 /// Listedeki sipariş. SessionId siparişin verildiği sohbettir (Sohbetler ekranına bağlantı için). CardPaymentStatus kart
-/// ödemesinin sohbette alındığı dönemde kartla ödendiyse doludur: paid / test (<see cref="StorefrontCardPaymentStatuses"/>). CancelStatus müşteri siparişi sohbetten iptal
-/// ettiyse doludur: cancelled / requested (<see cref="StorefrontOrderCancellationStatuses"/>).
+/// ödemesinin sohbette alındığı dönemde kartla ödendiyse ve sitede kartla ödenen siparişte doludur: paid / test
+/// (<see cref="StorefrontCardPaymentStatuses"/>). CancelStatus müşteri siparişi sohbetten iptal ettiyse doludur: cancelled /
+/// requested (<see cref="StorefrontOrderCancellationStatuses"/>). Status site_paid ise Id sitedeki siparişin eşleşme kaydıdır,
+/// ayrıntısı aynı uçtan okunur.
 /// </summary>
 public record StorefrontOrderListItemResponse(
     Guid Id,
@@ -50,6 +53,19 @@ public record StorefrontOrderListItemResponse(
     DateTime CreatedDate,
     string? CardPaymentStatus = null,
     string? CancelStatus = null);
+
+/// <summary>Siparişler ekranındaki durum adları; ilk üçü sohbetten verilen siparişin siteye iletilme sonucudur.</summary>
+public static class StorefrontPlacedOrderStatuses
+{
+    public const string Sent = "sent";
+    public const string Sending = "sending";
+    public const string Failed = "failed";
+    /// <summary>
+    /// Ziyaretçi sohbette kartla ödemeyi seçti, siparişi sitenin ödeme sayfasında ödeyip verdi; siparişi site aldı (bkz.
+    /// StorefrontSiteCardOrderReader).
+    /// </summary>
+    public const string SitePaid = "site_paid";
+}
 
 /// <summary>Siparişin kartlı ödemesinin ekrandaki durumu.</summary>
 public static class StorefrontCardPaymentStatuses
@@ -75,8 +91,8 @@ public record StorefrontOrderPaymentResponse(
     DateTime CreatedDate,
     DateTime? PaidDate);
 
-/// <summary>Arama ve tarihe uyan siparişlerin durumlara dağılımı (seçili durumdan bağımsız).</summary>
-public record StorefrontOrderCountsResponse(int All, int Sent, int Sending, int Failed);
+/// <summary>Arama ve tarihe uyan siparişlerin durumlara dağılımı (seçili durumdan bağımsız); SitePaid sitede kartla ödenenlerdir, All'a dahildir.</summary>
+public record StorefrontOrderCountsResponse(int All, int Sent, int Sending, int Failed, int SitePaid = 0);
 
 public record StorefrontOrderListResponse(
     IReadOnlyList<StorefrontOrderListItemResponse> Items,
