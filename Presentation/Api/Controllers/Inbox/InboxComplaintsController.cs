@@ -62,7 +62,7 @@ public class InboxComplaintsController(IInboxComplaintService complaintService) 
     // ── Şikâyetler ──
 
     /// <summary>Şikâyetler, en yeni önce; konuşma ya da tarih aralığıyla süzülür.</summary>
-    [AiAction("conversations.list_complaints", AiAppActionKind.Read, "Sohbetlerde kaydedilen müşteri şikâyetleri: tip, açıklama, müşteri, hesap, kim kaydetti (AI ya da kullanıcı), tarih.", MenuUrl = MenuUrls.Conversations, Guidance = "conversationId verilirse yalnız o konuşmanınkiler gelir (kimlik conversations.list sonucundan). startDate / endDate yyyy-MM-dd, ikisi de dahil.")]
+    [AiAction("conversations.list_complaints", AiAppActionKind.Read, "Sohbetlerde kaydedilen müşteri şikâyetleri: tip, açıklama, müşteri, hesap, kim kaydetti (AI ya da kullanıcı), tarih, çözümlendi mi (kim, ne zaman).", MenuUrl = MenuUrls.Conversations, Guidance = "conversationId verilirse yalnız o konuşmanınkiler gelir (kimlik conversations.list sonucundan). startDate / endDate yyyy-MM-dd, ikisi de dahil. isResolved false: yalnız çözümlenmemişler, true: yalnız çözümlenmişler; verilmezse hepsi.")]
     [HttpPost("list")]
     public async Task<ActionResult<ApiResponse<List<InboxComplaintResponse>>>> GetListAsync(
         [FromBody] InboxComplaintListRequest request, CancellationToken cancellationToken)
@@ -81,6 +81,13 @@ public class InboxComplaintsController(IInboxComplaintService complaintService) 
     public async Task<ActionResult<ApiResponse<InboxComplaintResponse>>> UpdateAsync(
         Guid id, [FromBody] UpdateInboxComplaintRequest request, CancellationToken cancellationToken)
         => Ok(ApiResponse<InboxComplaintResponse>.Success(await complaintService.UpdateAsync(CurrentUserId, id, request, cancellationToken)));
+
+    /// <summary>Şikâyeti çözümlendi ya da çözümlenmedi olarak işaretler.</summary>
+    [AiAction("conversations.set_complaint_resolved", AiAppActionKind.Change, "Müşteri şikâyetini çözümlendi ya da çözümlenmedi olarak işaretler.", MenuUrl = MenuUrls.Conversations, CurrentValueAction = "conversations.list_complaints", Guidance = "Kimlik conversations.list_complaints sonucundan gelir. isResolved true: çözümlendi, false: yeniden çözümlenmedi.")]
+    [HttpPost("set-resolved/{id:guid}")]
+    public async Task<ActionResult<ApiResponse<InboxComplaintResponse>>> SetResolvedAsync(
+        Guid id, [FromBody] SetInboxComplaintResolvedRequest request, CancellationToken cancellationToken)
+        => Ok(ApiResponse<InboxComplaintResponse>.Success(await complaintService.SetResolvedAsync(CurrentUserId, id, request, cancellationToken)));
 
     /// <summary>Şikâyet kaydını siler.</summary>
     [HttpPost("delete/{id:guid}")]

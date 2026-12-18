@@ -110,10 +110,12 @@ public sealed class InboxComplaintService(
         var access = await GetAccessAsync(userId, cancellationToken);
         var (from, to) = InboxQueries.DayRange(request.StartDate, request.EndDate);
         var conversationId = request.ConversationId;
+        var isResolved = request.IsResolved;
         return await QueryAsync(access, q => q.Where(c =>
             (conversationId == null || c.ConversationId == conversationId)
             && (from == null || c.CreatedDate >= from)
-            && (to == null || c.CreatedDate < to)), cancellationToken);
+            && (to == null || c.CreatedDate < to)
+            && (isResolved == null || c.IsResolved == isResolved)), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -153,6 +155,23 @@ public sealed class InboxComplaintService(
         complaint.Description = InboxComplaintText.ReadDescription(request.Description);
         complaint.UpdatedDate = DateTime.UtcNow;
         await complaintRepository.SaveChangesAsync();
+        return await GetOneAsync(access, complaint.Id, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<InboxComplaintResponse> SetResolvedAsync(Guid userId, Guid id, SetInboxComplaintResolvedRequest request, CancellationToken cancellationToken = default)
+    {
+        var access = await GetAccessAsync(userId, cancellationToken);
+        var complaint = await FindEditableAsync(access, id, cancellationToken);
+        if (complaint.IsResolved != request.IsResolved)
+        {
+            var now = DateTime.UtcNow;
+            complaint.IsResolved = request.IsResolved;
+            complaint.ResolvedDate = request.IsResolved ? now : null;
+            complaint.ResolvedByUserId = request.IsResolved ? userId : null;
+            complaint.UpdatedDate = now;
+            await complaintRepository.SaveChangesAsync();
+        }
         return await GetOneAsync(access, complaint.Id, cancellationToken);
     }
 
@@ -211,6 +230,9 @@ public sealed class InboxComplaintService(
                 c.CreatedByUserId,
                 c.CreatedDate,
                 c.UpdatedDate,
+                c.IsResolved,
+                c.ResolvedDate,
+                c.ResolvedByUserId,
                 v.ContactName,
                 ChannelName = v.Channel!.DisplayName,
                 v.Channel.CompanyExtensionId,
@@ -220,7 +242,7 @@ public sealed class InboxComplaintService(
             .ToListAsync(cancellationToken);
 
         var userNames = await referenceRepository.GetUserNamesAsync(
-            rows.Where(r => r.CreatedByUserId != null).Select(r => r.CreatedByUserId!.Value).Distinct().ToList(), cancellationToken);
+            rows.SelectMany(r => new[] { r.CreatedByUserId, r.ResolvedByUserId }).OfType<Guid>().Distinct().ToList(), cancellationToken);
         var platforms = await referenceRepository.GetPlatformsAsync(
             rows.Where(r => r.CompanyExtensionId != null).Select(r => r.CompanyExtensionId!.Value).Distinct().ToList(), cancellationToken);
 
@@ -235,6 +257,9 @@ public sealed class InboxComplaintService(
                 r.CreatedByUserId is { } createdBy ? userNames.GetValueOrDefault(createdBy) : null,
                 r.CreatedDate,
                 r.UpdatedDate,
+                r.IsResolved,
+                r.ResolvedDate,
+                r.ResolvedByUserId is { } resolvedBy ? userNames.GetValueOrDefault(resolvedBy) : null,
                 r.ContactName,
                 r.ChannelName,
                 r.CompanyExtensionId is { } extensionId ? platforms.GetValueOrDefault(extensionId) : null))

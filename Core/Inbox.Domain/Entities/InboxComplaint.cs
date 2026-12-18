@@ -31,6 +31,12 @@ public class InboxComplaint : BaseEntity
     public bool IsAiRecorded { get; set; }
     /// <summary>Panelden kaydeden kullanıcı; AI kaydında null.</summary>
     public Guid? CreatedByUserId { get; set; }
+    /// <summary>Firma şikâyeti çözümledi; yeni kayıt çözümlenmemiş başlar.</summary>
+    public bool IsResolved { get; set; }
+    /// <summary>Çözümlendi işaretlendiği an (UTC); çözümlenmemişse null.</summary>
+    public DateTime? ResolvedDate { get; set; }
+    /// <summary>Çözümlendi işaretleyen kullanıcı; çözümlenmemişse null.</summary>
+    public Guid? ResolvedByUserId { get; set; }
 
     public virtual InboxComplaintType? Type { get; set; }
 }

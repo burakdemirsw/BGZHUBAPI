@@ -31,5 +31,11 @@ public interface IInboxComplaintService
 
     Task<InboxComplaintResponse> UpdateAsync(Guid userId, Guid id, UpdateInboxComplaintRequest request, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Şikâyeti çözümlendi / çözümlenmedi yapar; çözümlenince işaretleyen kullanıcı ve an yazılır, geri alınınca silinir. Durum
+    /// zaten istenen gibiyse kayıt değişmez.
+    /// </summary>
+    Task<InboxComplaintResponse> SetResolvedAsync(Guid userId, Guid id, SetInboxComplaintResolvedRequest request, CancellationToken cancellationToken = default);
+
     Task DeleteAsync(Guid userId, Guid id, CancellationToken cancellationToken = default);
 }

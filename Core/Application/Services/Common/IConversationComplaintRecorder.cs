@@ -17,8 +17,8 @@ public interface IConversationComplaintRecorder
     Task<IReadOnlyList<string>> GetActiveTypeNamesAsync(Guid companyId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Şikâyeti kaydeder. Konuşmada aynı tipte AI kaydı varsa açıklamasını günceller; aynı tipi kullanıcı kaydettiyse
-    /// dokunmaz. Bilinmeyen tip adı tipsiz kaydedilir.
+    /// Şikâyeti kaydeder. Konuşmada aynı tipte çözümlenmemiş AI kaydı varsa açıklamasını günceller; aynı tipi kullanıcı
+    /// kaydettiyse dokunmaz. O tipteki kayıtlar çözümlendiyse yeni kayıt açılır. Bilinmeyen tip adı tipsiz kaydedilir.
     /// </summary>
     Task<ConversationComplaintRecordStatus> RecordAsync(ConversationComplaintRecord record, CancellationToken cancellationToken = default);
 }

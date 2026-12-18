@@ -2543,11 +2543,13 @@ Pazaryeri soruları ve site sohbetleri (ileride sosyal medya) tek listede. Ekran
 - **Müşteri şikâyetleri (2026-12-16) Inbox'ın kendi kaydıdır, izdüşüm değildir:** `InboxComplaints` (konuşma kimliği + tip +
   açıklama, `IsAiRecorded`) ve şirketin tanımladığı `InboxComplaintTypes`; uçlar `InboxComplaintsController`
   (`api/InboxComplaints`, AI Sohbet'e açık `[AiAction]`'lar; silme açılmaz). Konuşmanın türü fark etmez (sohbet, soru,
-  direct); görünürlük konuşmanınkiyle aynıdır (`InboxQueries.WhereVisible`). Durum alanı yoktur, yalnız tip + açıklama.
+  direct); görünürlük konuşmanınkiyle aynıdır (`InboxQueries.WhereVisible`). Durum: çözümlendi / çözümlenmedi (`IsResolved`,
+  `ResolvedDate`, `ResolvedByUserId`; `POST set-resolved/{id}`, listede `IsResolved` süzgeci; 2026-12-18,
+  `Inbox/2026-12-18/AddInboxComplaintResolution.sql` API'den önce). Yeni kayıt çözümlenmemiş başlar.
   Başka katmandan (asistan, ileride kanal) şikâyet `IConversationComplaintRecorder` (core Application) ile yazılır, Inbox'a
   doğrudan başvurulmaz. Site asistanının `record_complaint` aracı (`StorefrontComplaintTool`) her zaman açıktır, müşteriye
-  söylenmez; tip yalnız aktif tiplerin adından seçilir, aynı konuşmada aynı tipte AI'ın kaydı güncellenir, elle yazılan
-  ezilmez. Script sırası: `Inbox/2026-12-16/CreateInboxComplaintTables.sql` (API'den önce) → API → client →
+  söylenmez; tip yalnız aktif tiplerin adından seçilir, aynı konuşmada aynı tipte AI'ın çözümlenmemiş kaydı güncellenir, elle
+  yazılan ezilmez, çözümlenmiş kayda dokunulmaz (müşteri yine şikâyet ederse yeni kayıt açılır). Script sırası: `Inbox/2026-12-16/CreateInboxComplaintTables.sql` (API'den önce) → API → client →
   `AddComplaintMenus.sql` (iki gruptaki Sohbetler satırının altına "Müşteri Şikâyetleri", rolleri o satırdan).
 
 ### Abonelik ve Faturalama (2026-12-13)

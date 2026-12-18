@@ -18,13 +18,15 @@ public sealed record UpdateInboxComplaintTypeRequest(string Name, bool IsActive)
 
 /// <summary>
 /// Şikâyet listesi süzgeci: ConversationId verilirse yalnız o konuşmanın şikâyetleri, verilmezse tarih aralığındaki bütün
-/// şikâyetler (tarihler gün olarak, ikisi de dahil).
+/// şikâyetler (tarihler gün olarak, ikisi de dahil). IsResolved verilirse yalnız çözümlenenler (true) ya da çözümlenmeyenler
+/// (false).
 /// </summary>
-public sealed record InboxComplaintListRequest(Guid? ConversationId = null, DateTime? StartDate = null, DateTime? EndDate = null);
+public sealed record InboxComplaintListRequest(Guid? ConversationId = null, DateTime? StartDate = null, DateTime? EndDate = null, bool? IsResolved = null);
 
 /// <summary>
 /// Şikâyet ve konuşmasının bilgisi. ConversationType: question / chat / direct. TypeId / TypeName tip verilmemişse null.
-/// CreatedByName: kaydeden kullanıcı (AI kaydında null). Konuşma bilgisi (kişi, hesap) konuşma henüz aktarılmadıysa boştur.
+/// CreatedByName: kaydeden kullanıcı (AI kaydında null). ResolvedDate / ResolvedByName yalnız çözümlenmiş kayıtta dolu.
+/// Konuşma bilgisi (kişi, hesap) konuşma henüz aktarılmadıysa boştur.
 /// </summary>
 public sealed record InboxComplaintResponse(
     Guid Id,
@@ -37,6 +39,9 @@ public sealed record InboxComplaintResponse(
     string? CreatedByName,
     DateTime CreatedDate,
     DateTime UpdatedDate,
+    bool IsResolved,
+    DateTime? ResolvedDate,
+    string? ResolvedByName,
     string? ContactName,
     string? ChannelName,
     InboxPlatformResponse? Platform);
@@ -45,3 +50,6 @@ public sealed record InboxComplaintResponse(
 public sealed record CreateInboxComplaintRequest(Guid ConversationId, Guid? TypeId, string Description);
 
 public sealed record UpdateInboxComplaintRequest(Guid? TypeId, string Description);
+
+/// <summary>Şikâyeti çözümlendi (true) ya da çözümlenmedi (false) olarak işaretler.</summary>
+public sealed record SetInboxComplaintResolvedRequest(bool IsResolved);

@@ -1,0 +1,8 @@
+Sürüm 1.0.0.177 - 18.12.2026 20:43
+
+Müşteri Şikâyetleri
+- Şikâyetlerin durumu tutuluyor: Çözümlendi / Çözümlenmedi; çözümleyen kişi ve tarih kaydedilir.
+- AI Sohbet'ten çözümlenmemiş şikâyetler listelenebiliyor ve şikâyet çözümlendi / çözümlenmedi olarak işaretlenebiliyor
+  (onayınızla).
+- Sohbetteki AI asistan, çözümlenmiş bir şikâyetin konusunda müşteri yeniden şikâyet ederse yeni bir şikâyet kaydı açar;
+  çözümlenmiş kayda dokunmaz.

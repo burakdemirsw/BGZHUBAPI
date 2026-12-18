@@ -32,9 +32,10 @@ public sealed class InboxComplaintRecorder(
             ?? throw new ArgumentException("Şikâyetin açıklaması boş.", nameof(record));
         var typeId = await FindTypeIdAsync(record.CompanyId, record.TypeName, cancellationToken);
 
-        // Aynı konuşmada aynı tipte tek kayıt: AI yeni bilgi verdikçe kendi kaydını günceller, kullanıcının kaydına dokunmaz.
+        // Aynı konuşmada aynı tipte tek açık kayıt: AI yeni bilgi verdikçe kendi kaydını günceller, kullanıcının kaydına dokunmaz.
+        // Çözümlenmiş kayda dokunulmaz; müşteri sonradan yine şikâyet ederse yeni (çözümlenmemiş) kayıt açılır.
         var existing = await complaintRepository
-            .GetWhere(c => c.CompanyId == record.CompanyId && c.ConversationId == record.ConversationId && c.TypeId == typeId)
+            .GetWhere(c => c.CompanyId == record.CompanyId && c.ConversationId == record.ConversationId && c.TypeId == typeId && !c.IsResolved)
             .OrderBy(c => c.CreatedDate)
             .FirstOrDefaultAsync(cancellationToken);
         var now = DateTime.UtcNow;
