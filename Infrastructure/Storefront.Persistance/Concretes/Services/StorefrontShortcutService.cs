@@ -101,7 +101,8 @@ public class StorefrontShortcutService(
 
         return settings
             .Where(s => !IsOrderTracking(s) || orderTrackingUrl is not null)
-            .Select(s => new StorefrontShortcutResponse(s.Type, s.Label, IsOrderTracking(s) ? orderTrackingUrl : s.Url, s.Message, s.IsShownInLauncher, s.IsPopup, s.IsShownInHeader))
+            .Select(s => new StorefrontShortcutResponse(s.Type, s.Label, IsOrderTracking(s) ? orderTrackingUrl : s.Url, s.Message, s.IsShownInLauncher, s.IsPopup,
+                s.IsShownInHeader, s.IsShownInChat))
             .ToList();
     }
 
@@ -129,12 +130,12 @@ public class StorefrontShortcutService(
         return type switch
         {
             StorefrontCodes.ShortcutTypes.OrderTracking => new(type, label, IsShownInLauncher: setting.IsShownInLauncher, IsPopup: setting.IsPopup,
-                IsShownInHeader: setting.IsShownInHeader),
+                IsShownInHeader: setting.IsShownInHeader, IsShownInChat: setting.IsShownInChat),
             StorefrontCodes.ShortcutTypes.Link => new(type, label, Url: RequireUrl(setting.Url, label),
                 AssistantHint: OptionalHint(setting.AssistantHint), IsShownInLauncher: setting.IsShownInLauncher, IsPopup: setting.IsPopup,
-                IsShownInHeader: setting.IsShownInHeader),
+                IsShownInHeader: setting.IsShownInHeader, IsShownInChat: setting.IsShownInChat),
             StorefrontCodes.ShortcutTypes.Message => new(type, label, Message: RequireMessage(setting.Message, label),
-                IsShownInLauncher: setting.IsShownInLauncher, IsShownInHeader: setting.IsShownInHeader),
+                IsShownInLauncher: setting.IsShownInLauncher, IsShownInHeader: setting.IsShownInHeader, IsShownInChat: setting.IsShownInChat),
             _ => throw StorefrontErrors.ShortcutTypeInvalid,
         };
     }

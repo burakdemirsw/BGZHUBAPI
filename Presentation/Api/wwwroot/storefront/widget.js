@@ -58,15 +58,15 @@
  *   başına ziyarette bir kez. Beden önerilebilen üründe "Bedeninizi bulalım mı?" yazar ve Bedenimi Bul'u başlatır, diğerlerinde
  *   sohbeti açar ve balonun yazısı asistanın mesajı olarak durur (prompt); ziyaretçinin ilk mesajıyla balonun sayfası da
  *   gider (message pageTeaser), sunucu yazıyı sohbete işler. Boş sepette ve ödeme adımlarında çıkmaz.
- * - Yönlendirmeler: config.shortcuts (type, label, url, message, isShownInLauncher, isShownInHeader). isShownInHeader olanlar
+ * - Yönlendirmeler: config.shortcuts (type, label, url, message, isShownInLauncher, isShownInHeader, isShownInChat). isShownInHeader olanlar
  *   sohbetin ve Mesajlar listesinin başlığında simge olarak durur; WhatsApp bağlantısı (wa.me, whatsapp.com) her yerde WhatsApp simgesiyle çıkar.
  *   Fare açma düğmesinin üstüne gelince
  *   (ya da klavyeyle odaklanınca) isShownInLauncher olanlar düğmenin çevresinde yelpaze gibi açılır (sf-fan); düğmeye ve
  *   balona basınca yine sohbet açılır. Dokunmatik ekranda üstüne gelme olmadığından aynı düğmeler balonun altında durur;
  *   config.isTeaserShortcutsEnabled false ise (ayarda kapalı) balonda yalnız yazı vardır.
  *   Yönlendirme ya bir sayfa açar (order_tracking: sipariş takip, link) ya da sohbeti açıp hazır soruyu sorar (message;
- *   telefon bekleniyorsa girildikten sonra). Hepsi yeni sohbetin başında da durur. Asistanın yönlendirmesi mesajda "link"
- *   kartı olarak gelir.
+ *   telefon bekleniyorsa girildikten sonra). isShownInChat olanlar (alanı olmayan eski ayarda hepsi) yeni sohbetin başında da
+ *   durur. Asistanın yönlendirmesi mesajda "link" kartı olarak gelir.
  * - Tıklama verileri: sohbet düğmesine, balona, yönlendirmelere, ürün düğmelerine ve alttaki "Powered by" bağlantısına her tıklama sunucuya bildirilir (click, trackClick); panelde
  *   kaç kişinin nereye tıkladığı görünür. Kişi, tarayıcıda üretilen rastgele değerle (localStorage visitor) ayırt edilir;
  *   ad / telefon gönderilmez. Sayfa değişince kendiliğinden açılan sohbet ve panelin önizlemesi sayılmaz.
@@ -2717,6 +2717,8 @@ label.sf-star:hover { transform: scale(1.12); }
 
   const inLauncher = (shortcut) => shortcut.isShownInLauncher;
   const inHeader = (shortcut) => shortcut.isShownInHeader;
+  /** Alanı olmayan eski ayarda yönlendirmelerin hepsi sohbetin başındaydı. */
+  const inChat = (shortcut) => shortcut.isShownInChat !== false;
 
   function shortcutButtons(placement, filter, onOpen) {
     const buttons = shortcutNodes('sf-shortcut', placement, filter, onOpen);
@@ -2759,10 +2761,13 @@ label.sf-star:hover { transform: scale(1.12); }
     ui.root.classList.toggle('sf-fan-on', open);
   }
 
-  /** Yeni sohbetin başındaki düğmeler. Telefon beklenirken yalnız sayfa açanlar: soru telefondan sonra sorulabilir. */
+  /**
+   * Yeni sohbetin başındaki düğmeler (ayarda "Sohbetin içinde göster" açık olanlar). Telefon beklenirken yalnız sayfa açanlar:
+   * soru telefondan sonra sorulabilir.
+   */
   function showShortcuts(linksOnly) {
     if (ui.shortcuts) ui.shortcuts.remove();
-    ui.shortcuts = shortcutButtons('chat', (shortcut) => !linksOnly || shortcut.type !== 'message');
+    ui.shortcuts = shortcutButtons('chat', (shortcut) => inChat(shortcut) && (!linksOnly || shortcut.type !== 'message'));
     if (ui.shortcuts) appendNode(ui.shortcuts);
   }
 

@@ -1613,7 +1613,10 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     `order-tracking/{companyId}/{ExtensionDefinitions.Id}`. İstek mağazanın sitesinden geldiği için `IClientAppUrlResolver`
     kullanılmaz. Site Sipariş Takip & İade'de seçili değilse düğme gösterilmez.
   - Widget: fare açma düğmesinin üstüne gelince `isShownInLauncher` olanlar (en fazla 4) çevresinde yelpaze gibi açılır (`sf-fan`);
-    dokunmatik ekranda balonun altında durur. Düğmeye ve balona basınca sohbet açılır. Hepsi yeni sohbetin başında da vardır.
+    dokunmatik ekranda balonun altında durur. Düğmeye ve balona basınca sohbet açılır.
+  - `isShownInChat` (her türde, sınırsız; varsayılan açık, alanı olmayan eski kayıtta da açık: kayıt record'unun parametre
+    varsayılanı, widget'ta `!== false`): yönlendirme yeni sohbetin başında düğme olarak durur (`showShortcuts`, `Placement` `chat`).
+    Kapalıyken de asistan sipariş takip ve `link` düğmesini konusu açılınca gösterir (`show_link`); bu ayar ona bakmaz.
   - `IsTeaserShortcutsEnabled` (`Migrations/Storefront/2026-12-15/AddStorefrontTeaserShortcuts.sql`, gömülü, `AppSchemaInstaller`
     kurar; varsayılan 1): kapalıyken dokunmatik ekrandaki balonda yönlendirme durmaz (`config.isTeaserShortcutsEnabled`);
     yelpaze ve sohbetin başı değişmez. `save` isteğinde verilmezse kayıtlı değer korunur.

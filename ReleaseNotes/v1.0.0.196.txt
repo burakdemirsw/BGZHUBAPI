@@ -1,0 +1,5 @@
+Sürüm 1.0.0.196 - 19.12.2026 02:05
+
+Web Sitesi AI Asistanı
+- Yeni sohbetin başında yalnız ayarlarda "Sohbetin içinde göster" açık olan yönlendirmeler görünüyor. Kapalı olan sipariş
+  takip ya da sayfa düğmesini asistan, müşteri konuyu açınca cevabının altında yine gösterebilir.
