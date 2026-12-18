@@ -21,15 +21,7 @@ internal static class AiChatReadOnlyTools
 
     /// <summary>ERP araçlarından okuyanlar; bu araçların adı serbesttir, tipi açıklamasından okunur.</summary>
     internal static NebimToolSelectionResponse Filter(NebimToolSelectionResponse selection)
-    {
-        var tools = selection.Tools.Where(IsRead).ToList();
-        return selection with
-        {
-            Tools = tools,
-            CandidateToolNames = tools.ConvertAll(tool => tool.Name),
-            HasToolMatch = selection.HasToolMatch && tools.Count > 0
-        };
-    }
+        => new(selection.Tools.Where(IsRead).ToList());
 
     private static bool IsRead(OpenAiTool tool) => ExtensionToolTypes.FromDescription(tool.Description) == ExtensionToolTypes.Read;
 }

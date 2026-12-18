@@ -79,8 +79,6 @@ public class ChatHistoryService : IChatHistoryService
                 m.Id,
                 m.CreatedDate,
                 m.MessageContent,
-                m.File,
-                m.FileType,
                 m.Source,
                 m.CreatedUserId,
                 SourcesJson = m.RenderPayloadJson != null && m.RenderPayloadJson.Contains(SourcesMarker) ? m.RenderPayloadJson : null
@@ -95,8 +93,6 @@ public class ChatHistoryService : IChatHistoryService
                 ChatHistoryItemType.Message,
                 ResolveMessageSource(m.Source, m.CreatedUserId),
                 AppendSources(m.MessageContent, m.SourcesJson),
-                m.File,
-                m.FileType,
                 null,
                 null,
                 null))
@@ -145,8 +141,6 @@ public class ChatHistoryService : IChatHistoryService
                 a.Source == fcSource ? ChatHistoryItemType.FunctionCall : ChatHistoryItemType.FunctionCallOutput,
                 a.Source,
                 a.MessageText,
-                null,
-                null,
                 a.Role,
                 a.ToolName,
                 a.ToolArgs))
@@ -189,8 +183,6 @@ public class ChatHistoryService : IChatHistoryService
                 a.Source,
                 a.MessageText,
                 null,
-                null,
-                null,
                 a.ToolName,
                 a.ToolArgs))
             .ToList();
@@ -212,8 +204,6 @@ public class ChatHistoryService : IChatHistoryService
                 ChatHistoryItemType.ConversationNote,
                 "system",
                 $"[KONUŞMA NOTU] {n.NoteText}",
-                null,
-                null,
                 null,
                 null,
                 null))

@@ -7,12 +7,12 @@ namespace Domain.Enums;
 public enum AiToolGapReasonCode
 {
     /// <summary>
-    /// Nebim: veri talebi hiçbir sorgu kategorisiyle eşleşmedi.
+    /// Nebim: veri talebi var ama şirkete sunulan Nebim aracı yok (ad, kategorilerin araç seçtiği dönemden kalma).
     /// </summary>
     NoMatchingCategory,
 
     /// <summary>
-    /// Nebim: kategori eşleşti ama kategoride uygun tool yok.
+    /// Nebim: kategori eşleşti ama kategoride uygun tool yok. Kategoriler kaldırıldı; yalnız eski kayıtlarda bulunur.
     /// </summary>
     NoMatchingToolInMatchedCategories,
 

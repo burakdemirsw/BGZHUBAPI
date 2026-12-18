@@ -104,13 +104,13 @@ public sealed class NebimIntegratorChannel(
 
         var url = $"{GetBaseUrl(credentials)}/(S({sessionId}))/IntegratorService/{command}"+"?";
         using var body = new StringContent(content, Encoding.UTF8, "application/json");
-        using var response = await client.PostAsync(url, body);
-        var result = await response.Content.ReadAsStringAsync();
+        using var response = await client.PostAsync(url, body, cancellationToken);
+        var result = await response.Content.ReadAsStringAsync(cancellationToken);
 
         // Gövdenin geri kalanı Nebim sunucusunun base64 yığın dökümüdür (StackTrace): hata araç sonucu olarak modele gidiyor ve
         // sorunun sonraki her isteğinde yeniden okunuyordu. Hata numarası ve prosedür adı da açıklamadadır.
         if (!response.IsSuccessStatusCode)
-            throw AppErrors.NebimIntegratorError($"{operationName}: HTTP {(int)response.StatusCode} - {ReadExceptionMessage(result) ?? result}");
+            throw AppErrors.NebimIntegratorError($"{operationName}: HTTP {(int)response.StatusCode} - {ReadExceptionMessage(result) ?? Shorten(result)}");
 
         // Nebim hataları HTTP 200 ile, gövdede StatusCode=400 olarak döner.
         var errorMessage = TryGetErrorMessage(result);
@@ -127,6 +127,14 @@ public sealed class NebimIntegratorChannel(
             || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
             ? url
             : $"http://{url}";
+    }
+
+    /// <summary>JSON olmayan hata gövdesinin (HTML hata sayfası, yığın dökümü) başı.</summary>
+    private static string Shorten(string result)
+    {
+        const int maxLength = 300;
+        var text = string.Join(' ', result.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return text.Length > maxLength ? text[..maxLength] + "…" : text;
     }
 
     /// <summary>Hata gövdesindeki açıklama (<c>ExceptionMessage</c>); gövde JSON değilse ya da açıklama boşsa null.</summary>

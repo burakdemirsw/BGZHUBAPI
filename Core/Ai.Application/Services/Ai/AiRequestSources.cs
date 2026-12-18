@@ -9,7 +9,7 @@ namespace Ai.Application.Services;
 /// </summary>
 public static class AiRequestSources
 {
-    /// <summary>AI Sohbet ekranı (Conversations reply / reply-async).</summary>
+    /// <summary>AI Sohbet ekranı (Conversations reply).</summary>
     public const string AiChat = "ai-chat";
 
     /// <summary>AI Sohbet: sohbete eklenen dosyayı (Excel, Word …) düzenletme.</summary>

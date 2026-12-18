@@ -86,8 +86,6 @@ namespace Persistance.Context
         public DbSet<CompanySettingCategory> CompanySettingCategories { get; set; }
         public DbSet<CompanySettingDefinition> CompanySettingDefinitions { get; set; }
         public DbSet<NebimQuery> NebimQueries { get; set; }
-        public DbSet<NebimQueryCategory> NebimQueryCategories { get; set; }
-        public DbSet<NebimQueryCategoryMap> NebimQueryCategoryMaps { get; set; }
         public DbSet<NebimQueryParameter> NebimQueryParameters { get; set; }
         public DbSet<NebimCustomQuery> NebimCustomQueries { get; set; }
         public DbSet<NebimProcedureSetup> NebimProcedureSetups { get; set; }
@@ -1851,12 +1849,10 @@ namespace Persistance.Context
                 entity.HasKey(e => e.Id);
 
                 entity.Property(e => e.CompanyId);
-                entity.Property(e => e.QueryKey).IsRequired().HasMaxLength(100);
                 entity.Property(e => e.ToolName).IsRequired().HasMaxLength(100);
                 entity.Property(e => e.ToolDescription).IsRequired().HasMaxLength(1000);
                 entity.Property(e => e.SchemaJson).HasMaxLength(int.MaxValue);
-                entity.Property(e => e.ExamplePrompt).HasMaxLength(500);
-                 entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
+                entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
                 entity.Property(e => e.ProcedureName).HasMaxLength(150);
                 entity.Property(e => e.CreatedDate).IsRequired();
                 entity.Property(e => e.UpdatedDate).IsRequired();
@@ -1866,58 +1862,9 @@ namespace Persistance.Context
                     .HasForeignKey(e => e.CompanyId)
                     .OnDelete(DeleteBehavior.Restrict);
 
-                entity.HasIndex(e => new { e.QueryKey, e.CompanyId })
-                    .IsUnique()
-                    .HasDatabaseName("UX_NebimQueries_QueryKey_CompanyId");
-
                 entity.HasIndex(e => new { e.ToolName, e.CompanyId })
                     .IsUnique()
                     .HasDatabaseName("UX_NebimQueries_ToolName_CompanyId");
-            });
-
-            modelBuilder.Entity<NebimQueryCategory>(entity =>
-            {
-                entity.ToTable("NebimQueryCategories");
-                entity.HasKey(e => e.Id);
-
-                entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
-                entity.Property(e => e.Description).HasMaxLength(500);
-                entity.Property(e => e.Keywords).HasMaxLength(1000);
-                entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
-                entity.Property(e => e.CreatedDate).IsRequired();
-                entity.Property(e => e.UpdatedDate).IsRequired();
-
-                entity.HasIndex(e => e.Name)
-                    .IsUnique()
-                    .HasDatabaseName("UX_NebimQueryCategories_Name");
-            });
-
-            modelBuilder.Entity<NebimQueryCategoryMap>(entity =>
-            {
-                entity.ToTable("NebimQueryCategoryMaps");
-                entity.HasKey(e => e.Id);
-
-                entity.Property(e => e.NebimQueryId).IsRequired();
-                entity.Property(e => e.NebimQueryCategoryId).IsRequired();
-                entity.Property(e => e.CreatedDate).IsRequired();
-                entity.Property(e => e.UpdatedDate).IsRequired();
-
-                entity.HasOne(e => e.NebimQuery)
-                    .WithMany(q => q.CategoryMappings)
-                    .HasForeignKey(e => e.NebimQueryId)
-                    .OnDelete(DeleteBehavior.Cascade);
-
-                entity.HasOne(e => e.NebimQueryCategory)
-                    .WithMany(c => c.QueryMappings)
-                    .HasForeignKey(e => e.NebimQueryCategoryId)
-                    .OnDelete(DeleteBehavior.Cascade);
-
-                entity.HasIndex(e => new { e.NebimQueryId, e.NebimQueryCategoryId })
-                    .IsUnique()
-                    .HasDatabaseName("UX_NebimQueryCategoryMaps_Query_Category");
-
-                entity.HasIndex(e => new { e.NebimQueryCategoryId, e.NebimQueryId })
-                    .HasDatabaseName("IX_NebimQueryCategoryMaps_Category_Query");
             });
 
             modelBuilder.Entity<NebimQueryParameter>(entity =>
@@ -2955,7 +2902,6 @@ namespace Persistance.Context
                 entity.Property(e => e.CompanyId).ValueGeneratedNever();
                 entity.Property(e => e.LoadedUsd).HasPrecision(18, 8);
                 entity.Property(e => e.LastLoadUsd).HasPrecision(18, 8);
-                entity.Property(e => e.PeriodAllowanceUsd).HasPrecision(18, 8);
                 entity.Property(e => e.PeriodUsedUsd).HasPrecision(18, 8);
             });
 

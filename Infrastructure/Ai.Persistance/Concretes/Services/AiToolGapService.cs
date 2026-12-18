@@ -68,7 +68,7 @@ namespace Ai.Persistance.Concretes.Services
 
                 var toolName = Truncate(request.ToolName, ToolNameMaxLength);
 
-                // Kuyruk aynı mesajı tekrar işlerse ikinci kayıt açılmaz.
+                // Aynı mesaj ikinci kez işlenirse ikinci kayıt açılmaz.
                 var exists = await _gapRepository
                     .GetWhere(g => g.UserMessageId == request.UserMessageId && g.AiToolGapReasonId == reason.Id && g.ToolName == toolName, tracking: false)
                     .AnyAsync(cancellationToken);

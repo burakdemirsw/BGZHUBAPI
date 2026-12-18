@@ -121,7 +121,7 @@ internal sealed class AiChatFileEditor(
                 ConversationId: job.ConversationId,
                 AssistantId: null,
                 Endpoint: call.ApiUrl,
-                Model: $"{AiProviderKind.Anthropic}:{call.Model}",
+                Model: call.Model,
                 RequestBody: call.RequestBody,
                 ResponseBody: call.ResponseBody,
                 StatusCode: call.StatusCode,

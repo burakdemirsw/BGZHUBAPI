@@ -19,7 +19,8 @@ public interface ISpeechToTextService
 
 /// <summary>
 /// Yazıya dökülecek kayıt. FileName'in uzantısı sağlayıcıya biçimi söyler (webm, m4a, ogg…); DurationSeconds yalnız maliyet
-/// hesabı içindir. LogContext isteği başlatan uygulamayı ve kaydı taşır.
+/// hesabı içindir ve tarayıcıdan gelir: ücret kaydın boyutundan çıkan süreden az hesaplanmaz. LogContext isteği başlatan
+/// uygulamayı ve kaydı taşır.
 /// </summary>
 public sealed record SpeechToTextRequest(
     byte[] Audio,

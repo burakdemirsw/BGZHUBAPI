@@ -4,31 +4,25 @@ namespace Domain.Entities
 {
     /// <summary>
     /// Şirketin AI kredisi (dbo.AiCreditWallets). Tutarlar USD'dir (AiRequestLogs.CostUsd ile aynı birim); krediye ekranda
-    /// çevrilir. Önce dönemin lisans kredisi, bitince biriken kredi harcanır.
+    /// çevrilir. Lisansla kredi gelmez; kredi yüklenir ve harcandıkça düşer.
     /// </summary>
     public class AiCreditWallet
     {
         public Guid CompanyId { get; set; }
 
         /// <summary>
-        /// Biriken kredi: yüklenen kredi + önceki dönemlerden harcanmadan kalan lisans kredisi. Ay sonunda da lisans bitince de
-        /// silinmez. Son cevap krediyi aşarsa biraz eksiye düşebilir.
+        /// Kalan kredi. Ay sonunda da lisans bitince de silinmez. Uzun cevap kalanı geçince toparlanır, son istek yine de biraz
+        /// eksiye düşürebilir; ekranda 0 görünür.
         /// </summary>
         public decimal LoadedUsd { get; set; }
 
         /// <summary>Son yüklemenin büyüklüğü; "azalıyor" uyarısı buna göre hesaplanır.</summary>
         public decimal LastLoadUsd { get; set; }
 
-        /// <summary>Dönemin bağlı olduğu abonelik; abonelik yoksa boş.</summary>
-        public Guid? PeriodSubscriptionId { get; set; }
-        public DateTime? PeriodStart { get; set; }
-        public DateTime? PeriodEnd { get; set; }
-
-        /// <summary>Paketin bu dönem için verdiği kredi; null = sınırsız.</summary>
-        public decimal? PeriodAllowanceUsd { get; set; }
+        /// <summary>Son yüklemeden bu yana harcanan (kolonun adı eski dönem kredisinden kalır); yüklemede sıfırlanır.</summary>
         public decimal PeriodUsedUsd { get; set; }
 
-        /// <summary>Gönderilmiş en yüksek uyarı (AiCreditAlertLevels); yüklemede ve yeni dönemde sıfırlanır.</summary>
+        /// <summary>Gönderilmiş en yüksek uyarı (AiCreditAlertLevels); yüklemede sıfırlanır.</summary>
         public byte AlertLevel { get; set; }
         public DateTime UpdatedDate { get; set; }
     }

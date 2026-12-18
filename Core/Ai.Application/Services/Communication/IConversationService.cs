@@ -8,14 +8,10 @@ using Application.DTOs.Customer;
 namespace Ai.Application.Services
 {
     /// <summary>
-    /// Conversation CRUD işlemleri için servis arayüzü.
+    /// AI Sohbet'in sohbetleri: açma, liste, mesajlar, arşiv / ad, tepki ve okundu.
     /// </summary>
     public interface IConversationService
     {
-        Task<PagedResult<ConversationResponse>> GetPagedAsync(PaginationRequest request);
-        Task<ConversationResponse> GetByIdAsync(Guid id);
-        Task<List<ConversationResponse>> GetByCompanyIdAsync(Guid companyId);
-        Task<ConversationResponse> CreateAsync(CreateConversationRequest request);
         Task<Guid> CreateConversationAsync(Guid companyId, Guid userId, string firstName, string lastName);
 
         /// <summary>
@@ -28,8 +24,6 @@ namespace Ai.Application.Services
         /// Konuşma kullanıcının şirketine aitse şirketi döner; değilse <c>AppErrors.ConversationNotFound</c> (404).
         /// </summary>
         Task<Guid> GetAccessibleConversationCompanyIdAsync(Guid userId, Guid conversationId);
-        Task UpdateAsync(Guid id, UpdateConversationRequest request);
-        Task DeleteAsync(Guid id);
 
         /// <summary>
         /// Sohbeti arşive kaldırır: firmadaki herkesin listesinden çıkar, arşivlenenler listesinde durur, yeniden soru sorulunca
@@ -45,17 +39,8 @@ namespace Ai.Application.Services
 
         /// <summary>Sohbeti arşivden çıkarır; yetki <see cref="ArchiveAsync"/> ile aynıdır.</summary>
         Task UnarchiveAsync(Guid userId, Guid id);
-        Task BlockAsync(Guid id);
-        Task UnblockAsync(Guid id);
-        Task FavoriteAsync(Guid id);
-        Task UnfavoriteAsync(Guid id);
-        Task LockAsync(Guid id);
-        Task UnlockAsync(Guid id);
-        Task EscalateToHumanAsync(Guid id);
-        Task UnescalateToHumanAsync(Guid id);
 
         // Chat UI için metodlar
-        Task<ConversationSidebarResponse> GetSidebarCountsAsync(Guid userId);
         Task<ConversationListResponse> GetUserConversationsAsync(Guid userId, GetConversationsRequest request);
 
         /// <summary>
@@ -82,20 +67,5 @@ namespace Ai.Application.Services
         /// Konuşma başka şirketinse <c>AppErrors.ConversationNotFound</c>, mesaj yoksa <c>AppErrors.MessageNotFound</c>.
         /// </summary>
         Task MarkMessageSeenAsync(Guid userId, Guid conversationId, Guid messageId);
-
-        /// <summary>
-        /// Mesaja ait like/dislike gerekçelerini döner.
-        /// </summary>
-        Task<List<MessageReactionReasonResponse>> GetMessageReactionReasonsAsync(Guid conversationId, Guid messageId);
-
-        /// <summary>
-        /// Conversation'daki tüm mesajlara ait like/dislike gerekçelerini döner.
-        /// </summary>
-        Task<List<MessageReactionReasonResponse>> GetConversationReactionReasonsAsync(Guid conversationId);
-
-        /// <summary>
-        /// Like/dislike gerekçesini siler.
-        /// </summary>
-        Task DeleteMessageReactionReasonAsync(Guid id);
     }
 }

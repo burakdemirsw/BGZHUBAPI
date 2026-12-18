@@ -12,37 +12,23 @@ using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Persistance.Context;
-using SubscriptionEntity = Domain.Entities.Subscription;
 
 namespace Persistance.Concretes.Services.Billing
 {
     /// <summary>
-    /// Cüzdanın dönemi her okumada geçerli lisanslarla karşılaştırılır (lisansla kredi gelmez, yalnız dönem izlenir); lisans verme,
-    /// uzatma ve iptal cüzdana ayrıca haber vermez. Aynı anda gelen istekler bakiyeyi bozmasın diye yazmalar tek UPDATE ile yapılır.
+    /// Şirketin AI kredisi tek bakiyedir: yüklenen kredi harcandıkça düşer, ay sonunda da lisans bitince de silinmez. Lisansla kredi
+    /// gelmez, deneme de kredisiz başlar (kullanıcı kararı, 2026-12-16). Aynı anda gelen istekler bakiyeyi bozmasın diye yazmalar tek
+    /// UPDATE ile yapılır.
     /// </summary>
     public sealed class AiCreditService(
         AIMessageDbContext context,
         IAiCreditSettingsService settingsService,
         ISubscriptionServiceGate serviceGate,
         IServiceScopeFactory scopeFactory,
-        IOptions<BillingOptions> billingOptions,
         ILogger<AiCreditService> logger) : IAiCreditService
     {
         private const int MaxNoteLength = 300;
-
-        /// <summary>
-        /// Şirketin geçerli kredi dönemi. Dönem gününü bir lisans belirler (SubscriptionId); yanına lisans alınınca dönem
-        /// değişmez.
-        /// </summary>
-        private sealed record CreditPeriod(Guid SubscriptionId, DateTime Start, DateTime End);
-
-        /// <summary>
-        /// Lisansla AI kredisi gelmez, deneme de kredisiz başlar; kredi ayrı satılır (kullanıcı kararı, 2026-12-16). Dönem, eski
-        /// kayıtta kalan dönem kredisini biriken krediye aktarmak ve dönemin harcamasını saymak için izlenir.
-        /// </summary>
-        private const decimal LicenceAllowanceUsd = 0m;
 
         /// <inheritdoc />
         public async Task<bool> HasCreditAsync(Guid companyId, string appCode, CancellationToken cancellationToken = default) =>
@@ -53,7 +39,7 @@ namespace Persistance.Concretes.Services.Billing
             try
             {
                 var setting = await settingsService.GetAsync(cancellationToken);
-                var wallet = await GetCurrentWalletAsync(companyId, createAlways: false, cancellationToken);
+                var wallet = await GetWalletAsync(companyId, cancellationToken);
                 return wallet is null ? setting.AllowWithoutPlan : !AiCreditCalculator.StatusOf(wallet, setting).IsExhausted;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -73,9 +59,23 @@ namespace Persistance.Concretes.Services.Billing
         }
 
         /// <inheritdoc />
+        public async Task<decimal?> GetSpendableUsdAsync(Guid companyId, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                return await GetWalletAsync(companyId, cancellationToken) is { } wallet ? Math.Max(0, wallet.LoadedUsd) : null;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogError(ex, "AI kredisi okunamadı, soru bakiyeyle sınırlanmadı. CompanyId={CompanyId}", companyId);
+                return null;
+            }
+        }
+
+        /// <inheritdoc />
         public async Task<AiCreditStatus?> GetStatusAsync(Guid companyId, CancellationToken cancellationToken = default)
         {
-            var wallet = await GetCurrentWalletAsync(companyId, createAlways: false, cancellationToken);
+            var wallet = await GetWalletAsync(companyId, cancellationToken);
             return wallet is null ? null : AiCreditCalculator.StatusOf(wallet, await settingsService.GetAsync(cancellationToken));
         }
 
@@ -83,27 +83,27 @@ namespace Persistance.Concretes.Services.Billing
         public async Task<IReadOnlyDictionary<Guid, AiCreditStatus>> GetStatusesAsync(
             IReadOnlyCollection<Guid> companyIds, CancellationToken cancellationToken = default)
         {
-            var now = DateTime.Now;
-            var subscriptions = (await CurrentSubscriptions(now).Where(s => companyIds.Contains(s.CompanyId)).ToListAsync(cancellationToken))
-                .GroupBy(s => s.CompanyId)
-                .ToDictionary(g => g.Key, g => g.ToList());
+            var ids = companyIds.Distinct().ToList();
             var wallets = await context.AiCreditWallets.AsNoTracking()
-                .Where(w => companyIds.Contains(w.CompanyId))
+                .Where(w => ids.Contains(w.CompanyId))
                 .ToDictionaryAsync(w => w.CompanyId, cancellationToken);
 
-            var setting = await settingsService.GetAsync(cancellationToken);
-            var result = new Dictionary<Guid, AiCreditStatus>();
-            foreach (var companyId in companyIds.Distinct())
+            // Lisansı olmuş ama cüzdanı açılmamış şirket kredisiz görünür
+            var missing = ids.Where(id => !wallets.ContainsKey(id)).ToList();
+            if (missing.Count > 0)
             {
-                var wallet = wallets.GetValueOrDefault(companyId);
-                var period = PeriodOf(subscriptions.GetValueOrDefault(companyId) ?? [], wallet, now);
-                if (wallet is null && period is null)
-                    continue;
-                if (!IsCurrent(wallet, period))
-                    wallet = await SyncPeriodAsync(companyId, wallet, period, now, cancellationToken);
-                result[companyId] = AiCreditCalculator.StatusOf(wallet!, setting);
+                var licensed = await context.Subscriptions.AsNoTracking()
+                    .Where(s => missing.Contains(s.CompanyId))
+                    .Select(s => s.CompanyId)
+                    .Distinct()
+                    .ToListAsync(cancellationToken);
+                foreach (var companyId in licensed)
+                    if (await CreateWalletAsync(companyId, cancellationToken) is { } wallet)
+                        wallets[companyId] = wallet;
             }
-            return result;
+
+            var setting = await settingsService.GetAsync(cancellationToken);
+            return wallets.ToDictionary(pair => pair.Key, pair => AiCreditCalculator.StatusOf(pair.Value, setting));
         }
 
         /// <inheritdoc />
@@ -112,32 +112,40 @@ namespace Persistance.Concretes.Services.Billing
             if (costUsd <= 0)
                 return;
 
-            // Biriken krediden yalnız bu isteğin aylık krediyi aşan kısmı düşer; sağ taraftaki değerler UPDATE öncesinindir
             var changed = await context.AiCreditWallets
                 .Where(w => w.CompanyId == companyId)
                 .ExecuteUpdateAsync(s => s
-                    .SetProperty(w => w.LoadedUsd, w =>
-                        w.PeriodAllowanceUsd == null || w.PeriodUsedUsd + costUsd <= w.PeriodAllowanceUsd ? w.LoadedUsd
-                        : w.PeriodUsedUsd >= w.PeriodAllowanceUsd ? w.LoadedUsd - costUsd
-                        : w.LoadedUsd - (w.PeriodUsedUsd + costUsd - w.PeriodAllowanceUsd.Value))
+                    .SetProperty(w => w.LoadedUsd, w => w.LoadedUsd - costUsd)
                     .SetProperty(w => w.PeriodUsedUsd, w => w.PeriodUsedUsd + costUsd)
                     .SetProperty(w => w.UpdatedDate, DateTime.Now), cancellationToken);
-            if (changed > 0)
+            if (changed == 0)
+                return;
+
+            // Bakiye düşüldü: uyarı adımının hatası düşümü geri almaz ve çağıranı yeniden denemeye (ikinci düşüme) götürmez
+            try
+            {
                 await AlertIfNeededAsync(companyId, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "AI kredisi düşüldü, kredi uyarısına bakılamadı. CompanyId={CompanyId}", companyId);
+            }
         }
 
         /// <inheritdoc />
         public async Task AddAsync(AiCreditEntry entry, CancellationToken cancellationToken = default)
         {
-            await GetCurrentWalletAsync(entry.CompanyId, createAlways: true, cancellationToken);
+            await CreateWalletAsync(entry.CompanyId, cancellationToken);
 
             var now = DateTime.Now;
             var isLoad = entry.CreditUsd > 0;
+            // Yüklemede harcanan sayacı sıfırlanır: ekrandaki "kalan" çubuğu son yüklemeye göredir
             await context.AiCreditWallets
                 .Where(w => w.CompanyId == entry.CompanyId)
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(w => w.LoadedUsd, w => w.LoadedUsd + entry.CreditUsd)
                     .SetProperty(w => w.LastLoadUsd, w => isLoad ? entry.CreditUsd : w.LastLoadUsd)
+                    .SetProperty(w => w.PeriodUsedUsd, w => isLoad ? 0m : w.PeriodUsedUsd)
                     .SetProperty(w => w.AlertLevel, w => isLoad ? AiCreditAlertLevels.None : w.AlertLevel)
                     .SetProperty(w => w.UpdatedDate, now), cancellationToken);
 
@@ -159,127 +167,40 @@ namespace Persistance.Concretes.Services.Billing
         /// <inheritdoc />
         public async Task<AiCreditStatus?> SpendForTestAsync(Guid companyId, bool keepLowBalance, CancellationToken cancellationToken = default)
         {
-            var wallet = await GetCurrentWalletAsync(companyId, createAlways: false, cancellationToken);
+            var wallet = await GetWalletAsync(companyId, cancellationToken);
             if (wallet is null)
                 return null;
 
             var setting = await settingsService.GetAsync(cancellationToken);
-            if (wallet.PeriodAllowanceUsd is { } allowance)
-            {
-                var remaining = Math.Max(0, allowance - wallet.PeriodUsedUsd) + wallet.LoadedUsd;
-                // Uyarı sınırının yarısı bırakılır: "azaldı" haberi gider, AI çalışmaya devam eder
-                var keep = keepLowBalance ? Math.Round(Math.Max(allowance, wallet.LastLoadUsd) * setting.LowCreditPercent / 100 / 2, 8) : 0;
-                if (remaining - keep > 0)
-                    await ChargeAsync(companyId, remaining - keep, cancellationToken);
-            }
+            // Uyarı sınırının yarısı bırakılır: "azaldı" haberi gider, AI çalışmaya devam eder
+            var keep = keepLowBalance ? Math.Round(wallet.LastLoadUsd * setting.LowCreditPercent / 100 / 2, 8) : 0;
+            if (wallet.LoadedUsd - keep > 0)
+                await ChargeAsync(companyId, wallet.LoadedUsd - keep, cancellationToken);
             return await GetStatusAsync(companyId, cancellationToken);
         }
 
         /// <summary>
-        /// Geçerli dönemdeki cüzdan. Hiç aboneliği olmamış ve kredi yüklenmemiş şirketin cüzdanı yoktur (null); createAlways
-        /// kredi yüklenirken cüzdanı yine de açar.
+        /// Şirketin cüzdanı. Lisansı olmuş şirkette yoksa boş (kredisiz) açılır; hiç lisansı olmamış ve kredi yüklenmemiş şirkette
+        /// null (o zaman AI'ı Kredi Ayarları'ndaki "lisanssız kullanım" belirler).
         /// </summary>
-        private async Task<AiCreditWallet?> GetCurrentWalletAsync(Guid companyId, bool createAlways, CancellationToken cancellationToken)
+        private async Task<AiCreditWallet?> GetWalletAsync(Guid companyId, CancellationToken cancellationToken)
+        {
+            var wallet = await FindWalletAsync(companyId, cancellationToken);
+            if (wallet is not null || !await context.Subscriptions.AnyAsync(s => s.CompanyId == companyId, cancellationToken))
+                return wallet;
+            return await CreateWalletAsync(companyId, cancellationToken);
+        }
+
+        /// <summary>Cüzdan yoksa boş açar; aynı anda iki istek açmaya çalışırsa biri açar.</summary>
+        private async Task<AiCreditWallet?> CreateWalletAsync(Guid companyId, CancellationToken cancellationToken)
         {
             var now = DateTime.Now;
-            var subscriptions = await CurrentSubscriptions(now).Where(s => s.CompanyId == companyId).ToListAsync(cancellationToken);
-            var wallet = await FindWalletAsync(companyId, cancellationToken);
-            var period = PeriodOf(subscriptions, wallet, now);
-            if (IsCurrent(wallet, period))
-                return wallet;
-
-            if (wallet is null && period is null && !createAlways
-                && !await context.Subscriptions.AnyAsync(s => s.CompanyId == companyId, cancellationToken))
-                return null;
-
-            return await SyncPeriodAsync(companyId, wallet, period, now, cancellationToken);
-        }
-
-        /// <summary>Geçerli abonelikler, en eski başlayan önce. Bitenler ek süre boyunca sayılır: kalan kredi hemen kesilmez.</summary>
-        private IQueryable<SubscriptionEntity> CurrentSubscriptions(DateTime now) =>
-            context.Subscriptions.AsNoTracking()
-                .WhereCurrent(now, billingOptions.Value.GraceDays)
-                .OrderBy(s => s.StartDate).ThenBy(s => s.Id);
-
-        private static CreditPeriod? PeriodOf(IReadOnlyCollection<SubscriptionEntity> subscriptions, AiCreditWallet? wallet, DateTime now)
-        {
-            if (subscriptions.Count == 0)
-                return null;
-            var anchor = subscriptions.FirstOrDefault(s => s.Id == wallet?.PeriodSubscriptionId) ?? subscriptions.First();
-            var (start, end) = AiCreditCalculator.PeriodOf(anchor, now);
-            return new CreditPeriod(anchor.Id, start, end);
-        }
-
-        private static bool IsSamePeriod(AiCreditWallet wallet, CreditPeriod? period) =>
-            wallet.PeriodSubscriptionId == period?.SubscriptionId && wallet.PeriodStart == period?.Start;
-
-        private static bool IsCurrent(AiCreditWallet? wallet, CreditPeriod? period) =>
-            wallet is not null && IsSamePeriod(wallet, period) && wallet.PeriodAllowanceUsd == LicenceAllowanceUsd;
-
-        private async Task<AiCreditWallet?> SyncPeriodAsync(
-            Guid companyId, AiCreditWallet? wallet, CreditPeriod? period, DateTime now, CancellationToken cancellationToken)
-        {
-            if (wallet is not null && IsSamePeriod(wallet, period))
-                await ChangeAllowanceAsync(wallet, LicenceAllowanceUsd, now, cancellationToken);
-            else
-                await StartPeriodAsync(companyId, period, now, cancellationToken);
-            return await FindWalletAsync(companyId, cancellationToken);
-        }
-
-        private async Task StartPeriodAsync(Guid companyId, CreditPeriod? period, DateTime now, CancellationToken cancellationToken)
-        {
             await context.Database.ExecuteSqlAsync($"""
-                INSERT INTO dbo.AiCreditWallets (CompanyId, LoadedUsd, LastLoadUsd, PeriodAllowanceUsd, PeriodUsedUsd, AlertLevel, UpdatedDate)
-                SELECT {companyId}, 0, 0, 0, 0, 0, {now}
+                INSERT INTO dbo.AiCreditWallets (CompanyId, LoadedUsd, LastLoadUsd, PeriodUsedUsd, AlertLevel, UpdatedDate)
+                SELECT {companyId}, 0, 0, 0, 0, {now}
                 WHERE NOT EXISTS (SELECT 1 FROM dbo.AiCreditWallets WITH (UPDLOCK, HOLDLOCK) WHERE CompanyId = {companyId})
                 """, cancellationToken);
-
-            // Aynı anda iki istek dönemi yenilemeye çalışırsa ikincisi koşula uymaz; arada harcanan tutar sıfırlanmaz.
-            // Biten dönemin harcanmayan kredisi silinmez, biriken krediye geçer (lisans bitince de); sağ taraf UPDATE öncesinindir.
-            var subscriptionId = period?.SubscriptionId;
-            var periodStart = period?.Start;
-            var periodEnd = period?.End;
-            decimal? allowance = LicenceAllowanceUsd;
-            await context.AiCreditWallets
-                .Where(w => w.CompanyId == companyId && (w.PeriodSubscriptionId != subscriptionId || w.PeriodStart != periodStart))
-                .ExecuteUpdateAsync(s => s
-                    .SetProperty(w => w.LoadedUsd, w =>
-                        w.PeriodAllowanceUsd != null && w.PeriodUsedUsd < w.PeriodAllowanceUsd
-                            ? w.LoadedUsd + (w.PeriodAllowanceUsd.Value - w.PeriodUsedUsd)
-                            : w.LoadedUsd)
-                    .SetProperty(w => w.PeriodSubscriptionId, subscriptionId)
-                    .SetProperty(w => w.PeriodStart, periodStart)
-                    .SetProperty(w => w.PeriodEnd, periodEnd)
-                    .SetProperty(w => w.PeriodAllowanceUsd, allowance)
-                    .SetProperty(w => w.PeriodUsedUsd, 0m)
-                    .SetProperty(w => w.AlertLevel, AiCreditAlertLevels.None)
-                    .SetProperty(w => w.UpdatedDate, now), cancellationToken);
-        }
-
-        /// <summary>
-        /// Lisansla kredi gelmez; bu yalnız eski kayıtta kalan dönem kredisini (ya da sınırsızı) 0'a indirir, harcanan korunur.
-        /// Eski krediyi aşan harcama biriken krediden düşülmüştü; yeniden düşülmesin diye eski kredide kesilir. Harcanmamış
-        /// kısım biriken krediye geçer, silinmez; sınırsızdan dönüşte sıfırdan başlar.
-        /// </summary>
-        private async Task ChangeAllowanceAsync(AiCreditWallet wallet, decimal? allowance, DateTime now, CancellationToken cancellationToken)
-        {
-            var oldAllowance = wallet.PeriodAllowanceUsd;
-            // Sınırsıza geçişte bütün kalan aktarılır; sağ taraftaki değerler UPDATE öncesinindir
-            var floor = allowance ?? 0m;
-            await context.AiCreditWallets
-                .Where(w => w.CompanyId == wallet.CompanyId && w.PeriodStart == wallet.PeriodStart && w.PeriodAllowanceUsd == oldAllowance)
-                .ExecuteUpdateAsync(s => s
-                    .SetProperty(w => w.LoadedUsd, w =>
-                        w.PeriodAllowanceUsd == null || w.PeriodUsedUsd >= w.PeriodAllowanceUsd || floor >= w.PeriodAllowanceUsd ? w.LoadedUsd
-                        : w.PeriodUsedUsd > floor ? w.LoadedUsd + (w.PeriodAllowanceUsd.Value - w.PeriodUsedUsd)
-                        : w.LoadedUsd + (w.PeriodAllowanceUsd.Value - floor))
-                    .SetProperty(w => w.PeriodAllowanceUsd, allowance)
-                    .SetProperty(w => w.PeriodUsedUsd, w =>
-                        w.PeriodAllowanceUsd == null ? 0m
-                        : w.PeriodUsedUsd > w.PeriodAllowanceUsd ? w.PeriodAllowanceUsd.Value
-                        : w.PeriodUsedUsd)
-                    .SetProperty(w => w.AlertLevel, AiCreditAlertLevels.None)
-                    .SetProperty(w => w.UpdatedDate, now), cancellationToken);
+            return await FindWalletAsync(companyId, cancellationToken);
         }
 
         private Task<AiCreditWallet?> FindWalletAsync(Guid companyId, CancellationToken cancellationToken) =>

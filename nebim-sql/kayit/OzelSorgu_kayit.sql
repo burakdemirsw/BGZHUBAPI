@@ -1,17 +1,14 @@
 -- AI'ın hazır aracı olmayan Nebim sorusunda kendi sorgusunu yazması (BgzHub). Önce NebimQueries_kayit.sql çalıştırılır.
---   1) save_custom_query açılır. Araç tanımları API'dedir (NebimCustomQueryToolDefinitions, NebimCustomQueryChatTool);
---      NebimQueries'teki save_custom_query satırı AI'ın sorgu yazmasını, run_custom_query satırı kayıtlı sorguların
---      çalışmasını açar / kapatır.
---   2) Politika: "Değişiklik yapan işlemler"deki onay şartının yalnız bu araçlar için istisnası (genel, yalnız Nebim).
---   3) Talimat: sorguyu yazma, çalıştırma, denetleme ve kullanıcı isteyince kaydetme adımları (genel, yalnız Nebim).
---   4) Bilgi: Nebim tabloları ve sipariş / satış / iade tanımları (genel, yalnız Nebim). Firmanın kendi tanımladığı kodlar
+-- Araçlar (run_query, run_custom_query, save_custom_query, get_custom_query) API'dedir (NebimCustomQueryTools,
+-- NebimCustomQueryChatTool); NebimQueries'te satırları yoktur. Nebim'de ai_run_query basılı değilse sorgu araçları verilmez.
+--   1) Politika: "Değişiklik yapan işlemler"deki onay şartının yalnız bu araçlar için istisnası (genel, yalnız Nebim).
+--   2) Talimat: sorguyu yazma, çalıştırma, denetleme ve kullanıcı isteyince kaydetme adımları (genel, yalnız Nebim).
+--   3) Bilgi: Nebim tabloları ve sipariş / satış / iade tanımları (genel, yalnız Nebim). Firmanın kendi tanımladığı kodlar
 --      (ürün özelliği türleri, ürün sayılmayan kargo kodu) buraya değil firmanın Bilgi Bankası'na yazılır.
--- Sorguyu Nebim'de ai_run_query çalıştırır; önce o basılır. Kullanıcının kaydettirdiği sorgular dbo.NebimCustomQueries'tedir
--- ve AI'a KAYITLI SORGULAR listesi olarak verilir (API: Migrations/Extension/2026-12-12/AddNebimCustomQueries.sql).
--- API 1.0.0.39 ve sonrası içindir (run_query aracı).
--- Tekrar çalıştırılabilir: araç yalnız eski açıklamayı taşırken açılır (sonradan kapatıldıysa kapalı kalır), Bilgi Bankası
--- kaydı aynı başlık varsa eklenmez; var olan kayıtta yalnız bu scriptin eski cümleleri yenisiyle değişir (ekrandan
--- düzeltilen metne dokunulmaz).
+-- Kullanıcının kaydettirdiği sorgular dbo.NebimCustomQueries'tedir ve AI'a KAYITLI SORGULAR listesi olarak verilir
+-- (API: Migrations/Extension/2026-12-12/AddNebimCustomQueries.sql).
+-- Tekrar çalıştırılabilir: Bilgi Bankası kaydı aynı başlık varsa eklenmez; var olan kayıtta yalnız bu scriptin eski
+-- cümleleri yenisiyle değişir (ekrandan düzeltilen metne dokunulmaz).
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
@@ -26,38 +23,7 @@ IF @NebimId IS NULL OR @PolicyType IS NULL OR @InstructionType IS NULL OR @Knowl
 
 BEGIN TRANSACTION;
 
--- 1) Araç
-UPDATE dbo.NebimQueries
-SET IsActive = 1,
-    ToolDescription = N'Yazdığın tek SELECT sorgusunu Nebim veritabanına kalıcı özel sorgu olarak kaydeder. Bu bir yazma işlemidir ama Nebim verisini değiştirmez, yalnız okuyan yeni bir sorgu ekler; kullanıcı onayı gerekmez. Hazır araçlar soruyu cevaplamıyorsa kullanılır (gruplama, toplam, sıralama, karşılaştırma, dağılım). Önce describe_tables ile kolonlar doğrulanır. Success false dönerse Message düzeltilecek hatadır. Sonra run_custom_query ile çalıştırılır.',
-    UpdatedDate = @Now
-WHERE CompanyId IS NULL
-      AND ToolName = N'save_custom_query'
-      AND ToolDescription LIKE N'%kullanıcı kaydı açıkça onayladıysa%';
-
-UPDATE p
-SET Description = v.Description, UpdatedDate = @Now
-FROM dbo.NebimQueryParameters AS p
-    INNER JOIN dbo.NebimQueries AS q ON q.Id = p.NebimQueryId
-    INNER JOIN (VALUES
-        (N'list_custom_queries', N'Search', N'Boş bırak: bütün kayıtlı sorgular gelir. Doluysa ad ya da açıklamada birebir geçen tek kelime'),
-        (N'save_custom_query', N'Name', N'Küçük İngilizce harf, rakam ve _; genel ad ver, örn. saatlik_siparis_adedi'),
-        (N'save_custom_query', N'SqlText', N'Tek SELECT (WITH olabilir). ORDER BY, yorum, ; ve tablo ipucu olmaz; her kolona ad verilir. Parametreler @Ad diye yazılır, hepsi metindir, boş gelen NULL olur; tarihi TRY_CONVERT(DATE, @StartDate, 23) ile çevir')
-    ) AS v (ToolName, ParameterName, Description) ON v.ToolName = q.ToolName AND v.ParameterName = p.ParameterName
-WHERE q.CompanyId IS NULL
-      AND p.Description <> v.Description;
-
-UPDATE q
-SET ToolDescription = REPLACE(q.ToolDescription, v.OldText, v.NewText), UpdatedDate = @Now
-FROM dbo.NebimQueries AS q
-    INNER JOIN (VALUES
-        (N'list_custom_queries', N'Hazır araçlar yetmiyorsa önce buraya bakılır.', N'Hazır araçlar yetmiyorsa ve aranan sorgu KAYITLI SORGULAR listesinde yoksa buraya bakılır.'),
-        (N'run_custom_query', N'Ad ve parametreler list_custom_queries ile öğrenilir.', N'Ad ve parametreler KAYITLI SORGULAR listesinden, orada yoksa list_custom_queries ile öğrenilir.')
-    ) AS v (ToolName, OldText, NewText) ON v.ToolName = q.ToolName
-WHERE q.CompanyId IS NULL
-      AND CHARINDEX(v.OldText, q.ToolDescription) > 0;
-
--- 2-4) Bilgi Bankası
+-- Bilgi Bankası
 DECLARE @Entries TABLE (CompanyId UNIQUEIDENTIFIER NULL, TypeId UNIQUEIDENTIFIER NOT NULL, Title NVARCHAR(200) NOT NULL, Content NVARCHAR(4000) NOT NULL, SortOrder INT NOT NULL);
 
 INSERT INTO @Entries (CompanyId, TypeId, Title, Content, SortOrder)
@@ -161,10 +127,6 @@ BEGIN
 END;
 
 COMMIT TRANSACTION;
-
-SELECT q.ToolName, q.IsActive, q.UpdatedDate, q.ToolDescription
-FROM dbo.NebimQueries AS q
-WHERE q.CompanyId IS NULL AND q.ToolName = N'save_custom_query';
 
 SELECT t.Usage, e.Title, Genel = CASE WHEN e.CompanyId IS NULL THEN 1 ELSE 0 END, e.IsActive, e.SortOrder, Uzunluk = LEN(e.Content)
 FROM dbo.KnowledgeBaseEntries AS e

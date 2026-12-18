@@ -14,28 +14,17 @@ namespace Ai.Application.Services
     public interface IAiChatService
     {
         /// <summary>
-        /// Müşteri mesajını AI'a gönderir ve yanıt alır (senkron akış).
+        /// Soruyu kaydeder, AI'a gönderir ve cevabı döner.
         /// Global eşzamanlılık limiti ve konuşma bazlı kilit uygulanır.
         /// </summary>
         /// <param name="request">Chat isteği</param>
         /// <param name="cancellationToken">İptal token'ı</param>
         /// <returns>AI yanıtı</returns>
         Task<AiChatResponse> SendMessageAsync(AiChatRequest request, CancellationToken cancellationToken = default);
-
-        /// <summary>
-        /// Kullanıcı mesajını kaydeder ve AI işlemesini arka plan kuyruğuna bırakır (asenkron akış).
-        /// Yanıt üretildiğinde IChatNotificationService üzerinden bildirilir.
-        /// </summary>
-        /// <param name="request">Chat isteği</param>
-        /// <param name="cancellationToken">İptal token'ı</param>
-        /// <returns>Kuyruğa alınan mesaj bilgisi</returns>
-        Task<AiChatEnqueueResponse> EnqueueMessageAsync(AiChatRequest request, CancellationToken cancellationToken = default);
     }
 
     /// <summary>
-    /// AI Chat isteği.
-    /// UserMessageId dolu ise kullanıcı mesajı zaten kaydedilmiştir; servis yeni mesaj oluşturmaz,
-    /// yanıtlanmamış tüm kullanıcı mesajlarını geçmişten okuyarak tek turda işler.
+    /// AI Chat isteği. Soru henüz kaydedilmemiştir; servis kaydeder.
     /// </summary>
     /// <param name="Effort">Kullanıcının seçtiği düşünme düzeyi (AiAnswerEfforts); boşsa şirketin AI Ayarları'ndaki.</param>
     /// <param name="AttachmentIds">Soruya eklenen, önceden yüklenmiş dosyalar; mesaj kaydedilince ona bağlanır.</param>
@@ -45,27 +34,10 @@ namespace Ai.Application.Services
         Guid CompanyId,
         string Message,
         Guid? UserId = null,
-        string? File = null,
-        string? FileType = null,
-        Guid? UserMessageId = null,
         string? Effort = null,
         IReadOnlyList<Guid>? AttachmentIds = null,
         bool IsVoice = false
-    )
-    {
-        /// <summary>
-        /// Kullanıcı mesajının daha önce kaydedilip kaydedilmediğini belirtir.
-        /// </summary>
-        public bool IsMessagePersisted => UserMessageId.HasValue;
-    }
-
-    /// <summary>
-    /// Kuyruğa alınan chat isteğinin özeti.
-    /// </summary>
-    public record AiChatEnqueueResponse(
-        Guid ConversationId,
-        Guid UserMessageId,
-        DateTime EnqueuedAt);
+    );
 
     /// <summary>
     /// AI Chat yanıtı. <c>Summary</c>: cevabın adımları, süresi ve durdurulup durdurulmadığı; başarısız yanıtta null.

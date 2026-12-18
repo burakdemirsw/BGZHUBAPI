@@ -6,7 +6,6 @@ using System.Globalization;
 using System.Linq;
 using Application.DTOs.Billing;
 using Domain.Entities;
-using SubscriptionEntity = Domain.Entities.Subscription;
 
 namespace Persistance.Concretes.Services.Billing
 {
@@ -14,36 +13,23 @@ namespace Persistance.Concretes.Services.Billing
     public static class AiCreditCalculator
     {
         /// <summary>
-        /// Aylık kredinin dönemi: abonelik gününde yenilenir (takvim ayında değil), yıllık lisansta da ay ay verilir. Sınırlar
-        /// başlangıçtan hesaplanır: 31'inde başlayan abonelik şubattan sonra 28'ine kaymaz. Süresi biten abonelikte son
-        /// dönemde kalınır, yeni kredi verilmez.
+        /// Kredi tek bakiyedir (lisansla kredi gelmez). Eski ekranlar bozulmasın diye sınırsız / aylık kredi / dönem sonu alanları
+        /// hep false / 0 / boş döner.
         /// </summary>
-        public static (DateTime Start, DateTime End) PeriodOf(SubscriptionEntity subscription, DateTime now)
-        {
-            var anchor = subscription.StartDate;
-            var moment = now < subscription.EndDate ? now : subscription.EndDate.AddTicks(-1);
-            var month = Math.Max(0, (moment.Year - anchor.Year) * 12 + moment.Month - anchor.Month);
-            if (month > 0 && anchor.AddMonths(month) > moment)
-                month--;
-            return (anchor.AddMonths(month), anchor.AddMonths(month + 1));
-        }
-
         public static AiCreditStatus StatusOf(AiCreditWallet wallet, AiCreditSetting setting)
         {
-            var isUnlimited = wallet.PeriodAllowanceUsd is null;
-            var allowance = wallet.PeriodAllowanceUsd ?? 0;
-            var remaining = Math.Max(0, allowance - wallet.PeriodUsedUsd) + wallet.LoadedUsd;
-            var isExhausted = !isUnlimited && remaining <= 0;
-            var lowLimit = Math.Max(allowance, wallet.LastLoadUsd) * setting.LowCreditPercent / 100;
+            var remaining = Math.Max(0, wallet.LoadedUsd);
+            var isExhausted = remaining <= 0;
+            var lowLimit = wallet.LastLoadUsd * setting.LowCreditPercent / 100;
             return new AiCreditStatus(
-                isUnlimited,
-                ToCredits(allowance, setting),
+                false,
+                0,
                 ToCredits(wallet.PeriodUsedUsd, setting),
-                ToCredits(Math.Max(0, wallet.LoadedUsd), setting),
-                ToCredits(Math.Max(0, remaining), setting),
-                wallet.PeriodEnd,
-                isUnlimited ? 0 : ApproxAnswers(remaining, setting),
-                !isUnlimited && !isExhausted && remaining <= lowLimit,
+                ToCredits(remaining, setting),
+                ToCredits(remaining, setting),
+                null,
+                ApproxAnswers(remaining, setting),
+                !isExhausted && remaining <= lowLimit,
                 isExhausted);
         }
 

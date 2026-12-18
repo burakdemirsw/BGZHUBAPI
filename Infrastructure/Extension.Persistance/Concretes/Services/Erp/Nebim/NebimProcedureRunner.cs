@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -22,6 +23,11 @@ public sealed class NebimProcedureRunner(
     ILogger<NebimProcedureRunner> logger)
 {
     private const string IntegratorRouteType = "integrator";
+
+    /// <summary>Hata metni modele ve sohbete gider: uzun yığın dökümü sonraki her turda yeniden okunmasın.</summary>
+    private const int MaxErrorLength = 600;
+
+    private const string UnreachableMessage = "Nebim'e ulaşılamadı ya da yanıt zamanında gelmedi. Biraz sonra yeniden deneyin.";
 
     /// <param name="buildRequest">Prosedür adı ve parametreleri; eksik parametre gibi hatalar da başarısız sonuç olur.</param>
     public async Task<NebimToolExecutionResponse> RunAsync(
@@ -49,8 +55,21 @@ public sealed class NebimProcedureRunner(
         {
             logger.LogError(ex, "Nebim sorgusu başarısız. CompanyId={CompanyId}, Tool={ToolName}", companyId, toolName);
             return new NebimToolExecutionResponse(
-                false, toolName, queryKey, IntegratorRouteType, "{}", null, (int)stopwatch.ElapsedMilliseconds, ex.Message);
+                false, toolName, queryKey, IntegratorRouteType, "{}", null, (int)stopwatch.ElapsedMilliseconds, DescribeError(ex));
         }
+    }
+
+    /// <summary>
+    /// Modele gidecek hata metni. Ağ ve zaman aşımı hatalarının metni sunucu adresi taşır, yerine genel açıklama yazılır;
+    /// diğerleri (SQL hatası, eksik parametre) model sorguyu düzeltebilsin diye kalır ama kırpılır.
+    /// </summary>
+    private static string DescribeError(Exception ex)
+    {
+        if (ex is HttpRequestException or OperationCanceledException or System.Net.Sockets.SocketException)
+            return UnreachableMessage;
+
+        var message = ex.Message.Trim();
+        return message.Length > MaxErrorLength ? message[..MaxErrorLength].TrimEnd() + "…" : message;
     }
 
     private async Task<string> RunProcAsync(Guid companyId, NebimRunProcRequest request, CancellationToken cancellationToken)

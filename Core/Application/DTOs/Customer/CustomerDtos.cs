@@ -108,40 +108,11 @@ public record CustomerDescriptionSummary(
 //  CONVERSATION
 // ══════════════════════════════════════
 
-public record ConversationResponse(
-    Guid Id,
-    Guid CompanyId,
-    Guid ConversationTypeId,
-    string? CustomerName,
-    DateTime? LastMessageDate,
-    bool IsFavorite,
-    bool IsBlocked,
-    bool IsArchived,
-    bool IsLocked,
-    bool IsEscalateToHuman,
-    bool IsTest,
-    DateTime CreatedDate,
-    DateTime UpdatedDate);
-
-public record CreateConversationRequest(
-    Guid CompanyId,
-    Guid ConversationTypeId);
-
 /// <summary>
 /// Test sohbeti oluşturmak için istek modeli. Şirket istekten alınmaz, token'daki kullanıcının şirketidir.
 /// </summary>
 public record CreateTestConversationRequest(
     string FirstName,
     string LastName);
-
-public record UpdateConversationRequest(
-    Guid CompanyId,
-    Guid ConversationTypeId,
-    DateTime? LastMessageDate,
-    bool IsFavorite,
-    bool IsBlocked,
-    bool IsArchived,
-    bool IsLocked,
-    bool IsEscalateToHuman);
 
 

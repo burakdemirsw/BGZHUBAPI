@@ -92,7 +92,7 @@ internal sealed class AiChatExtensionLoader(
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-    private static readonly NebimToolSelectionResponse EmptyToolSelection = new([], [], [], false, false);
+    private static readonly NebimToolSelectionResponse EmptyToolSelection = new([]);
 
     internal static bool IsErp(AiChatExtensionInfo extension)
         => string.Equals(extension.Code, ErpExtensionCode, StringComparison.OrdinalIgnoreCase);
@@ -185,7 +185,7 @@ internal sealed class AiChatExtensionLoader(
             selection = AiChatReadOnlyTools.Filter(selection);
 
         return new AiChatOpenExtension(
-            extension, IsErp: true, selection, [], null, selection.HasToolMatch && selection.Tools is { Count: > 0 } ? selection.Tools : [], knowledge);
+            extension, IsErp: true, selection, [], null, selection.Tools, knowledge);
     }
 
     /// <summary>Koddaki araçlardan yalnız genel olarak açık ve şirketin izin verdiği araçlar sunulur (Araç İzinleri).</summary>

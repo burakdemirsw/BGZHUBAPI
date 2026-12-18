@@ -1,5 +1,5 @@
 -- Companies: ülke / il / ilçe metin olarak tutulur.
--- Countries, Cities, Districts, Neighbourhoods tabloları 2026-Nebim-Refactor-DropCandidates.sql ile kaldırıldı;
+-- Countries, Cities, Districts, Neighbourhoods tabloları 2026-Nebim-Refactor-DropCandidates.sql ile kaldırıldı (betik çalıştı, git geçmişindedir);
 -- eski Id kolonları artık var olmayan kayıtları gösterdiği için taşınacak veri yoktur.
 
 IF COL_LENGTH(N'dbo.Companies', N'Country') IS NULL

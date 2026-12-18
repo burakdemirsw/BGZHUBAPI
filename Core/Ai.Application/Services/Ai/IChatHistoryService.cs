@@ -30,8 +30,6 @@ public record ChatHistoryItem(
     ChatHistoryItemType ItemType,
     string? Source,
     string? MessageText,
-    string? File,
-    string? FileType,
     string? Role,
     string? ToolName,
     string? ToolArgs)

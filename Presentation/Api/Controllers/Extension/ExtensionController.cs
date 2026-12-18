@@ -2396,10 +2396,14 @@ public class ExtensionController : ControllerBase
     // Nebim
     // ══════════════════════════════════════════════════════════════
 
+    // Genel Nebim uçları adı verilen her prosedürü çalıştırır, Nebim'e sipariş / fatura yazar; ekranlar bunları çağırmaz
+    // (AI Sohbet Nebim'i kendi servisinden okur). Bu yüzden yalnız Sistem Yöneticisi'ne açıktır (deneme / destek için).
+
     /// <summary>
-    /// Nebim'de tanımlı sorguyu parametreleriyle çalıştırır (Integrator RunProc ya da SQL Server bağlantısı).
+    /// Nebim'de tanımlı sorguyu parametreleriyle çalıştırır (Integrator RunProc ya da SQL Server bağlantısı). Yalnız Sistem Yöneticisi.
     /// </summary>
     [HttpPost("nebim/run-proc")]
+    [SystemAdminRequired]
     public async Task<ActionResult<ApiResponse<JsonElement>>> RunNebimProcAsync(
         [FromBody] ExtensionRequest<NebimRunProcRequest> request,
         CancellationToken cancellationToken)
@@ -2412,9 +2416,11 @@ public class ExtensionController : ControllerBase
     }
 
     /// <summary>
-    /// Nebim Integrator post komutuna JSON modeli gönderir (sipariş, fatura vb.); SQL Server bağlantısında kullanılamaz.
+    /// Nebim Integrator post komutuna JSON modeli gönderir (sipariş, fatura vb.); SQL Server bağlantısında kullanılamaz. Yalnız
+    /// Sistem Yöneticisi.
     /// </summary>
     [HttpPost("nebim/post")]
+    [SystemAdminRequired]
     public async Task<ActionResult<ApiResponse<JsonElement>>> PostNebimAsync(
         [FromBody] ExtensionRequest<NebimPostRequest> request,
         CancellationToken cancellationToken)

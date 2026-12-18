@@ -1124,10 +1124,9 @@ public class OpenAiClientService : IOpenAiClientService
         if (logContext.IsFallbackAttempt && !string.IsNullOrWhiteSpace(logContext.FallbackFromProvider))
             endpointInfo = $"{endpointInfo} (fallback_from={logContext.FallbackFromProvider})";
 
-        var hasProviderMetadata = !string.IsNullOrWhiteSpace(logContext.Provider) || logContext.IsFallbackAttempt;
-        var providerName = string.IsNullOrWhiteSpace(logContext.Provider) ? "openai" : logContext.Provider;
-        var modelInfo = hasProviderMetadata
-            ? (string.IsNullOrWhiteSpace(model) ? providerName : $"{providerName}:{model}")
+        // Model adı sağlayıcı adı eklenmeden yazılır: raporda aynı model tek satırda toplanır
+        var modelInfo = string.IsNullOrWhiteSpace(model)
+            ? (string.IsNullOrWhiteSpace(logContext.Provider) ? null : logContext.Provider)
             : model;
 
         try
@@ -1163,8 +1162,6 @@ public class OpenAiClientService : IOpenAiClientService
         string systemPrompt,
         List<ChatHistoryItem> chatHistory,
         string newMessage,
-        string? newMessageFile = null,
-        string? newMessageFileType = null,
         IReadOnlyList<OpenAiContentPart>? newMessageFileParts = null)
     {
         var input = new List<OpenAiInputItem>();
@@ -1246,14 +1243,6 @@ public class OpenAiClientService : IOpenAiClientService
             {
                 input.Add(new OpenAiInputItem { Role = role, Content = BuildContentWithFiles(item.MessageText, fileParts) });
             }
-            else if (!string.IsNullOrEmpty(item.File) && IsImageFile(item.FileType))
-            {
-                var contentParts = new List<OpenAiContentPart>();
-                if (!string.IsNullOrEmpty(item.MessageText))
-                    contentParts.Add(new OpenAiContentPart { Type = "input_text", Text = item.MessageText });
-                contentParts.Add(new OpenAiContentPart { Type = "input_image", ImageUrl = item.File, Detail = "auto" });
-                input.Add(new OpenAiInputItem { Role = role, Content = contentParts });
-            }
             else
             {
                 input.Add(new OpenAiInputItem { Role = role, Content = item.MessageText ?? "" });
@@ -1269,67 +1258,15 @@ public class OpenAiClientService : IOpenAiClientService
         input.RemoveAll(i => i.Type == "function_call" && !outputCallIds.Contains(i.CallId));
 
         // Yeni kullanıcı mesajını ekle
-        if (newMessageFileParts is { Count: > 0 })
-        {
-            input.Add(new OpenAiInputItem { Role = "user", Content = BuildContentWithFiles(newMessage, newMessageFileParts) });
-            return (instructions, input);
-        }
-
-        var effectiveFile = newMessageFile;
-        var effectiveFileType = newMessageFileType;
-
-        // Fallback: bu turda resim yoksa, geçmişteki en son resimli user mesajı bağlam olarak eklenir
-        if (string.IsNullOrEmpty(effectiveFile) || !IsImageFile(effectiveFileType))
-        {
-            var recentImageItem = chatHistory
-                .Where(h => h.ItemType == ChatHistoryItemType.Message
-                    && h.Source?.ToLowerInvariant() == nameof(AiMessageSource.user)
-                    && !string.IsNullOrEmpty(h.File)
-                    && IsImageFile(h.FileType))
-                .LastOrDefault();
-
-            if (recentImageItem is not null)
-            {
-                effectiveFile = recentImageItem.File;
-                effectiveFileType = recentImageItem.FileType;
-            }
-        }
-
-        if (!string.IsNullOrEmpty(effectiveFile) && IsImageFile(effectiveFileType))
-        {
-            var contentParts = new List<OpenAiContentPart>();
-            if (!string.IsNullOrEmpty(newMessage))
-                contentParts.Add(new OpenAiContentPart { Type = "input_text", Text = newMessage });
-            contentParts.Add(new OpenAiContentPart { Type = "input_image", ImageUrl = effectiveFile, Detail = "auto" });
-            input.Add(new OpenAiInputItem { Role = "user", Content = contentParts });
-        }
-        else
-        {
-            input.Add(new OpenAiInputItem { Role = "user", Content = newMessage });
-        }
+        input.Add(newMessageFileParts is { Count: > 0 }
+            ? new OpenAiInputItem { Role = "user", Content = BuildContentWithFiles(newMessage, newMessageFileParts) }
+            : new OpenAiInputItem { Role = "user", Content = newMessage });
 
         return (instructions, input);
     }
 
     private static List<OpenAiContentPart> BuildContentWithFiles(string? text, IReadOnlyList<OpenAiContentPart> fileParts)
         => string.IsNullOrEmpty(text) ? [.. fileParts] : [new OpenAiContentPart { Type = "input_text", Text = text }, .. fileParts];
-
-    private static bool IsImageFile(string? fileType)
-    {
-        if (string.IsNullOrEmpty(fileType)) return false;
-
-        // Bare "image" (MIME subtype olmadan kaydedilmiş dosyalar)
-        if (string.Equals(fileType, "image", StringComparison.OrdinalIgnoreCase))
-            return true;
-
-        // MIME type formatı: "image/png", "image/jpeg" vb.
-        if (fileType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
-            return true;
-
-        // Uzantı formatı: "jpg", "jpeg", "png", ".png" vb.
-        var normalized = fileType.TrimStart('.').ToLowerInvariant();
-        return normalized is "jpg" or "jpeg" or "png" or "gif" or "webp" or "bmp" or "svg" or "tiff" or "heic";
-    }
 
     // ══════════════════════════════════════════════════════════════════════════════
     // INTERNAL MODELS (OpenAI/Ollama request/response deserialization)

@@ -30,10 +30,13 @@ namespace Domain.Entities
         public int LowCreditPercent { get; set; } = 20;
 
         /// <summary>Bir AI cevabının ortalama maliyeti (USD); müşteriye "yaklaşık kaç cevap" yazmak için.</summary>
-        public decimal AnswerCostUsd { get; set; } = 0.0025m;
+        public decimal AnswerCostUsd { get; set; } = 0.0045m;
 
-        /// <summary>Hiç paketi olmamış şirkette AI çalışsın mı (mevcut müşterilere paket atanana kadar açık kalır).</summary>
-        public bool AllowWithoutPlan { get; set; } = true;
+        /// <summary>
+        /// Hiç lisansı olmamış ve kredi yüklenmemiş (cüzdanı olmayan) şirkette AI çalışsın mı. Açıkken o şirketin AI'ı ücretsizdir;
+        /// kapalı başlar.
+        /// </summary>
+        public bool AllowWithoutPlan { get; set; }
 
         public Guid? UpdatedUserId { get; set; }
         public DateTime UpdatedDate { get; set; }

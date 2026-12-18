@@ -148,13 +148,17 @@ namespace Persistance.Concretes.Services.Billing
         private async Task<decimal?> GetUsdRateAsync(CancellationToken cancellationToken) =>
             await exchangeRates.GetLatestAsync(UsdCurrency, cancellationToken) is { ForexSelling: > 0 } rate ? rate.ForexSelling : null;
 
+        /// <summary>
+        /// AI Sohbet cevaplarının kendi maliyetinden (dosya hazırlama dahil). Kısayol gibi modele gitmeyen cevaplar sayılmaz;
+        /// sesli sohbetin ses maliyeti cevaba bağlı olmadığından girmez.
+        /// </summary>
         private async Task<decimal?> GetActualAnswerCostAsync(CancellationToken cancellationToken)
         {
             var from = DateTime.Now.AddDays(-SampleDays);
             var sample = await context.Database.SqlQuery<AnswerCostSample>($"""
-                SELECT
-                    (SELECT ISNULL(SUM(l.CostUsd), 0) FROM dbo.AiRequestLogs l WHERE l.Source = N'ai-chat' AND l.CreatedDate >= {from}) AS CostUsd,
-                    (SELECT COUNT(*) FROM dbo.AiMessages m WHERE m.Role = N'assistant' AND m.ToolName IS NULL AND m.CreatedDate >= {from}) AS AnswerCount
+                SELECT ISNULL(SUM(m.CostUsd), 0) AS CostUsd, COUNT(*) AS AnswerCount
+                FROM dbo.AiMessages m
+                WHERE m.Role = N'assistant' AND m.ToolName IS NULL AND m.CostUsd > 0 AND m.CreatedDate >= {from}
                 """).SingleAsync(cancellationToken);
             return sample.AnswerCount >= MinSampleAnswers && sample.CostUsd > 0 ? Math.Round(sample.CostUsd / sample.AnswerCount, 5) : null;
         }

@@ -25,6 +25,12 @@ public sealed class OpenAiSpeechToTextService(
     private const string ResponsesPath = "/responses";
     private const string TranscriptionsPath = "/audio/transcriptions";
 
+    /// <summary>
+    /// Sesin saniyedeki en yüksek yaklaşık boyutu (128 kbps). Süreyi tarayıcı bildirir; ücret, kaydın boyutundan çıkan en kısa
+    /// süreden az hesaplanmaz (25 dakikalık kayıt "1 saniye" diye gönderilse de).
+    /// </summary>
+    private const int MaxAudioBytesPerSecond = 16_000;
+
     private readonly SpeechToTextOptions _options = options.Value;
 
     /// <inheritdoc />
@@ -44,8 +50,8 @@ public sealed class OpenAiSpeechToTextService(
             var response = await companyAiKeyRouter.SendAsync(request.LogContext.CompanyId, url, settings.ApiKey,
                 apiKey => transport.SendContentAsync(HttpMethod.Post, url, () => CreateContent(request), apiKey, _options.TimeoutSeconds, cancellationToken),
                 cancellationToken);
-            var text = response.IsSuccess ? ReadText(response.Body) : null;
-            await LogAsync(request, url, response, text, null);
+            var (text, providerSeconds) = response.IsSuccess ? ReadResult(response.Body) : (null, null);
+            await LogAsync(request, url, response, text, null, providerSeconds);
             if (!response.IsSuccess)
                 logger.LogWarning("Ses kaydı yazıya dökülemedi. Status={Status}", (int)response.StatusCode);
             return string.IsNullOrWhiteSpace(text) ? null : text.Trim();
@@ -57,7 +63,7 @@ public sealed class OpenAiSpeechToTextService(
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Ses kaydı yazıya dökülemedi.");
-            await LogAsync(request, url, null, null, ex.Message);
+            await LogAsync(request, url, null, null, ex.Message, null);
             return null;
         }
     }
@@ -89,18 +95,33 @@ public sealed class OpenAiSpeechToTextService(
         };
     }
 
-    private static string? ReadText(string body)
+    /// <summary>Metin ve sağlayıcının ölçtüğü süre (yalnız süreyle ücretlendiren modellerde döner: usage.type = duration).</summary>
+    private static (string? Text, decimal? Seconds) ReadResult(string body)
     {
         using var document = JsonDocument.Parse(body);
-        return document.RootElement.TryGetProperty("text", out var text) ? text.GetString() : null;
+        var root = document.RootElement;
+        var text = root.TryGetProperty("text", out var textElement) ? textElement.GetString() : null;
+        decimal? seconds = root.TryGetProperty("usage", out var usage)
+            && usage.ValueKind == JsonValueKind.Object
+            && usage.TryGetProperty("type", out var type) && type.GetString() == "duration"
+            && usage.TryGetProperty("seconds", out var value) && value.TryGetDecimal(out var parsed)
+                ? parsed
+                : null;
+        return (text, seconds);
     }
 
+    /// <summary>Ücretlenen süre: sağlayıcı ölçtüyse o, yoksa tarayıcının bildirdiği ile kaydın boyutundan çıkan süreden büyüğü.</summary>
+    private static decimal BilledSeconds(SpeechToTextRequest request, decimal? providerSeconds)
+        => providerSeconds ?? Math.Max(request.DurationSeconds, request.Audio.Length / (decimal)MaxAudioBytesPerSecond);
+
     /// <summary>Log yazılamazsa mesaj yine gider; ses içeriği loga yazılmaz, yalnız boyutu ve süresi.</summary>
-    private async Task LogAsync(SpeechToTextRequest request, string url, LlmHttpResult? response, string? text, string? error)
+    private async Task LogAsync(
+        SpeechToTextRequest request, string url, LlmHttpResult? response, string? text, string? error, decimal? providerSeconds)
     {
         try
         {
             var isSuccess = response is { IsSuccess: true };
+            var billedSeconds = BilledSeconds(request, providerSeconds);
             await aiRequestLogService.CreateAsync(new CreateAiRequestLogRequest(
                 CompanyId: request.LogContext.CompanyId,
                 UserId: request.LogContext.UserId,
@@ -108,7 +129,10 @@ public sealed class OpenAiSpeechToTextService(
                 AssistantId: null,
                 Endpoint: url,
                 Model: _options.Model,
-                RequestBody: JsonSerializer.Serialize(new { file = request.FileName, bytes = request.Audio.Length, seconds = request.DurationSeconds }),
+                RequestBody: JsonSerializer.Serialize(new
+                {
+                    file = request.FileName, bytes = request.Audio.Length, seconds = request.DurationSeconds, billedSeconds = Math.Round(billedSeconds, 1)
+                }),
                 ResponseBody: isSuccess ? JsonSerializer.Serialize(new { text }) : response?.Body,
                 StatusCode: response is { } r ? (int)r.StatusCode : null,
                 IsSuccess: isSuccess,
@@ -116,7 +140,7 @@ public sealed class OpenAiSpeechToTextService(
                 InputTokens: null,
                 OutputTokens: null,
                 TotalTokens: null,
-                CostUsd: isSuccess ? Math.Round(_options.UsdPerMinute * request.DurationSeconds / 60m, 6) : null,
+                CostUsd: isSuccess ? Math.Round(_options.UsdPerMinute * billedSeconds / 60m, 6) : null,
                 DurationMs: response?.DurationMs,
                 Source: request.LogContext.Source,
                 SourceRecordId: request.LogContext.SourceRecordId));

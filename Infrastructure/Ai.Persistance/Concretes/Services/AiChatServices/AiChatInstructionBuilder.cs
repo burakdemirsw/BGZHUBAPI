@@ -139,8 +139,11 @@ internal static class AiChatInstructionBuilder
                 $"Kullanıcı raporu güncellemeni isterse {NebimCustomQueryTools.Read} ile başla ve sorguyu aynı adla güncelle.");
 
         lines.AddRange(catalog.Queries.Select(query =>
-            $"- {query.Name}: {ToSingleLine(query.Description)} | parametreler: {query.Parameters ?? "yok"} | kolonlar: {query.ResultColumns}"));
+            $"- {query.Name}: {Shorten(ToSingleLine(query.Description), SavedQueryDescriptionLength)} | parametreler: {query.Parameters ?? "yok"} | kolonlar: {query.ResultColumns}"));
 
+        // Salt okunur sohbette (müşteri kaydına bağlı) sorguyu okuma aracı sunulmaz
+        if (canUpdate && catalog.Queries.Any(query => ToSingleLine(query.Description).Length > SavedQueryDescriptionLength))
+            lines.Add($"Açıklaması \"…\" ile biten sorgunun tamamını gerekirse {NebimCustomQueryTools.Read} ile oku.");
         if (catalog.HasMore)
             lines.Add("Liste en son kullanılanlardır; diğerleri Özel Sorgular ekranındadır ve adı söylenirse çalıştırılabilir.");
 
@@ -197,6 +200,12 @@ internal static class AiChatInstructionBuilder
 
     private static string ToSingleLine(string text)
         => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    /// <summary>Kayıtlı sorgu listesi her ERP sorusunda talimata girer: satır başına açıklamanın yalnız başı verilir.</summary>
+    private const int SavedQueryDescriptionLength = 160;
+
+    private static string Shorten(string text, int maxLength)
+        => text.Length > maxLength ? text[..maxLength].TrimEnd() + "…" : text;
 
     /// <summary>
     /// Bilgi bankası kayıtlarını çalışma bilgisiyle (tarih) birleştirip tek bir sistem prompt'u üretir.

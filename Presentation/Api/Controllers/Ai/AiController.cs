@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using Ai.Application.DTOs.Ai;
-using Application.DTOs.Common;
 using Api.Common;
 using Api.Common.Models;
 using Ai.Application.Services;
@@ -15,16 +14,13 @@ namespace Api.Controllers;
 public class AiController : ControllerBase
 {
     private readonly IAiService _aiService;
-    private readonly IAiChatService _aiChatService;
     private readonly IConversationService _conversationService;
 
     public AiController(
         IAiService aiService,
-        IAiChatService aiChatService,
         IConversationService conversationService)
     {
         _aiService = aiService;
-        _aiChatService = aiChatService;
         _conversationService = conversationService;
     }
 
@@ -37,65 +33,15 @@ public class AiController : ControllerBase
     //  AI MESSAGE
     // ══════════════════════════════════════
 
-    [HttpPost("messages/paged")]
-    public async Task<ActionResult<ApiResponse<PagedResult<AiMessageResponse>>>> GetPagedMessagesAsync([FromBody] PaginationRequest request, CancellationToken cancellationToken)
-    {
-        var data = await _aiService.GetPagedMessagesAsync(request);
-        return Ok(ApiResponse<PagedResult<AiMessageResponse>>.Success(data));
-    }
-
-    [HttpGet("messages/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<AiMessageResponse>>> GetMessageByIdAsync(Guid id, CancellationToken cancellationToken)
-    {
-        var data = await _aiService.GetMessageByIdAsync(id);
-        return Ok(ApiResponse<AiMessageResponse>.Success(data));
-    }
-
+    /// <summary>
+    /// Konuşmanın AI mesajları. Konuşma kullanıcının şirketine ait olmalıdır (başka şirketinki bulunamadı döner); dolar
+    /// maliyeti gönderilmez, maliyeti Sistem Yöneticisi AI Kullanımı'nda görür.
+    /// </summary>
     [HttpGet("messages/by-conversation/{conversationId:guid}")]
     public async Task<ActionResult<ApiResponse<List<AiMessageResponse>>>> GetMessagesByConversationIdAsync(Guid conversationId, CancellationToken cancellationToken)
     {
+        await _conversationService.GetAccessibleConversationCompanyIdAsync(CurrentUserId, conversationId);
         var data = await _aiService.GetMessagesByConversationIdAsync(conversationId);
-        return Ok(ApiResponse<List<AiMessageResponse>>.Success(data));
-    }
-
-    [HttpPost("messages")]
-    public async Task<ActionResult<ApiResponse<AiMessageResponse>>> CreateMessageAsync([FromBody] CreateAiMessageRequest request, CancellationToken cancellationToken)
-    {
-        var data = await _aiService.CreateMessageAsync(request);
-        var response = ApiResponse<AiMessageResponse>.Created(data);
-        return CreatedAtAction("GetMessageById", new { id = data.Id }, response);
-    }
-
-    /// <summary>
-    /// Konuşmaya AI yanıtı üretir. İstekteki CompanyId / UserId kullanılmaz: kullanıcı token'dan, şirket kullanıcının
-    /// şirketinden gelir ve konuşma bu şirkete ait olmalıdır (AI, log ve kota başka şirket adına çalışmaz).
-    /// </summary>
-    [HttpPost("chat/completions")]
-    public async Task<ActionResult<ApiResponse<AiChatResponse>>> ChatCompletionsAsync([FromBody] AiChatRequest request, CancellationToken cancellationToken)
-    {
-        if (request.ConversationId == Guid.Empty)
-            return BadRequest(ApiResponse<AiChatResponse>.Fail("ConversationId zorunludur.", 400));
-
-        if (string.IsNullOrWhiteSpace(request.Message))
-            return BadRequest(ApiResponse<AiChatResponse>.Fail("Message zorunludur.", 400));
-
-        var userId = CurrentUserId;
-        var companyId = await _conversationService.GetAccessibleConversationCompanyIdAsync(userId, request.ConversationId);
-        var response = await _aiChatService.SendMessageAsync(request with { CompanyId = companyId, UserId = userId }, cancellationToken);
-        return Ok(ApiResponse<AiChatResponse>.Success(response));
-    }
-
-    [HttpPost("update/messages/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> UpdateMessageAsync(Guid id, [FromBody] UpdateAiMessageRequest request, CancellationToken cancellationToken)
-    {
-        await _aiService.UpdateMessageAsync(id, request);
-        return Ok(ApiResponse<object>.NoContent("AI mesajı başarıyla güncellendi."));
-    }
-
-    [HttpPost("delete/messages/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> DeleteMessageAsync(Guid id, CancellationToken cancellationToken)
-    {
-        await _aiService.DeleteMessageAsync(id);
-        return Ok(ApiResponse<object>.NoContent("AI mesajı başarıyla silindi."));
+        return Ok(ApiResponse<List<AiMessageResponse>>.Success(data.Select(m => m with { CostUsd = null }).ToList()));
     }
 }

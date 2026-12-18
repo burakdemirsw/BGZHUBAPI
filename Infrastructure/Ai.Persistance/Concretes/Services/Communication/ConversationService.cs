@@ -62,53 +62,7 @@ namespace Ai.Persistance.Concretes.Services.Communication
             _attachmentService = attachmentService;
         }
 
-        // ---- CRUD ----
-
-        public async Task<PagedResult<ConversationResponse>> GetPagedAsync(PaginationRequest request)
-        {
-            ArgumentNullException.ThrowIfNull(request);
-
-            var query = _context.Conversations
-                .AsNoTracking()
-                .Where(c => c.CompanyId == request.CompanyId);
-
-            var totalCount = await query.CountAsync();
-
-            var items = await query
-                .OrderByDescending(c => c.LastMessageDate ?? c.CreatedDate)
-                .Skip((request.PageNumber - 1) * request.PageSize)
-                .Take(request.PageSize)
-                .Select(c => Map(c))
-                .ToListAsync();
-
-            return PagedResult<ConversationResponse>.Create(items, request.PageNumber, request.PageSize, totalCount);
-        }
-
-        public async Task<ConversationResponse> GetByIdAsync(Guid id)
-        {
-            var entity = await _context.Conversations.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id)
-                ?? throw new InvalidOperationException($"Konu�ma bulunamad�: {id}");
-            return Map(entity);
-        }
-
-        public Task<List<ConversationResponse>> GetByCompanyIdAsync(Guid companyId)
-            => Task.FromResult(new List<ConversationResponse>());
-
-        public async Task<ConversationResponse> CreateAsync(CreateConversationRequest request)
-        {
-            ArgumentNullException.ThrowIfNull(request);
-
-            var entity = new Conversation
-            {
-                CompanyId = request.CompanyId,
-                ConversationTypeId = request.ConversationTypeId,
-            };
-
-            await _context.Conversations.AddAsync(entity);
-            await _context.SaveChangesAsync();
-
-            return Map(entity);
-        }
+        // ---- Sohbet ----
 
         private static readonly DateTime SqlDateTimeMinValue = new(1753, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
@@ -168,34 +122,6 @@ namespace Ai.Persistance.Concretes.Services.Communication
             }
         }
 
-        public async Task UpdateAsync(Guid id, UpdateConversationRequest request)
-        {
-            ArgumentNullException.ThrowIfNull(request);
-
-            var entity = await _context.Conversations.FirstOrDefaultAsync(c => c.Id == id)
-                ?? throw new InvalidOperationException($"Konu�ma bulunamad�: {id}");
-
-            entity.CompanyId = request.CompanyId;
-            entity.ConversationTypeId = request.ConversationTypeId;
-            entity.LastMessageDate = request.LastMessageDate;
-            entity.IsFavorite = request.IsFavorite;
-            entity.IsBlocked = request.IsBlocked;
-            entity.IsArchived = request.IsArchived;
-            entity.IsLocked = request.IsLocked;
-            entity.IsEscalateToHuman = request.IsEscalateToHuman;
-
-            await _context.SaveChangesAsync();
-        }
-
-        public async Task DeleteAsync(Guid id)
-        {
-            var entity = await _context.Conversations.FirstOrDefaultAsync(c => c.Id == id);
-            if (entity is null) return;
-
-            _context.Conversations.Remove(entity);
-            await _context.SaveChangesAsync();
-        }
-
         /// <inheritdoc />
         public Task ArchiveAsync(Guid userId, Guid id) => SetArchivedAsync(userId, id, isArchived: true);
 
@@ -217,25 +143,7 @@ namespace Ai.Persistance.Concretes.Services.Communication
                 .ExecuteUpdateAsync(setters => setters.SetProperty(c => c.Title, newTitle));
         }
 
-        public Task BlockAsync(Guid id) => SetFlagAsync(id, c => c.IsBlocked = true);
-        public Task UnblockAsync(Guid id) => SetFlagAsync(id, c => c.IsBlocked = false);
-        public Task FavoriteAsync(Guid id) => SetFlagAsync(id, c => c.IsFavorite = true);
-        public Task UnfavoriteAsync(Guid id) => SetFlagAsync(id, c => c.IsFavorite = false);
-        public Task LockAsync(Guid id) => SetFlagAsync(id, c => c.IsLocked = true);
-        public Task UnlockAsync(Guid id) => SetFlagAsync(id, c => c.IsLocked = false);
-        public Task EscalateToHumanAsync(Guid id) => SetFlagAsync(id, c => c.IsEscalateToHuman = true);
-        public Task UnescalateToHumanAsync(Guid id) => SetFlagAsync(id, c => c.IsEscalateToHuman = false);
-
         // ---- Chat UI ----
-
-        public Task<ConversationSidebarResponse> GetSidebarCountsAsync(Guid userId)
-        {
-            var items = new List<ConversationTypeSidebarItem>
-            {
-                new(ConversationFilterType.Messages, "Gelen Mesajlar", 0),
-            };
-            return Task.FromResult(new ConversationSidebarResponse(items));
-        }
 
         public async Task<ConversationListResponse> GetUserConversationsAsync(Guid userId, GetConversationsRequest request)
         {
@@ -663,46 +571,6 @@ namespace Ai.Persistance.Concretes.Services.Communication
                 throw AppErrors.MessageNotFound;
         }
 
-        public async Task<List<MessageReactionReasonResponse>> GetMessageReactionReasonsAsync(Guid conversationId, Guid messageId)
-        {
-            var messageExists = await _context.Messages
-                .AnyAsync(m => m.Id == messageId && m.ConversationId == conversationId);
-
-            if (!messageExists)
-                throw AppErrors.MessageNotFound;
-
-            return await _context.MessageReactionReasons
-                .AsNoTracking()
-                .Where(r => r.MessageId == messageId)
-                .OrderByDescending(r => r.CreatedDate)
-                .Select(r => MapReactionReason(r))
-                .ToListAsync();
-        }
-
-        public async Task<List<MessageReactionReasonResponse>> GetConversationReactionReasonsAsync(Guid conversationId)
-        {
-            var conversationExists = await _context.Conversations.AnyAsync(c => c.Id == conversationId);
-
-            if (!conversationExists)
-                throw AppErrors.ConversationNotFound;
-
-            return await _context.MessageReactionReasons
-                .AsNoTracking()
-                .Where(r => r.Message!.ConversationId == conversationId)
-                .OrderByDescending(r => r.CreatedDate)
-                .Select(r => MapReactionReason(r))
-                .ToListAsync();
-        }
-
-        public async Task DeleteMessageReactionReasonAsync(Guid id)
-        {
-            var entity = await _context.MessageReactionReasons.FirstOrDefaultAsync(r => r.Id == id)
-                ?? throw AppErrors.MessageReactionReasonNotFound;
-
-            _context.MessageReactionReasons.Remove(entity);
-            await _context.SaveChangesAsync();
-        }
-
         // ---- Helpers ----
 
         /// <summary>
@@ -753,29 +621,5 @@ namespace Ai.Persistance.Concretes.Services.Communication
                 return null;
             }
         }
-
-        private static ConversationResponse Map(Conversation c) => new(
-            Id: c.Id,
-            CompanyId: c.CompanyId,
-            ConversationTypeId: c.ConversationTypeId,
-            CustomerName: null,
-            LastMessageDate: c.LastMessageDate,
-            IsFavorite: c.IsFavorite,
-            IsBlocked: c.IsBlocked,
-            IsArchived: c.IsArchived,
-            IsLocked: c.IsLocked,
-            IsEscalateToHuman: c.IsEscalateToHuman,
-            IsTest: c.IsTest,
-            CreatedDate: c.CreatedDate,
-            UpdatedDate: c.UpdatedDate);
-
-        private static MessageReactionReasonResponse MapReactionReason(MessageReactionReason r) => new(
-            Id: r.Id,
-            MessageId: r.MessageId,
-            UserId: r.UserId,
-            IsLiked: r.IsLiked,
-            Reason: r.Reason,
-            Description: r.Description,
-            CreatedDate: r.CreatedDate);
     }
 }

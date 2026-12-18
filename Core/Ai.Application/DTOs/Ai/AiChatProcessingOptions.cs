@@ -9,7 +9,7 @@ public sealed class AiChatProcessingOptions
     public const string SectionName = "AiChatProcessing";
 
     /// <summary>
-    /// Aynı anda işlenebilecek maksimum sohbet turu (HTTP + kuyruk toplamı).
+    /// Aynı anda işlenebilecek maksimum sohbet turu.
     /// DB bağlantı havuzu ve LLM limitleriyle uyumlu tutulmalıdır.
     /// </summary>
     public int MaxConcurrentChats { get; set; } = 200;
@@ -19,16 +19,6 @@ public sealed class AiChatProcessingOptions
     /// Sağlayıcının rate limit'ini aşmamak için sohbet limitinden düşük olabilir.
     /// </summary>
     public int MaxConcurrentLlmCalls { get; set; } = 100;
-
-    /// <summary>
-    /// Kuyruğun tampon kapasitesi. Dolduğunda EnqueueAsync yer açılana kadar bekler (backpressure).
-    /// </summary>
-    public int QueueCapacity { get; set; } = 10_000;
-
-    /// <summary>
-    /// Aynı konuşmadan ardışık mesaj geldiğinde AI çağrısını tetiklemeden önce beklenen süre (saniye).
-    /// </summary>
-    public int DebounceSeconds { get; set; } = 3;
 
     /// <summary>
     /// LLM HTTP çağrısı için zaman aşımı (saniye).

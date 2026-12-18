@@ -93,6 +93,15 @@ public static class MenuUrls
     /// <summary>AI Sohbet → Ayarlar.</summary>
     public const string AiChatSettings = "/ai-chat/settings";
 
+    /// <summary>AI Sohbet → Ayarlar → Eklentiler (gizli menü; Nebim hazırlığı kartı bu bölümdedir).</summary>
+    public const string AiChatExtensions = "/ai-chat/extensions";
+
+    /// <summary>AI Sohbet → Kurulum Sihirbazı (gizli menü; eklenti adımında Nebim hazırlığı kartı da vardır).</summary>
+    public const string AiChatSetup = "/ai-chat/setup";
+
+    /// <summary>AI Sohbet → Özel Sorgular (AI'ın Nebim için yazdığı, kaydedilen SQL sorguları).</summary>
+    public const string AiChatCustomQueries = "/ai-chat/custom-queries";
+
     /// <summary>Bütün uygulamaların bildirim ayarları (gizli menü).</summary>
     public const string NotificationSettings = "/settings/notifications";
 

@@ -14,6 +14,8 @@ namespace Extension.Persistance.Concretes.Services.Erp.Nebim;
 /// <summary>
 /// Nebim araçlarına AI'ın yazdığı sorguları ekler: <c>run_query</c> sorguyu bir kez, <c>run_custom_query</c> BgzHub'daki
 /// kayıttan çalıştırır; diğer araçlar <see cref="NebimToolRouter"/>'a geçer. Sohbet, Excel ve özel raporlar aynı yolu kullanır.
+/// İki araç da, sorguyu çalıştıran prosedür (<c>ai_run_query</c>) müşterinin Nebim'inde kurulabildiyse sunulur; açık / kapalı
+/// olmaları veritabanındaki bir satıra bağlı değildir.
 /// </summary>
 public sealed class NebimCustomQueryToolRouter(
     NebimToolRouter toolRouter,
@@ -21,7 +23,7 @@ public sealed class NebimCustomQueryToolRouter(
     NebimQueryRunner queryRunner,
     NebimProcedureSetupReader setupReader) : INebimToolRouter
 {
-    // Bu adların tanımı koddadır; NebimQueries'teki kayıtları modele verilmez, yalnız aracın açık olup olmadığını söyler.
+    // Bu adların tanımı koddadır; NebimQueries'te eski sürümlerden kalan satırları (silinene dek) modele verilmez.
     private static readonly HashSet<string> ReplacedTools = new(StringComparer.OrdinalIgnoreCase)
     {
         NebimCustomQueryTools.RunOnce, NebimCustomQueryTools.Run, NebimCustomQueryTools.Save, NebimCustomQueryTools.LegacyList
@@ -31,15 +33,12 @@ public sealed class NebimCustomQueryToolRouter(
     public async Task<NebimToolSelectionResponse> SelectToolsAsync(Guid companyId, CancellationToken cancellationToken = default)
     {
         var selection = await toolRouter.SelectToolsAsync(companyId, cancellationToken);
-        var unavailableNames = await setupReader.GetUnavailableNamesAsync(companyId, cancellationToken);
-        var tools = ReplaceCustomQueryTools(selection.Tools, canRunQuery: !unavailableNames.Contains(NebimQueryRunner.ProcedureName));
+        var tools = selection.Tools.Where(tool => !ReplacedTools.Contains(tool.Name)).ToList();
+        if (await CanRunQueryAsync(companyId, cancellationToken))
+            tools.AddRange([NebimCustomQueryToolDefinitions.Run(), NebimCustomQueryToolDefinitions.RunOnce()]);
 
-        return selection with { Tools = tools, CandidateToolNames = tools.ConvertAll(tool => tool.Name) };
+        return new NebimToolSelectionResponse(tools);
     }
-
-    /// <inheritdoc />
-    public async Task<List<OpenAiTool>> GetToolsAsync(Guid companyId, CancellationToken cancellationToken = default)
-        => (await SelectToolsAsync(companyId, cancellationToken)).Tools;
 
     /// <inheritdoc />
     public async Task<List<OpenAiTool>> GetToolsByNamesAsync(Guid companyId, IEnumerable<string> toolNames, CancellationToken cancellationToken = default)
@@ -47,7 +46,7 @@ public sealed class NebimCustomQueryToolRouter(
         ArgumentNullException.ThrowIfNull(toolNames);
 
         var requestedNames = toolNames.Where(name => !string.IsNullOrWhiteSpace(name)).Select(name => name.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return (await GetToolsAsync(companyId, cancellationToken)).Where(tool => requestedNames.Contains(tool.Name)).OrderBy(tool => tool.Name).ToList();
+        return (await SelectToolsAsync(companyId, cancellationToken)).Tools.Where(tool => requestedNames.Contains(tool.Name)).OrderBy(tool => tool.Name).ToList();
     }
 
     /// <inheritdoc />
@@ -59,7 +58,7 @@ public sealed class NebimCustomQueryToolRouter(
         if (!isRunOnce && !NebimCustomQueryTools.IsRun(toolName))
             return await toolRouter.ExecuteToolAsync(companyId, toolName, argumentsJson, cancellationToken);
 
-        if ((await GetToolsByNamesAsync(companyId, [toolName], cancellationToken)).Count == 0)
+        if (!await CanRunQueryAsync(companyId, cancellationToken))
             throw new InvalidOperationException($"Active Nebim query not found for tool: {toolName}");
 
         try
@@ -110,20 +109,9 @@ public sealed class NebimCustomQueryToolRouter(
         return await queryRunner.RunAsync(companyId, NebimCustomQueryTools.Run, query, cancellationToken);
     }
 
-    /// <summary>AI'ın sorgu yazması <c>save_custom_query</c>, kayıtlı sorguların çalışması <c>run_custom_query</c> kaydıyla açılıp kapanır.</summary>
-    /// <param name="canRunQuery">Sorguyu çalıştıran prosedür müşterinin Nebim'inde kurulabildi.</param>
-    private static List<OpenAiTool> ReplaceCustomQueryTools(List<OpenAiTool> tools, bool canRunQuery)
-    {
-        var result = tools.Where(tool => !ReplacedTools.Contains(tool.Name)).ToList();
-        if (!canRunQuery || !tools.Exists(tool => NebimCustomQueryTools.IsRun(tool.Name)))
-            return result;
-
-        result.Add(NebimCustomQueryToolDefinitions.Run());
-        if (tools.Exists(tool => NebimCustomQueryTools.IsSave(tool.Name)))
-            result.Add(NebimCustomQueryToolDefinitions.RunOnce());
-
-        return result;
-    }
+    /// <summary>Sorguyu çalıştıran prosedür müşterinin Nebim'inde kurulabildi (kurulamadığı bilinmiyor).</summary>
+    private async Task<bool> CanRunQueryAsync(Guid companyId, CancellationToken cancellationToken)
+        => !(await setupReader.GetUnavailableNamesAsync(companyId, cancellationToken)).Contains(NebimQueryRunner.ProcedureName);
 
     private static NebimToolExecutionResponse Failure(string toolName, string message)
         => new(false, toolName, toolName, string.Empty, "{}", null, null, message);

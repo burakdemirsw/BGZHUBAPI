@@ -2,6 +2,7 @@ using System;
 using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
+using Api.Common;
 using Api.Common.Models;
 using Extension.Application.DTOs.Nebim;
 using Extension.Application.Services.Nebim;
@@ -12,9 +13,11 @@ namespace Api.Controllers;
 
 /// <summary>
 /// AI Sohbet → Nebim hazırlığı: sohbetin okuma prosedürlerinin şirketin Nebim'ine kurulması. Kullanıcı yalnız kendi
-/// şirketininkini görür ve başlatır.
+/// şirketininkini görür ve başlatır. Kart AI Sohbet → Ayarlar → Eklentiler'de ve Kurulum Sihirbazı'ndadır; uçlar bu iki menüden
+/// biri olan role açıktır.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
+[MenuAccessRequired(MenuUrls.AiChatExtensions, MenuUrls.AiChatSetup)]
 [ApiController]
 [Route("api/[controller]")]
 public class NebimProcedureSetupController(INebimProcedureSetupService setupService) : ControllerBase

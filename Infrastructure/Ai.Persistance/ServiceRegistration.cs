@@ -187,8 +187,6 @@ namespace Ai.Persistance
                 });
             services.AddScoped<IChatHistoryService, ChatHistoryService>();
             services.AddScoped<IAiChatValidationService, AiChatValidationService>();
-            services.AddSingleton<IAiChatQueueService, AiChatQueueService>();
-            services.AddHostedService<AiChatBackgroundService>();
 
             // Telefon bildirimi: kullanıcının görmediği cevap
             services.AddScoped<IPushNotificationTypeProvider, AiChatPushNotificationTypeProvider>();

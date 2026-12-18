@@ -6,7 +6,7 @@
 --   3) "Nebim tabloları"ndaki ürün özelliği kodlarını (kutu, sezon …) her firma kendisi tanımlar: ortak metinden çıkar,
 --      metni kullanan firmalara kendi kaydı olarak eklenir.
 -- Tekrar çalıştırılabilir: ortak araç varsa 1. adım atlanır, ortak kaydı olan başlığa dokunulmaz. Firmanın değiştirdiği kopya
--- silinmez. Önceki hâli: nebim-sql/kayit/ortak_oncesi_kayitlar.json
+-- silinmez. Önceki hâli git geçmişindedir: nebim-sql/kayit/ortak_oncesi_kayitlar.json
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 

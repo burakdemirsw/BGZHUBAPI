@@ -47,15 +47,8 @@ internal static class AiToolGapDetector
             if (toolSelection.HasToolMatch || !IsPotentialDataRequest(message))
                 return null;
 
-            var reason = toolSelection.HasCategoryMatch
-                ? AiToolGapReasonCode.NoMatchingToolInMatchedCategories
-                : AiToolGapReasonCode.NoMatchingCategory;
-
-            var contextJson = JsonSerializer.Serialize(
-                new { matchedCategories = toolSelection.MatchedCategoryNames, candidateTools = toolSelection.CandidateToolNames },
-                ContextJsonOptions);
-
-            return (reason, contextJson);
+            var contextJson = JsonSerializer.Serialize(new { candidateTools = toolSelection.ToolNames }, ContextJsonOptions);
+            return (AiToolGapReasonCode.NoMatchingCategory, contextJson);
         }
 
         return marketplaceToolCount == 0 && IsPotentialDataRequest(message)

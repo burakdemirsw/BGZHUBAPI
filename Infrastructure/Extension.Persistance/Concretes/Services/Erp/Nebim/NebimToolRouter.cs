@@ -23,8 +23,9 @@ namespace Extension.Persistance.Concretes.Services.Erp.Nebim;
 /// Veritabanındaki Nebim query kayıtlarından tool listesi üretir ve tool'u şirketin Nebim bağlantısıyla (Integrator ya da
 /// SQL Server) çalıştırır. ProcedureName'i olmayan ve müşterinin Nebim'ine kurulamayan sorgu modele sunulmaz.
 /// Query kataloğu şirket bazında kısa süreli önbelleklenir; her mesajda tüm tanımlar tekrar yüklenmez.
+/// Dışarıya <see cref="NebimCustomQueryToolRouter"/> üzerinden açılır.
 /// </summary>
-public sealed class NebimToolRouter : INebimToolRouter
+public sealed class NebimToolRouter
 {
     private const int MaxSchemaDescriptionLength = 600;
     private const string QueryCacheKeyPrefix = "nebim:queries:";
@@ -55,33 +56,6 @@ public sealed class NebimToolRouter : INebimToolRouter
         return BuildToolSelectionResponse(queries, companyId);
     }
 
-    public async Task<List<OpenAiTool>> GetToolsAsync(Guid companyId, CancellationToken cancellationToken = default)
-    {
-        var selection = await SelectToolsAsync(companyId, cancellationToken);
-        return selection.Tools;
-    }
-
-    public async Task<List<OpenAiTool>> GetToolsByNamesAsync(Guid companyId, IEnumerable<string> toolNames, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(toolNames);
-
-        var requestedToolNames = toolNames
-            .Where(name => !string.IsNullOrWhiteSpace(name))
-            .Select(name => name.Trim())
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        if (requestedToolNames.Count == 0)
-            return [];
-
-        var queries = await LoadActiveQueriesAsync(companyId, cancellationToken);
-        return DeduplicateQueries(queries, companyId)
-            .Where(query => requestedToolNames.Contains(query.ToolName))
-            .OrderBy(query => query.ToolName)
-            .Select(MapToOpenAiTool)
-            .ToList();
-    }
-
     public async Task<NebimToolExecutionResponse> ExecuteToolAsync(Guid companyId, string toolName, string argumentsJson, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(toolName);
@@ -91,7 +65,7 @@ public sealed class NebimToolRouter : INebimToolRouter
             .FirstOrDefault(q => string.Equals(q.ToolName, toolName, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidOperationException($"Active Nebim query not found for tool: {toolName}");
 
-        return await _procedureRunner.RunAsync(companyId, query.ToolName, query.QueryKey, () => BuildRequest(query, argumentsJson), cancellationToken);
+        return await _procedureRunner.RunAsync(companyId, query.ToolName, query.ToolName, () => BuildRequest(query, argumentsJson), cancellationToken);
     }
 
     /// <summary>
@@ -173,8 +147,6 @@ public sealed class NebimToolRouter : INebimToolRouter
 
         var queries = await _nebimQueryRepository
             .GetWhere(q => q.IsActive && (q.CompanyId == null || q.CompanyId == companyId) && q.ProcedureName != null && q.ProcedureName != "", tracking: false)
-            .Include(q => q.CategoryMappings)
-                .ThenInclude(x => x.NebimQueryCategory)
             .Include(q => q.Parameters)
             .OrderBy(q => q.ToolName)
             .ToListAsync(cancellationToken);
@@ -191,14 +163,7 @@ public sealed class NebimToolRouter : INebimToolRouter
     /// </summary>
     private static NebimToolSelectionResponse BuildToolSelectionResponse(List<NebimQuery> queries, Guid companyId)
     {
-        var effectiveQueries = DeduplicateQueries(queries, companyId);
-
-        return new NebimToolSelectionResponse(
-            effectiveQueries.Select(MapToOpenAiTool).ToList(),
-            effectiveQueries.Select(x => x.ToolName).ToList(),
-            [],
-            false,
-            effectiveQueries.Count > 0);
+        return new NebimToolSelectionResponse(DeduplicateQueries(queries, companyId).Select(MapToOpenAiTool).ToList());
     }
 
     private static List<NebimQuery> DeduplicateQueries(IEnumerable<NebimQuery> queries, Guid companyId)
@@ -211,27 +176,10 @@ public sealed class NebimToolRouter : INebimToolRouter
 
     private static string BuildToolDescription(NebimQuery query)
     {
-        var categoryNames = query.CategoryMappings
-            .Where(x => x.NebimQueryCategory.IsActive)
-            .Select(x => x.NebimQueryCategory.Name)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(x => x)
-            .ToList();
-
         var schemaHint = BuildSchemaHint(query.SchemaJson);
-
-        if (categoryNames.Count == 0)
-        {
-            if (string.IsNullOrWhiteSpace(schemaHint))
-                return query.ToolDescription;
-
-            return $"{query.ToolDescription} | ResponseSchema: {schemaHint}";
-        }
-
-        if (string.IsNullOrWhiteSpace(schemaHint))
-            return $"{query.ToolDescription} | Kategoriler: {string.Join(", ", categoryNames)}";
-
-        return $"{query.ToolDescription} | Kategoriler: {string.Join(", ", categoryNames)} | ResponseSchema: {schemaHint}";
+        return string.IsNullOrWhiteSpace(schemaHint)
+            ? query.ToolDescription
+            : $"{query.ToolDescription} | ResponseSchema: {schemaHint}";
     }
 
     private static string? BuildSchemaHint(string? schemaJson)

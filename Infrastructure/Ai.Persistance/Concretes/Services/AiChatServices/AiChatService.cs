@@ -50,7 +50,6 @@ internal sealed class AiChatService(
     IAiChatConcurrencyLimiter concurrencyLimiter,
     IAiChatRunTracker runTracker,
     IChatNotificationService notificationService,
-    IAiChatQueueService queueService,
     IAiChatAnswerPushQueue answerPushQueue,
     IExtensionRequestLogContextAccessor extensionRequestLogContextAccessor,
     AiChatExtensionLoader extensionLoader,
@@ -93,38 +92,6 @@ internal sealed class AiChatService(
         }
     }
 
-    /// <inheritdoc />
-    public async Task<AiChatEnqueueResponse> EnqueueMessageAsync(AiChatRequest request, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        // Konuşma isteğin şirketine ait değilse yok sayılır: AI başka şirketin verisiyle çalışmaz, log / kota karışmaz
-        var conversationExists = await conversationRepository
-            .GetWhere(c => c.Id == request.ConversationId && c.CompanyId == request.CompanyId, tracking: false)
-            .AnyAsync(cancellationToken);
-
-        if (!conversationExists)
-            throw AppErrors.ConversationNotFound;
-
-        // "/kısayol" AI çalıştırmaz, kredi bitmiş olsa da çalışır
-        if (!AiReportCommands.TryParseMessage(request.Message, out _))
-            await aiCreditService.EnsureCreditAsync(request.CompanyId, AppCodes.AiChat, cancellationToken);
-
-        // Hatalı "/reply" komutu kuyruğa girmeden 400 alsın
-        var extensions = await contextService.GetActiveExtensionsAsync(request.CompanyId, cancellationToken);
-        var resolution = AiChatExtensionResolver.Resolve(request.Message, extensions);
-        if (!resolution.IsSuccess)
-            throw new InvalidOperationException(resolution.Error);
-
-        var userMessage = await CreateUserMessageAsync(request with { Message = resolution.EffectiveMessage }, cancellationToken);
-
-        await queueService.EnqueueAsync(
-            new AiChatJob(request.ConversationId, request.CompanyId, request.UserId, userMessage.Id, DateTime.Now, request.Effort, request.IsVoice),
-            cancellationToken);
-
-        return new AiChatEnqueueResponse(request.ConversationId, userMessage.Id, DateTime.Now);
-    }
-
     // ══════════════════════════════════════════════════════════════════════════════
     // TURN PIPELINE
     // ══════════════════════════════════════════════════════════════════════════════
@@ -141,16 +108,15 @@ internal sealed class AiChatService(
         if (conversation is null)
             return AiChatResponse.Failure("Conversation not found.");
 
-        // Geçmiş, bu turun kullanıcı mesajı(ları) hariç tutularak modele verilir; mesaj ayrıca eklenir.
+        // Geçmiş soru kaydedilmeden okunur: bu turun mesajı içinde olmaz, modele ayrıca eklenir
         var history = await chatHistoryService.GetChatHistoryAsync(request.ConversationId, MaxHistoryQuestions);
-        var turn = ResolveUserTurn(request, history);
 
         // Mesaj yalnız "/kısayol" ise kayıtlı rapor AI çalışmadan çalışır (model çağrılmaz, kredi düşmez)
-        if (request.UserId is { } shortcutUserId && AiReportCommands.TryParseMessage(turn.Message, out var command))
+        if (request.UserId is { } shortcutUserId && AiReportCommands.TryParseMessage(request.Message, out var command))
             return await AnswerShortcutAsync(request, shortcutUserId, command, run, cancellationToken);
 
         var extensions = await contextService.GetActiveExtensionsAsync(request.CompanyId, cancellationToken);
-        var resolution = AiChatExtensionResolver.Resolve(turn.Message, extensions);
+        var resolution = AiChatExtensionResolver.Resolve(request.Message, extensions);
         if (!resolution.IsSuccess)
             return AiChatResponse.Failure(resolution.Error);
 
@@ -160,11 +126,11 @@ internal sealed class AiChatService(
         // Aracı olmayan eklenti yalnız kullanıcı seçtiyse listeye girer
         var usableExtensions = extensionLoader.FilterUsable(extensions).Union(resolution.Selected).ToList();
         var (openExtensions, openError) = await OpenInitialExtensionsAsync(
-            request, usableExtensions, resolution.Selected, turn.History, isReadOnly: sourceInstruction is not null, cancellationToken);
+            request, usableExtensions, resolution.Selected, history, isReadOnly: sourceInstruction is not null, cancellationToken);
         if (openError is not null)
             return AiChatResponse.Failure(openError);
 
-        // Kuyrukta beklerken kredi bitmiş olabilir
+        // Kredi yoksa model çağrılmaz (kısayol yukarıda krediye bakmadan çalıştı)
         if (!await aiCreditService.HasCreditAsync(request.CompanyId, AppCodes.AiChat, cancellationToken))
             return AiChatResponse.Failure(AppErrors.AiCreditExhausted.Message);
 
@@ -179,10 +145,8 @@ internal sealed class AiChatService(
             : null;
 
         var question = resolution.EffectiveMessage;
-        var userMessageId = request.UserMessageId
-            ?? (await CreateUserMessageAsync(request with { Message = question }, cancellationToken)).Id;
-        var files = await fileContextBuilder.BuildAsync(
-            request.ConversationId, turn.MessageIds.Count > 0 ? turn.MessageIds : [userMessageId], turn.History, cancellationToken);
+        var userMessageId = (await CreateUserMessageAsync(request with { Message = question }, cancellationToken)).Id;
+        var files = await fileContextBuilder.BuildAsync(request.ConversationId, [userMessageId], history, cancellationToken);
 
         // Müşteri sohbeti yalnız okur; dosyayı yalnız Claude düzenleyebilir
         var canEditFiles = files.Files.Count > 0 && sourceInstruction is null && request.UserId is not null
@@ -200,12 +164,10 @@ internal sealed class AiChatService(
             run,
             new AiChatTurnSetup(
                 request.CompanyId, request.UserId, usableExtensions, resolution.Selected, files.Files, sourceInstruction, rules, webSearch, memories,
-                request.IsVoice, AiChatAppsMention.IsMentioned(turn.Message), canEditFiles),
+                request.IsVoice, AiChatAppsMention.IsMentioned(request.Message), canEditFiles),
             openExtensions,
             files,
             question,
-            turn.File,
-            turn.FileType,
             model.AiProviderId,
             model.ModelCodes,
             new AiRequestLogContext(request.CompanyId, request.UserId, request.ConversationId, Source: AiRequestSources.AiChat),
@@ -226,7 +188,7 @@ internal sealed class AiChatService(
     /// <summary>"/kısayol": kayıtlı raporun adımları AI'sız çalışır; cevap ve tablo her zamanki cevap gibi yazılır.</summary>
     private async Task<AiChatResponse> AnswerShortcutAsync(AiChatRequest request, Guid userId, string command, IAiChatRun run, CancellationToken cancellationToken)
     {
-        var userMessageId = request.UserMessageId ?? (await CreateUserMessageAsync(request, cancellationToken)).Id;
+        var userMessageId = (await CreateUserMessageAsync(request, cancellationToken)).Id;
 
         var stepId = run.Start(AiChatStepKinds.Tool, "Kayıtlı kısayol çalışıyor", $"/{command}");
         var answer = await shortcutService.AnswerAsync(request.CompanyId, userId, command, cancellationToken);
@@ -367,54 +329,14 @@ internal sealed class AiChatService(
                 await sourceService.FindCustomerAsync(conversation.CompanyId, new AiChatSourceRequest(appCode, recordId), cancellationToken))
             : null;
 
-    /// <summary>
-    /// Bu turda modele verilecek kullanıcı mesajını ve geçmişi belirler.
-    /// Kuyruk akışında (mesaj zaten kayıtlı) son asistan yanıtından sonraki tüm kullanıcı
-    /// mesajları tek tura birleştirilir; böylece debounce ile toplanan mesajlar bir kez yanıtlanır.
-    /// </summary>
-    private static UserTurn ResolveUserTurn(AiChatRequest request, List<ChatHistoryItem> history)
-    {
-        if (!request.IsMessagePersisted)
-            return new UserTurn(request.Message, request.File, request.FileType, history, []);
-
-        var lastAssistantIndex = history.FindLastIndex(item => item.ItemType == ChatHistoryItemType.Message && IsAssistantSource(item.Source));
-        var pendingUserMessages = history
-            .Skip(lastAssistantIndex + 1)
-            .Where(item => item.ItemType == ChatHistoryItemType.Message && !IsAssistantSource(item.Source))
-            .ToList();
-
-        if (pendingUserMessages.Count == 0)
-        {
-            var persisted = history.FirstOrDefault(item => item.Id == request.UserMessageId);
-            pendingUserMessages = persisted is null ? [] : [persisted];
-        }
-
-        if (pendingUserMessages.Count == 0)
-            return new UserTurn(request.Message, request.File, request.FileType, history, []);
-
-        var mergedText = string.Join("\n", pendingUserMessages
-            .Select(item => item.MessageText)
-            .Where(text => !string.IsNullOrWhiteSpace(text)));
-
-        var lastWithFile = pendingUserMessages.LastOrDefault(item => !string.IsNullOrEmpty(item.File));
-        var pendingSet = new HashSet<ChatHistoryItem>(pendingUserMessages);
-        var historyForModel = history.Where(item => !pendingSet.Contains(item)).ToList();
-        var messageIds = pendingUserMessages.Select(item => item.Id).OfType<Guid>().ToList();
-
-        return new UserTurn(mergedText, lastWithFile?.File, lastWithFile?.FileType, historyForModel, messageIds);
-    }
-
-    private static bool IsAssistantSource(string? source)
-        => string.Equals(source, nameof(AiMessageSource.assistant), StringComparison.OrdinalIgnoreCase);
-
     /// <summary>Soruyu ekli dosyalarıyla kaydeder; sohbet arşivdeyse listeye döner.</summary>
     private async Task<MessageResponse> CreateUserMessageAsync(AiChatRequest request, CancellationToken cancellationToken)
     {
         var message = await messageService.CreateAsync(new CreateMessageRequest(
             ConversationId: request.ConversationId,
             MessageContent: request.Message,
-            File: request.File,
-            FileType: request.FileType,
+            File: null,
+            FileType: null,
             Source: nameof(AiMessageSource.user),
             CreatedUserId: request.UserId));
 
@@ -447,7 +369,4 @@ internal sealed class AiChatService(
             _ => ex.Message
         };
     }
-
-    /// <param name="MessageIds">Cevaplanan kayıtlı mesajlar; mesaj henüz kaydedilmediyse boş.</param>
-    private sealed record UserTurn(string Message, string? File, string? FileType, List<ChatHistoryItem> History, IReadOnlyList<Guid> MessageIds);
 }

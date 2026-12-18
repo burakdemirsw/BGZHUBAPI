@@ -1,0 +1,16 @@
+Sürüm 1.0.0.190 - 18.12.2026 23:07
+
+AI Kredisi
+- Kredi azken sorulan uzun bir soru kalan krediyi aşmaz: yapay zekâ kalan krediye gelince eldeki bilgilerle cevabını
+  tamamlar.
+- Kredi tek bakiyedir; ekrandaki harcanan kredi son yüklemenizden bu yana harcananı gösterir, yeni yüklemede sıfırdan başlar.
+- Kredi hesabı düzeltildi: sesle yazmada harcanan kredi kaydın gerçek uzunluğuna göre düşülüyor.
+- Hiç lisans almamış ve kredi yüklememiş şirkette yapay zekâ ücretsiz çalışmaz (Lisanslar → Kredi Ayarları'ndan açılabilir).
+- Kredi Ayarları'ndaki "bir cevabın gerçek maliyeti" artık dosya hazırlama dahil cevapların kendi maliyetinden hesaplanıyor;
+  kısayol gibi yapay zekâya gitmeyen cevaplar sayılmıyor.
+
+AI Sohbet → Nebim
+- Yapay zekânın Nebim için kendi yazdığı sorgu en çok 60 saniye sürer; uzarsa kesilir ve yapay zekâ bunu size söyler.
+- Çok sayıda kayıtlı sorgunuz varsa yapay zekâ hepsini her soruda baştan okumaz, ihtiyaç duyduğunu adından bulup açar; cevaplar
+  hızlanır, daha az kredi harcanır.
+- Nebim kurulumu tamamlanmamış şirkette yapay zekâ kayıtlı sorgu çalıştırmayı denemiyor; boşuna hata almıyorsunuz.

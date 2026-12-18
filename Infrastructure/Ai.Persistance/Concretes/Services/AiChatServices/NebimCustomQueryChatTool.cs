@@ -80,7 +80,7 @@ internal sealed class NebimCustomQueryChatTool(
     {
         ArgumentNullException.ThrowIfNull(toolSelection);
 
-        return toolSelection.CandidateToolNames.Exists(NebimCustomQueryTools.IsRunOnce) ? [BuildSaveTool(), BuildReadTool()] : [];
+        return toolSelection.ToolNames.Exists(NebimCustomQueryTools.IsRunOnce) ? [BuildSaveTool(), BuildReadTool()] : [];
     }
 
     /// <inheritdoc />

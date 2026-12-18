@@ -16,61 +16,33 @@ public record NebimQueryParameterResponse(
     DateTime CreatedDate,
     DateTime UpdatedDate);
 
-public record NebimQueryCategoryResponse(
-    Guid Id,
-    string Name,
-    string? Description,
-    string? Keywords,
-    bool IsActive);
-
-public record CreateNebimQueryCategoryRequest(
-    string Name,
-    string? Description,
-    string? Keywords,
-    bool IsActive);
-
-public record UpdateNebimQueryCategoryRequest(
-    string Name,
-    string? Description,
-    string? Keywords,
-    bool IsActive);
-
 public record NebimQueryResponse(
     Guid Id,
     Guid? CompanyId,
-    string QueryKey,
     string ToolName,
     string ToolDescription,
     string? SchemaJson,
-    string? ExamplePrompt,
     bool IsActive,
     string? ProcedureName,
     DateTime CreatedDate,
     DateTime UpdatedDate,
-    List<NebimQueryCategoryResponse> Categories,
     List<NebimQueryParameterResponse> Parameters);
 
+/// <summary>Yeni araç bütün firmalar için ortak açılır (CompanyId boş).</summary>
 public record CreateNebimQueryRequest(
-    Guid? CompanyId,
-    string QueryKey,
     string ToolName,
     string ToolDescription,
     string? SchemaJson,
-    string? ExamplePrompt,
     bool IsActive,
-    string? ProcedureName,
-    List<Guid>? CategoryIds);
+    string? ProcedureName);
 
+/// <summary>Kaydın sahibi (ortak ya da firmaya özel) değişmez.</summary>
 public record UpdateNebimQueryRequest(
-    Guid? CompanyId,
-    string QueryKey,
     string ToolName,
     string ToolDescription,
     string? SchemaJson,
-    string? ExamplePrompt,
     bool IsActive,
-    string? ProcedureName,
-    List<Guid>? CategoryIds);
+    string? ProcedureName);
 
 public record CreateNebimQueryParameterRequest(
     Guid NebimQueryId,

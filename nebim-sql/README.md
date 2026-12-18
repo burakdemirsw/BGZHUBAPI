@@ -4,12 +4,12 @@ AI Sohbet bu SP'leri Nebim Integrator (RunProc) ya da Integrator'ı olmayan mü�
 çağırır; yol firmanın Nebim eklentisindeki "SQL bağlantısını kullan" ayarıdır (varsayılan kapalı). Araç tanımları BgzHub veritabanındadır
 (`NebimQueries`, `NebimQueryParameters`); script: [kayit/NebimQueries_kayit.sql](kayit/NebimQueries_kayit.sql).
 
-- `procedures/`: 45 SP + 5 ortak fonksiyon, konuya göre klasörlü. `allprocedures.sql` parçalanmadan önceki asıl dosyadır.
+- `procedures/`: 45 SP + 5 ortak fonksiyon, konuya göre klasörlü.
 - `kurucu/ai_install_object.sql`: Integrator kullanan müşterinin Nebim'inde bir kez elle çalıştırılır; gerisini API kurar (aşağıda).
 - `kurucu/sql_kullanicisi.sql`: SQL bağlantısı kullanan müşteride BGZHUB'ın SQL kullanıcısını gereken en az yetkiyle açar; müşteriye
   elden verilir, API okumaz.
 - `kurulum.sql`: hepsini elle, doğru sırayla basar (yalnız geliştirme; müşteride API kurar).
-- `kayit/`: araç kayıtları, "Neler yapabilirim?" başlıkları ve değişiklikten önceki kayıtların yedeği. Araç ve Nebim Bilgi
+- `kayit/`: araç kayıtları ve "Neler yapabilirim?" başlıkları. Araç ve Nebim Bilgi
   Bankası kayıtları bütün firmalar için ortaktır (`CompanyId` boş): yeni Nebim müşterisine kayıt kopyalanmaz. Firmanın kendi
   tanımladığı kodlar (ürün özelliği türleri, kargo ücreti kodu) ortak kayda değil firmanın Bilgi Bankası'na yazılır.
 - [SEMA.md](SEMA.md): tablolar, anahtarlar, bağlantılar.

@@ -25,10 +25,16 @@ namespace Application.Services
         /// <summary>Uygulamanın lisansı yoksa <c>AppNotInPlan</c>, kredi bittiyse <c>AiCreditExhausted</c> fırlatır.</summary>
         Task EnsureCreditAsync(Guid companyId, string appCode, CancellationToken cancellationToken = default);
 
+        /// <summary>
+        /// Şirketin şu an harcayabileceği kredi (USD); uzun cevap bu tutara gelince toparlanır. Cüzdanı yoksa (lisanssız kullanım)
+        /// ya da okunamazsa sınır yoktur, null.
+        /// </summary>
+        Task<decimal?> GetSpendableUsdAsync(Guid companyId, CancellationToken cancellationToken = default);
+
         /// <summary>AI isteğinin maliyetini düşer; kredi azaldıysa ya da bittiyse bir kez haber verir.</summary>
         Task ChargeAsync(Guid companyId, decimal costUsd, CancellationToken cancellationToken = default);
 
-        /// <summary>Kredi durumu; hiç lisansı olmamış ve kredi yüklenmemiş şirkette null.</summary>
+        /// <summary>Kredi durumu; hiç lisansı olmamış ve kredi yüklenmemiş şirkette null (cüzdanı yoktur).</summary>
         Task<AiCreditStatus?> GetStatusAsync(Guid companyId, CancellationToken cancellationToken = default);
 
         /// <summary>Birden çok şirketin kredi durumu; kredisi olmayan şirket sonuçta yer almaz.</summary>
@@ -39,7 +45,7 @@ namespace Application.Services
 
         /// <summary>
         /// Deneme ortamı: kalan krediyi <see cref="ChargeAsync"/> ile harcar (keepLowBalance'ta uyarı sınırının yarısı kalır).
-        /// AI isteği kaydı yazılmaz. Sınırsız kredide bir şey yapmaz; cüzdan yoksa null.
+        /// AI isteği kaydı yazılmaz. Cüzdan yoksa null.
         /// </summary>
         Task<AiCreditStatus?> SpendForTestAsync(Guid companyId, bool keepLowBalance, CancellationToken cancellationToken = default);
     }

@@ -24,6 +24,13 @@ namespace Ai.Persistance.Concretes.Services
     /// </summary>
     public class AiRequestLogService : IAiRequestLogService
     {
+        /// <summary>
+        /// Fiyatı tanımlı olmayan modelin (ya da modeli bulunamayan isteğin) 1M token fiyatı: tanımlı en pahalı modelin (Claude
+        /// Fable 5.2) tarifesi. İstek bedava sayılıp krediden düşülmeden kalmasın; fiyat girilince yerine o kullanılır.
+        /// </summary>
+        private const decimal FallbackInputUsdPerMillion = 8m;
+        private const decimal FallbackOutputUsdPerMillion = 40m;
+
         private readonly IAiRequestLogRepository _repository;
         private readonly IExchangeRateService _exchangeRateService;
         private readonly IAiCreditService _aiCreditService;
@@ -123,7 +130,8 @@ namespace Ai.Persistance.Concretes.Services
 
         public async Task<AiRequestLogResponse> CreateAsync(CreateAiRequestLogRequest request)
         {
-            var exchangeRate = request.CostUsd.HasValue ? await TryGetLatestUsdRateAsync() : null;
+            var costUsd = request.CostUsd ?? FallbackCostUsd(request);
+            var exchangeRate = costUsd.HasValue ? await TryGetLatestUsdRateAsync() : null;
 
             var entity = new AiRequestLog
             {
@@ -144,10 +152,10 @@ namespace Ai.Persistance.Concretes.Services
                 InputTokens = request.InputTokens,
                 OutputTokens = request.OutputTokens,
                 TotalTokens = request.TotalTokens,
-                CostUsd = request.CostUsd,
+                CostUsd = costUsd,
                 LocalCurrencyCode = exchangeRate.HasValue ? CurrencyCodes.LocalCurrencyCode : null,
                 ExchangeRate = exchangeRate,
-                LocalCost = ToLocal(request.CostUsd, exchangeRate),
+                LocalCost = ToLocal(costUsd, exchangeRate),
                 DurationMs = request.DurationMs,
                 CreatedDate = DateTime.Now,
                 UpdatedDate = DateTime.Now
@@ -160,7 +168,27 @@ namespace Ai.Persistance.Concretes.Services
             return MapToResponse(entity);
         }
 
-        /// <summary>Maliyeti şirketin AI kredisinden düşer; düşülemezse cevap yine verilir, hata loglanır.</summary>
+        /// <summary>
+        /// Token'ı bilinen başarılı istekte maliyet gelmediyse (model fiyatsız ya da bulunamadı) yedek tarifeyle hesaplanır ve
+        /// uyarı yazılır; token'ı bilinmeyen istek (ör. hata) maliyetsiz kalır.
+        /// </summary>
+        private decimal? FallbackCostUsd(CreateAiRequestLogRequest request)
+        {
+            if (!request.IsSuccess || (request.InputTokens ?? 0) + (request.OutputTokens ?? 0) <= 0)
+                return null;
+
+            _logger.LogWarning(
+                "AI isteğinin maliyeti hesaplanamadı (modelin fiyatı tanımlı değil); en pahalı tarifeyle kaydedildi. Model={Model}, Source={Source}",
+                request.Model, request.Source);
+            return Math.Round(
+                ((request.InputTokens ?? 0) * FallbackInputUsdPerMillion + (request.OutputTokens ?? 0) * FallbackOutputUsdPerMillion) / 1_000_000m, 8);
+        }
+
+        /// <summary>
+        /// Maliyeti şirketin AI kredisinden düşer; düşülemezse cevap yine verilir, hata loglanır (log kaydı durur, tutar elle
+        /// düşülebilir). Yeniden denenmez: anlık bağlantı hatasını veritabanı katmanı zaten yeniden dener, elle deneme tutarı iki
+        /// kez düşebilir.
+        /// </summary>
         private async Task ChargeCreditAsync(AiRequestLog log)
         {
             if (log.CostUsd is not { } costUsd)

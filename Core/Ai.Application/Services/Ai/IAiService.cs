@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Ai.Application.DTOs.Ai;
-using Application.DTOs.Common;
 
 namespace Ai.Application.Services
 {
@@ -11,11 +10,7 @@ namespace Ai.Application.Services
     /// </summary>
     public interface IAiService
     {
-        Task<PagedResult<AiMessageResponse>> GetPagedMessagesAsync(PaginationRequest request);
-        Task<AiMessageResponse> GetMessageByIdAsync(Guid id);
+        /// <summary>Konuşmanın mesajları; konuşmanın kullanıcının şirketine ait olduğunu çağıran doğrular.</summary>
         Task<List<AiMessageResponse>> GetMessagesByConversationIdAsync(Guid conversationId);
-        Task<AiMessageResponse> CreateMessageAsync(CreateAiMessageRequest request);
-        Task UpdateMessageAsync(Guid id, UpdateAiMessageRequest request);
-        Task DeleteMessageAsync(Guid id);
     }
 }

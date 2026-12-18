@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
+using Api.Common;
 using Api.Common.Models;
 using Extension.Application.DTOs.Nebim;
 using Extension.Application.Services.Nebim;
@@ -13,9 +14,10 @@ namespace Api.Controllers;
 
 /// <summary>
 /// AI Sohbet → Nebim → Özel Sorgular: AI'ın Nebim için yazdığı ve kullanıcının kaydettirdiği sorgular. Kullanıcı yalnız kendi şirketinin
-/// sorgularını görür, kapatır ve siler.
+/// sorgularını görür, kapatır ve siler. Bütün uçlar (SQL metnini okumak dahil) Özel Sorgular menüsü olan role açıktır.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
+[MenuAccessRequired(MenuUrls.AiChatCustomQueries)]
 [ApiController]
 [Route("api/[controller]")]
 public class NebimCustomQueriesController(INebimCustomQueryService queryService) : ControllerBase

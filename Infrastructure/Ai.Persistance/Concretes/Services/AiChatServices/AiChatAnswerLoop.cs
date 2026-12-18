@@ -13,13 +13,13 @@ using Domain.Enums;
 using Extension.Application.DTOs.Nebim;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using IAiCreditService = global::Application.Services.IAiCreditService;
 
 namespace Ai.Persistance.Concretes.Services.AiChatServices;
 
 /// <param name="Run">Adımların yazıldığı ve durdurma isteğinin geldiği kayıt.</param>
 /// <param name="OpenExtensions">Soru başlarken açık kaynaklar.</param>
 /// <param name="FileContext">Sohbetin dosyaları ve modele verilecek geçmiş.</param>
-/// <param name="LegacyFile">Dosya ekinden önce kullanılan, adresiyle gelen resim.</param>
 internal sealed record AiChatAnswerContext(
     AiChatRequest Request,
     IAiChatRun Run,
@@ -27,8 +27,6 @@ internal sealed record AiChatAnswerContext(
     IReadOnlyList<AiChatOpenExtension> OpenExtensions,
     AiChatFileContext FileContext,
     string Question,
-    string? LegacyFile,
-    string? LegacyFileType,
     Guid AiProviderId,
     IReadOnlyList<string> ModelCodes,
     AiRequestLogContext LogContext,
@@ -45,6 +43,7 @@ internal sealed class AiChatAnswerLoop(
     AiChatToolExecutor toolExecutor,
     AiChatExtensionLoader extensionLoader,
     AiChatToolGapRecorder gapRecorder,
+    IAiCreditService aiCreditService,
     IOptions<AiChatProcessingOptions> processingOptions,
     ILogger<AiChatAnswerLoop> logger)
 {
@@ -61,7 +60,9 @@ internal sealed class AiChatAnswerLoop(
     public async Task RunAsync(AiChatAnswerContext context, AiChatAnswerOutcome outcome, CancellationToken cancellationToken)
     {
         var (setup, run) = (context.Setup, context.Run);
-        var budget = new AiChatQuestionBudget(setup.Rules, setup.WebSearch, processingOptions.Value.MaxTokensPerQuestion);
+        var budget = new AiChatQuestionBudget(
+            setup.Rules, setup.WebSearch, processingOptions.Value.MaxTokensPerQuestion,
+            await aiCreditService.GetSpendableUsdAsync(context.Request.CompanyId, cancellationToken));
         // Önceki soruda kullanılan rapor ve mail araçları devam sorusunda baştan yüklenir
         var loadedSharedTools = AiChatExtensionLoader.GetCalledToolNames(context.FileContext.History)
             .Where(AiChatToolCatalog.DeferredSharedToolNames.Contains)
@@ -69,7 +70,7 @@ internal sealed class AiChatAnswerLoop(
         var toolset = await toolsetBuilder.BuildAsync(setup, context.OpenExtensions, loadedSharedTools, cancellationToken);
         var (instructions, input) = openAiClientService.BuildOpenAiMessages(
             await toolsetBuilder.BuildSystemPromptAsync(setup, toolset, cancellationToken),
-            context.FileContext.History, context.Question, context.LegacyFile, context.LegacyFileType, context.FileContext.QuestionParts);
+            context.FileContext.History, context.Question, context.FileContext.QuestionParts);
         var initialTools = toolset.Definitions;
 
         var isLast = false;
@@ -98,7 +99,7 @@ internal sealed class AiChatAnswerLoop(
                 await HandleToolCallAsync(context, toolset, toolCall, changes, input, outcome, budget.HasReadWeb, cancellationToken);
             }
 
-            var step = budget.CompleteRound(isToolLoadingOnly);
+            var step = budget.CompleteRound(outcome.Usage.CostUsd ?? 0, isToolLoadingOnly);
             isLast = step.IsLast;
             await RecordLimitsAsync(context, toolset, budget, outcome, isLast, cancellationToken);
 

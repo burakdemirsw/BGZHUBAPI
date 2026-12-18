@@ -10,20 +10,6 @@ namespace Ai.Application.DTOs.Chat;
 //  SIDEBAR
 // ══════════════════════════════════════
 
-/// <summary>
-/// Sidebar'daki conversation tipi öğesi (Gelen Mesajlar, Arşivlenenler, Kilitlenenler, Temsilciye Aktarılanlar)
-/// </summary>
-public record ConversationTypeSidebarItem(
-    ConversationFilterType Type,
-    string Label,           // Gelen Mesajlar, Arşivlenenler, Kilitlenenler, Temsilciye Aktarılanlar
-    int Count);             // Badge sayısı
-
-/// <summary>
-/// Sidebar için tüm conversation tiplerinin sayıları
-/// </summary>
-public record ConversationSidebarResponse(
-    List<ConversationTypeSidebarItem> Items);
-
 // ══════════════════════════════════════
 //  CONVERSATION HEADERS (Liste)
 // ══════════════════════════════════════
@@ -221,18 +207,6 @@ public record ConversationOrderSummary(
     int ItemCount,
     bool IsCompleted,
     bool IsCancel,
-    DateTime CreatedDate);
-
-/// <summary>
-/// Mesaja verilen like/dislike geri bildiriminin gerekçesi
-/// </summary>
-public record MessageReactionReasonResponse(
-    Guid Id,
-    Guid MessageId,
-    Guid UserId,
-    bool IsLiked,
-    string Reason,
-    string? Description,
     DateTime CreatedDate);
 
 // ══════════════════════════════════════

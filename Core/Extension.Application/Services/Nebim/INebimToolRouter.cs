@@ -17,17 +17,18 @@ public interface INebimToolRouter
     /// </summary>
     Task<NebimToolSelectionResponse> SelectToolsAsync(Guid companyId, CancellationToken cancellationToken = default);
 
-    Task<List<OpenAiTool>> GetToolsAsync(Guid companyId, CancellationToken cancellationToken = default);
     Task<List<OpenAiTool>> GetToolsByNamesAsync(Guid companyId, IEnumerable<string> toolNames, CancellationToken cancellationToken = default);
     Task<NebimToolExecutionResponse> ExecuteToolAsync(Guid companyId, string toolName, string argumentsJson, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
-/// Kullanıcı mesajına göre çözümlenen Nebim tool adaylarını ve eşleşme bilgisini taşır.
+/// Şirkete sunulan Nebim araçları.
 /// </summary>
-public record NebimToolSelectionResponse(
-    List<OpenAiTool> Tools,
-    List<string> CandidateToolNames,
-    List<string> MatchedCategoryNames,
-    bool HasCategoryMatch,
-    bool HasToolMatch);
+public record NebimToolSelectionResponse(List<OpenAiTool> Tools)
+{
+    /// <summary>Sunulan araçların adları.</summary>
+    public List<string> ToolNames => Tools.ConvertAll(tool => tool.Name);
+
+    /// <summary>Şirkete sunulan en az bir araç var.</summary>
+    public bool HasToolMatch => Tools.Count > 0;
+}

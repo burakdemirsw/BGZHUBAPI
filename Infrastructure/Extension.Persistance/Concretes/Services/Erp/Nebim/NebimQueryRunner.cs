@@ -16,6 +16,16 @@ public sealed class NebimQueryRunner(NebimProcedureRunner procedureRunner)
 {
     internal const string ProcedureName = "ai_run_query";
 
+    /// <summary>
+    /// AI'ın yazdığı sorgu müşterinin canlı Nebim'inde çalışır: ağır bir sorgu ERP'yi yormasın diye beklenen en uzun süre
+    /// (hazır araçlarda 5 dakika). SQL Server yolunda sorgu sunucuda durdurulur; Integrator yolunda yalnız beklemekten vazgeçilir.
+    /// </summary>
+    private static readonly TimeSpan QueryTimeout = TimeSpan.FromSeconds(60);
+
+    private const string TimeoutMessage =
+        "Sorgu 60 saniyede tamamlanmadı ve durduruldu. Tarih aralığını daralt, gereksiz tablo birleştirmelerini çıkar ya da " +
+        "toplamı (GROUP BY) Nebim'de hesaplayan daha hafif bir sorgu yaz.";
+
     /// <param name="Parameters">Parametreler ve değerleri (JSON nesnesi).</param>
     /// <param name="OrderBy">Sıralanan sonuç kolonları, virgülle; her birine DESC eklenebilir. Boşsa ilk kolon.</param>
     public sealed record Query(string SqlText, string? Parameters = null, string? OrderBy = null, string? Page = null, string? PageSize = null);
@@ -41,8 +51,12 @@ public sealed class NebimQueryRunner(NebimProcedureRunner procedureRunner)
             : new CheckResult(result.Error ?? "Sorgu denetlenemedi.", null);
     }
 
-    private Task<NebimToolExecutionResponse> ExecuteAsync(Guid companyId, string toolName, Query query, bool checkOnly, CancellationToken cancellationToken)
-        => procedureRunner.RunAsync(
+    private async Task<NebimToolExecutionResponse> ExecuteAsync(Guid companyId, string toolName, Query query, bool checkOnly, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(QueryTimeout);
+
+        var result = await procedureRunner.RunAsync(
             companyId,
             toolName,
             toolName,
@@ -55,5 +69,11 @@ public sealed class NebimQueryRunner(NebimProcedureRunner procedureRunner)
                 new NebimProcParameter("PageSize", query.PageSize ?? string.Empty),
                 new NebimProcParameter("CheckOnly", checkOnly ? "1" : string.Empty)
             ]),
-            cancellationToken);
+            timeout.Token);
+
+        // Kullanıcı soruyu durdurduysa iptal olduğu gibi kalır; yalnız süre dolduysa açıklama değişir
+        return !result.Success && timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested
+            ? result with { Error = TimeoutMessage }
+            : result;
+    }
 }

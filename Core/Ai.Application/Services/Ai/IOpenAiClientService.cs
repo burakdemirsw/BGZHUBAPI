@@ -31,13 +31,11 @@ public interface IOpenAiClientService
     /// <summary>
     /// Sistem prompt'u, chat geçmişi ve yeni mesajı OpenAI Responses API formatına dönüştürür.
     /// chatHistory, bu turda yanıtlanacak kullanıcı mesajlarını içermemelidir; newMessage ayrıca eklenir.
-    /// newMessageFileParts: soruya eklenen dosyalar; verilirse newMessageFile okunmaz.
+    /// newMessageFileParts: soruya eklenen dosyalar.
     /// </summary>
     (string? Instructions, List<OpenAiInputItem> Input) BuildOpenAiMessages(
         string systemPrompt,
         List<ChatHistoryItem> chatHistory,
         string newMessage,
-        string? newMessageFile = null,
-        string? newMessageFileType = null,
         IReadOnlyList<OpenAiContentPart>? newMessageFileParts = null);
 }

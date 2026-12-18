@@ -26,7 +26,8 @@ public sealed partial class NebimCustomQueryService(
     NebimQueryRunner queryRunner,
     ILogger<NebimCustomQueryService> logger) : INebimCustomQueryService
 {
-    private const int MaxCatalogQueries = 100;
+    /// <summary>Talimata giren kayıtlı sorgu sayısı (en son kullanılanlar); her ERP sorusunun maliyetine eklenir.</summary>
+    private const int MaxCatalogQueries = 30;
     private const int DescriptionMinLength = 10;
     private const int DescriptionMaxLength = 1000;
     private const int ParametersMaxLength = 1000;

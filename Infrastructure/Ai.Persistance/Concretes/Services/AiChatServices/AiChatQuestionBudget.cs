@@ -11,7 +11,10 @@ namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// </summary>
 /// <param name="webSearch">Bu soruda internette arama sınırları; boşsa aranmaz.</param>
 /// <param name="maxTokensPerQuestion">En düşük düzeyin token sınırı (MaxTokensPerQuestion); 0 ise sınır yoktur.</param>
-internal sealed class AiChatQuestionBudget(AiAnswerRules rules, AiWebSearchLimits? webSearch, int maxTokensPerQuestion)
+/// <param name="balanceUsd">
+/// Soru başlarken şirketin kalan kredisi; harcama buna gelince de toparlanır (kredi eksiye düşmesin). Boşsa sınır yoktur.
+/// </param>
+internal sealed class AiChatQuestionBudget(AiAnswerRules rules, AiWebSearchLimits? webSearch, int maxTokensPerQuestion, decimal? balanceUsd = null)
 {
     private const string AnswerNowNote =
         "Bu soru için araç kullanımı sınırına ulaşıldı. Yeni araç çağırma; şu ana kadarki sonuçlarla cevap ver. Sonuçlar soruyu tam cevaplamıyorsa neyin eksik kaldığını açıkça söyle.";
@@ -24,7 +27,6 @@ internal sealed class AiChatQuestionBudget(AiAnswerRules rules, AiWebSearchLimit
 
     private readonly long _maxTokens = (long)maxTokensPerQuestion * rules.Effort.TokenBudgetFactor;
     private long _usedTokens;
-    private decimal _costUsd;
     private int _uncountedLoadingRounds;
 
     public int Rounds { get; private set; }
@@ -42,14 +44,14 @@ internal sealed class AiChatQuestionBudget(AiAnswerRules rules, AiWebSearchLimit
     public void Record(OpenAiCallResult result)
     {
         _usedTokens += result.TotalTokens ?? (result.InputTokens ?? 0) + (result.OutputTokens ?? 0);
-        _costUsd += result.CostUsd ?? 0;
         WebSearchCount += result.WebSearchCount;
         HasReadWeb |= result.HasWebContent;
     }
 
     /// <summary>Araç turu bitti; modele sıradaki istekte verilecek not ve isteğin son olup olmadığı.</summary>
+    /// <param name="questionCostUsd">Sorunun şu ana kadarki toplam maliyeti (araçların kendi model çağrıları, ör. dosya hazırlama dahil).</param>
     /// <param name="isToolLoadingOnly">Turda yalnız katalogdaki araçlar yüklendi; token ve tutar sınırları yine sayılır.</param>
-    public AiChatBudgetStep CompleteRound(bool isToolLoadingOnly = false)
+    public AiChatBudgetStep CompleteRound(decimal questionCostUsd, bool isToolLoadingOnly = false)
     {
         if (isToolLoadingOnly && _uncountedLoadingRounds < MaxUncountedLoadingRounds)
             _uncountedLoadingRounds++;
@@ -58,7 +60,8 @@ internal sealed class AiChatQuestionBudget(AiAnswerRules rules, AiWebSearchLimit
         var isWebSearchUsedUp = webSearch is not null && WebSearchCount >= webSearch.MaxSearches;
         var isLast = IsRoundLimitReached
             || (_maxTokens > 0 && _usedTokens >= _maxTokens)
-            || (rules.MaxCostUsd is { } maxCostUsd && _costUsd >= maxCostUsd)
+            || (rules.MaxCostUsd is { } maxCostUsd && questionCostUsd >= maxCostUsd)
+            || (balanceUsd is { } balance && questionCostUsd >= balance)
             // Uyarıya rağmen aramayı sürdürüyor
             || (isWebSearchUsedUp && WebSearchCount > webSearch!.MaxSearches);
 

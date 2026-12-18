@@ -98,8 +98,6 @@ namespace Extension.Persistance
 
             // Nebim ERP
             services.AddScoped<INebimQueryRepository, NebimQueryRepository>();
-            services.AddScoped<INebimQueryCategoryRepository, NebimQueryCategoryRepository>();
-            services.AddScoped<INebimQueryCategoryMapRepository, NebimQueryCategoryMapRepository>();
             services.AddScoped<INebimQueryParameterRepository, NebimQueryParameterRepository>();
             // Nebim'e giden yol (Integrator / SQL Server) şirketin use_sql_connection ayarından seçilir
             services.AddScoped<INebimConnectionChannel, NebimIntegratorChannel>();

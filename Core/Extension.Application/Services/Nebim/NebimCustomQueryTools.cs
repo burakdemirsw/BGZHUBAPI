@@ -6,8 +6,8 @@ namespace Extension.Application.Services.Nebim;
 /// <summary>
 /// AI'ın hazır aracı olmayan Nebim sorusunda kendi sorgusunu yazdığı araçlar. Sorgu bir kez çalışır (<see cref="RunOnce"/>) ve
 /// hiçbir yere kaydedilmez; kullanıcı isterse metni BgzHub'a kaydedilir (<see cref="Save"/>) ve sonra adıyla çalışır
-/// (<see cref="Run"/>). Tanımları koddadır; NebimQueries'teki <see cref="Run"/> ve <see cref="Save"/> satırları yalnız aç / kapa
-/// içindir (<see cref="Save"/> kapalıysa AI kendi sorgusunu yazamaz).
+/// (<see cref="Run"/>). Tanımları koddadır ve <c>ai_run_query</c> müşterinin Nebim'inde kurulabildiyse sunulur; NebimQueries'te
+/// satırları yoktur.
 /// </summary>
 public static class NebimCustomQueryTools
 {
@@ -25,7 +25,7 @@ public static class NebimCustomQueryTools
     /// <summary>Sorgunun metnini modele veren sohbet aracı (kayıtlı ya da bu sohbette çalışmış sorgu).</summary>
     public const string Read = "get_custom_query";
 
-    /// <summary>Sorguların müşterinin Nebim veritabanında durduğu dönemin aracı; sohbete sunulmaz.</summary>
+    /// <summary>Sorguların müşterinin Nebim veritabanında durduğu dönemin aracı; NebimQueries'te kalmış satırı sohbete sunulmaz.</summary>
     public const string LegacyList = "list_custom_queries";
 
     /// <summary>Eski kayıtlarda sorgu adının önüne yazılan ek; adla birlikte gelirse atılır.</summary>

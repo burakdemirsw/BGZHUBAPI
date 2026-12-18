@@ -326,13 +326,13 @@ internal sealed class AiChatToolsetBuilder(
     /// </summary>
     private async Task<string?> BuildSavedQueriesInstructionAsync(AiChatTurnSetup setup, AiChatOpenExtension erp, CancellationToken cancellationToken)
     {
-        if (!erp.ToolSelection.CandidateToolNames.Exists(NebimCustomQueryTools.IsRun))
+        if (!erp.ToolSelection.ToolNames.Exists(NebimCustomQueryTools.IsRun))
             return null;
 
         // Sorgu kaydedilemeyen sohbette kayıtlı sorgunun güncellenmesi de önerilmez
         return AiChatInstructionBuilder.BuildSavedQueriesInstruction(
             await customQueryService.GetCatalogAsync(setup.CompanyId, cancellationToken),
-            !setup.IsReadOnly && erp.ToolSelection.CandidateToolNames.Exists(NebimCustomQueryTools.IsRunOnce));
+            !setup.IsReadOnly && erp.ToolSelection.ToolNames.Exists(NebimCustomQueryTools.IsRunOnce));
     }
 
     /// <summary>Kaynakların bilgileri; eklentiye bağlı olmayan kayıtlar her kaynakta bulunduğu için tekrarları atılır.</summary>
