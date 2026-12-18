@@ -23,7 +23,7 @@ public record NebimCustomQueryResponse(
 public record NebimCustomQuerySqlResponse(Guid Id, string SqlText);
 
 /// <summary>Kayıtlı sorgu, metniyle: sohbette çalıştırılır ve güncellenir.</summary>
-/// <param name="OrderBy">Sıralanan sonuç kolonu (ör. <c>SatisAdedi DESC</c>); boşsa ilk kolon.</param>
+/// <param name="OrderBy">Sıralanan sonuç kolonları, virgülle (ör. <c>SatisAdedi DESC, UrunKodu</c>); boşsa ilk kolon.</param>
 public record NebimCustomQueryText(string Name, string Description, string SqlText, string? Parameters, string? ResultColumns, string? OrderBy);
 
 /// <param name="Replace">Aynı addaki kayıt güncellenir.</param>

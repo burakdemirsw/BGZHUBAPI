@@ -13,7 +13,7 @@
 --
 -- @SqlText    : tek SELECT (WITH olabilir), ORDER BY'sız. Parametreler @Ad diye geçer, hepsi metindir (NVARCHAR(255)), boşsa NULL'dır.
 -- @Parameters : sorgudaki parametreler ve değerleri, JSON nesnesi, örn. {"StartDate":"2026-12-01","ItemCode":"EH-6763"}
--- @OrderBy    : sonuç kolonu, isteğe bağlı DESC (örn. SatisAdedi DESC); boşsa ilk kolon
+-- @OrderBy    : sonuç kolonları, virgülle; her birine DESC / ASC eklenebilir (örn. IptalTarihi DESC, SiparisNo); boşsa ilk kolon
 -- @CheckOnly  : 1 ise sorgu çalışmaz, yalnız denetlenir; dönen kolon ve parametre adları tek satırda gelir
 -- Kolon adları için: ai_describe_tables
 CREATE OR ALTER PROCEDURE [dbo].[ai_run_query]
@@ -158,31 +158,68 @@ BEGIN
             THROW 50000, @Error, 1;
         END;
 
-        -- ── 3) Sıralama kolonu ──
-        DECLARE @OrderColumn SYSNAME, @OrderDirection NVARCHAR(5) = N'';
-        SET @OrderBy = LTRIM(RTRIM(REPLACE(REPLACE(ISNULL(@OrderBy, N''), N'[', N''), N']', N'')));
-        IF UPPER(RIGHT(@OrderBy, 5)) = N' DESC'
-            SELECT @OrderDirection = N' DESC', @OrderBy = RTRIM(LEFT(@OrderBy, LEN(@OrderBy) - 5));
-        ELSE IF UPPER(RIGHT(@OrderBy, 4)) = N' ASC'
-            SET @OrderBy = RTRIM(LEFT(@OrderBy, LEN(@OrderBy) - 4));
+        -- ── 3) Sıralama kolonları ──
+        -- Virgülle birden çok kolon yazılabilir, her birine DESC / ASC eklenebilir (örn. IptalTarihi DESC, SiparisNo); boşsa ilk
+        -- kolon. Model listeyi sık sık iki kolona göre sıralıyor; tek kolon kabul edilince sorgu hata verip yeniden yazılıyordu. Kolon adı
+        -- değil numarası saklanır: tablo değişkeninin harmanlaması Nebim'inkinden farklı olabilir.
+        DECLARE @OrderColumns TABLE (SortOrder INT IDENTITY(1, 1) PRIMARY KEY, ColumnId INT NOT NULL, IsDesc BIT NOT NULL);
+        DECLARE @OrderList NVARCHAR(MAX) = REPLACE(REPLACE(ISNULL(@OrderBy, N''), N'[', N''), N']', N'') + N',',
+                @OrderPart NVARCHAR(MAX), @OrderColumnId INT, @IsDesc BIT, @Comma INT, @OrderClause NVARCHAR(MAX);
 
-        SELECT TOP (1) @OrderColumn = c.name
-        FROM sys.columns AS c
-        WHERE c.object_id = OBJECT_ID(@FnFullName)
-              AND (@OrderBy = N'' OR c.name = @OrderBy)
-        ORDER BY c.column_id;
+        WHILE LEN(@OrderList) > 0
+        BEGIN
+            SET @Comma = CHARINDEX(N',', @OrderList);
+            SET @OrderPart = LTRIM(RTRIM(LEFT(@OrderList, @Comma - 1)));
+            SET @OrderList = SUBSTRING(@OrderList, @Comma + 1, LEN(@OrderList));
+            SET @IsDesc = 0;
+            IF UPPER(RIGHT(@OrderPart, 5)) = N' DESC'
+                SELECT @IsDesc = 1, @OrderPart = RTRIM(LEFT(@OrderPart, LEN(@OrderPart) - 5));
+            ELSE IF UPPER(RIGHT(@OrderPart, 4)) = N' ASC'
+                SET @OrderPart = RTRIM(LEFT(@OrderPart, LEN(@OrderPart) - 4));
 
-        IF @OrderColumn IS NULL
-            THROW 50000, N'OrderBy, sorgunun döndürdüğü tek bir kolonun adı olmalı (isteğe bağlı DESC).', 1;
+            IF @OrderPart <> N''
+            BEGIN
+                SET @OrderColumnId = NULL;
+                SELECT @OrderColumnId = c.column_id
+                FROM sys.columns AS c
+                WHERE c.object_id = OBJECT_ID(@FnFullName)
+                      AND c.name = @OrderPart;
 
-        -- Eşit değerli satırlar sayfalar arasında yer değiştirmesin diye ikinci sıra ilk kolondur
-        DECLARE @TieBreaker NVARCHAR(300);
-        SELECT @TieBreaker = N', q.' + QUOTENAME(c.name)
+                -- Kolonlar hatayla birlikte yazılır: model sorguyu bir sonraki denemede düzeltsin
+                IF @OrderColumnId IS NULL
+                BEGIN
+                    SELECT @Error = LEFT(N'OrderBy''daki "' + @OrderPart + N'" sorgunun döndürdüğü bir kolon değil. Kolon adlarını virgülle yazın, '
+                                         + N'her birine DESC eklenebilir. Sorgunun kolonları: '
+                                         + STRING_AGG(CAST(c.name AS NVARCHAR(MAX)), N', ') WITHIN GROUP (ORDER BY c.column_id), 2000)
+                    FROM sys.columns AS c
+                    WHERE c.object_id = OBJECT_ID(@FnFullName);
+                    THROW 50000, @Error, 1;
+                END;
+
+                -- Aynı kolon ikinci kez yazılırsa ORDER BY hata verir; ilki geçerlidir
+                IF NOT EXISTS (SELECT 1 FROM @OrderColumns WHERE ColumnId = @OrderColumnId)
+                    INSERT INTO @OrderColumns (ColumnId, IsDesc) VALUES (@OrderColumnId, @IsDesc);
+            END;
+        END;
+
+        IF NOT EXISTS (SELECT 1 FROM @OrderColumns)
+            INSERT INTO @OrderColumns (ColumnId, IsDesc) VALUES (1, 0);
+
+        -- Eşit değerli satırlar sayfalar arasında yer değiştirmesin diye son sıra ilk kolondur
+        INSERT INTO @OrderColumns (ColumnId, IsDesc)
+        SELECT c.column_id, 0
         FROM sys.columns AS c
         WHERE c.object_id = OBJECT_ID(@FnFullName)
               AND c.column_id = 1
-              AND c.name <> @OrderColumn
+              AND NOT EXISTS (SELECT 1 FROM @OrderColumns AS o WHERE o.ColumnId = c.column_id)
               AND TYPE_NAME(c.user_type_id) NOT IN ( N'text', N'ntext', N'image', N'xml', N'geometry', N'geography' );
+
+        SELECT @OrderClause = STRING_AGG(CAST(N'q.' + QUOTENAME(c.name) + CASE WHEN o.IsDesc = 1 THEN N' DESC' ELSE N'' END AS NVARCHAR(MAX)), N', ')
+                                  WITHIN GROUP (ORDER BY o.SortOrder)
+        FROM @OrderColumns AS o
+            INNER JOIN sys.columns AS c
+                ON c.object_id = OBJECT_ID(@FnFullName)
+                   AND c.column_id = o.ColumnId;
 
         IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(@FnFullName) AND name IN ( N'TotalCount', N'TotalPages' ))
             THROW 50000, N'TotalCount ve TotalPages kolon adları sayfalamaya ayrılmıştır; başka ad verin.', 1;
@@ -203,7 +240,7 @@ BEGIN
                        + N'       TotalCount = COUNT(*) OVER (),' + @NewLine
                        + N'       TotalPages = CAST(CEILING(COUNT(*) OVER () * 1.0 / @_Take) AS INT)' + @NewLine
                        + N'FROM ' + @FnFullName + N'(' + ISNULL(@CallArgs, N'') + N') AS q' + @NewLine
-                       + N'ORDER BY q.' + QUOTENAME(@OrderColumn) + @OrderDirection + ISNULL(@TieBreaker, N'') + @NewLine
+                       + N'ORDER BY ' + @OrderClause + @NewLine
                        + N'OFFSET @_Skip ROWS FETCH NEXT @_Take ROWS ONLY' + @NewLine
                        + N'OPTION (RECOMPILE, MAXDOP 2);';
             EXEC sys.sp_executesql @Sql, N'@_Json NVARCHAR(MAX), @_Skip INT, @_Take INT', @_Json = @Parameters, @_Skip = @Skip, @_Take = @Take;

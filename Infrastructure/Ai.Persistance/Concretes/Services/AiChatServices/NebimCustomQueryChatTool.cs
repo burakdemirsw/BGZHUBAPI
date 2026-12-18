@@ -202,7 +202,7 @@ internal sealed class NebimCustomQueryChatTool(
                 ["Name"] = Text("Küçük İngilizce harf, rakam ve _; dönem içermeyen genel ad, ör. saatlik_siparis_adedi. Güncellemede kayıtlı sorgunun adı."),
                 ["Description"] = Text("Sorgunun ne gösterdiği ve uyguladığı kural, Türkçe, dönem yazmadan, ör. Tarih aralığında saate göre satış siparişi adedi."),
                 ["SqlText"] = Text("Boş bırakılırsa bu sohbette en son sonuç getiren sorgu olduğu gibi kaydedilir. Yalnız kayıtlı sorguyu değiştirirken doldur."),
-                ["OrderBy"] = Text("Sıralanacak sonuç kolonu, ör. SatisAdedi DESC. SqlText boşsa yazılmaz."),
+                ["OrderBy"] = Text("Sıralanacak sonuç kolonları, virgülle; her birine DESC eklenebilir, ör. SatisAdedi DESC, UrunKodu. SqlText boşsa yazılmaz."),
                 ["Replace"] = Flag("Kullanıcı kayıtlı sorgunun güncellenmesini istedi: Name'deki kaydın üzerine yazılır."),
                 ["SaveAsNew"] = Flag("Benzeri olduğu söylendi ve kullanıcı yine de yeni kayıt istedi.")
             },

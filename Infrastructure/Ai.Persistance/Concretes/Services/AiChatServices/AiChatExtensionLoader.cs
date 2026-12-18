@@ -70,6 +70,13 @@ internal sealed class AiChatExtensionLoader(
     /// <summary>Bundan çok aracı olan kaynakta araçlar hepsi birden değil, model istedikçe yüklenir.</summary>
     internal const int MaxToolsLoadedAtOnce = 8;
 
+    /// <summary>
+    /// ERP açılınca tanımıyla gelen araçlar: hazır aracı olmayan soruda model tabloya bakıp kendi sorgusunu yazar, en çok yüklenen
+    /// bunlardı. Yükleme bir tur sürüyor ve araç listesini değiştiriyordu; OpenAI'da liste değişince istemin önbelleği
+    /// kullanılamıyor (2026-12-18: tek soruda iki yükleme turu, üç istekte önbellek sıfır).
+    /// </summary>
+    private static readonly string[] ErpInitialToolNames = [NebimCustomQueryTools.DescribeTables, NebimCustomQueryTools.RunOnce, NebimCustomQueryTools.Run];
+
     /// <summary>Bir kaynağa ait olmayan sohbet araçları.</summary>
     private static readonly HashSet<string> SharedToolNames = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -160,9 +167,14 @@ internal sealed class AiChatExtensionLoader(
         var opened = IsErp(extension)
             ? await LoadErpAsync(companyId, extension, knowledge, isReadOnly, cancellationToken)
             : await LoadCodeToolsAsync(companyId, extension, knowledge, isReadOnly, cancellationToken);
-        return new AiChatExtensionLoadResult(opened.Tools.Count <= MaxToolsLoadedAtOnce
-            ? opened
-            : opened with { LoadedToolNames = new HashSet<string>(toolNamesToLoad, StringComparer.OrdinalIgnoreCase) });
+        if (opened.Tools.Count <= MaxToolsLoadedAtOnce)
+            return new AiChatExtensionLoadResult(opened);
+
+        // Kaynakta olmayan ad (sorgu yazma kapalı) bir şey yüklemez
+        var loaded = new HashSet<string>(toolNamesToLoad, StringComparer.OrdinalIgnoreCase);
+        if (opened.IsErp)
+            loaded.UnionWith(ErpInitialToolNames);
+        return new AiChatExtensionLoadResult(opened with { LoadedToolNames = loaded });
     }
 
     private async Task<AiChatOpenExtension> LoadErpAsync(

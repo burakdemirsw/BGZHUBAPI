@@ -21,7 +21,7 @@ internal static class NebimCustomQueryToolDefinitions
             ["SqlText"] = Text("Tek SELECT (WITH olabilir). ORDER BY, yorum, ; ve tablo ipucu olmaz; her kolona ad verilir. Parametreler @Ad diye yazılır, "
                 + "hepsi metindir, boş gelen NULL olur; tarihi TRY_CONVERT(DATE, @StartDate, 23) ile çevir"),
             ["Parameters"] = Text("SqlText'teki bütün parametreler ve değerleri, JSON nesnesi, ör. {\"StartDate\":\"2026-12-01\"}. Parametre yoksa boş"),
-            ["OrderBy"] = Text("Sıralanacak sonuç kolonu, ör. SatisAdedi DESC"),
+            ["OrderBy"] = Text("Sıralanacak sonuç kolonları, virgülle; her birine DESC eklenebilir, ör. IptalTarihi DESC, SiparisNo"),
             ["Page"] = Number(PageDescription),
             ["PageSize"] = Number(PageSizeDescription)
         },

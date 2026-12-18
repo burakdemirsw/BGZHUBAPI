@@ -82,7 +82,8 @@ Yeni SP yazmak için dosyayı klasöre koymak yeterlidir. Kurallar:
 Hazır aracı olmayan soruda AI tek bir SELECT yazar, tabloları `ai_describe_tables` ile doğrular ve `ai_run_query` ile
 çalıştırır. Sorgu metin olarak gelir; SP onu geçici bir fonksiyona (`ai_tmp_<32 karakter>`) koyup denetler, çalıştırır ve
 hemen siler. **Nebim veritabanında iz kalmaz.** Veri değiştiren komutlar, başka veritabanı, sistem nesneleri ve parola / anahtar
-taşıyan tablolar reddedilir.
+taşıyan tablolar reddedilir. Sıralama `@OrderBy` ile virgülle birden çok kolona yapılır (`IptalTarihi DESC, SiparisNo`); boşsa
+ilk kolon.
 
 Sorgu yalnız kullanıcı sohbette "bunu kaydet" deyince saklanır; metni BgzHub'da `dbo.NebimCustomQueries`'tedir, Nebim'e yazılmaz.
 Aynı bilgileri gösteren kayıt varsa AI önce sorar: onu mu güncellesin, yeni mi kaydetsin. Kayıtlı sorgular sonraki sorularda

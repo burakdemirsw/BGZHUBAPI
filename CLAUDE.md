@@ -1198,6 +1198,8 @@ Sistem Yöneticisi'ne atanır (menü script'i `Wms/2026-12-14/MergeOrderTracking
   - **SQL yolunda yalnız dbo'daki `ai_` prosedürleri çalışır**, serbest SQL gönderilmez. Nebim'e yazılamaz (`post`, NEBIM_007):
     yazma yalnız Integrator'dadır.
   - Müşterinin SQL kullanıcısı `nebim-sql/kurucu/sql_kullanicisi.sql` ile açılır (okuma + prosedür kurma, tabloya yazma yok).
+  - Integrator'ın HTTP hata gövdesinden yalnız `ExceptionMessage` alınır; gövdedeki base64 yığın dökümü (`StackTrace`) hata
+    metnine yazılmaz, çünkü hata araç sonucu olarak modele gider.
 - **Nebim hazırlığı** (`Erp/Nebim/Setup/`, `NebimProcedureSetupController`): sohbetin okuma prosedürleri `nebim-sql/procedures`'tadır,
   API'ye gömülür ve müşterinin Nebim'ine API tarafından kurulur. Yeni prosedür için dosya klasöre konur; müşteride elle SP basılmaz.
   Dosya kuralları (`--#requires`, `--#if`) ve akış: `nebim-sql/README.md`.
@@ -1225,6 +1227,10 @@ Sistem Yöneticisi'ne atanır (menü script'i `Wms/2026-12-14/MergeOrderTracking
     `list_custom_queries` modele verilmez (eski API sürümleri içindir).
   - Adımlar, tablo bilgisi ve sipariş / satış tanımları koda değil Bilgi Bankası'na yazılır (ilk kayıtları `nebim-sql/kayit`).
     Hazırlık araçlarının sonucu ekrana çizilmez ve Excel'e aktarılmaz; bu araçlarda model 100 satır görür (diğerlerinde 10).
+    Özel sorgunun sonucunu da model 100 satıra kadar görür (24 saat, 31 gün eksiksiz); **tek sayfaya sığmayan listede** (toplam >
+    sayfadaki satır) yalnız ilk 30 satır ve `previewNote` gider: liste ekranda ve Excel'dedir, model özet yazar.
+  - **Sıralama birden çok kolonla yapılır** (`OrderBy`: `IptalTarihi DESC, SiparisNo`); kolonlar `ai_run_query`'de denetlenir,
+    yanlış ad sorgunun kolonlarıyla birlikte hata olarak döner. Kayıtlı sorgunun `OrderBy`'ı da aynı biçimdedir.
   - **Kayıt yalnız kullanıcı "bunu kaydet" deyince yapılır** (`save_custom_query`, `INebimCustomQueryService.SaveAsync`,
     `dbo.NebimCustomQueries`). `SqlText` boşsa sohbette en son sonuç getiren sorgu olduğu gibi kaydedilir (`NebimLastQueryReader`).
     Kolonları yarıdan çok örtüşen açık kayıt varsa (`NebimCustomQuerySimilarity`) kaydedilmez, model kullanıcıya "Benzeri var, onu
@@ -1319,13 +1325,19 @@ Sistem Yöneticisi'ne atanır (menü script'i `Wms/2026-12-14/MergeOrderTracking
   (soru başında talimatta, sonradan açılan kaynakta `open_data_source` sonucunda). Model gerekeni `load_tools` ile yükler, yüklenen
   araç soru boyunca kalır; önceki soruda çağrılan araçlar devam sorusunda baştan yüklenir. Katalogdaki aracı yüklemeden çağırırsa
   araç yüklenir ve yeniden çağırması istenir. Yalnız yükleme yapılan turlardan ikisi araç turu sınırına sayılmaz.
+  - **ERP açılınca sorgu araçları tanımıyla gelir** (`describe_tables`, `run_query`, `run_custom_query`;
+    `AiChatExtensionLoader.ErpInitialToolNames`): en çok yüklenen bunlardı, her yükleme bir tur sürüyor ve OpenAI'da istemin
+    önbelleğini düşürüyordu (2026-12-18). Kaynağa sık yüklenen yeni araç gelirse bu listeye eklenir.
 - **Talimat ve ilk araç listesi soru boyunca değişmez** (istemin önbelleği her istekte okunsun): kaynak açılınca ya da araç
   yüklenince `AiChatToolsetBuilder.BuildChangeAsync` konuşmanın sonuna sistem mesajı ekler (`OpenAiInputItem.ToolChange`): açılan
   kaynağın kapalı işlemleri, kayıtlı sorguları, talimatta olmayan Bilgi Bankası kayıtları ve eklenen / tanımı değişen / kaldırılan
   araçlar. Claude'a beta `inline-tools-2026-09-15` ile `tool_addition` / `tool_removal` olarak gider (`tools[]` ilk istekteki gibi,
   `AiCallOptions.InitialTools`); Claude 400 dönerse istek eski biçimde (güncel liste + talimata ekli metin) yinelenir ve bu biçim
-  1 saat kullanılır. OpenAI ve diğerleri güncel listeyi ve mesajı `system` rolüyle alır. Araç sırası: önce sohbetin araçları,
-  sonra kaynakların; liste yalnız sonundan uzar.
+  1 saat kullanılır. OpenAI ve diğerleri güncel listeyi ve mesajı `system` rolüyle alır; **OpenAI'da araç listesi değişen istekte
+  önbellekten hiç okunmaz** (istem baştan yazılır), bu yüzden sık kullanılan araçlar baştan yüklenir. Araç sırası: önce sohbetin
+  araçları, sonra kaynakların; liste yalnız sonundan uzar.
+- **Araç sonucu modele Türkçe harfler kaçışsız gider** (`AiToolResultPreviewBuilder`, `UnsafeRelaxedJsonEscaping`): `\u00FC`
+  biçimi aynı metni birkaç kat token'a çıkarıyordu. Çıktı HTML'e basılmaz.
 - **Sorunun akışı:** `AiChatService` soruyu hazırlar ve kaydeder, `AiChatAnswerLoop` model ↔ araç döngüsünü yürütür,
   `AiChatToolExecutor` aracı çalıştırır. Yeni sohbet aracı `AiChatToolsetBuilder` + `AiChatToolExecutor`'a eklenir.
 - **Uygulama işleri: sohbetten ayar / kayıt okuma ve değiştirme** (2026-12-16; `Api/Common/AiActionAttribute.cs`,

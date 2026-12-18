@@ -17,7 +17,7 @@ public sealed class NebimQueryRunner(NebimProcedureRunner procedureRunner)
     internal const string ProcedureName = "ai_run_query";
 
     /// <param name="Parameters">Parametreler ve değerleri (JSON nesnesi).</param>
-    /// <param name="OrderBy">Sıralanan sonuç kolonu; boşsa ilk kolon.</param>
+    /// <param name="OrderBy">Sıralanan sonuç kolonları, virgülle; her birine DESC eklenebilir. Boşsa ilk kolon.</param>
     public sealed record Query(string SqlText, string? Parameters = null, string? OrderBy = null, string? Page = null, string? PageSize = null);
 
     /// <param name="Error">Sorgunun neden geçersiz olduğu; geçerliyse <c>null</c>.</param>

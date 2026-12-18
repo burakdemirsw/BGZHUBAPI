@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Extension.Application.DTOs.Nebim;
@@ -25,7 +26,17 @@ internal static class AiToolResultPreviewBuilder
     // Özel sorguda model sonucun tamamına bakar: 24 saatin, 31 günün ya da tablo kolonlarının ilk 10'u yanlış sonuca götürür.
     private static readonly PreviewLimits CustomQueryLimits = new(MaxRows: 100, MaxStringLength: 2000);
 
+    // Tek sayfaya sığmayan özel sorgu listesinin tamamını model zaten göremez; liste ekranda ve Excel'dedir, model özet yazar.
+    // 100 satır sorunun kalan her isteğinde yeniden okunuyordu (384 satırlık iptal listesinde ~11 bin token, cevap iki cümle).
+    private static readonly PreviewLimits PartialListLimits = new(MaxRows: 30, MaxStringLength: 300);
+
+    private const string PartialListNote = "Liste tek sayfaya sığmıyor; tamamı kullanıcının ekranındaki tabloda ve Excel'de. Sana yalnız ilk "
+        + "satırlar verildi; toplam ya da dağılım gerekiyorsa GROUP BY ile ayrı sorgu yaz.";
+
     private const string ExcelDownloadHint = "Cevabının altında Excel indir düğmesi çıkar; dosyada listenin tamamı bulunur.";
+
+    // Türkçe harfler \u00FC gibi kaçışla yazılınca aynı metin birkaç kat token tutuyordu; çıktı HTML'e değil modele gider.
+    private static readonly JsonSerializerOptions ModelJsonOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>Önizlemenin satır ve metin sınırı.</summary>
     private sealed record PreviewLimits(int MaxRows, int MaxStringLength);
@@ -44,21 +55,26 @@ internal static class AiToolResultPreviewBuilder
         [property: JsonPropertyName("totalCount"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TotalCount = null,
         [property: JsonPropertyName("isShownOnScreen"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? IsShownOnScreen = null,
         [property: JsonPropertyName("excelDownload"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ExcelDownload = null,
+        [property: JsonPropertyName("previewNote"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PreviewNote = null,
         [property: JsonPropertyName("preview"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] object? Preview = null,
         [property: JsonPropertyName("previewText"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PreviewText = null);
 
     internal static string Build(NebimToolExecutionResponse execution)
     {
         if (!execution.Success)
-            return JsonSerializer.Serialize(new { success = false, toolName = execution.ToolName, error = execution.Error ?? "Tool execution failed." });
+            return JsonSerializer.Serialize(
+                new { success = false, toolName = execution.ToolName, error = execution.Error ?? "Tool execution failed." }, ModelJsonOptions);
 
         if (!string.IsNullOrEmpty(execution.ModelResultJson))
             return execution.ModelResultJson;
 
         if (string.IsNullOrWhiteSpace(execution.ResponseJson))
-            return JsonSerializer.Serialize(new ToolResultEnvelope(true, execution.ToolName, execution.RowCount, "none", null, null, false));
+            return JsonSerializer.Serialize(new ToolResultEnvelope(true, execution.ToolName, execution.RowCount, "none", null, null, false), ModelJsonOptions);
 
-        var limits = NebimCustomQueryTools.IsCustomQueryTool(execution.ToolName) ? CustomQueryLimits : DefaultLimits;
+        var isPartialList = IsPartialCustomQueryList(execution);
+        var limits = isPartialList
+            ? PartialListLimits
+            : NebimCustomQueryTools.IsCustomQueryTool(execution.ToolName) ? CustomQueryLimits : DefaultLimits;
 
         try
         {
@@ -87,8 +103,9 @@ internal static class AiToolResultPreviewBuilder
                 execution.TotalCount,
                 execution.IsShownOnScreen ? null : false,
                 execution is { IsExportable: true, IsShownOnScreen: true, RowCount: > 0 } ? ExcelDownloadHint : null,
+                isPartialList && omittedRowCount > 0 ? PartialListNote : null,
                 Preview: preview,
-                PreviewText: previewText));
+                PreviewText: previewText), ModelJsonOptions);
         }
         catch (JsonException)
         {
@@ -105,9 +122,19 @@ internal static class AiToolResultPreviewBuilder
                 null,
                 null,
                 isTextTruncated,
-                PreviewText: fallbackText));
+                PreviewText: fallbackText), ModelJsonOptions);
         }
     }
+
+    /// <summary>
+    /// Ekranda tablo olarak gösterilen ve tek sayfaya sığmayan özel sorgu sonucu (toplam &gt; sayfadaki satır). Sığan sonuçta model
+    /// bütün satırları görmeye devam eder (24 saat, 31 gün); hazırlık araçlarının (tablo kolonları) sonucu kısaltılmaz.
+    /// </summary>
+    private static bool IsPartialCustomQueryList(NebimToolExecutionResponse execution)
+        => execution is { IsShownOnScreen: true, TotalCount: { } totalCount, RowCount: { } rowCount }
+            && totalCount > rowCount
+            && NebimCustomQueryTools.IsCustomQueryTool(execution.ToolName)
+            && !NebimCustomQueryTools.IsPreparation(execution.ToolName);
 
     /// <summary>Önizlemedeki kayıt sayısı: kök listenin ya da sarılı asıl listenin satırları; liste yoksa <c>null</c>.</summary>
     private static int? CountPreviewRows(object? preview, string? listPropertyName)
@@ -125,7 +152,7 @@ internal static class AiToolResultPreviewBuilder
     /// </summary>
     private static (object? Preview, string? Text) FitToLength(object? preview, string? listPropertyName, ref bool isTruncated)
     {
-        var json = JsonSerializer.Serialize(preview);
+        var json = JsonSerializer.Serialize(preview, ModelJsonOptions);
         if (json.Length <= MaxPreviewCharacters)
             return (preview, null);
 
@@ -142,7 +169,7 @@ internal static class AiToolResultPreviewBuilder
             && wrapper.TryGetValue(listPropertyName, out var value) && value is List<object?> wrappedRows)
         {
             var emptyWrapper = new Dictionary<string, object?>(wrapper, StringComparer.OrdinalIgnoreCase) { [listPropertyName] = new List<object?>() };
-            var fittingRowCount = CountFittingRows(wrappedRows, MaxPreviewCharacters - JsonSerializer.Serialize(emptyWrapper).Length);
+            var fittingRowCount = CountFittingRows(wrappedRows, MaxPreviewCharacters - JsonSerializer.Serialize(emptyWrapper, ModelJsonOptions).Length);
             if (fittingRowCount > 0)
                 return (new Dictionary<string, object?>(wrapper, StringComparer.OrdinalIgnoreCase)
                 {
@@ -159,7 +186,7 @@ internal static class AiToolResultPreviewBuilder
         for (var index = 0; index < rows.Count; index++)
         {
             // Satırlar arasındaki virgül de sayılır
-            length += JsonSerializer.Serialize(rows[index]).Length + 1;
+            length += JsonSerializer.Serialize(rows[index], ModelJsonOptions).Length + 1;
             if (length > maxCharacters)
                 return index;
         }

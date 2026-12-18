@@ -1,0 +1,6 @@
+Sürüm 1.0.0.178 - 18.12.2026 20:46
+
+AI Sohbet
+- Nebim'den liste isteyen sorular (ör. "son haftanın iptallerini listele") daha az adımda ve daha az kredi harcayarak
+  cevaplanıyor.
+- Nebim listeleri birden çok alana göre sıralanabiliyor (ör. önce iptal tarihine, sonra sipariş numarasına göre).

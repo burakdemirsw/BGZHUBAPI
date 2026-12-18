@@ -107,8 +107,10 @@ public sealed class NebimIntegratorChannel(
         using var response = await client.PostAsync(url, body);
         var result = await response.Content.ReadAsStringAsync();
 
+        // Gövdenin geri kalanı Nebim sunucusunun base64 yığın dökümüdür (StackTrace): hata araç sonucu olarak modele gidiyor ve
+        // sorunun sonraki her isteğinde yeniden okunuyordu. Hata numarası ve prosedür adı da açıklamadadır.
         if (!response.IsSuccessStatusCode)
-            throw AppErrors.NebimIntegratorError($"{operationName}: HTTP {(int)response.StatusCode} - {result}");
+            throw AppErrors.NebimIntegratorError($"{operationName}: HTTP {(int)response.StatusCode} - {ReadExceptionMessage(result) ?? result}");
 
         // Nebim hataları HTTP 200 ile, gövdede StatusCode=400 olarak döner.
         var errorMessage = TryGetErrorMessage(result);
@@ -125,6 +127,25 @@ public sealed class NebimIntegratorChannel(
             || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
             ? url
             : $"http://{url}";
+    }
+
+    /// <summary>Hata gövdesindeki açıklama (<c>ExceptionMessage</c>); gövde JSON değilse ya da açıklama boşsa null.</summary>
+    private static string? ReadExceptionMessage(string result)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(result);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("ExceptionMessage", out var message)
+                && message.ValueKind == JsonValueKind.String
+                && !string.IsNullOrWhiteSpace(message.GetString())
+                ? message.GetString()!.Trim()
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private static string? TryGetErrorMessage(string result)
