@@ -5206,7 +5206,8 @@ label.sf-star:hover { transform: scale(1.12); }
   /**
    * Beden formu: boy ve kilo zorunlu, vücut ölçüleri isteğe bağlı. Sonucu sunucu hesaplar, AI çağrılmaz. Sohbette yazılan ölçüler
    * ziyaretçinin mesajı olarak geçer, asistan sonraki soruda yeniden sormaz. onSubmit: form sohbette değil ürün sayfasındaki
-   * pencerede; başlığı pencere yazar.
+   * pencerede; başlığı pencere yazar. KVKK metni / onay kutusu bu formda yoktur (kullanıcı kararı, 2026-12-18); ad ve telefon
+   * isteniyorsa onların formunda durur.
    */
   function sizeForm(card, onSubmit) {
     const measure = (label, name) => field(label, input(name, '', { inputmode: 'decimal', autocomplete: 'off', maxlength: 5 }));
@@ -5226,7 +5227,6 @@ label.sf-star:hover { transform: scale(1.12); }
           el('summary', null, 'Ölçülerimi biliyorum (isteğe bağlı)'),
           el('div', { class: 'sf-grid-3' }, measure('Göğüs (cm)', 'chest'), measure('Bel (cm)', 'waist'), measure('Basen (cm)', 'hip'))),
         el('div', { class: 'sf-privacy' }, onSubmit ? 'Ölçüleriniz yalnız size beden önermek için kullanılır, kaydedilmez.' : 'Bu bilgiler yalnız bu sohbette, size beden önermek için kullanılır.'),
-        privacyNotice(),
       ],
       required: [
         { name: 'height', message: 'Lütfen boyunuzu yazın.' },

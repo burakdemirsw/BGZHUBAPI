@@ -1459,6 +1459,8 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     `IsPrivacyConsentRequired` true döner; o zaman `privacyNotice` işaretsiz onay kutusu (`privacyConsent`) olur ve form
     göndermeden `checkPrivacyConsent`'e sorar (`formCard` kendiliğinden sorar; kendi gönderimini yazan form çağırır). Onay
     sohbet başına tarayıcıda hatırlanır, sunucuya gitmez, onay kaydı tutulmaz.
+  - **"Bedenimi Bul"un boy / kilo formunda KVKK satırı ve onay kutusu yoktur** (kullanıcı kararı, 2026-12-18: "Bedenimi Bul için
+    kvkk gerekmiyor"); ad ve telefon isteniyorsa (`IsSizeFinderContactRequired`) onların formunda durur.
 - **Sitedeki üyeyi tanıma** (`Migrations/Storefront/2026-12-13/AddStorefrontMemberRecognition.sql`; `IStorefrontMemberService`):
   telefon girilince numara sitedeki üyelerde aranır (`IStorefrontOrderGateway.FindMemberByPhoneAsync`; hata sohbeti
   durdurmaz). **`phone` isteği aramayı beklemez**: site 8-10 sn'de cevap veriyor, bekleyen ziyaretçi sohbete
