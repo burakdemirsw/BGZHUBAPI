@@ -27,8 +27,10 @@ internal static class AiToolResultPreviewBuilder
 
     private static readonly PreviewLimits DefaultLimits = new(MaxRows: 10, MaxStringLength: 300);
 
-    // Aracın modele kısalttığı kayıtlar (ModelDataJson): satır sınırı aynı, iç listeler kesilmez.
-    private static readonly PreviewLimits ModelDataLimits = new(MaxRows: 10, MaxStringLength: 300, MaxNestedItems: MaxModelDataNestedItems);
+    // Aracın modele kısalttığı kayıtlar (ModelDataJson): satır sınırı aynı, iç listeler kesilmez. Alanları araç seçtiği için alan
+    // sınırı da yoktur: 20'yi aşan ikas siparişinin faturası, satırları ve özetin fatura dağılımı modele gitmiyordu (2026-12-19).
+    private static readonly PreviewLimits ModelDataLimits = new(
+        MaxRows: 10, MaxStringLength: 300, MaxNestedItems: MaxModelDataNestedItems, MaxProperties: int.MaxValue);
 
     // Özel sorguda model sonucun tamamına bakar: 24 saatin, 31 günün ya da tablo kolonlarının ilk 10'u yanlış sonuca götürür.
     private static readonly PreviewLimits CustomQueryLimits = new(MaxRows: 100, MaxStringLength: 2000);
@@ -48,8 +50,9 @@ internal static class AiToolResultPreviewBuilder
     // Türkçe harfler \u00FC gibi kaçışla yazılınca aynı metin birkaç kat token tutuyordu; çıktı HTML'e değil modele gider.
     private static readonly JsonSerializerOptions ModelJsonOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    /// <summary>Önizlemenin satır, metin ve iç liste sınırı.</summary>
-    private sealed record PreviewLimits(int MaxRows, int MaxStringLength, int MaxNestedItems = MaxNestedArrayItems);
+    /// <summary>Önizlemenin satır, metin, iç liste ve kayıt başına alan sınırı.</summary>
+    private sealed record PreviewLimits(
+        int MaxRows, int MaxStringLength, int MaxNestedItems = MaxNestedArrayItems, int MaxProperties = MaxPreviewProperties);
 
     /// <summary>
     /// Modele gönderilen tool sonucu zarfı. Alan adları model yönergeleriyle (rowCount, previewRowCount...) eşleşir.
@@ -240,7 +243,7 @@ internal static class AiToolResultPreviewBuilder
                 {
                     // Kökteki asıl liste kök dizisi gibi okunur (aynı satır sınırı ve derinlik) ve alan sınırına takılmaz.
                     var isRecordList = depth == 0 && listPropertyName is not null && property.NameEquals(listPropertyName);
-                    if (dictionary.Count >= MaxPreviewProperties && !isRecordList)
+                    if (dictionary.Count >= limits.MaxProperties && !isRecordList)
                     {
                         isTruncated = true;
                         continue;

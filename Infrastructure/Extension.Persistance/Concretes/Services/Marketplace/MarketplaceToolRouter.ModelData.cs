@@ -89,39 +89,116 @@ public partial class MarketplaceToolRouter
                 SellsWhenOutOfStock: variant.SellIfOutOfStock ? true : null)).ToList())).ToList();
 
     private static List<IkasModelOrder> ToIkasOrderModel(List<IkasOrder> orders)
-        => orders.Select(order => new IkasModelOrder(
+        => orders.Select(ToIkasOrderModel).ToList();
+
+    private static IkasModelOrder ToIkasOrderModel(IkasOrder order)
+    {
+        var total = order.TotalFinalPrice ?? order.TotalPrice;
+        var shippingLines = order.ShippingLines ?? [];
+        var shippingAddress = FormatIkasAddress(order.ShippingAddress);
+        var lines = order.OrderLineItems ?? [];
+
+        return new IkasModelOrder(
             order.Id,
             order.OrderNumber,
             FromIkasTime(order.OrderedAt),
             order.Status.ToString(),
             NullIfBlank(order.OrderPackageStatus),
             order.OrderPaymentStatus?.ToString(),
-            order.TotalFinalPrice ?? order.TotalPrice,
+            total,
+            IfDifferent(order.NetTotalFinalPrice, total),
+            IfDifferent(order.TotalPrice, total),
+            shippingLines.Count == 0 ? null : shippingLines.Sum(line => line.FinalPrice),
+            SumOrNull(order.TaxLines?.Select(line => line.Price)),
             NullIfBlank(order.CurrencyCode),
+            NullIfBlank(order.CouponCode),
+            order.OrderAdjustments is not { Count: > 0 } adjustments ? null : adjustments.Select(adjustment => new IkasModelAdjustment(
+                NullIfBlank(adjustment.Name),
+                NullIfBlank(adjustment.Type),
+                adjustment.Amount,
+                NullIfBlank(adjustment.AmountType))).ToList(),
+            SumOrNull(order.GiftCardLines?.Select(line => line.Amount)),
+            SumOrNull(order.LoyaltyLines?.Select(line => line.Amount)),
             NullIfBlank(order.SalesChannel?.Name),
+            NullIfBlank(order.Storefront?.Name),
+            NullIfBlank(order.StockLocation?.Name),
+            NullIfBlank(order.Branch?.Name),
+            NullIfBlank($"{order.Staff?.FirstName} {order.Staff?.LastName}"),
+            NullIfBlank(order.CreatedBy),
             NullIfBlank(order.Customer?.FullName) ?? NullIfBlank($"{order.Customer?.FirstName} {order.Customer?.LastName}"),
             NullIfBlank(order.Customer?.Email),
             NullIfBlank(order.Customer?.Phone) ?? NullIfBlank(order.ShippingAddress?.Phone),
             order.CustomerOrderCount,
-            FormatIkasAddress(order.ShippingAddress),
+            order.Customer?.IsGuestCheckout == true ? true : null,
+            JoinCodes((order.CustomerGroups ?? []).Select(group => group.Name)),
+            JoinCodes((order.CustomerSegments ?? []).Select(segment => segment.Name)),
+            order.ShippingMethod?.ToString(),
+            shippingAddress,
+            ToIkasBilling(order.BillingAddress, shippingAddress),
             NullIfBlank(order.Note),
+            order.IsGiftPackage == true ? true : null,
+            NullIfBlank(order.GiftPackageNote),
             NullIfBlank(order.CancelReason),
-            JoinCodes(order.PaymentMethods.Select(method => method.PaymentGatewayName ?? method.Type.ToString())),
-            order.OrderPackages.Count == 0 ? null : order.OrderPackages.Select(package => new IkasModelPackage(
+            FromIkasTime(order.CancelledAt),
+            FromIkasTime(order.PaidAt),
+            FromIkasTime(order.DeliveredAt),
+            JoinCodes((order.PaymentMethods ?? []).Select(method => method.PaymentGatewayName ?? method.Type.ToString())),
+            order.OrderPackages is not { Count: > 0 } packages ? null : packages.Select(package => new IkasModelPackage(
                 NullIfBlank(package.OrderPackageNumber),
                 package.OrderPackageFulfillStatus?.ToString(),
                 NullIfBlank(package.TrackingInfo?.CargoCompany),
                 NullIfBlank(package.TrackingInfo?.TrackingNumber),
-                NullIfBlank(package.TrackingInfo?.TrackingLink))).ToList(),
-            order.OrderLineItems.Count,
-            order.OrderLineItems.Take(ModelMaxOrderLines).Select(line => new IkasModelOrderLine(
+                NullIfBlank(package.TrackingInfo?.TrackingLink),
+                NullIfBlank(package.Note),
+                NullIfBlank(package.ErrorMessage),
+                NullIfBlank(package.RefundSource))).ToList(),
+            IsIkasInvoiced(order),
+            !IsIkasInvoiced(order) ? null : order.Invoices.Select(invoice => new IkasModelInvoice(
+                NullIfBlank(invoice.InvoiceNumber),
+                NullIfBlank(invoice.AppName),
+                FromIkasTime(invoice.CreatedAt))).ToList(),
+            order.ItemCount,
+            lines.Count,
+            lines.Take(ModelMaxOrderLines).Select(line => new IkasModelOrderLine(
                 NullIfBlank(line.Variant?.Name),
                 JoinOptions((line.Variant?.VariantValues ?? []).Select(value => (value.VariantTypeName, value.VariantValueName))),
                 NullIfBlank(line.Variant?.Sku),
                 JoinCodes(line.Variant?.BarcodeList ?? []),
                 line.Quantity,
                 line.FinalPrice ?? line.Price,
-                line.Status?.ToString())).ToList())).ToList();
+                line.Status?.ToString(),
+                FromIkasTime(line.StatusUpdatedAt),
+                NullIfBlank(line.Variant?.Brand?.Name),
+                (line.Variant?.Prices ?? []).Select(price => price.BuyPrice).FirstOrDefault(price => price is > 0),
+                line.Discount is not { Amount: > 0 } discount ? null
+                    : new IkasModelDiscount(discount.Amount, NullIfBlank(discount.AmountType), NullIfBlank(discount.Reason)),
+                JoinOptions((line.Options ?? []).Select(option => (option.Name,
+                    JoinCodes((option.Values ?? []).Select(value => value.Value)))))))
+                .ToList());
+    }
+
+    /// <summary>Fatura bilgisi: adres teslimat adresiyle aynıysa yazılmaz, firma / vergi bilgisi yine yazılır.</summary>
+    private static IkasModelBilling? ToIkasBilling(IkasOrderAddress? address, string? shippingAddress)
+    {
+        if (address is null)
+            return null;
+
+        var formatted = FormatIkasAddress(address);
+        var billing = new IkasModelBilling(
+            NullIfBlank($"{address.FirstName} {address.LastName}"),
+            NullIfBlank(address.Company),
+            string.Equals(formatted, shippingAddress, StringComparison.OrdinalIgnoreCase) ? null : formatted,
+            NullIfBlank(address.TaxOffice),
+            NullIfBlank(address.TaxNumber));
+
+        return billing is { Company: null, Address: null, TaxOffice: null, TaxNumber: null } ? null : billing;
+    }
+
+    private static decimal? IfDifferent(decimal? value, decimal? reference)
+        => value is { } amount && (reference is null || Math.Abs(amount - reference.Value) >= 0.01m) ? amount : null;
+
+    private static decimal? SumOrNull(IEnumerable<decimal>? amounts)
+        => amounts?.ToList() is { Count: > 0 } list && list.Sum() is var sum && sum != 0 ? sum : null;
 
     // Ticimax özelliğin türünü (Renk, Beden) Type'ta verir; adı her zaman türü söylemez.
     private static string? JoinTicimaxOptions(IEnumerable<TicimaxVariantAttributeResponse> attributes)
@@ -195,6 +272,10 @@ public partial class MarketplaceToolRouter
         int VariantCount,
         List<ModelVariant> Variants);
 
+    // NetTotal: İadeler ve sonradan eklenen ürünler yansıtılmış toplam; Total'dan farklıysa yazılır.
+    // SubTotal: Ürünlerin indirimsiz toplamı; Total'dan farklıysa yazılır.
+    // CreatedBy: CUSTOMER (müşteri), ADMIN (mağaza panelden), UPSELL.
+    // Billing: Fatura bilgisi; yoksa fatura adresi teslimat adresidir.
     private sealed record IkasModelOrder(
         string OrderId,
         string OrderNumber,
@@ -203,22 +284,71 @@ public partial class MarketplaceToolRouter
         string? PackageStatus,
         string? PaymentStatus,
         decimal? Total,
+        decimal? NetTotal,
+        decimal? SubTotal,
+        decimal? ShippingFee,
+        decimal? TaxTotal,
         string? Currency,
+        string? CouponCode,
+        List<IkasModelAdjustment>? Adjustments,
+        decimal? GiftCardTotal,
+        decimal? LoyaltyTotal,
         string? SalesChannel,
+        string? Storefront,
+        string? StockLocation,
+        string? Branch,
+        string? Staff,
+        string? CreatedBy,
         string? CustomerName,
         string? CustomerEmail,
         string? CustomerPhone,
         double? CustomerOrderCount,
+        bool? IsGuestCheckout,
+        string? CustomerGroups,
+        string? CustomerSegments,
+        string? ShippingMethod,
         string? ShippingAddress,
+        IkasModelBilling? Billing,
         string? Note,
+        bool? IsGiftPackage,
+        string? GiftPackageNote,
         string? CancelReason,
+        DateTime? CancelledDate,
+        DateTime? PaidDate,
+        DateTime? DeliveredDate,
         string? PaymentMethods,
         List<IkasModelPackage>? Packages,
+        bool IsInvoiced,
+        List<IkasModelInvoice>? Invoices,
+        double? ItemCount,
         int LineCount,
         List<IkasModelOrderLine> Lines);
 
-    private sealed record IkasModelPackage(string? PackageNumber, string? Status, string? CargoCompany, string? TrackingNumber, string? TrackingLink);
+    // Type: DECREMENT indirim, INCREMENT ek ücret.
+    // AmountType: AMOUNT tutar, RATIO yüzde.
+    private sealed record IkasModelAdjustment(string? Name, string? Type, decimal Amount, string? AmountType);
 
+    private sealed record IkasModelBilling(string? Name, string? Company, string? Address, string? TaxOffice, string? TaxNumber);
+
+    // Error: Kargo uygulamasının hata mesajı.
+    // RefundSource: İade paketini açan: MERCHANT (mağaza), APP, AUTO_CANCEL (iptal talebi kendiliğinden onaylandı), FIRSAT.
+    private sealed record IkasModelPackage(
+        string? PackageNumber,
+        string? Status,
+        string? CargoCompany,
+        string? TrackingNumber,
+        string? TrackingLink,
+        string? Note,
+        string? Error,
+        string? RefundSource);
+
+    // ikas'ta siparişe eklenmiş fatura: faturayı kesen uygulama (e-fatura entegratörü) siparişe yazar. ikas'ın fatura tipi
+    // (type) modele verilmez: gerçek mağazada bireysel müşterinin faturası da COMPANY geliyor, müşteri tipini söylemiyor.
+    private sealed record IkasModelInvoice(string? InvoiceNumber, string? AppName, DateTime? CreatedDate);
+
+    // StatusDate: Satır durumunun son değiştiği an (iptal / iade / teslim).
+    // BuyPrice: Sipariş anındaki alış fiyatı (kâr hesabı için).
+    // CustomOptions: Müşterinin seçtiği ürün seçenekleri (isim yazdırma vb.).
     private sealed record IkasModelOrderLine(
         string? ProductName,
         string? Options,
@@ -226,5 +356,13 @@ public partial class MarketplaceToolRouter
         string? Barcode,
         int Quantity,
         decimal? UnitPrice,
-        string? Status);
+        string? Status,
+        DateTime? StatusDate,
+        string? Brand,
+        decimal? BuyPrice,
+        IkasModelDiscount? Discount,
+        string? CustomOptions);
+
+    // AmountType: AMOUNT tutar, RATIO yüzde.
+    private sealed record IkasModelDiscount(decimal Amount, string? AmountType, string? Reason);
 }

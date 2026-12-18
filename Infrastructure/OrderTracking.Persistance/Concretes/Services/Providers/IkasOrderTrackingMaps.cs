@@ -29,6 +29,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Providers
             [PaymentMethodTypeEnum.CREDIT_CARD_ON_DELIVERY] = ("Kapıda Ödeme (Kredi Kartı)", OrderTrackingPaymentTypeCodes.Bank),
             [PaymentMethodTypeEnum.BUY_ONLINE_PAY_AT_STORE] = ("Mağazada Öde",               OrderTrackingPaymentTypeCodes.Bank),
             [PaymentMethodTypeEnum.GIFT_CARD]               = ("Hediye Kartı",               OrderTrackingPaymentTypeCodes.GiftCode),
+            [PaymentMethodTypeEnum.STORE_CREDIT]            = ("Mağaza Kredisi",             OrderTrackingPaymentTypeCodes.GiftCode),
             // Sınıfı bilinmeyen ödeme: iade yöntemi müşteriye dayatılmaz (Ticimax'taki tanımsız kod gibi).
             [PaymentMethodTypeEnum.OTHER]                   = ("Diğer",                      null)
         };
@@ -58,6 +59,8 @@ namespace OrderTracking.Persistance.Concretes.Services.Providers
             ["DRAFT"]                   = "Sipariş Alındı",
             ["WAITING_UPSELL_ACTION"]   = "Sipariş Alındı",
             ["UNFULFILLED"]             = "Sipariş Alındı",
+            ["PLANNED"]                 = "Sipariş Alındı",
+            ["WAITING_FOR_PACKAGING"]   = "Paketlenmeyi Bekliyor",
             ["READY_FOR_SHIPMENT"]      = "Kargoya Hazır",
             ["READY_FOR_PICK_UP"]       = "Teslim Almaya Hazır",
             ["PARTIALLY_FULFILLED"]     = "Kısmen Kargoya Verildi",

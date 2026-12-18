@@ -3093,7 +3093,9 @@ Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core
   - **Varyasyonlu / satırlı kayıt döndüren tool modele kısaltılmış kaydı da verir** (`MarketplaceToolResult.ModelDataJson`,
     `MarketplaceToolRouter.ModelData.cs`): önizleme iç listeleri 5'e, nesneleri 20 alana, derinliği 4'e keser; ürünün bedenleri,
     siparişin müşterisi / satırları böyle kayboluyordu. `ModelDataJson` ham sonuç yerine önizlemeye girer (zarf, satır sınırı,
-    ekran / Excel bilgisi aynı kalır, iç listeler 100'e kadar gider); ekrandaki tablo ve Excel ham sonuçtan çizilir.
+    ekran / Excel bilgisi aynı kalır, iç listeler 100'e kadar gider, alanları araç seçtiği için 20 alan sınırı yoktur; 2026-12-19'a
+    kadar vardı, 20'yi aşan ikas siparişinin faturası / satırları ve satış özetinin fatura dağılımı modele gitmiyordu); ekrandaki
+    tablo ve Excel ham sonuçtan çizilir. Kayda alan eklerken 40.000 karakter sınırı akılda tutulur (10 ikas siparişi ≈ 16 KB).
     `ModelResultJson`'dan farkı budur (o önizlemeyi tamamen atlar). Kullanan: `ticimax_get_products`, `ticimax_get_stocks`,
     Ticimax / ikas satış özetleri, `ikas_get_products`, `ikas_get_orders`.
   - Tool eklenince "Neler yapabilirim?" listesine (`dbo.ExtensionChatFeatures`) idempotent scriptle özellik de eklenir.
@@ -3263,6 +3265,17 @@ Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core
     `OVER_PAID`): bekleyen, kısmen ödenmiş ve durumu bilinmeyen siparişler ciroya girmez, `AwaitingPayment…`'ta ayrı toplanır (kapıda
     ödeme kaybolmasın); ödemesi başarısız / iade edilmiş sipariş hiç sayılmaz. Tarihe göre ürün listesi her sayfada baştan tarandığı için
     Excel onu tek sayfada ister.
+  - **Siparişin faturası kesilmiş mi: ikas'ta siparişe eklenmiş fatura (`invoices`) var mı** (`IsIkasInvoiced`; faturayı kesen
+    uygulama, örn. e-fatura entegratörü, `addOrderInvoice` ile ekler; faturasızda liste boş ya da `null`). ikas'ın listede fatura
+    süzgeci yoktur: "faturası kesilmemiş" sorusu `ikas_get_sales_summary`'nin `byInvoice` dağılımıyla (Faturalı / Faturasız:
+    kargoya verilmemiş / kargoya verilmiş / taslak-iptal-iade) ve faturasız sipariş numaralarıyla (en çok 100) cevaplanır. Özet
+    ayrıca ödeme tipi, kargo yöntemi, depo ve kupon dağılımı, iadeler düşülmüş ciro (`netTotalFinalPrice`), kargo ücreti ve KDV
+    toplamı verir. ikas'ın fatura tipi (`type`) modele verilmez: bireysel müşterinin faturası da `COMPANY` geliyor.
+  - **Sipariş sorgusu (`BuildListOrderQuery`) bütün ikas işlerinde ortaktır** (AI Sohbet, Sipariş Takip & İade, E-Ticaret SMS,
+    Web Sitesi AI Asistanı, WMS): alan eklerken yanıt büyür (50 sipariş ≈ 264 KB, 2026-12-19). Ürün kategorileri bilerek okunmaz
+    (üründe 15'e kadar, yanıtı en çok büyüten alan); `invoiceData` okunmaz. ikas'ın yeni ekleyebileceği kodlar (kampanya tipi,
+    `createdBy`, iade kaynağı) enum değil metin tutulur: bilinmeyen enum değeri yanıtın tamamını okunamaz yapar. Yeni enum değeri
+    var olan enum'un sonuna eklenir (ham sonuç sayıyla saklanıyor).
   - Sayaç süreç içindedir: yerelde açık API canlıyla aynı mağazaya gidiyorsa ikisi ayrı sayar.
   - ikas sınırın mağaza mı uygulama mı bazında olduğunu, GraphQL hatasının orana girip girmediğini ve 429 yanıtının biçimini
     belgelemez; gelen 429'un başlıkları ve gövdesi uyarı olarak loglanır.

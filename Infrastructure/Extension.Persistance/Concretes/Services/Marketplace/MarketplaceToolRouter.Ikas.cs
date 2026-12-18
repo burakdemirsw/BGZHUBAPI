@@ -42,7 +42,8 @@ public partial class MarketplaceToolRouter
         "UNFULFILLED", "PARTIALLY_FULFILLED", "READY_FOR_SHIPMENT", "PARTIALLY_READY_FOR_SHIPMENT", "READY_FOR_PICK_UP",
         "FULFILLED", "DELIVERED", "PARTIALLY_DELIVERED", "UNABLE_TO_DELIVER", "CANCEL_REQUESTED", "CANCEL_REJECTED",
         "CANCELLED", "PARTIALLY_CANCELLED", "REFUND_REQUESTED", "REFUND_REQUEST_ACCEPTED", "REFUND_REJECTED", "REFUNDED",
-        "PARTIALLY_REFUNDED", "RETURN_PARCEL_WAITING", "RETURN_IN_TRANSIT", "RETURN_DELIVERED", "RETURN_REJECTED"
+        "PARTIALLY_REFUNDED", "RETURN_PARCEL_WAITING", "RETURN_IN_TRANSIT", "RETURN_DELIVERED", "RETURN_REJECTED", "PLANNED",
+        "WAITING_FOR_PACKAGING"
     ];
 
     /// <summary>
@@ -54,6 +55,12 @@ public partial class MarketplaceToolRouter
         OrderStatusEnum.CANCELLED,
         OrderStatusEnum.REFUNDED
     ];
+
+    /// <summary>
+    /// Siparişin faturası kesilmiş mi: faturayı kesen uygulama (e-fatura entegratörü) ikas'ta siparişe ekler (<c>addOrderInvoice</c>);
+    /// faturasız siparişte liste boş ya da hiç gelmez.
+    /// </summary>
+    private static bool IsIkasInvoiced(IkasOrder order) => order.Invoices is { Count: > 0 };
 
     private sealed record IkasDateRangeArgs(DateTime? StartDate = null, DateTime? EndDate = null);
 
@@ -69,8 +76,11 @@ public partial class MarketplaceToolRouter
             BuildTool(IkasGetSalesSummaryTool,
                 "İkas'ta verilen tarih aralığının satış özeti: sipariş adedi, brüt ciro, ödemesi alınmış siparişlerin net cirosu (iptal / iade "
                 + "hariç; ödemesi bekleyenler ayrı), ortalama sepet; sipariş, "
-                + "gönderim ve ödeme durumuna, satış kanalına göre dağılım; en çok satan 10 ürün (adet). \"Bu ay ne kadar sattık\", "
-                + "\"en çok satan ürünler\" gibi sorularda kullan. Dönemin bütün siparişleri okunur, sonuç eksik kalmaz; dönemi tek çağrıda iste. "
+                + "gönderim ve ödeme durumuna, satış kanalına, ödeme tipine (kapıda ödeme, havale…), kargo yöntemine, depoya, kupon koduna, "
+                + "fatura durumuna (faturalı / faturasız) göre dağılım ve faturasız siparişlerin numaraları; iadeler düşülmüş net ciro, kargo "
+                + "ücreti ve KDV toplamı; en çok satan 10 ürün (adet). \"Bu ay ne kadar sattık\", \"en çok satan ürünler\", \"faturası "
+                + "kesilmemiş kaç sipariş var\", \"kaç sipariş kapıda ödemeli\", \"hangi kupon ne kadar kullanıldı\" gibi sorularda kullan. "
+                + "Dönemin bütün siparişleri okunur, sonuç eksik kalmaz; dönemi tek çağrıda iste. "
                 + IkasLongPeriodRule,
                 IkasCredentialHint,
                 new()
@@ -297,18 +307,43 @@ public partial class MarketplaceToolRouter
     private sealed class IkasSalesTotals
     {
         private const string Unspecified = "Belirtilmemiş";
+        private const string Invoiced = "Faturalı";
+        private const string NotInvoicedWaiting = "Faturasız: kargoya verilmemiş";
+        private const string NotInvoicedShipped = "Faturasız: kargoya verilmiş";
+        private const string NotInvoicedClosed = "Faturasız: taslak, iptal, iade ya da ödemesi başarısız";
+        private const int MaxNotInvoicedOrderNumbers = 100;
+        private const int MaxCoupons = 20;
+
+        // Paketi kargoya verilmiş (ya da teslim edilmiş, iadesi açılmış) sipariş. Fatura çoğu mağazada kargoya verilince kesilir;
+        // listede olmayan (yeni) kod kargoya verilmemiş sayılır.
+        private static readonly HashSet<string> ShippedPackageStatuses = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "FULFILLED", "PARTIALLY_FULFILLED", "DELIVERED", "PARTIALLY_DELIVERED", "UNABLE_TO_DELIVER", "READY_FOR_PICK_UP",
+            "REFUND_REQUESTED", "REFUND_REQUEST_ACCEPTED", "REFUND_REJECTED", "PARTIALLY_REFUNDED", "RETURN_PARCEL_WAITING",
+            "RETURN_IN_TRANSIT", "RETURN_DELIVERED", "RETURN_REJECTED"
+        };
 
         private readonly HashSet<string> _orderIds = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, IkasGroupTotal> _byInvoice = [];
+        private readonly List<string> _notInvoicedOrderNumbers = [];
+        private readonly List<string> _shippedNotInvoicedOrderNumbers = [];
         private readonly List<string> _currencies = [];
         private readonly Dictionary<string, IkasGroupTotal> _byStatus = [];
         private readonly Dictionary<string, IkasGroupTotal> _byPackageStatus = [];
         private readonly Dictionary<string, IkasGroupTotal> _byPaymentStatus = [];
         private readonly Dictionary<string, IkasGroupTotal> _bySalesChannel = [];
+        private readonly Dictionary<string, IkasGroupTotal> _byPaymentMethod = [];
+        private readonly Dictionary<string, IkasGroupTotal> _byShippingMethod = [];
+        private readonly Dictionary<string, IkasGroupTotal> _byStockLocation = [];
+        private readonly Dictionary<string, IkasGroupTotal> _byCoupon = [];
         private readonly Dictionary<string, IkasProductTotal> _products = [];
         private int _orderCount;
         private decimal _grossTotal;
         private int _netOrderCount;
         private decimal _netTotal;
+        private decimal _netTotalAfterRefunds;
+        private decimal _shippingFeeTotal;
+        private decimal _taxTotal;
         private int _awaitingPaymentCount;
         private decimal _awaitingPaymentTotal;
 
@@ -329,9 +364,23 @@ public partial class MarketplaceToolRouter
                 AddToGroup(_byPackageStatus, order.OrderPackageStatus, total);
                 AddToGroup(_byPaymentStatus, order.OrderPaymentStatus?.ToString(), total);
                 AddToGroup(_bySalesChannel, order.SalesChannel?.Name, total);
+                AddToGroup(_byShippingMethod, order.ShippingMethod?.ToString(), total);
+                AddToGroup(_byStockLocation, order.StockLocation?.Name, total);
+                if (NullIfBlank(order.CouponCode) is { } coupon)
+                    AddToGroup(_byCoupon, coupon, total);
 
-                if (IkasNonRevenueStatuses.Contains(order.Status)
-                    || order.OrderPaymentStatus is OrderPaymentStatusEnum.FAILED or OrderPaymentStatusEnum.REFUNDED)
+                // Birden çok yöntemle ödenen sipariş (ör. hediye kartı + kredi kartı) her yöntemde bir kez sayılır.
+                var paymentTypes = (order.PaymentMethods ?? []).Select(method => method.Type.ToString()).Distinct().ToList();
+                if (paymentTypes.Count == 0)
+                    AddToGroup(_byPaymentMethod, null, total);
+                foreach (var paymentType in paymentTypes)
+                    AddToGroup(_byPaymentMethod, paymentType, total);
+
+                var isClosed = IkasNonRevenueStatuses.Contains(order.Status)
+                    || order.OrderPaymentStatus is OrderPaymentStatusEnum.FAILED or OrderPaymentStatusEnum.REFUNDED;
+                AddInvoice(order, isClosed, total);
+
+                if (isClosed)
                     continue;
 
                 // Ödemesi gelmemiş (bekleyen, kısmen ödenmiş, durumu bilinmeyen) sipariş ciro sayılmaz; kapıda ödemeli siparişler
@@ -345,6 +394,9 @@ public partial class MarketplaceToolRouter
 
                 _netOrderCount++;
                 _netTotal += total;
+                _netTotalAfterRefunds += order.NetTotalFinalPrice ?? total;
+                _shippingFeeTotal += (order.ShippingLines ?? []).Sum(line => line.FinalPrice);
+                _taxTotal += (order.TaxLines ?? []).Sum(line => line.Price);
                 AddProducts(order);
             }
         }
@@ -356,6 +408,9 @@ public partial class MarketplaceToolRouter
             _grossTotal,
             _netOrderCount,
             _netTotal,
+            _netTotalAfterRefunds,
+            _shippingFeeTotal,
+            _taxTotal,
             _netOrderCount == 0 ? 0m : Math.Round(_netTotal / _netOrderCount, 2, MidpointRounding.AwayFromZero),
             _awaitingPaymentCount,
             _awaitingPaymentTotal,
@@ -364,14 +419,58 @@ public partial class MarketplaceToolRouter
             ToGroups(_byPackageStatus),
             ToGroups(_byPaymentStatus),
             ToGroups(_bySalesChannel),
+            ToGroups(_byPaymentMethod),
+            ToGroups(_byShippingMethod),
+            ToGroups(_byStockLocation),
+            [.. ToGroups(_byCoupon).Take(MaxCoupons)],
+            ToGroups(_byInvoice),
+            [.. _notInvoicedOrderNumbers],
+            [.. _shippedNotInvoicedOrderNumbers],
             [.. _products.Values
                 .OrderByDescending(product => product.Quantity)
                 .Take(10)
                 .Select(product => new IkasTopProduct(product.Name, product.Sku, product.Quantity, product.OrderCount))],
             "Tutarlar siparişin genel toplamıdır. Net ciro ödemesi alınmış siparişlerdir: taslak, iptal, tamamı iade edilmiş, ödemesi "
-            + "başarısız ya da iade edilmiş siparişler sayılmaz; kısmi iadeler düşülmemiştir. Ödemesi bekleyen ya da kısmen ödenmiş "
+            + "başarısız ya da iade edilmiş siparişler sayılmaz; netTotal'dan kısmi iadeler düşülmemiştir, netTotalAfterRefunds aynı "
+            + "siparişlerin kısmi iadeleri ve sonradan eklenen ürünleri yansıtılmış toplamıdır. shippingFeeTotal ve taxTotal aynı "
+            + "siparişlerin kargo ücreti ve KDV toplamıdır. byPaymentMethod'da birden çok yöntemle ödenen sipariş her yöntemde sayılır; "
+            + $"byCoupon en çok kullanılan {MaxCoupons} kupondur. Ödemesi bekleyen ya da kısmen ödenmiş "
             + "siparişler (kapıda ödeme dahil) ciroya girmez, awaitingPaymentCount / awaitingPaymentTotal'da ayrıca verilir; varsa "
-            + "cevapta ayrıca söyle. En çok satanlar net siparişlerdendir. Birden çok para birimi varsa toplamlar karışıktır, bunu belirt.");
+            + "cevapta ayrıca söyle. En çok satanlar net siparişlerdendir. Birden çok para birimi varsa toplamlar karışıktır, bunu belirt. "
+            + "Fatura durumu (byInvoice) siparişe ikas'ta eklenmiş faturaya göredir: faturayı kesen uygulama (e-fatura entegratörü) "
+            + "faturayı siparişe ekler, çoğu mağazada sipariş kargoya verilince. \"Faturası kesilmemiş\" sorulunca 'Faturasız: kargoya "
+            + "verilmemiş' ve 'Faturasız: kargoya verilmiş' gruplarının toplamını ver ve ayrımını söyle; dikkat edilmesi gereken kargoya "
+            + "verildiği hâlde faturası kesilmemiş siparişlerdir. Taslak, iptal, iade ya da ödemesi başarısız faturasızlar ayrı gruptadır, "
+            + $"varsa ayrıca söyle. notInvoicedOrderNumbers bu iki faturasız gruptan en çok {MaxNotInvoicedOrderNumbers}, "
+            + "shippedNotInvoicedOrderNumbers kargoya verilmiş faturasızlardan en çok "
+            + $"{MaxNotInvoicedOrderNumbers} siparişin numarasıdır; grup daha büyükse bunu belirt. Dönemde hiç faturalı sipariş yoksa "
+            + "faturalar başka sistemde kesilip ikas'a yazılmıyor olabilir, bunu söyle.");
+
+        private void AddInvoice(IkasOrder order, bool isClosed, decimal total)
+        {
+            if (IsIkasInvoiced(order))
+            {
+                AddToGroup(_byInvoice, Invoiced, total);
+                return;
+            }
+
+            if (isClosed)
+            {
+                AddToGroup(_byInvoice, NotInvoicedClosed, total);
+                return;
+            }
+
+            var isShipped = ShippedPackageStatuses.Contains(order.OrderPackageStatus?.Trim() ?? string.Empty);
+            AddToGroup(_byInvoice, isShipped ? NotInvoicedShipped : NotInvoicedWaiting, total);
+
+            if (NullIfBlank(order.OrderNumber) is not { } orderNumber)
+                return;
+
+            if (_notInvoicedOrderNumbers.Count < MaxNotInvoicedOrderNumbers)
+                _notInvoicedOrderNumbers.Add(orderNumber);
+            if (isShipped && _shippedNotInvoicedOrderNumbers.Count < MaxNotInvoicedOrderNumbers)
+                _shippedNotInvoicedOrderNumbers.Add(orderNumber);
+        }
 
         private void AddProducts(IkasOrder order)
         {
@@ -462,6 +561,9 @@ public partial class MarketplaceToolRouter
         decimal GrossTotal,
         int NetOrderCount,
         decimal NetTotal,
+        decimal NetTotalAfterRefunds,
+        decimal ShippingFeeTotal,
+        decimal TaxTotal,
         decimal AverageBasket,
         int AwaitingPaymentCount,
         decimal AwaitingPaymentTotal,
@@ -470,6 +572,13 @@ public partial class MarketplaceToolRouter
         List<IkasSummaryGroup> ByPackageStatus,
         List<IkasSummaryGroup> ByPaymentStatus,
         List<IkasSummaryGroup> BySalesChannel,
+        List<IkasSummaryGroup> ByPaymentMethod,
+        List<IkasSummaryGroup> ByShippingMethod,
+        List<IkasSummaryGroup> ByStockLocation,
+        List<IkasSummaryGroup> ByCoupon,
+        List<IkasSummaryGroup> ByInvoice,
+        List<string> NotInvoicedOrderNumbers,
+        List<string> ShippedNotInvoicedOrderNumbers,
         List<IkasTopProduct> TopProducts,
         string Note);
 

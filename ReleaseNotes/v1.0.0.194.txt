@@ -1,0 +1,11 @@
+Sürüm 1.0.0.194 - 19.12.2026 01:23
+
+AI Sohbet
+- ikas'ta "faturası kesilmemiş kaç sipariş var" gibi sorular cevaplanıyor: satış özeti faturalı ve faturasız siparişleri
+  (kargoya verilmiş / verilmemiş diye ayrı) sayıyor, faturasız siparişlerin numaralarını veriyor.
+- ikas satış özetine ödeme tipi (kapıda ödeme, havale…), kargo yöntemi, depo ve kupon dağılımı; iadeler düşülmüş ciro, kargo
+  ücreti ve KDV toplamı eklendi.
+- ikas siparişlerinde kupon ve indirimler, fatura bilgileri, ödeme / teslim tarihi, hediye paketi, müşteri grubu, siparişi
+  kimin oluşturduğu, ürünlerin markası, alış fiyatı ve müşterinin seçtiği seçenekler de okunuyor. Siparişler ödeme tipine ve
+  kargo yöntemine göre süzülüp müşteri adıyla aranabiliyor.
+- Çok bilgi taşıyan sipariş ve özetlerde bazı bilgilerin yapay zekâya hiç ulaşmaması düzeltildi.

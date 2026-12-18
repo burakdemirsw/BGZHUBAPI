@@ -48,6 +48,8 @@ public static class MarketplaceStatusLabels
         ["RefundRequestAccepted"] = "İade isteği kabul edildi",
         ["RefundRejected"] = "İade reddedildi",
         ["Draft"] = "Taslak",
+        ["WaitingForPackaging"] = "Paketlenmeyi bekliyor",
+        ["Planned"] = "Planlandı",
 
         // Ödeme
         ["Paid"] = "Ödendi",

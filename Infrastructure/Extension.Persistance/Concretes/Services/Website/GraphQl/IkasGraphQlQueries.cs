@@ -261,6 +261,9 @@ internal static class IkasGraphQlQueries
         var packageStatusFilter = BuildEnumInFilter("orderPackageStatus", query.OrderPackageStatuses);
         var paymentStatusFilter = BuildEnumInFilter("orderPaymentStatus", query.OrderPaymentStatuses);
         var statusFilter = BuildEnumInFilter("status", query.OrderStatuses);
+        var paymentMethodFilter = BuildEnumInFilter("paymentMethodType", query.PaymentMethodTypes);
+        var shippingMethodFilter = BuildEnumInFilter("shippingMethod", query.ShippingMethods);
+        var searchFilter = string.IsNullOrWhiteSpace(query.Search) ? string.Empty : $"search: \"{EscapeString(query.Search.Trim())}\"";
 
         return $$"""
 query {
@@ -272,6 +275,9 @@ query {
     {{packageStatusFilter}}
     {{paymentStatusFilter}}
     {{statusFilter}}
+    {{paymentMethodFilter}}
+    {{shippingMethodFilter}}
+    {{searchFilter}}
     pagination: {
       page: {{query.Page}}
       limit: {{query.Limit}}
@@ -298,6 +304,48 @@ query {
       orderPaymentStatus
       totalFinalPrice
       totalPrice
+      netTotalFinalPrice
+      paidAt
+      deliveredAt
+      itemCount
+      couponCode
+      createdBy
+      orderAdjustments {
+        name
+        type
+        amount
+        amountType
+        campaignType
+      }
+      taxLines {
+        price
+        rate
+      }
+      stockLocation {
+        name
+      }
+      storefront {
+        name
+      }
+      branch {
+        name
+      }
+      staff {
+        firstName
+        lastName
+      }
+      customerGroups {
+        name
+      }
+      customerSegments {
+        name
+      }
+      giftCardLines {
+        amount
+      }
+      loyaltyLines {
+        amount
+      }
       salesChannel {
         id
         name
@@ -347,6 +395,7 @@ query {
         orderPackageNumber
         sourceId
         stockLocationId
+        refundSource
         trackingInfo {
           barcode
           cargoCompany
@@ -375,6 +424,18 @@ query {
         finalPrice
         taxValue
         status
+        statusUpdatedAt
+        discount {
+          amount
+          amountType
+          reason
+        }
+        options {
+          name
+          values {
+            value
+          }
+        }
         variant {
           id
           productId
@@ -386,14 +447,20 @@ query {
             variantTypeName
             variantValueName
           }
+          brand {
+            name
+          }
+          prices {
+            buyPrice
+          }
         }
       }
       invoices {
         id
         appId
         appName
+        createdAt
         hasPdf
-        invoiceData
         invoiceNumber
         storeAppId
         type

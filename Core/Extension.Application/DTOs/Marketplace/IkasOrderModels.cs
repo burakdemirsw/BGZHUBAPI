@@ -25,7 +25,8 @@ public enum OrderPackageFulfillStatusEnum
     RETURN_DELIVERED,
     RETURN_IN_TRANSIT,
     RETURN_PARCEL_WAITING,
-    RETURN_REJECTED
+    RETURN_REJECTED,
+    WAITING_FOR_PACKAGING
 }
 
 public enum OrderStatusEnum
@@ -81,7 +82,8 @@ public enum OrderLineItemStatusEnum
     RETURN_DELIVERED,
     RETURN_IN_TRANSIT,
     RETURN_PARCEL_WAITING,
-    RETURN_REJECTED
+    RETURN_REJECTED,
+    WAITING_FOR_PACKAGING
 }
 
 public sealed record IkasOrderPackageStatusOption(
@@ -173,6 +175,74 @@ public sealed class IkasOrder
     public List<IkasOrderPaymentMethod> PaymentMethods { get; set; } = [];
     public List<Invoice> Invoices { get; set; } = [];
     public List<string> OrderTagIds { get; set; } = [];
+
+    // Aşağıdakiler AI Sohbet'in sipariş okumaları için (2026-12-19). ikas boş alanı null gönderebildiği için listeler null
+    // olabilir; kod alanları enum değil metindir: ikas yeni kod eklerse yanıtın tamamı okunamaz hâle gelmesin.
+    public string? CouponCode { get; set; }
+
+    /// <summary>Siparişe uygulanan indirim / ek ücretler (kampanya, kupon, elle indirim).</summary>
+    public List<IkasOrderAdjustment>? OrderAdjustments { get; set; }
+
+    /// <summary>İadeler ve sonradan eklenen ürünler yansıtılmış genel toplam.</summary>
+    public decimal? NetTotalFinalPrice { get; set; }
+
+    public long? PaidAt { get; set; }
+    public long? DeliveredAt { get; set; }
+    public double? ItemCount { get; set; }
+    public List<IkasOrderTaxLine>? TaxLines { get; set; }
+
+    /// <summary>Siparişi kim oluşturdu: CUSTOMER, ADMIN (mağaza), UPSELL.</summary>
+    public string? CreatedBy { get; set; }
+
+    public IkasOrderNamedRef? StockLocation { get; set; }
+    public IkasOrderNamedRef? Storefront { get; set; }
+
+    /// <summary>ikasPOS'ta siparişin şubesi ve personeli.</summary>
+    public IkasOrderNamedRef? Branch { get; set; }
+    public IkasOrderStaff? Staff { get; set; }
+
+    public List<IkasOrderNamedRef>? CustomerGroups { get; set; }
+    public List<IkasOrderNamedRef>? CustomerSegments { get; set; }
+    public List<IkasOrderAmountLine>? GiftCardLines { get; set; }
+    public List<IkasOrderAmountLine>? LoyaltyLines { get; set; }
+}
+
+public sealed class IkasOrderAdjustment
+{
+    public string? Name { get; set; }
+
+    /// <summary>DECREMENT (indirim) ya da INCREMENT (ek ücret).</summary>
+    public string? Type { get; set; }
+
+    public decimal Amount { get; set; }
+
+    /// <summary>AMOUNT (tutar) ya da RATIO (yüzde).</summary>
+    public string? AmountType { get; set; }
+
+    public string? CampaignType { get; set; }
+}
+
+public sealed class IkasOrderTaxLine
+{
+    public decimal Price { get; set; }
+    public double Rate { get; set; }
+}
+
+public sealed class IkasOrderNamedRef
+{
+    public string? Id { get; set; }
+    public string? Name { get; set; }
+}
+
+public sealed class IkasOrderStaff
+{
+    public string? FirstName { get; set; }
+    public string? LastName { get; set; }
+}
+
+public sealed class IkasOrderAmountLine
+{
+    public decimal Amount { get; set; }
 }
 
 public sealed class Invoice
@@ -180,6 +250,10 @@ public sealed class Invoice
     public string Id { get; set; } = string.Empty;
     public string AppId { get; set; } = string.Empty;
     public string AppName { get; set; } = string.Empty;
+
+    /// <summary>Faturanın siparişe eklendiği an (unix ms).</summary>
+    public long? CreatedAt { get; set; }
+
     public bool? HasPdf { get; set; }
     public object? InvoiceData { get; set; }
     public string InvoiceNumber { get; set; } = string.Empty;
@@ -231,7 +305,8 @@ public enum PaymentMethodTypeEnum
     OTHER,
     PAY_LATER,
     SLICE_IT,
-    WALLET
+    WALLET,
+    STORE_CREDIT
 }
 
 public sealed class IkasOrderPaymentMethod
@@ -284,6 +359,9 @@ public sealed class IkasOrderPackage
     public string? SourceId { get; set; }
     public string? StockLocationId { get; set; }
     public IkasTrackingInfoDetail? TrackingInfo { get; set; }
+
+    /// <summary>İade paketini kim açtı: APP, AUTO_CANCEL, FIRSAT, MERCHANT (metin; ikas yeni kod ekleyebilir).</summary>
+    public string? RefundSource { get; set; }
 }
 
 public sealed class IkasTrackingInfoDetail
@@ -322,6 +400,36 @@ public sealed class IkasOrderLineItem
 
     public OrderLineItemStatusEnum? Status { get; set; }
     public IkasOrderVariant? Variant { get; set; }
+
+    /// <summary>Satır durumunun son değiştiği an (unix ms): iptal / iade / teslim tarihi.</summary>
+    public long? StatusUpdatedAt { get; set; }
+
+    /// <summary>Satıra uygulanan indirim (kampanya nedeni ile).</summary>
+    public IkasOrderLineDiscount? Discount { get; set; }
+
+    /// <summary>Müşterinin seçtiği ürün seçenekleri (isim yazdırma, hediye notu vb.).</summary>
+    public List<IkasOrderLineOption>? Options { get; set; }
+}
+
+public sealed class IkasOrderLineDiscount
+{
+    public decimal Amount { get; set; }
+
+    /// <summary>AMOUNT (tutar) ya da RATIO (yüzde).</summary>
+    public string? AmountType { get; set; }
+
+    public string? Reason { get; set; }
+}
+
+public sealed class IkasOrderLineOption
+{
+    public string? Name { get; set; }
+    public List<IkasOrderLineOptionValue>? Values { get; set; }
+}
+
+public sealed class IkasOrderLineOptionValue
+{
+    public string? Value { get; set; }
 }
 
 public sealed class IkasOrderVariant
@@ -340,6 +448,17 @@ public sealed class IkasOrderVariant
 
     /// <summary>Varyant değerleri (Renk: Siyah, Beden: M ...).</summary>
     public List<IkasOrderVariantValue>? VariantValues { get; set; }
+
+    // Kategoriler okunmaz: üründe 15'e kadar kategori var, sipariş yanıtını en çok büyüten alan; ürün aracında gelir.
+    public IkasOrderNamedRef? Brand { get; set; }
+
+    /// <summary>Sipariş anındaki fiyat listeleri; alış fiyatı (<c>buyPrice</c>) kâr hesabı içindir.</summary>
+    public List<IkasOrderVariantPrice>? Prices { get; set; }
+}
+
+public sealed class IkasOrderVariantPrice
+{
+    public decimal? BuyPrice { get; set; }
 }
 
 public sealed class IkasOrderVariantValue

@@ -1919,8 +1919,14 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         {
             Type = "function",
             Name = IkasGetOrdersTool,
-            Description = "İkas siparişlerini çeker (select); sipariş, gönderim ve ödeme durumuna göre süzülebilir. Dönem toplamı için ikas_get_sales_summary kullan. "
+            Description = "İkas siparişlerini çeker (select); sipariş, gönderim ve ödeme durumuna, ödeme tipine, kargo yöntemine göre süzülebilir, serbest metinle aranabilir. Dönem toplamı için ikas_get_sales_summary kullan. "
                 + $"Tarih verilmezse son {IkasOrderRange.DefaultDays} gün gelir, cevapta bunu belirt. Dönem toplamı, adet ya da en çok satanlar için siparişleri sayfa sayfa okuma, {IkasGetSalesSummaryTool} kullan. "
+                + "Her siparişte faturasının kesilip kesilmediği (isInvoiced) ve faturaları (numara, kesen uygulama, tarih) gelir; "
+                + $"faturasız sipariş sayısı ya da listesi için de siparişleri sayfa sayfa okuma, {IkasGetSalesSummaryTool} kullan. "
+                + "Siparişte ayrıca: kupon kodu ve indirimler (adjustments), iadeler yansıtılmış toplam (netTotal), kargo ücreti, KDV, ödeme / "
+                + "teslim / iptal tarihi, depo, şube ve personel (ikasPOS), siparişi kimin oluşturduğu (createdBy), müşteri grubu / segmenti, "
+                + "fatura bilgisi (billing; yoksa fatura adresi teslimat adresidir), hediye paketi, paketin kargo hatası ve iade kaynağı; "
+                + "satırlarda marka, alış fiyatı (buyPrice), indirim, müşterinin seçtiği seçenekler ve satır durumunun değiştiği tarih gelir. "
                 + $"{IkasLongPeriodRule} {IkasCredentialHint}",
             Parameters = new OpenAiFunctionParameters
             {
@@ -1934,6 +1940,9 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
                     ["orderStatuses"] = BuildIkasStatusFilter<OrderStatusEnum>("Sipariş durumu (opsiyonel), örn. REFUND_REQUESTED iade talepleri, CANCELLED iptaller."),
                     ["orderPackageStatuses"] = BuildIkasStatusFilter("Gönderim durumu (opsiyonel), örn. UNFULFILLED kargolanmayı bekleyenler, FULFILLED kargodakiler.", IkasOrderPackageStatusCodes),
                     ["orderPaymentStatuses"] = BuildIkasStatusFilter<OrderPaymentStatusEnum>("Ödeme durumu (opsiyonel), örn. WAITING ödeme bekleyenler."),
+                    ["paymentMethodTypes"] = BuildIkasStatusFilter<PaymentMethodTypeEnum>("Ödeme tipi (opsiyonel), örn. CASH_ON_DELIVERY / CREDIT_CARD_ON_DELIVERY kapıda ödeme, MONEY_ORDER havale / EFT."),
+                    ["shippingMethods"] = BuildIkasStatusFilter<OrderShippingMethodEnum>("Kargo yöntemi (opsiyonel), örn. CLICK_AND_COLLECT mağazadan teslim."),
+                    ["search"] = new() { Type = "string", Description = "Serbest metin arama (opsiyonel), örn. müşteri adı." },
                     ["page"] = new() { Type = "integer", Description = "Sayfa numarası. Varsayılan 1." },
                     ["limit"] = new() { Type = "integer", Description = "Sayfa boyutu. Varsayılan 50." }
                 }
