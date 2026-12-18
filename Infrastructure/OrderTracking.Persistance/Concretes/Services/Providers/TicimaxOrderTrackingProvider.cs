@@ -64,12 +64,16 @@ namespace OrderTracking.Persistance.Concretes.Services.Providers
         public string ProviderCode => OrderTrackingProviderCodes.Ticimax;
 
         /// <inheritdoc />
+        /// <remarks>
+        /// Ticimax'ın servis hatası yutulmaz: hata "sipariş bulunamadı" sayılırsa müşteri var olan siparişini sorgulayamaz,
+        /// iade açamaz ve hatanın izi kalmaz.
+        /// </remarks>
         public async Task<OrderTrackingProviderOrder?> GetOrderAsync(
             Guid companyId,
             string orderNumber,
             CancellationToken cancellationToken = default)
         {
-            var order = await _ticimaxService.GetOrderByOrderNumberAsync(companyId, orderNumber, cancellationToken);
+            var order = await _ticimaxService.GetOrderByOrderNumberOrThrowAsync(companyId, orderNumber, cancellationToken);
             return order is null ? null : Map(order, orderNumber);
         }
 

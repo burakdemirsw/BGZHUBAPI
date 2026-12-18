@@ -1,0 +1,10 @@
+Sürüm 1.0.0.174 - 18.12.2026 17:38
+
+Sipariş Takip & İade
+- Sipariş takip sayfasında, iade talebinde ve Sipariş Bağlantıları'nda e-ticaret sitesi (Ticimax) o an cevap vermediğinde
+  sipariş artık "bulunamadı" sayılmıyor: site yoğunsa birkaç saniye bekleyip yeniden deneniyor, yine olmazsa sitenin cevap
+  vermediği bildiriliyor.
+
+Web Sitesi AI Asistanı
+- Ziyaretçi siparişini numarasıyla sorduğunda site (Ticimax) o an cevap vermezse bu artık "sipariş bulunamadı" sayılmıyor ve
+  ziyaretçinin arama hakkından düşülmüyor.

@@ -23,6 +23,13 @@ public interface ITicimaxService
     Task<WebSiparis?> GetOrderByOrderNumberAsync(Guid companyId, string orderNumber, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Sipariş numarası ile tekil siparişi (ürün ve ödeme detaylarıyla) getirir; sitede yoksa null. <see cref="GetOrderByOrderNumberAsync"/>'ten
+    /// farklı olarak servis hatası yutulmaz (<c>TICIMAX_API</c>, istek sınırında <c>TICIMAX_023</c>); istek sınırına takılınca kısa bekleyip
+    /// yeniden dener. Müşteriye "sipariş bulunamadı" diyen ekranlar (sipariş takip, iade) bunu kullanır: kesinti "sipariş yok" sanılmamalı.
+    /// </summary>
+    Task<WebSiparis?> GetOrderByOrderNumberOrThrowAsync(Guid companyId, string orderNumber, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Tek siparişi ID ya da numarasıyla (ürün / ödeme detayı olmadan) okur; sitede yoksa null. <see cref="GetOrderByOrderIdAsync"/>
     /// ve <see cref="GetOrderByOrderNumberAsync"/>'ten farklı olarak servis hatası yutulmaz (<c>TICIMAX_API</c> fırlatılır):
     /// "sipariş yok" ile "servis hatası" ayırt edilebilmeli.

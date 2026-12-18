@@ -36,6 +36,8 @@ public partial class TicimaxService(
     private const int OrderCountParallelPages = 2;
     /// <summary>Sayımda istek sınırına (429) takılan sayfa bu süreler beklenerek yeniden istenir; hepsi dolarsa sayım hata verir.</summary>
     private static readonly TimeSpan[] OrderCountRetryDelays = [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15)];
+    /// <summary>Tek sipariş okumasında istek sınırına (429) takılınca beklenen süreler; müşteri ekranda beklediği için kısadır.</summary>
+    private static readonly TimeSpan[] SingleOrderRetryDelays = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3)];
     private const int MaxStockLookupResults = 10;
     private const int MaxResponseLogLength = 10000;
     private const int MaxErrorLogLength = 1000;
@@ -62,6 +64,22 @@ public partial class TicimaxService(
         ArgumentException.ThrowIfNullOrWhiteSpace(orderNumber);
 
         var orders = await ExecuteSelectSiparisAsync(companyId, new TicimaxOrderQuery(OrderNumber: orderNumber.Trim(), Page: 1, PageSize: 1), cancellationToken);
+        return orders.FirstOrDefault();
+    }
+
+    /// <inheritdoc />
+    public async Task<WebSiparis?> GetOrderByOrderNumberOrThrowAsync(Guid companyId, string orderNumber, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(orderNumber);
+
+        var query = new TicimaxOrderQuery(OrderNumber: orderNumber.Trim(), Page: 1, PageSize: 1);
+        var orders = await SelectOrdersWithRetryAsync(
+            companyId,
+            await GetOrderConnectionAsync(companyId, cancellationToken),
+            BuildSelectOrderFilter(query, includeDetails: true),
+            BuildSelectOrderPaging(query),
+            SingleOrderRetryDelays,
+            cancellationToken);
         return orders.FirstOrDefault();
     }
 
@@ -143,16 +161,32 @@ public partial class TicimaxService(
     }
 
     /// <summary>Sayımın bir sayfası; ürün ve ödeme detayı istenmez, yalnız kimlik ve durum gerekir.</summary>
-    private async Task<List<WebSiparis>> SelectOrderCountPageAsync(
+    private Task<List<WebSiparis>> SelectOrderCountPageAsync(
         Guid companyId,
         (string SiteUrl, string WebServiceCode) connection,
         TicimaxOrderQuery query,
         CancellationToken cancellationToken)
-    {
-        var filtre = BuildSelectOrderFilter(query, includeDetails: false);
-        var sayfalama = BuildSelectOrderPaging(query);
+        => SelectOrdersWithRetryAsync(
+            companyId,
+            connection,
+            BuildSelectOrderFilter(query, includeDetails: false),
+            BuildSelectOrderPaging(query),
+            OrderCountRetryDelays,
+            cancellationToken);
 
-        foreach (var delay in OrderCountRetryDelays)
+    /// <summary>
+    /// Sipariş okuması; istek sınırına (429) takılırsa verilen süreler beklenerek yeniden istenir, hepsi dolarsa
+    /// <c>TICIMAX_023</c> fırlatılır. Diğer servis hataları beklemeden fırlatılır.
+    /// </summary>
+    private async Task<List<WebSiparis>> SelectOrdersWithRetryAsync(
+        Guid companyId,
+        (string SiteUrl, string WebServiceCode) connection,
+        WebSiparisFiltre filtre,
+        WebSiparisSayfalama sayfalama,
+        IReadOnlyList<TimeSpan> retryDelays,
+        CancellationToken cancellationToken)
+    {
+        foreach (var delay in retryDelays)
         {
             try
             {
