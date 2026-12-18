@@ -2296,8 +2296,12 @@ label.sf-star:hover { transform: scale(1.12); }
   /** Sonradan yüklenen / kapanan düğmeler için ölçüm aralığı; kaydırma ve boyut değişiminde hemen ölçülür. */
   const PLACE_INTERVAL_MS = 1000;
   const PLACE_THROTTLE_MS = 150;
+  /** Kalkan düğme ancak engel bu kadar süre hiç görülmezse yerine iner (ms); hareketli / yanıp sönen engelde oynamasın. */
+  const PLACE_SETTLE_MS = 3000;
 
   let lift = 0;
+  /** Engelin görülmediği ilk ölçümün zamanı; engel görülürken null. */
+  let clearSince = null;
 
   function startPlacement() {
     if (!document.elementsFromPoint) return;
@@ -2321,7 +2325,17 @@ label.sf-star:hover { transform: scale(1.12); }
     if (destroyed || document.visibilityState === 'hidden') return;
     // Tam ekranda düğme görünmez.
     if (state.open && (state.full || isMobile())) return;
-    const next = measureLift();
+    const measured = measureLift();
+    // Yukarıda boş yer yoksa olduğu yerde kalır.
+    if (measured === null) return;
+    // Engel zıplıyor, büyüyüp küçülüyor ya da kaydırınca çıkıp kayboluyorsa düğme onu izleyip inip çıkmaz: gerekince hemen
+    // yukarı çıkar, aşağı yalnız engel PLACE_SETTLE_MS boyunca hiç görülmezse iner. Ekran kısalıp kalkma sınırı aşılırsa
+    // yeni ölçüye geçer.
+    const now = Date.now();
+    clearSince = measured > 0 ? null : clearSince === null ? now : clearSince;
+    let next = Math.max(lift, measured);
+    if (measured === 0 && now - clearSince >= PLACE_SETTLE_MS) next = 0;
+    if (lift > window.innerHeight * PLACE_MAX_RATIO) next = measured;
     // Sohbet açıkken pencere yerinden oynamasın: yalnız ilk kez engel görülünce köşeye oturur.
     if (next === lift || (state.open && lift > 0)) return;
     lift = next;
@@ -2329,7 +2343,7 @@ label.sf-star:hover { transform: scale(1.12); }
     ui.root.classList.toggle('sf-lifted', lift > 0);
   }
 
-  /** Düğmenin asıl yerinden kaç px yukarıda boş yer bulduğu; yer yoksa 0 (asıl yerinde kalır). */
+  /** Düğmenin asıl yerinden kaç px yukarıda boş yer bulduğu (engel yoksa 0); yukarıda boş yer yoksa null. */
   function measureLift() {
     const spot = ui.spot.getBoundingClientRect();
     const maxSize = window.innerHeight * PLACE_MAX_RATIO;
@@ -2338,9 +2352,9 @@ label.sf-star:hover { transform: scale(1.12); }
       const top = obstacleTop(spot, found, maxSize);
       if (top === null) return found;
       found = Math.ceil(spot.bottom - top + PLACE_GAP);
-      if (found > maxSize || spot.top - found < PLACE_GAP) return 0;
+      if (found > maxSize || spot.top - found < PLACE_GAP) return null;
     }
-    return 0;
+    return null;
   }
 
   /** Düğme `offset` kadar yukarıdayken değdiği sabit öğelerin en üst noktası; alan boşsa null. */

@@ -1,0 +1,5 @@
+Sürüm 1.0.0.175 - 18.12.2026 19:51
+
+Web Sitesi AI Asistanı
+- Sitedeki sohbet düğmesi, köşedeki başka bir düğme hareket ettiğinde ya da kaydırırken çıkıp kaybolduğunda artık sürekli
+  inip çıkmıyor; gerekince bir kez yukarı kayıyor, o düğme tümüyle kalkınca birkaç saniye sonra yerine iniyor.
