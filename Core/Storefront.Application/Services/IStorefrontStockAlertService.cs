@@ -23,4 +23,19 @@ public interface IStorefrontStockAlertService
     /// </summary>
     Task<StorefrontActionResult> RegisterAsync(
         StorefrontWidget widget, StorefrontChatSession session, StorefrontChatActionRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ürün sayfasındaki pencere (mağaza müşteriyi sohbete aktarmıyorsa): ürünün tükenen seçenekleri; düğme kapalıysa, ürün yoksa ya da
+    /// bütün seçenekleri stoktaysa null. Oturum yoksa numara bilinmez, pencere sorar. Sohbete yazılmaz.
+    /// </summary>
+    Task<StorefrontStockAlertCard?> FindPageFormAsync(
+        StorefrontWidget widget, StorefrontChatSession? session, string? productId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Penceredeki kayıt: RegisterAsync gibi kaydeder, onay kartını döner; sohbete yazılmaz. Mağaza istiyorsa ad ya da telefon yoksa
+    /// STOREFRONT_129, düğme kapalıysa STOREFRONT_154 fırlatır. Numara oturumdakidir, oturumda yoksa phone'dur.
+    /// </summary>
+    Task<StorefrontStockAlertCard> RegisterPageAsync(
+        StorefrontWidget widget, StorefrontChatSession session, string? productId, string? variantId, string? phone,
+        CancellationToken cancellationToken = default);
 }

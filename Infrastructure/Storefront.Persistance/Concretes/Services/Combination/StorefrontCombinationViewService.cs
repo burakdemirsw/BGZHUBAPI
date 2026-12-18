@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Storefront.Application.DTOs.Chat;
@@ -47,13 +49,7 @@ public class StorefrontCombinationViewService(
         if (product is not { IsActive: true })
             throw StorefrontErrors.ProductNotFound;
 
-        // Önce mağazanın kendi kombini; yoksa siparişlerde birlikte alınanlar. Sepettekiler önerilmez.
-        var products = await combinationService.SuggestAsync(widget, session.Id, product.ExternalProductId, cancellationToken);
-        var isCombination = products.Count > 0;
-        if (!isCombination)
-            products = await productPairService.SuggestAsync(widget, session.Id, product.ExternalProductId, cancellationToken);
-        if (products.Count == 0)
-            throw StorefrontErrors.CombinationNotFound;
+        var (isCombination, products) = await SuggestAsync(widget, session.Id, product.ExternalProductId, cancellationToken);
 
         // İstek ürünüyle birlikte yazılır: ziyaretçi Sohbetler'de adı, telefonu ve baktığı ürünle görünür.
         var visitorMessage = request.IsProductPage
@@ -66,5 +62,38 @@ public class StorefrontCombinationViewService(
             canOrder ? $"{text} {AddToCartText}" : text,
             new StorefrontCombinationCard(product.ExternalProductId, product.Name, isCombination, products),
             visitorMessage);
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontCombinationCard> FindPageAsync(
+        StorefrontWidget widget, Guid? sessionId, string? productId, CancellationToken cancellationToken = default)
+    {
+        if (!IsEnabled(widget))
+            throw StorefrontErrors.CombinationUnavailable;
+        if (string.IsNullOrWhiteSpace(productId))
+            throw StorefrontErrors.ProductNotFound;
+
+        var product = await productService.GetProductAsync(widget, productId.Trim(), cancellationToken);
+        if (product is not { IsActive: true })
+            throw StorefrontErrors.ProductNotFound;
+
+        // Oturum yoksa sepet de yoktur.
+        var (isCombination, products) = await SuggestAsync(widget, sessionId ?? Guid.Empty, product.ExternalProductId, cancellationToken);
+        return new StorefrontCombinationCard(product.ExternalProductId, product.Name, isCombination, products);
+    }
+
+    /// <summary>
+    /// Önce mağazanın kendi kombini; yoksa siparişlerde birlikte alınanlar. Sepettekiler önerilmez. İkisi de yoksa STOREFRONT_273.
+    /// </summary>
+    private async Task<(bool IsCombination, IReadOnlyList<StorefrontProductCard> Products)> SuggestAsync(
+        StorefrontWidget widget, Guid sessionId, string productId, CancellationToken cancellationToken)
+    {
+        var products = await combinationService.SuggestAsync(widget, sessionId, productId, cancellationToken);
+        var isCombination = products.Count > 0;
+        if (!isCombination)
+            products = await productPairService.SuggestAsync(widget, sessionId, productId, cancellationToken);
+        if (products.Count == 0)
+            throw StorefrontErrors.CombinationNotFound;
+        return (isCombination, products);
     }
 }

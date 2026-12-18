@@ -150,10 +150,12 @@
  *   "Ne Zaman Gelir?", "Kombinini Gör", "Üzerimde Gör"); sığmayan alt satıra geçer. Araçları sunucu söyler (page-tools; mağaza her
  *   aracın düğmesini ayrı açıp kapatır); "Gelince Haber Ver" yalnız sayfada tükenen seçenek varsa, hepsi tükendiyse ilk sırada çıkar. Sayfanın ürünü, stoğu ve düğmenin yeri platforma göre PRODUCT_PAGES'ta
  *   tanımlıdır; tanınmayan sayfada düğme çıkmaz. Düğme sohbeti açar ve aracın formunu sohbete getirir (askTool: aracın işlemi,
- *   isProductPage); config.isSizeFinderInChat kapalıysa "Bedenimi Bul"un, config.isDeliveryEstimateInChat kapalıysa "Ne Zaman
- *   Gelir?"in formu ve sonucu sayfadaki küçük penceredir (PAGE_TOOLS.openWindow: size-advice / delivery-estimate), sohbete bir şey
- *   yazılmaz. Ad soyad ve telefon alınmadan form gelmez: mağazanın telefon ayarı ne olursa olsun istenir (mağaza her araçta
- *   kapatabilir: sunucu sormaz, form doğrudan gelir; pencerede oturum ilk gönderimde açılır). İstek ve sonuç
+ *   isProductPage). Mağaza aracı müşteriyi sohbete aktarmıyorsa (config.isSizeFinderInChat, isDeliveryEstimateInChat,
+ *   isStockAlertInChat, isCombineInChat, isTryOnInChat kapalı) aracın formu ve sonucu sayfadaki küçük penceredir (PAGE_TOOLS.openWindow:
+ *   size-advice / delivery-estimate / stock-alert / combination / try-on), sohbete bir şey yazılmaz; pencerede sepete eklenmez, ürün
+ *   sitede açılır. Hazırlanan görseli pencere yoklayarak alır. Ad soyad ve telefon alınmadan form gelmez: mağazanın telefon ayarı
+ *   ne olursa olsun istenir (mağaza her araçta kapatabilir: sunucu sormaz, form doğrudan gelir; pencerede oturum ilk gönderimde
+ *   açılır). İstek ve sonuç
  *   sohbette kalır; ziyaretçi sorusuna oradan devam eder. Düğme sohbet düğmesiyle birlikte görünür / gizlenir.
  * - Gelince haber ver: asistan stokta olmayan ürün için "stock_alert" kartını gösterir; ziyaretçi bedeni seçip düğmeye basınca
  *   (create_stock_alert) ürün yeniden satışa girdiğinde numarasına SMS gider. Numara sohbetin başında girildiyse kartta maskeli
@@ -2786,8 +2788,8 @@ label.sf-star:hover { transform: scale(1.12); }
   }
 
   /**
-   * Ürün sayfasındaki araç düğmesine ya da beden balonuna basıldı. Araç sohbette sürer; mağaza müşteriyi sohbete aktarmıyorsa
-   * ("Bedenimi Bul", "Ne Zaman Gelir?") araç sayfadaki pencerede açılır.
+   * Ürün sayfasındaki araç düğmesine ya da beden balonuna basıldı. Araç sohbette sürer; mağaza o aracın müşterisini sohbete
+   * aktarmıyorsa araç sayfadaki pencerede açılır.
    */
   function openTool(name, productId, opener) {
     const tool = PAGE_TOOLS[name];
@@ -5181,8 +5183,13 @@ label.sf-star:hover { transform: scale(1.12); }
     return field('Cep telefonu', phone);
   }
 
-  /** "Gelince haber ver": stokta olmayan seçenek seçilir; kaydedilen istek aynı kartla onaylanır. */
-  function stockAlertCard(card) {
+  const stockAlertCard = (card) => stockAlertForm(card, null);
+
+  /**
+   * "Gelince haber ver": stokta olmayan seçenek seçilir; kaydedilen istek aynı kartla onaylanır. onSubmit: form sohbette değil ürün
+   * sayfasındaki pencerede; başlığı pencere yazar.
+   */
+  function stockAlertForm(card, onSubmit) {
     const variants = list(card.variants);
     const single = variants.length === 1 ? variants[0] : null;
     if (card.isRegistered) {
@@ -5193,8 +5200,9 @@ label.sf-star:hover { transform: scale(1.12); }
     }
 
     return formCard({
-      title: 'Gelince haber ver',
+      title: onSubmit ? null : 'Gelince haber ver',
       icon: 'bell',
+      submit: onSubmit,
       intro: card.maskedPhone ? `Ürün yeniden satışa girince ${card.maskedPhone} numarasına bir kez SMS göndeririz.` : 'Ürün yeniden satışa girince telefonunuza bir kez SMS göndeririz.',
       body: () => {
         const parts = [stockAlertLine(card, single && single.label)];
@@ -5419,9 +5427,10 @@ label.sf-star:hover { transform: scale(1.12); }
    * yazılır. Mağaza fotoğrafı zorunlu tuttuysa (card.photoRequired) yalnız fotoğraf istenir; tutmadıysa ziyaretçi fotoğrafsız, ölçülerine
    * göre bir model üzerinde hazırlanmasını seçebilir (boy ve kilo zorunlu, vücut yapısı isteğe bağlı). Fotoğrafa uygulanmayan üründe
    * (card.allowsPhoto false) yalnız ölçüler sorulur. Beden her durumda isteğe bağlıdır. Asistan sohbette yazılanlarla doldurur.
-   * Gönderilince (create_try_on) görsel arka planda hazırlanır; sonuç ayrı mesajla gelir.
+   * Gönderilince (create_try_on) görsel arka planda hazırlanır; sonuç ayrı mesajla gelir. onSubmit: form sohbette değil ürün sayfasındaki
+   * pencerede; başlığı pencere yazar, fotoğraf sohbete yazılmaz.
    */
-  function tryOnFormCard(card) {
+  function tryOnForm(card, onSubmit) {
     const sizes = Array.isArray(card.sizes) ? card.sizes.filter((size) => typeof size === 'string' && size) : [];
     const chatPhoto = safeUrl(card.photoUrl);
     const allowsPhoto = card.allowsPhoto !== false;
@@ -5433,8 +5442,9 @@ label.sf-star:hover { transform: scale(1.12); }
     const choice = (label, name, options, selected) => field(label, el('select', { class: 'sf-select', name },
       options.map((option) => el('option', { value: option[0], selected: !!selected && option[0] === selected }, option[1]))));
     return formCard({
-      title: 'Üzerimde nasıl durur?',
+      title: onSubmit ? null : 'Üzerimde nasıl durur?',
       icon: 'spark',
+      submit: onSubmit,
       intro: !allowsPhoto
         ? 'Bilgilerinize göre ürünü giymiş bir model görseli hazırlayalım.'
         : photoRequired
@@ -5491,6 +5501,12 @@ label.sf-star:hover { transform: scale(1.12); }
           const withPhoto = allowsPhoto && (photoRequired || mode !== 'model');
           if (photoBox) photoBox.hidden = !withPhoto;
           measures.hidden = withPhoto;
+          if (onSubmit) {
+            privacy.textContent = withPhoto
+              ? 'Fotoğrafınız yalnız bu görseli hazırlamak için yapay zekâya gönderilir; fotoğrafınızda yalnız bu ürün değişir.'
+              : 'Görsel bu bilgilerle yapay zekâyla oluşturulur.';
+            return;
+          }
           privacy.textContent = withPhoto
             ? 'Fotoğrafınız yalnız bu görseli hazırlamak için yapay zekâya gönderilir ve bu sohbette kalır; fotoğrafınızda yalnız bu ürün değişir.'
             : 'Görsel bu bilgilerle yapay zekâyla oluşturulur. Bilgileriniz yalnız bu sohbette kalır.';
@@ -5536,6 +5552,8 @@ label.sf-star:hover { transform: scale(1.12); }
       }),
     });
   }
+
+  const tryOnFormCard = (card) => tryOnForm(card, null);
 
   /** Görsel hazırlanırken gösterilen kartların bitirme fonksiyonları (jobId → fonksiyon); sonuç gelince "hazırlanıyor" yazısı kalkar. */
   const tryOnWaits = {};
@@ -5631,6 +5649,7 @@ label.sf-star:hover { transform: scale(1.12); }
     },
     stock_alert: {
       label: 'Gelince Haber Ver', icon: 'bell', clickType: 'product_alert', action: 'create_stock_alert', card: 'stock_alert',
+      inChat: 'isStockAlertInChat', openWindow: (productId, opener) => openStockAlertWindow(productId, opener),
       gate: {
         title: 'Ürün gelince haber verelim',
         text: 'Adınızı ve cep telefonunuzu yazın; beklediğiniz seçenek yeniden satışa girince size SMS gönderelim.',
@@ -5648,6 +5667,7 @@ label.sf-star:hover { transform: scale(1.12); }
     },
     combine: {
       label: 'Kombinini Gör', icon: 'layers', clickType: 'product_combine', action: 'show_combination', card: 'combination',
+      inChat: 'isCombineInChat', openWindow: (productId, opener) => openCombineWindow(productId, opener),
       gate: {
         title: 'Kombinini gösterelim',
         text: 'Adınızı ve cep telefonunuzu yazın; bu ürünle birlikte en çok tercih edilenleri gösterelim.',
@@ -5656,6 +5676,7 @@ label.sf-star:hover { transform: scale(1.12); }
     },
     try_on: {
       label: 'Üzerimde Gör', icon: 'spark', clickType: 'product_try_on', action: 'create_try_on', card: 'try_on_form',
+      inChat: 'isTryOnInChat', openWindow: (productId, opener) => openTryOnWindow(productId, opener),
       gate: {
         title: 'Üzerinizde nasıl duracağını gösterelim',
         text: 'Önce adınızı ve cep telefonunuzu yazın; sonra ürünün üzerinizde nasıl duracağını gösteren tahmini bir görsel hazırlayalım.',
@@ -5666,6 +5687,11 @@ label.sf-star:hover { transform: scale(1.12); }
 
   const NO_SIZE_ADVICE = 'Bu ürün için beden önerilemiyor.';
   const NO_DELIVERY_ESTIMATE = 'Bu ürün için teslim tarihi söylenemiyor.';
+  const NO_STOCK_ALERT = 'Bu ürün için haber isteği alınamıyor.';
+  const NO_TRY_ON = 'Bu ürün için görsel hazırlanamıyor.';
+  const NO_COMBINATION = 'Bu ürün için kombin önerisi bulunamadı.';
+  /** Penceredeki görsel bu aralıkla yoklanır (hazırlanması genellikle bir dakika sürer). */
+  const TRY_ON_POLL_MS = 4000;
 
   /**
    * Sitelerin ürün sayfaları. productId: sayfadaki ürünün numarası (ürün sayfası değilse boş). soldOut: satışta olmayan seçenekler
@@ -5872,6 +5898,187 @@ svg { width: 18px; height: 18px; }
       cityForm = deliveryFormCard(page.form, submitCity);
       if (page.isContactMissing) showContact(showCities);
       else showCities();
+    } catch (e) {
+      show(el('div', { class: 'sf-card' }, e.message), null);
+    }
+  }
+
+  /** Pencereyi kapatan "Tamam" düğmesi. */
+  function windowDone() {
+    return el('button', { type: 'button', class: 'sf-btn sf-btn-primary', onclick: () => closePage() }, 'Tamam');
+  }
+
+  /**
+   * "Gelince Haber Ver" penceresi (config.isStockAlertInChat kapalı): mağaza istiyorsa ve bilinmiyorsa ad soyad ve telefon, sonra
+   * tükenen seçenek (numara bilinmiyorsa SMS için telefon da), yerinde onay. Sohbet açılmaz, sohbete bir şey yazılmaz.
+   */
+  async function openStockAlertWindow(productId, opener) {
+    const { body, show, showContact } = pageWindowBody(PAGE_TOOLS.stock_alert.gate);
+    const showError = (e) => show(el('div', { class: 'sf-card' }, e.message), null);
+    let form = null;
+    const showForm = () => show(form, form.elements.namedItem('variantId') || form.elements.namedItem('phone'));
+    const submitVariant = submitting('Kaydediliyor…', async (payload) => {
+      let page;
+      try {
+        page = await call('stock-alert', payload);
+      } catch (e) {
+        // Oturumun süresi dolmuş: ad ve telefon yeniden alınır, seçilen seçenek kalır.
+        if (e.code !== PHONE_REQUIRED) throw e;
+        showContact(showForm);
+        return;
+      }
+      const done = windowDone();
+      const result = stockAlertForm(page.result, null);
+      result.append(el('div', { class: 'sf-actions' }, done));
+      show(result, done);
+    });
+    // Ad ve telefon alındıysa form yeniden istenir: numara artık bilinir, kartta yeniden sorulmaz.
+    const load = async () => {
+      const page = await post('stock-alert', { publicKey, sessionToken, productId });
+      if (!body.isConnected) return null;
+      if (!page.form) throw new ChatError(NO_STOCK_ALERT, 0, null);
+      form = stockAlertForm(page.form, submitVariant);
+      return page;
+    };
+
+    showLayer({ title: PAGE_TOOLS.stock_alert.label, opener, body, isFit: true });
+    try {
+      const page = await load();
+      if (!page) return;
+      if (!page.isContactMissing) showForm();
+      else {
+        showContact(async () => {
+          try {
+            if (await load()) showForm();
+          } catch (e) {
+            showError(e);
+          }
+        });
+      }
+    } catch (e) {
+      showError(e);
+    }
+  }
+
+  /**
+   * "Kombinini Gör" penceresi (config.isCombineInChat kapalı): mağaza istiyorsa ve bilinmiyorsa ad soyad ve telefon, sonra önerilen
+   * ürünler. Sohbet açılmaz, sohbete bir şey yazılmaz; ürün sitede açılır, sepete ürünün sayfasından eklenir.
+   */
+  async function openCombineWindow(productId, opener) {
+    const { body, show, showContact } = pageWindowBody(PAGE_TOOLS.combine.gate);
+    const load = async (afterContact) => {
+      try {
+        const page = await post('combination', { publicKey, sessionToken, productId });
+        if (!body.isConnected) return;
+        if (page.isContactMissing && !afterContact) {
+          showContact(() => load(true));
+          return;
+        }
+        if (!page.card) throw new ChatError(NO_COMBINATION, 0, null);
+        const done = windowDone();
+        show(combinationWindowCard(page.card, done), done);
+      } catch (e) {
+        show(el('div', { class: 'sf-card' }, e.message), null);
+      }
+    };
+
+    showLayer({ title: PAGE_TOOLS.combine.label, opener, body, isFit: true });
+    await load(false);
+  }
+
+  /** Penceredeki kombin: önerilen ürünler sitede açılır ("İncele"), sepete eklenmez. */
+  function combinationWindowCard(card, done) {
+    return el('div', { class: 'sf-card sf-form' },
+      el('div', { class: 'sf-card-title' }, icon('layers'), card.isCombination ? 'Kombini tamamlayın' : 'Bununla birlikte alınanlar'),
+      list(card.products).map((product) => windowProductRow(product)),
+      el('div', { class: 'sf-actions' }, done));
+  }
+
+  /** Penceredeki önerilen ürün: görseli, adı, fiyatı ve ürünün sitedeki sayfası. */
+  function windowProductRow(product) {
+    const price = el('div', { class: 'sf-price-row' });
+    fillPrice(price, productChoice(product));
+    const url = safeUrl(product.productUrl);
+    const visit = () => trackClick('product_page', { productAction: 'product_site', productId: product.productId });
+    return el('div', { class: 'sf-line sf-suggestion' },
+      image(product.imageUrl, 'sf-thumb'),
+      el('div', { class: 'sf-line-info' }, el('div', { class: 'sf-product-name', title: product.name }, product.name), price),
+      url
+        ? el('a', { class: 'sf-btn sf-suggestion-btn', href: tagLink(url), onclick: visit, 'aria-label': `${product.name}: sitede aç` }, 'İncele')
+        : null);
+  }
+
+  /**
+   * "Üzerimde Gör" penceresi (config.isTryOnInChat kapalı): mağaza istiyorsa ve bilinmiyorsa ad soyad ve telefon, sonra fotoğraf ya da
+   * ölçüler. Görsel arka planda hazırlanır; pencere açıkken yoklanır ve yerinde gösterilir. Sohbet açılmaz, sohbete bir şey yazılmaz.
+   */
+  async function openTryOnWindow(productId, opener) {
+    const { body, show, showContact } = pageWindowBody(PAGE_TOOLS.try_on.gate);
+    let form = null;
+    const showForm = () => show(form, null);
+    const showResult = (card) => {
+      const done = windowDone();
+      if (card.status === 'ready') {
+        const result = tryOnReadyCard(card);
+        result.append(el('div', { class: 'sf-actions' }, done));
+        show(result, done);
+        return;
+      }
+      show(el('div', { class: 'sf-card' },
+        el('div', { class: 'sf-card-title' }, icon('alert'), 'Görsel oluşturulamadı'),
+        el('div', { class: 'sf-muted' }, 'Biraz sonra yeniden deneyebilirsiniz.'),
+        el('div', { class: 'sf-actions' }, el('button', { type: 'button', class: 'sf-btn', onclick: showForm }, 'Yeniden dene'), done)), done);
+    };
+    // Görsel hazırlanırken: pencere kapanana ya da süresi dolana kadar yoklanır.
+    const wait = (pending) => {
+      show(el('div', { class: 'sf-card' },
+        stockAlertLine({ imageUrl: pending.productImageUrl, productName: pending.productName }, tryOnMeasures(pending)),
+        el('div', { class: 'sf-tryon-wait', role: 'status' },
+          el('span', { class: 'sf-spinner', 'aria-hidden': 'true' }), 'Görseliniz hazırlanıyor, genellikle bir dakika sürer…')), null);
+      const expiresAt = Date.parse(pending.expiresAt) || Date.now() + 5 * 60 * 1000;
+      const poll = async () => {
+        if (!body.isConnected) return;
+        let image;
+        try {
+          image = (await post('try-on', { publicKey, sessionToken, productId, jobId: pending.jobId })).image;
+        } catch (e) {
+          // Bağlantı koptu: sonraki yoklamada yeniden sorulur.
+          image = undefined;
+        }
+        if (!body.isConnected) return;
+        const status = image === null ? 'failed' : image ? image.status : 'pending';
+        if (status === 'pending' && Date.now() < expiresAt) {
+          setTimeout(poll, TRY_ON_POLL_MS);
+          return;
+        }
+        showResult(Object.assign({}, pending, {
+          status: status === 'ready' ? 'ready' : 'failed',
+          imageUrl: image ? image.imageUrl : null,
+        }));
+      };
+      setTimeout(poll, TRY_ON_POLL_MS);
+    };
+    const submitTryOn = submitting('Gönderiliyor…', async (payload) => {
+      let page;
+      try {
+        page = await call('try-on', payload);
+      } catch (e) {
+        // Oturumun süresi dolmuş: ad ve telefon yeniden alınır, form kalır.
+        if (e.code !== PHONE_REQUIRED) throw e;
+        showContact(showForm);
+        return;
+      }
+      wait(page.image);
+    });
+
+    showLayer({ title: PAGE_TOOLS.try_on.label, opener, body, isFit: true });
+    try {
+      const page = await post('try-on', { publicKey, sessionToken, productId });
+      if (!body.isConnected) return;
+      if (!page.form) throw new ChatError(NO_TRY_ON, 0, null);
+      form = tryOnForm(page.form, submitTryOn);
+      if (page.isContactMissing) showContact(showForm);
+      else showForm();
     } catch (e) {
       show(el('div', { class: 'sf-card' }, e.message), null);
     }

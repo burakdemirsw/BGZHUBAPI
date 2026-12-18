@@ -119,7 +119,10 @@ public class StorefrontChatService(
                 ? await featuredProducts.GetAsync(widget, cancellationToken)
                 : [],
             IsDeliveryEstimateInChat: StorefrontDeliveryEstimateRules.GetSettings(widget).IsInChat,
-            IsTestMode: widget.IsTestMode);
+            IsTestMode: widget.IsTestMode,
+            IsStockAlertInChat: widget.IsStockAlertInChat,
+            IsCombineInChat: widget.IsCombineInChat,
+            IsTryOnInChat: widget.IsTryOnInChat);
     }
 
     /// <summary>Mağaza fotoğrafla aramayı kapatmadı ve sunucuda resimle arama çalışıyor.</summary>
@@ -363,6 +366,68 @@ public class StorefrontChatService(
         EnsureNotBlocked(session);
         return new StorefrontDeliveryPageResponse(
             Result: await deliveryEstimateService.EstimatePageAsync(widget, session, request.ProductId, request.City, cancellationToken));
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontStockAlertPageResponse> GetStockAlertPageAsync(
+        StorefrontStockAlertPageRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
+    {
+        var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
+        // Seçenekler istenirken oturum olmayabilir; mağaza istiyorsa ve ad ya da telefon alınmadıysa pencere önce onları ister.
+        var session = await FindActiveSessionAsync(widget.Id, request.SessionToken, DateTime.UtcNow, cancellationToken);
+        if (string.IsNullOrWhiteSpace(request.VariantId))
+            return new StorefrontStockAlertPageResponse(
+                await stockAlertService.FindPageFormAsync(widget, session, request.ProductId, cancellationToken),
+                IsContactMissing: widget.IsStockAlertContactRequired && (session is null || StorefrontPhoneRequestRules.IsContactMissing(session)));
+        if (session is null)
+            throw StorefrontErrors.SessionNotFound;
+
+        EnsureNotBlocked(session);
+        // Numara oturumda yoksa ilk kez pencerede yazılır; engelli numarayla istek alınmaz.
+        if (await blockedPhoneService.FindAsync(widget.CompanyId, request.Phone, cancellationToken) is not null)
+            throw StorefrontErrors.VisitorNotAllowed;
+        return new StorefrontStockAlertPageResponse(Result: await stockAlertService.RegisterPageAsync(
+            widget, session, request.ProductId, request.VariantId, request.Phone, cancellationToken));
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontCombinationPageResponse> GetCombinationPageAsync(
+        StorefrontCombinationPageRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
+    {
+        var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
+        if (!combinationViewService.IsEnabled(widget))
+            throw StorefrontErrors.CombinationUnavailable;
+
+        var session = await FindActiveSessionAsync(widget.Id, request.SessionToken, DateTime.UtcNow, cancellationToken);
+        if (widget.IsCombineContactRequired && (session is null || StorefrontPhoneRequestRules.IsContactMissing(session)))
+            return new StorefrontCombinationPageResponse(IsContactMissing: true);
+        if (session is not null)
+            EnsureNotBlocked(session);
+        return new StorefrontCombinationPageResponse(
+            await combinationViewService.FindPageAsync(widget, session?.Id, request.ProductId, cancellationToken));
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontTryOnPageResponse> GetTryOnPageAsync(
+        StorefrontTryOnPageRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
+    {
+        var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
+        var session = await FindActiveSessionAsync(widget.Id, request.SessionToken, DateTime.UtcNow, cancellationToken);
+        if (request.JobId is { } jobId)
+            return new StorefrontTryOnPageResponse(Image: session is null ? null
+                : await tryOnService.FindPageImageAsync(widget, session, jobId, cancellationToken));
+        if (request.TryOn is null)
+            return new StorefrontTryOnPageResponse(
+                await tryOnService.FindPageFormAsync(widget, session, request.ProductId, cancellationToken),
+                IsContactMissing: widget.IsTryOnContactRequired && (session is null || StorefrontPhoneRequestRules.IsContactMissing(session)));
+        if (session is null)
+            throw StorefrontErrors.SessionNotFound;
+
+        EnsureNotBlocked(session);
+        // Resim ve PDF dışında dosya gönderen ziyaretçi engellenir (sohbetteki gibi).
+        await EnsureFileAllowedAsync(session, request.TryOn.Photo, fileName: null, cancellationToken);
+        return new StorefrontTryOnPageResponse(
+            Image: await tryOnService.CreatePageAsync(widget, session, request.ProductId, request.TryOn, cancellationToken));
     }
 
     /// <inheritdoc />

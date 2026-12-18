@@ -49,7 +49,32 @@ public interface IStorefrontTryOnService
     Task<StorefrontActionResult> HandleAsync(
         StorefrontWidget widget, StorefrontChatSession session, StorefrontChatActionRequest request, CancellationToken cancellationToken = default);
 
-    /// <summary>Sıradaki işi yapar: görseli üretir, saklar ve sohbete yazar. Oluşturulamazsa sohbete nedenini yazar (hata fırlatmaz).</summary>
+    /// <summary>
+    /// Ürün sayfasındaki pencere (mağaza müşteriyi sohbete aktarmıyorsa): ürünün formu. Oturum yoksa sohbetteki fotoğraf seçili gelmez.
+    /// Düğme ya da özellik kapalıysa ya da kredi yoksa STOREFRONT_202, günlük sınır dolduysa 203, ürün giysi değilse 205 fırlatır.
+    /// </summary>
+    Task<StorefrontTryOnFormCard> FindPageFormAsync(
+        StorefrontWidget widget, StorefrontChatSession? session, string? productId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Penceredeki form gönderildi: HandleAsync gibi görseli sıraya alır ve "hazırlanıyor" kartını döner; formdan seçilen fotoğraf ve
+    /// hazırlanan görsel sohbete yazılmaz. Mağaza istiyorsa ad ya da telefon yoksa STOREFRONT_129 fırlatır.
+    /// </summary>
+    Task<StorefrontTryOnImageCard> CreatePageAsync(
+        StorefrontWidget widget, StorefrontChatSession session, string? productId, StorefrontTryOnInput input,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Pencerenin yokladığı görselin durumu (yalnız aynı oturumun işi): JobId, Status, ImageUrl ve ExpiresAt dolu; bulunamazsa null.
+    /// Süresinde hazırlanmayan iş "failed" döner.
+    /// </summary>
+    Task<StorefrontTryOnImageCard?> FindPageImageAsync(
+        StorefrontWidget widget, StorefrontChatSession session, Guid jobId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sıradaki işi yapar: görseli üretir, saklar ve sohbete yazar (pencerenin işinde yalnız kaydı günceller). Oluşturulamazsa sohbete
+    /// nedenini yazar (hata fırlatmaz).
+    /// </summary>
     Task ProcessAsync(StorefrontTryOnJob job, CancellationToken cancellationToken = default);
 }
 

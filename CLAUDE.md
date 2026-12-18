@@ -1970,8 +1970,8 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     `ShowsPageButton` ile bakılır, alanlar ayrıca okunmaz. Düğme "Ürün sayfasındaki düğmeler"in ilk aracıdır (aşağıda).
     - **Müşterinin sohbete aktarılıp aktarılmayacağını mağaza seçer** (`StorefrontWidget.IsSizeFinderInChat`, varsayılan açık; kullanıcı
       kararı, 2026-12-17). Açıksa düğme sohbeti açar ve formu sohbete getirir (`recommend_size`, `IsProductPage`). Kapalıysa form ve
-      sonuç ürün sayfasındaki pencerededir (`size-advice`, `AdvisePageAsync`): sohbet açılmaz, sohbete bir şey yazılmaz. "Ne Zaman
-      Gelir?" de aynı seçimi taşır (aşağıda); öteki araçlar her zaman sohbettedir.
+      sonuç ürün sayfasındaki pencerededir (`size-advice`, `AdvisePageAsync`): sohbet açılmaz, sohbete bir şey yazılmaz. Öteki
+      düğmeler de aynı seçimi taşır (aşağıda, "Ürün sayfasındaki düğmeler").
     - Pencerede yazılan ad ve telefon da oturuma kaydedilir, müşteri Sohbetler'de "Telefonunu bıraktı, henüz yazmadı" diye
       listelenir. Önbellekte kalmış eski widget düğmeyi `size-advice` ile (ölçüsüz, `FindPageFormAsync`) sorar.
     - **Ad soyad ve telefonun istenip istenmeyeceğini de mağaza seçer** (`StorefrontWidget.IsSizeFinderContactRequired`, varsayılan
@@ -1999,6 +1999,15 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     `IsTryOnContactRequired` (`Migrations/Storefront/2026-12-18/AddStorefrontPageToolContact.sql`, gömülü). Yeni araç da bu ayarla
     eklenir. Ayar yalnız düğmeden gelen isteğe (`IsProductPage`) bakar. İstek ürünüyle birlikte ziyaretçinin mesajı olarak
     yazılır (`StorefrontProductCards.CreatePageView`); formu doldurmadan giden de Sohbetler'de adı, telefonu ve ürünüyle görünür.
+  - **Her düğmenin müşteriyi sohbete aktarıp aktarmayacağını mağaza ayrı seçer** (kullanıcı isteği, 2026-12-18: "buton olabilecek her
+    şeye"; aracın penceresinde "Müşteriyi sohbete aktar", hepsi varsayılan açık): "Bedenimi Bul" `IsSizeFinderInChat`, "Ne Zaman
+    Gelir?" `DeliveryEstimateJson.IsInChat`, "Gelince Haber Ver" `IsStockAlertInChat`, "Kombinini Gör" `IsCombineInChat`, "Üzerimde
+    Gör" `IsTryOnInChat` (`Migrations/Storefront/2026-12-18/AddStorefrontPageToolInChat.sql`, gömülü; config'te aynı adlarla).
+    Kapalıyken araç ürün sayfasındaki penceredir (`storefront-chat/size-advice`, `delivery-estimate`, `stock-alert`, `combination`,
+    `try-on`): sohbete bir şey yazılmaz (istek, seçilen fotoğraf, sonuç), pencerede sepete eklenmez (kombinin ürünleri sitede açılır).
+    Hazırlanan görseli pencere yoklar (`try-on` + `jobId`, yalnız aynı oturumun işi); işin `StorefrontTryOnJob.IsInChat`'i false'tur,
+    işçi yalnız kaydı günceller. Ad soyad ve telefon ayarı pencerede de geçerlidir; pencerede yazılan ad ve telefon oturuma kaydedilir.
+    Yeni araç da bu ayarla eklenir.
   - Hangi araçların düğmesi konacağını `storefront-chat/page-tools` söyler. Her sayfa açılışında çağrılır: yalnız ürün dizinine bakılır, site
     okunmaz. `size` aksesuar, ayakkabı ve tek beden üründe; `try_on` ürün tükendiyse, günlük görsel sınırı dolduysa ya da kredi yoksa
     çıkmaz. `delivery` ve `combine` yalnız stoktaki üründe çıkar; `combine` ürünün birlikte alınanı yoksa çıkmaz (dizinden, 10 dk

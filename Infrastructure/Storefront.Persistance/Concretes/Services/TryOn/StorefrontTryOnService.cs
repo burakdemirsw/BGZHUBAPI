@@ -91,12 +91,17 @@ public sealed class StorefrontTryOnService(
     }
 
     /// <inheritdoc />
-    public async Task<StorefrontTryOnFormCard> CreateFormAsync(
+    public Task<StorefrontTryOnFormCard> CreateFormAsync(
         StorefrontWidget widget,
         StorefrontChatSession session,
         StorefrontCatalogProductModel product,
         StorefrontTryOnInput input,
         CancellationToken cancellationToken = default)
+        => CreateFormAsync(widget, (Guid?)session.Id, product, input, cancellationToken);
+
+    /// <summary>Formu kurar; sessionId yoksa (pencere, oturum açılmadan) sohbetteki fotoğraf seçili gelmez.</summary>
+    private async Task<StorefrontTryOnFormCard> CreateFormAsync(
+        StorefrontWidget widget, Guid? sessionId, StorefrontCatalogProductModel product, StorefrontTryOnInput input, CancellationToken cancellationToken)
     {
         EnsureWearable(product);
         var allowsPhoto = StorefrontTryOnRules.AllowsVisitorPhoto(product.Name, product.Category);
@@ -107,7 +112,7 @@ public sealed class StorefrontTryOnService(
         var isMale = await generator.FindIsMaleAsync(widget, product, input, cancellationToken);
         var sizes = StorefrontTryOnRules.SizesOf(product.ActiveVariants.Select(v => v.Label), isMale ?? false);
         var normalized = StorefrontTryOnRules.Normalize(input, sizes);
-        var photoUrl = allowsPhoto ? await FindVisitorPhotoAsync(session.Id, cancellationToken) : null;
+        var photoUrl = allowsPhoto && sessionId is { } id ? await FindVisitorPhotoAsync(id, cancellationToken) : null;
         return new StorefrontTryOnFormCard(
             product.ExternalProductId,
             product.Name,
@@ -142,8 +147,20 @@ public sealed class StorefrontTryOnService(
         if (request.IsProductPage)
             return await StartFromPageAsync(widget, session, product, cancellationToken);
 
-        var form = await CreateFormAsync(widget, session, product, request.TryOn ?? new StorefrontTryOnInput(), cancellationToken);
-        var input = StorefrontTryOnRules.Normalize(request.TryOn ?? new StorefrontTryOnInput(), form.Sizes);
+        var (card, photoMessage) = await QueueAsync(widget, session, product, request.TryOn ?? new StorefrontTryOnInput(), inChat: true, cancellationToken);
+        return new StorefrontActionResult(PendingText, card, photoMessage);
+    }
+
+    /// <summary>
+    /// Formdan gelen bilgileri doğrular, görseli sıraya alır ve "hazırlanıyor" kartını döner. inChat: sohbetteki form; formdan seçilen
+    /// fotoğraf sohbete ziyaretçinin mesajı olarak yazılır (photoMessage), sonuç da sohbete gelir. Penceredeyse ikisi de yazılmaz.
+    /// </summary>
+    private async Task<(StorefrontTryOnImageCard Card, StorefrontChatMessage? PhotoMessage)> QueueAsync(
+        StorefrontWidget widget, StorefrontChatSession session, StorefrontCatalogProductModel product, StorefrontTryOnInput requested,
+        bool inChat, CancellationToken cancellationToken)
+    {
+        var form = await CreateFormAsync(widget, session, product, requested, cancellationToken);
+        var input = StorefrontTryOnRules.Normalize(requested, form.Sizes);
         // Formdan seçilen fotoğraf iş sırasına girmez (bellekte durmasın); doğrulanıp aşağıda sohbete yazılır.
         var newPhoto = input.UsePhoto && !string.IsNullOrWhiteSpace(input.Photo) ? input.Photo : null;
         input = input with { Photo = null };
@@ -182,8 +199,10 @@ public sealed class StorefrontTryOnService(
         {
             photoUrl = await photoService.StoreAsync(widget.CompanyId, session.Id, pickedPhoto, cancellationToken)
                 ?? throw StorefrontErrors.TryOnUnavailable;
-            // Temsilci görselin hangi fotoğrafta hazırlandığını görür, sonraki formda bu fotoğraf seçili gelir.
-            photoMessage = await messageWriter.AddVisitorAsync(session, string.Empty, [new StorefrontPhotoCard(photoUrl)]);
+            // Temsilci görselin hangi fotoğrafta hazırlandığını görür, sonraki formda bu fotoğraf seçili gelir. Penceredeki
+            // fotoğraf sohbete yazılmaz.
+            if (inChat)
+                photoMessage = await messageWriter.AddVisitorAsync(session, string.Empty, [new StorefrontPhotoCard(photoUrl)]);
         }
 
         var record = new StorefrontTryOnImage
@@ -201,7 +220,7 @@ public sealed class StorefrontTryOnService(
         // İş sıraya girmeden kayıt yazılır: işçi kaydı bulamazsa işi atlar.
         await imageRepository.SaveChangesAsync();
 
-        if (!queue.TryEnqueue(new StorefrontTryOnJob(record.Id, session.Id, product.ExternalProductId, input, photoUrl)))
+        if (!queue.TryEnqueue(new StorefrontTryOnJob(record.Id, session.Id, product.ExternalProductId, input, photoUrl, inChat)))
         {
             logger.LogWarning("Storefront tahmini görsel sırası dolu. Session={SessionId}", session.Id);
             Complete(record, StorefrontCodes.TryOnStatuses.Failed, null);
@@ -209,7 +228,7 @@ public sealed class StorefrontTryOnService(
             throw StorefrontErrors.TryOnUnavailable;
         }
 
-        return new StorefrontActionResult(PendingText, new StorefrontTryOnImageCard(
+        return (new StorefrontTryOnImageCard(
             record.Id,
             StorefrontCodes.TryOnCardStatuses.Pending,
             product.ExternalProductId,
@@ -221,6 +240,73 @@ public sealed class StorefrontTryOnService(
             input.Size,
             ExpiresAt: now + StorefrontTryOnRules.PendingLifetime,
             UsesPhoto: photoUrl is not null), photoMessage);
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontTryOnFormCard> FindPageFormAsync(
+        StorefrontWidget widget, StorefrontChatSession? session, string? productId, CancellationToken cancellationToken = default)
+    {
+        await EnsurePageAvailableAsync(widget, session, cancellationToken);
+        var product = await FindPageProductAsync(widget, productId, cancellationToken);
+        // Sınır dolduysa form hiç gösterilmez (ziyaretçi boşuna fotoğraf seçmesin).
+        if (await CountTodayAsync(widget.CompanyId, cancellationToken) >= widget.TryOnDailyLimit)
+            throw StorefrontErrors.TryOnDailyLimitReached;
+        return await CreateFormAsync(widget, session?.Id, product, new StorefrontTryOnInput(), cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontTryOnImageCard> CreatePageAsync(
+        StorefrontWidget widget, StorefrontChatSession session, string? productId, StorefrontTryOnInput input,
+        CancellationToken cancellationToken = default)
+    {
+        await EnsurePageAvailableAsync(widget, session, cancellationToken);
+        if (widget.IsTryOnContactRequired)
+            StorefrontPhoneRequestRules.EnsureContact(session);
+        var product = await FindPageProductAsync(widget, productId, cancellationToken);
+        return (await QueueAsync(widget, session, product, input, inChat: false, cancellationToken)).Card;
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontTryOnImageCard?> FindPageImageAsync(
+        StorefrontWidget widget, StorefrontChatSession session, Guid jobId, CancellationToken cancellationToken = default)
+    {
+        var record = await imageRepository
+            .GetWhere(i => i.Id == jobId && i.SessionId == session.Id && i.WidgetId == widget.Id, tracking: false)
+            .Select(i => new { i.Id, i.StatusCode, i.ExternalProductId, i.ImageUrl, i.CreatedDate })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (record is null)
+            return null;
+
+        var expiresAt = record.CreatedDate + StorefrontTryOnRules.PendingLifetime;
+        var status = record.StatusCode switch
+        {
+            StorefrontCodes.TryOnStatuses.Ready => StorefrontCodes.TryOnCardStatuses.Ready,
+            // API yeniden açıldıysa iş yarıda kalmıştır.
+            StorefrontCodes.TryOnStatuses.Pending when expiresAt > DateTime.UtcNow => StorefrontCodes.TryOnCardStatuses.Pending,
+            _ => StorefrontCodes.TryOnCardStatuses.Failed,
+        };
+        return new StorefrontTryOnImageCard(record.Id, status, record.ExternalProductId, string.Empty, null,
+            status == StorefrontCodes.TryOnCardStatuses.Ready ? record.ImageUrl : null, null, null, null, expiresAt);
+    }
+
+    /// <summary>
+    /// Pencerede görsel yalnız düğme açıkken, kredi varken ve sohbetin harcama sınırı dolmamışken hazırlanır; değilse STOREFRONT_202.
+    /// </summary>
+    private async Task EnsurePageAvailableAsync(StorefrontWidget widget, StorefrontChatSession? session, CancellationToken cancellationToken)
+    {
+        if (!widget.IsTryOnPageButtonEnabled
+            || !await IsEnabledAsync(widget, cancellationToken)
+            || !await aiCreditService.HasCreditAsync(widget.CompanyId, AppCodes.StorefrontAssistant, cancellationToken)
+            || (session is not null && await IsChatCostLimitReachedAsync(widget, session, cancellationToken)))
+            throw StorefrontErrors.TryOnUnavailable;
+    }
+
+    /// <summary>Pencerenin ürünü (siteden okunur); bulunamazsa ya da satışta değilse STOREFRONT_107.</summary>
+    private async Task<StorefrontCatalogProductModel> FindPageProductAsync(StorefrontWidget widget, string? productId, CancellationToken cancellationToken)
+    {
+        var id = productId?.Trim();
+        var product = string.IsNullOrEmpty(id) ? null : await productService.GetProductAsync(widget, id, cancellationToken);
+        return product is { IsActive: true } ? product : throw StorefrontErrors.ProductNotFound;
     }
 
     /// <summary>
@@ -292,6 +378,13 @@ public sealed class StorefrontTryOnService(
             job.Input.Size,
             Product: isReady && product is not null ? StorefrontProductCards.Create(product, widget.AllowedDomains) : null,
             UsesPhoto: job.PhotoUrl is not null);
+        // Penceredeki görsel sohbete yazılmaz: pencere kaydı yoklayarak alır.
+        if (!job.IsInChat)
+        {
+            await imageRepository.SaveChangesAsync();
+            return;
+        }
+
         // Ziyaretçi mesajı yoklayarak alır; sayfadan ayrıldıysa sohbeti açınca görür.
         await messageWriter.AddAsync(session, isReady ? ReadyText : FailedText, [card], isDelivered: false, footer: widget.MessageFooter);
     }

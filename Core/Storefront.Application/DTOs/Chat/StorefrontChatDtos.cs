@@ -36,6 +36,8 @@ public record StorefrontChatConfigRequest(string PublicKey);
 /// IsSizeFinderEnabled: yalnız önbellekte kalmış eski widget okur; yenisi HasPageTools'a bakar.
 /// IsSizeFinderInChat: "Bedenimi Bul" sohbeti açar; değilse beden sayfadaki pencerede söylenir (storefront-chat/size-advice).
 /// IsDeliveryEstimateInChat: "Ne Zaman Gelir?" sohbeti açar; değilse il ve tarih sayfadaki penceredir (storefront-chat/delivery-estimate).
+/// IsStockAlertInChat / IsCombineInChat / IsTryOnInChat: "Gelince Haber Ver", "Kombinini Gör", "Üzerimde Gör" sohbeti açar; değilse
+/// araç sayfadaki penceredir (storefront-chat/stock-alert, combination, try-on), sohbete bir şey yazılmaz.
 /// HasPageTools: ürün sayfasına düğmesi konacak en az bir araç açık ("Bedenimi Bul", "Gelince Haber Ver", "Üzerimde Gör"…);
 /// üründe hangilerinin çıkacağını storefront-chat/page-tools söyler.
 /// AsksAdvertSms: sohbet başındaki telefon kartında kampanya ve hatırlatma SMS'i izni sorulur (sepet hatırlatması açık).
@@ -83,7 +85,10 @@ public record StorefrontChatConfigResponse(
     bool HasProducts = true,
     IReadOnlyList<StorefrontFeaturedProductResponse>? FeaturedProducts = null,
     bool IsDeliveryEstimateInChat = true,
-    bool IsTestMode = false);
+    bool IsTestMode = false,
+    bool IsStockAlertInChat = true,
+    bool IsCombineInChat = true,
+    bool IsTryOnInChat = true);
 
 /// <summary>Açılıştaki ürün kartı: ziyaretçi karta basınca asistana bu ürün sorulur (adıyla).</summary>
 public record StorefrontFeaturedProductResponse(string Name, string ImageUrl);

@@ -64,5 +64,23 @@ public sealed record StorefrontTryOnImageCard(
 /// <summary>
 /// Sıradaki görsel işi. Ziyaretçinin bilgileri yalnız bellekte durur (veritabanına yazılmaz). PhotoUrl: görselin hazırlanacağı,
 /// ziyaretçinin bu sohbete gönderdiği fotoğraf (sunucunun kendi kaydından okunur).
+/// IsInChat: sonuç sohbete yazılır; ürün sayfasındaki penceredense (false) yalnız kayıt güncellenir, pencere yoklayarak alır.
 /// </summary>
-public sealed record StorefrontTryOnJob(Guid ImageId, Guid SessionId, string ProductId, StorefrontTryOnInput Input, string? PhotoUrl = null);
+public sealed record StorefrontTryOnJob(
+    Guid ImageId, Guid SessionId, string ProductId, StorefrontTryOnInput Input, string? PhotoUrl = null, bool IsInChat = true);
+
+/// <summary>
+/// Ürün sayfasındaki "Üzerimde Gör" penceresi (mağaza müşteriyi sohbete aktarmıyorsa; sohbete bir şey yazılmaz). TryOn ve JobId
+/// verilmezse bu ürünün formu istenir (oturum gerekmez). TryOn verilirse SessionToken'la görsel sıraya alınır; formdan seçilen
+/// fotoğraf sohbete yazılmaz. JobId verilirse sıradaki görselin durumu sorulur (pencere yoklar).
+/// </summary>
+public sealed record StorefrontTryOnPageRequest(
+    string PublicKey, string? ProductId, StorefrontTryOnInput? TryOn = null, Guid? JobId = null, string? SessionToken = null);
+
+/// <summary>
+/// Form: bu ürünün formu. Image: sıraya alınan görsel ("pending"); yoklamada yalnız JobId, Status, ImageUrl ve ExpiresAt doludur,
+/// pencere ürünü ve ölçüleri ilk karttan bilir. Pencerede "Sepete ekle" yoktur (Product boş). IsContactMissing: mağaza ad soyad ve
+/// telefon istiyor ve biri henüz alınmadı, pencere önce onları ister.
+/// </summary>
+public sealed record StorefrontTryOnPageResponse(
+    StorefrontTryOnFormCard? Form = null, StorefrontTryOnImageCard? Image = null, bool IsContactMissing = false);

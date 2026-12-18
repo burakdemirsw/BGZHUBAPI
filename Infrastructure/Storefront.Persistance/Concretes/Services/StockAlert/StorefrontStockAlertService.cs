@@ -38,6 +38,9 @@ public class StorefrontStockAlertService(
 
     /// <inheritdoc />
     public StorefrontStockAlertCard? CreateCard(StorefrontWidget widget, StorefrontChatSession session, StorefrontCatalogProductModel product)
+        => CreateCard(widget, product, Rules.SessionPhone(session));
+
+    private static StorefrontStockAlertCard? CreateCard(StorefrontWidget widget, StorefrontCatalogProductModel product, string? phone)
     {
         var variants = product.ActiveVariants
             .Where(v => !v.IsAvailable)
@@ -46,8 +49,11 @@ public class StorefrontStockAlertService(
             .ToList();
         return variants.Count == 0
             ? null
-            : ToCard(widget, product, variants, Rules.SessionPhone(session), isRegistered: false);
+            : ToCard(widget, product, variants, phone, isRegistered: false);
     }
+
+    /// <summary>Ürün sayfasında "Gelince Haber Ver" düğmesi var: özellik ve düğmesi açık.</summary>
+    private bool ShowsPageButton(StorefrontWidget widget) => widget.IsStockAlertPageButtonEnabled && IsEnabled(widget);
 
     /// <inheritdoc />
     public async Task<StorefrontActionResult> RegisterAsync(
@@ -59,16 +65,54 @@ public class StorefrontStockAlertService(
             throw StorefrontErrors.ProductNotFound;
         if (request.IsProductPage)
             return await StartFromPageAsync(widget, session, request.ProductId, cancellationToken);
-        if (string.IsNullOrWhiteSpace(request.VariantId))
+        return new StorefrontActionResult(
+            RegisteredText, await RegisterVariantAsync(widget, session, request.ProductId, request.VariantId, request.Phone, cancellationToken));
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontStockAlertCard?> FindPageFormAsync(
+        StorefrontWidget widget, StorefrontChatSession? session, string? productId, CancellationToken cancellationToken = default)
+    {
+        var id = productId?.Trim();
+        if (!ShowsPageButton(widget) || string.IsNullOrEmpty(id))
+            return null;
+
+        var product = await productService.GetProductAsync(widget, id, cancellationToken);
+        return product is { IsActive: true }
+            ? CreateCard(widget, product, session is null ? null : Rules.SessionPhone(session))
+            : null;
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontStockAlertCard> RegisterPageAsync(
+        StorefrontWidget widget, StorefrontChatSession session, string? productId, string? variantId, string? phone,
+        CancellationToken cancellationToken = default)
+    {
+        if (!ShowsPageButton(widget))
+            throw StorefrontErrors.StockAlertUnavailable;
+        if (widget.IsStockAlertContactRequired)
+            StorefrontPhoneRequestRules.EnsureContact(session);
+        if (string.IsNullOrWhiteSpace(productId))
+            throw StorefrontErrors.ProductNotFound;
+
+        return await RegisterVariantAsync(widget, session, productId.Trim(), variantId, phone, cancellationToken);
+    }
+
+    /// <summary>Seçilen tükenen seçeneği kaydeder ve onay kartını döner. Numara oturumdakidir, oturumda yoksa verilen numaradır.</summary>
+    private async Task<StorefrontStockAlertCard> RegisterVariantAsync(
+        StorefrontWidget widget, StorefrontChatSession session, string productId, string? variantId, string? requestPhone,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(variantId))
             throw StorefrontErrors.VariantRequired;
 
-        var phone = Rules.SessionPhone(session) ?? StorefrontContactRules.NormalizeMobile(request.Phone);
-        var product = await productService.GetProductAsync(widget, request.ProductId, cancellationToken);
+        var phone = Rules.SessionPhone(session) ?? StorefrontContactRules.NormalizeMobile(requestPhone);
+        var product = await productService.GetProductAsync(widget, productId, cancellationToken);
         if (product is not { IsActive: true })
             throw StorefrontErrors.ProductNotFound;
 
-        var variantId = request.VariantId.Trim();
-        var variant = product.ActiveVariants.FirstOrDefault(v => v.ExternalVariantId == variantId)
+        var id = variantId.Trim();
+        var variant = product.ActiveVariants.FirstOrDefault(v => v.ExternalVariantId == id)
             ?? throw StorefrontErrors.VariantRequired;
         if (variant.IsAvailable)
             throw StorefrontErrors.StockAlertAlreadyInStock;
@@ -76,9 +120,7 @@ public class StorefrontStockAlertService(
         await SaveAsync(widget, session, product, variant, phone, cancellationToken);
 
         var label = string.IsNullOrWhiteSpace(variant.Label) ? null : variant.Label;
-        return new StorefrontActionResult(
-            RegisteredText,
-            ToCard(widget, product, [new StorefrontStockAlertCardVariant(variantId, label ?? string.Empty)], phone, isRegistered: true));
+        return ToCard(widget, product, [new StorefrontStockAlertCardVariant(id, label ?? string.Empty)], phone, isRegistered: true);
     }
 
     /// <summary>

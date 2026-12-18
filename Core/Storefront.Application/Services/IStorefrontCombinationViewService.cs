@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Storefront.Application.DTOs.Chat;
@@ -26,4 +27,11 @@ public interface IStorefrontCombinationViewService
     /// </summary>
     Task<StorefrontActionResult> HandleAsync(
         StorefrontWidget widget, StorefrontChatSession session, StorefrontChatActionRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ürün sayfasındaki pencere (mağaza müşteriyi sohbete aktarmıyorsa): önerilen ürünler; sohbete yazılmaz. SessionId verilirse
+    /// sepetteki ürünler önerilmez. Kapalıysa STOREFRONT_272, ürün yoksa STOREFRONT_107, önerilecek ürün yoksa STOREFRONT_273.
+    /// </summary>
+    Task<StorefrontCombinationCard> FindPageAsync(
+        StorefrontWidget widget, Guid? sessionId, string? productId, CancellationToken cancellationToken = default);
 }

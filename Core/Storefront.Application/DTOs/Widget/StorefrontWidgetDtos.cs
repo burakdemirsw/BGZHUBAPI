@@ -85,6 +85,9 @@ public record StorefrontWidgetResponse(
     bool IsStockAlertContactRequired = true,
     bool IsCombineContactRequired = true,
     bool IsTryOnContactRequired = true,
+    bool IsStockAlertInChat = true,
+    bool IsCombineInChat = true,
+    bool IsTryOnInChat = true,
     bool IsTestMode = false,
     bool IsComplaintRecordEnabled = true);
 
@@ -272,6 +275,9 @@ public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name
 /// IsStockAlertContactRequired / IsCombineContactRequired / IsTryOnContactRequired: ürün sayfasındaki "Gelince Haber Ver", "Kombinini
 /// Gör", "Üzerimde Gör" düğmesi aracı göstermeden önce ad soyad ve telefon ister ("Bedenimi Bul"da IsSizeFinderContactRequired, "Ne
 /// Zaman Gelir?"de DeliveryEstimate.IsContactRequired). Verilmezse korunur (yeni widget'ta açık).
+/// IsStockAlertInChat / IsCombineInChat / IsTryOnInChat: bu düğmeler müşteriyi sohbete aktarır; kapalıyken araç sayfadaki
+/// penceredir, sohbete bir şey yazılmaz ("Bedenimi Bul"da IsSizeFinderInChat, "Ne Zaman Gelir?"de DeliveryEstimate.IsInChat).
+/// Verilmezse korunur (yeni widget'ta açık).
 /// IsTestMode: sohbet sitede yayınlanmaz; yalnız panelin önizlemesinde ve sitede ?bgz_test=1 ile açılan tarayıcıda görünür. Verilmezse
 /// korunur (yeni widget'ta kapalı).
 /// IsComplaintRecordEnabled: asistan ziyaretçinin şikâyetini Müşteri Şikâyetleri'ne kendiliğinden kaydeder; her çalışma şeklinde
@@ -348,5 +354,8 @@ public record SaveStorefrontWidgetRequest(
     bool? IsStockAlertContactRequired = null,
     bool? IsCombineContactRequired = null,
     bool? IsTryOnContactRequired = null,
+    bool? IsStockAlertInChat = null,
+    bool? IsCombineInChat = null,
+    bool? IsTryOnInChat = null,
     bool? IsTestMode = null,
     bool? IsComplaintRecordEnabled = null);

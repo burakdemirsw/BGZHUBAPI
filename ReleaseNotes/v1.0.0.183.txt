@@ -1,0 +1,6 @@
+Sürüm 1.0.0.183 - 18.12.2026 21:27
+
+Web Sitesi AI Asistanı
+- Ürün sayfasındaki "Gelince Haber Ver", "Kombinini Gör" ve "Üzerimde Gör" düğmelerinde de "Müşteriyi sohbete aktar" ayarı var.
+  Kapatılırsa araç sohbeti açmadan ürün sayfasındaki küçük pencerede çalışır ve sohbete bir şey yazılmaz: haber isteği orada
+  kaydedilir, kombindeki ürünler sitede açılır, tahmini görsel hazırlanınca aynı pencerede gösterilir.

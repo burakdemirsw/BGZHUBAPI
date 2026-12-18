@@ -321,6 +321,9 @@ public partial class StorefrontWidgetService(
         widget.IsStockAlertContactRequired = request.IsStockAlertContactRequired ?? widget.IsStockAlertContactRequired;
         widget.IsCombineContactRequired = request.IsCombineContactRequired ?? widget.IsCombineContactRequired;
         widget.IsTryOnContactRequired = request.IsTryOnContactRequired ?? widget.IsTryOnContactRequired;
+        widget.IsStockAlertInChat = request.IsStockAlertInChat ?? widget.IsStockAlertInChat;
+        widget.IsCombineInChat = request.IsCombineInChat ?? widget.IsCombineInChat;
+        widget.IsTryOnInChat = request.IsTryOnInChat ?? widget.IsTryOnInChat;
         widget.IsOperatorRequestEnabled = request.IsOperatorRequestEnabled ?? widget.IsOperatorRequestEnabled;
         if (request.OperatorWait is { } operatorWait)
             StorefrontOperatorWaitRules.Apply(widget, operatorWait);
@@ -583,6 +586,9 @@ public partial class StorefrontWidgetService(
         w.IsStockAlertContactRequired,
         w.IsCombineContactRequired,
         w.IsTryOnContactRequired,
+        w.IsStockAlertInChat,
+        w.IsCombineInChat,
+        w.IsTryOnInChat,
         w.IsTestMode,
         w.IsComplaintRecordEnabled);
 

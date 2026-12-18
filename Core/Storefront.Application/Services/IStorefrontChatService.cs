@@ -39,6 +39,24 @@ public interface IStorefrontChatService
     /// </summary>
     Task<StorefrontDeliveryPageResponse> GetDeliveryEstimateAsync(StorefrontDeliveryPageRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Ürün sayfasındaki "Gelince Haber Ver" penceresi (mağaza müşteriyi sohbete aktarmıyorsa; sohbete yazılmaz): seçenek verilmezse
+    /// tükenen seçenekler, verilirse istek kaydedilir. Mağaza istiyorsa ad soyad ya da telefon alınmadan kaydedilmez (STOREFRONT_129).
+    /// </summary>
+    Task<StorefrontStockAlertPageResponse> GetStockAlertPageAsync(StorefrontStockAlertPageRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ürün sayfasındaki "Kombinini Gör" penceresi (mağaza müşteriyi sohbete aktarmıyorsa; sohbete yazılmaz): önerilen ürünler. Mağaza
+    /// istiyorsa ad soyad ya da telefon alınmadıysa ürünler dönmez (IsContactMissing).
+    /// </summary>
+    Task<StorefrontCombinationPageResponse> GetCombinationPageAsync(StorefrontCombinationPageRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ürün sayfasındaki "Üzerimde Gör" penceresi (mağaza müşteriyi sohbete aktarmıyorsa; sohbete yazılmaz): form, görseli sıraya alma
+    /// ya da sıradaki görselin durumu. Mağaza istiyorsa ad soyad ya da telefon alınmadan görsel hazırlanmaz (STOREFRONT_129).
+    /// </summary>
+    Task<StorefrontTryOnPageResponse> GetTryOnPageAsync(StorefrontTryOnPageRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
+
     /// <summary>Adres formunun ilçe / mahalle listesi.</summary>
     Task<StorefrontAddressOptionsResponse> GetAddressOptionsAsync(StorefrontAddressOptionsRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
 

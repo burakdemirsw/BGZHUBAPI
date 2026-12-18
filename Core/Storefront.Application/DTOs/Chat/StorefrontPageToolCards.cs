@@ -51,3 +51,31 @@ public sealed record StorefrontCombinationCard(
     string ProductName,
     bool IsCombination,
     IReadOnlyList<StorefrontProductCard> Products) : StorefrontChatCard;
+
+/// <summary>
+/// Ürün sayfasındaki "Kombinini Gör" penceresi (mağaza müşteriyi sohbete aktarmıyorsa; sohbete yazılmaz). ProductId: ürünün sitedeki
+/// numarası. SessionToken: varsa sepetteki ürünler önerilmez ve ad / telefonun alınıp alınmadığına bakılır.
+/// </summary>
+public sealed record StorefrontCombinationPageRequest(string PublicKey, string? ProductId, string? SessionToken = null);
+
+/// <summary>
+/// Card: önerilen ürünler (pencerede sitede açılır, sepete eklenmez). IsContactMissing: mağaza ad soyad ve telefon istiyor ve biri
+/// henüz alınmadı; Card boştur, pencere önce onları alır sonra yeniden sorar.
+/// </summary>
+public sealed record StorefrontCombinationPageResponse(StorefrontCombinationCard? Card = null, bool IsContactMissing = false);
+
+/// <summary>
+/// Ürün sayfasındaki "Gelince Haber Ver" penceresi (mağaza müşteriyi sohbete aktarmıyorsa; sohbete yazılmaz). VariantId verilmezse bu
+/// ürünün tükenen seçenekleri istenir (oturum gerekmez); verilirse SessionToken'la istek kaydedilir. Phone: oturumda telefon yoksa
+/// SMS'in gideceği numara.
+/// </summary>
+public sealed record StorefrontStockAlertPageRequest(
+    string PublicKey, string? ProductId, string? VariantId = null, string? Phone = null, string? SessionToken = null);
+
+/// <summary>
+/// Form: tükenen seçenekler (MaskedPhone oturumdaki numara, yoksa pencere sorar); düğme kapalıysa, ürün yoksa ya da bütün seçenekleri
+/// stoktaysa null. Result: kaydedilen istek (IsRegistered). IsContactMissing: mağaza ad soyad ve telefon istiyor ve biri henüz
+/// alınmadı, pencere önce onları ister.
+/// </summary>
+public sealed record StorefrontStockAlertPageResponse(
+    StorefrontStockAlertCard? Form = null, StorefrontStockAlertCard? Result = null, bool IsContactMissing = false);

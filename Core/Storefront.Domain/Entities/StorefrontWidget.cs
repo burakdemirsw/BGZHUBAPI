@@ -116,6 +116,11 @@ public class StorefrontWidget : BaseEntity
     /// </summary>
     public bool IsStockAlertContactRequired { get; set; } = true;
     /// <summary>
+    /// Ürün sayfasındaki "Gelince Haber Ver" müşteriyi sohbete aktarır (varsayılan açık). Kapalıyken beden seçimi ve kayıt sayfadaki
+    /// pencerededir (storefront-chat/stock-alert), sohbete bir şey yazılmaz.
+    /// </summary>
+    public bool IsStockAlertInChat { get; set; } = true;
+    /// <summary>
     /// Asistanın haber SMS'lerinin gideceği terminal (şirketin NetGSM / Telsam eklentisi). "Gelince haber ver", "fiyatı düşünce
     /// haber ver", havale takibi ve sepet hatırlatmasının SMS'i ortak kullanır; biri açıkken zorunludur.
     /// </summary>
@@ -221,6 +226,11 @@ public class StorefrontWidget : BaseEntity
     public bool IsCombinePageToolEnabled { get; set; }
     /// <summary>"Kombinini Gör" ürünleri göstermeden önce ad soyad ve telefon ister (varsayılan açık); kapalıyken ürünler doğrudan gelir.</summary>
     public bool IsCombineContactRequired { get; set; } = true;
+    /// <summary>
+    /// "Kombinini Gör" müşteriyi sohbete aktarır (varsayılan açık). Kapalıyken ürünler sayfadaki penceredir (storefront-chat/combination),
+    /// sohbete bir şey yazılmaz; ürünler sitede açılır.
+    /// </summary>
+    public bool IsCombineInChat { get; set; } = true;
     /// <summary>Ziyaretçi fotoğraf gönderip ürün arayabilir (varsayılan açık); sunucuda resimle arama kapalıysa etkisi yoktur.</summary>
     public bool IsPhotoEnabled { get; set; } = true;
     /// <summary>Ziyaretçi sesli mesaj gönderebilir (varsayılan açık); sunucuda yazıya dökme kapalıysa etkisi yoktur.</summary>
@@ -240,6 +250,11 @@ public class StorefrontWidget : BaseEntity
     public bool IsTryOnPageButtonEnabled { get; set; } = true;
     /// <summary>"Üzerimde Gör" düğmesi formu göstermeden önce ad soyad ve telefon ister (varsayılan açık); kapalıyken form doğrudan gelir.</summary>
     public bool IsTryOnContactRequired { get; set; } = true;
+    /// <summary>
+    /// "Üzerimde Gör" müşteriyi sohbete aktarır (varsayılan açık). Kapalıyken form ve hazırlanan görsel sayfadaki penceredir
+    /// (storefront-chat/try-on), sohbete bir şey yazılmaz.
+    /// </summary>
+    public bool IsTryOnInChat { get; set; } = true;
     /// <summary>Mağazanın bir günde (Türkiye günü) oluşturulabilecek tahmini görsel sayısı; dolunca o gün yenisi oluşturulmaz.</summary>
     public int TryOnDailyLimit { get; set; } = 20;
     /// <summary>

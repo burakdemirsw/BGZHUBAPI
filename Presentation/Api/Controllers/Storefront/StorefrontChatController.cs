@@ -32,7 +32,10 @@ public class StorefrontChatController(IStorefrontChatService chatService) : Cont
     public const string RateLimitPolicyName = "storefront-chat";
     /// <summary>Widget'ın kendiliğinden attığı, AI ve site çağrısı yapmayan istekler (ayar, yoklama, yazıyor bilgisi).</summary>
     public const string BackgroundRateLimitPolicyName = "storefront-chat-background";
-    /// <summary>Ürün sayfasındaki pencereler (Bedenimi Bul, Ne Zaman Gelir?); beden her sayfa açılışında da sorulur, mesaj sınırından ayrı sayılır.</summary>
+    /// <summary>
+    /// Ürün sayfasındaki pencereler (Bedenimi Bul, Ne Zaman Gelir?, Gelince Haber Ver, Kombinini Gör, Üzerimde Gör); beden her sayfa
+    /// açılışında da sorulur, mesaj sınırından ayrı sayılır.
+    /// </summary>
     public const string SizeAdviceRateLimitPolicyName = "storefront-size-advice";
 
     /// <summary>Widget'ın görünüm ayarları (başlık, açılış mesajı, konum, renk).</summary>
@@ -124,6 +127,51 @@ public class StorefrontChatController(IStorefrontChatService chatService) : Cont
     {
         var data = await chatService.GetDeliveryEstimateAsync(request, GetClientContext(), cancellationToken);
         return Ok(ApiResponse<StorefrontDeliveryPageResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Ürün sayfasındaki "Gelince Haber Ver" penceresi: seçenek verilmezse bu ürünün tükenen seçenekleri (oturum gerekmez), verilirse
+    /// istek kaydedilir. Müşteriyi sohbete aktaran mağazada istek sohbettedir (action: create_stock_alert).
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("stock-alert")]
+    [EnableRateLimiting(SizeAdviceRateLimitPolicyName)]
+    public async Task<ActionResult<ApiResponse<StorefrontStockAlertPageResponse>>> GetStockAlertPageAsync(
+        [FromBody] StorefrontStockAlertPageRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await chatService.GetStockAlertPageAsync(request, GetClientContext(), cancellationToken);
+        return Ok(ApiResponse<StorefrontStockAlertPageResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Ürün sayfasındaki "Kombinini Gör" penceresi: önerilen ürünler. Müşteriyi sohbete aktaran mağazada ürünler sohbettedir
+    /// (action: show_combination).
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("combination")]
+    [EnableRateLimiting(SizeAdviceRateLimitPolicyName)]
+    public async Task<ActionResult<ApiResponse<StorefrontCombinationPageResponse>>> GetCombinationPageAsync(
+        [FromBody] StorefrontCombinationPageRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await chatService.GetCombinationPageAsync(request, GetClientContext(), cancellationToken);
+        return Ok(ApiResponse<StorefrontCombinationPageResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Ürün sayfasındaki "Üzerimde Gör" penceresi: form, görseli sıraya alma ya da sıradaki görselin durumu (pencere yoklar).
+    /// Müşteriyi sohbete aktaran mağazada görsel sohbettedir (action: create_try_on).
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("try-on")]
+    [EnableRateLimiting(SizeAdviceRateLimitPolicyName)]
+    public async Task<ActionResult<ApiResponse<StorefrontTryOnPageResponse>>> GetTryOnPageAsync(
+        [FromBody] StorefrontTryOnPageRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await chatService.GetTryOnPageAsync(request, GetClientContext(), cancellationToken);
+        return Ok(ApiResponse<StorefrontTryOnPageResponse>.Success(data));
     }
 
     /// <summary>Adres formunun listesi: ilin ilçeleri ya da (district verilirse) ilçenin mahalle ve köyleri.</summary>

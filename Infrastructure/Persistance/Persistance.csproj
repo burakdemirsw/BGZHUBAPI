@@ -145,6 +145,7 @@
     <EmbeddedResource Include="Migrations\Storefront\2026-12-18\AddStorefrontAdvertSmsConsentAsked.sql" LogicalName="StorefrontAdvertSmsConsentAsked.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-18\AddStorefrontPageToolButtons.sql" LogicalName="StorefrontPageToolButtons.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-18\AddStorefrontPageToolContact.sql" LogicalName="StorefrontPageToolContact.Fields.sql" />
+    <EmbeddedResource Include="Migrations\Storefront\2026-12-18\AddStorefrontPageToolInChat.sql" LogicalName="StorefrontPageToolInChat.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-18\AddStorefrontSizeAdviceEnabled.sql" LogicalName="StorefrontSizeAdviceEnabled.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-18\AddStorefrontTestMode.sql" LogicalName="StorefrontTestMode.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-18\AddStorefrontComplaintRecord.sql" LogicalName="StorefrontComplaintRecord.Fields.sql" />
