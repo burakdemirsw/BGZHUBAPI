@@ -1,0 +1,9 @@
+Sürüm 1.0.0.191 - 18.12.2026 23:21
+
+AI Sohbet
+- Yapay zekâ hafızasına artık daha çok şey yazıyor: yalnız bir sonucu düzelttiğinizde değil, beğendiğiniz biçimi
+  onayladığınızda, aynı ek bilgiyi ikinci kez istediğinizde, görevinizi ya da sık baktığınız raporu söylediğinizde, firmanız
+  hakkında kalıcı bir bilgi verdiğinizde ve bir bilginin hangi kaynakta durduğunu söylediğinizde de not alıyor. Kişisel notlar
+  sormadan, firmadaki herkesi etkileyen notlar onayınızla yazılır. Notlar Ayarlar → Hafıza'dadır.
+- Eskiyen bir notu (biten kampanya, değişen kod) kendisi siler ya da günceller; güncel veri notla çelişirse veriye güvenip
+  bunu size söyler.

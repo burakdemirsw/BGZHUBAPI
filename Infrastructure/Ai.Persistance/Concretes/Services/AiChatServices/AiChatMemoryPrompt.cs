@@ -9,7 +9,7 @@ using Ai.Application.DTOs.KnowledgeBase;
 namespace Ai.Persistance.Concretes.Services.AiChatServices;
 
 /// <summary>
-/// Sistem talimatının HAFIZA bölümü: firmanın ve soranın önceki sohbetlerde verdiği kararlar ve AI'ın yeni kararı ne zaman
+/// Sistem talimatının HAFIZA bölümü: firmanın ve soranın önceki sohbetlerden kalan notları ve AI'ın yeni notu ne zaman
 /// yazacağı. Kayıtlar sohbetin araçları sunulmasa da (müşteri kaydına bağlı sohbet) verilir; yazma talimatı yalnız araçlar
 /// sunulduğunda eklenir.
 /// </summary>
@@ -28,9 +28,10 @@ internal static class AiChatMemoryPrompt
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 
     private const string WriteInstruction =
-        "Kullanıcı yeni bir kalıcı karar, düzeltme ya da tercih söylediğinde " + AiMemoryChatTool.SaveToolName + " ile kaydet; "
-        + "\"hatırla\" denmesini bekleme. Aynı konuda kayıt varsa aynı başlıkla güncelle; kullanıcı vazgeçerse ya da kayıt yanlış "
-        + "çıkarsa " + AiMemoryChatTool.ForgetToolName + " ile sil. Tek seferlik istekleri kaydetme.";
+        "Sohbette sonraki sohbetlerde işe yarayacak bir bilgi çıkınca (kullanıcının rolü ve sık baktıkları, düzeltmesi ya da onayladığı "
+        + "yaklaşım, firmanın kalıcı bilgisi ya da süren işi, bir bilginin nerede bulunduğu) " + AiMemoryChatTool.SaveToolName
+        + " ile kaydet; \"hatırla\" denmesini bekleme. Aynı konuda kayıt varsa aynı başlıkla güncelle; kullanıcı vazgeçerse, kayıt "
+        + "yanlış ya da eskimiş çıkarsa " + AiMemoryChatTool.ForgetToolName + " ile sil. Tek seferlik istekleri kaydetme.";
 
     /// <param name="entries">Hafıza kayıtları, son güncellenen önce.</param>
     /// <param name="canWrite">Hafıza araçları bu turda sunuluyor.</param>
@@ -40,9 +41,10 @@ internal static class AiChatMemoryPrompt
         if (entries.Count == 0 && !canWrite)
             return null;
 
-        var text = new StringBuilder("HAFIZA: Kullanıcıların önceki sohbetlerde verdiği kararlar ve tercihler. Cevaplarken bunlara uy; "
-            + "politikayla ya da Bilgi Bankası talimatıyla çelişirse onlar, kişisel tercihle çelişirse firma kaydı geçerlidir. Kullanıcı "
-            + "bu soruda açıkça başka bir şey isterse o soruda isteğine uy.");
+        var text = new StringBuilder("HAFIZA: Önceki sohbetlerden kalan notlar: kullanıcıların kararları ve tercihleri, kullanıcı ve "
+            + "firma hakkında öğrenilenler. Cevaplarken bunlara uy; politikayla ya da Bilgi Bankası talimatıyla çelişirse onlar, kişisel "
+            + "tercihle çelişirse firma kaydı geçerlidir. Kullanıcı bu soruda açıkça başka bir şey isterse o soruda isteğine uy. Kayıtlar "
+            + "yazıldıkları günün bilgisidir: araçtan gelen güncel veri bir kayıtla çelişirse veriye güven ve bunu kullanıcıya söyle.");
         if (canWrite)
             text.Append(' ').Append(WriteInstruction);
 
