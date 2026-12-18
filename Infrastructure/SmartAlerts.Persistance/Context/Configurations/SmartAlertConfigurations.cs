@@ -5,7 +5,7 @@ using SmartAlerts.Domain.Entities;
 namespace SmartAlerts.Persistance.Context.Configurations;
 
 // Kolon boyları Migrations/SmartAlerts script'leriyle (2026-12-14/AddSmartAlerts.sql, 2026-12-15/AddSmartAlertBlacklist.sql,
-// 2026-12-15/AddSmartAlertAutomations.sql, 2026-12-16/AddSmartAlertProductGroups.sql, 2026-12-17/AddSmartAlertAutomationDates.sql) aynıdır; biri değişirse diğeri de değişir. Tablolarda eski okuma işinden kalan kolonlar
+// 2026-12-15/AddSmartAlertAutomations.sql, 2026-12-16/AddSmartAlertProductGroups.sql, 2026-12-17/AddSmartAlertAutomationDates.sql, 2026-12-19/AddSmartAlertProductVariants.sql) aynıdır; biri değişirse diğeri de değişir. Tablolarda eski okuma işinden kalan kolonlar
 // (SmartAlertSources'ın sipariş okuma kolonları, SmartAlertOrders.ShipByDate / BlacklistCustomerId) boş geçilebilir ya da
 // varsayılanlıdır; eşlenmez.
 
@@ -19,6 +19,7 @@ internal static class SmartAlertColumnLengths
     public const int ProductCode = 100;
     public const int SearchCodes = 1000;
     public const int ProductName = 300;
+    public const int VariantLabel = 200;
     public const int Url = 500;
     public const int Detail = 500;
     public const int SubjectKey = 120;
@@ -62,7 +63,9 @@ internal sealed class SmartAlertAutomationProductConfiguration : IEntityTypeConf
         entity.HasKey(e => e.Id);
         entity.HasOne<SmartAlertAutomation>().WithMany().HasForeignKey(e => e.AutomationId).OnDelete(DeleteBehavior.Cascade);
         entity.HasOne<SmartAlertProduct>().WithMany().HasForeignKey(e => e.ProductId).OnDelete(DeleteBehavior.Cascade);
-        entity.HasIndex(e => new { e.AutomationId, e.ProductId }).IsUnique();
+        // Varyasyon silinmez (siteden kalkınca IsRemoved olur); ürünle birlikte silinen satır ürünün kaskadıyla gider.
+        entity.HasOne<SmartAlertProductVariant>().WithMany().HasForeignKey(e => e.VariantId).OnDelete(DeleteBehavior.NoAction);
+        entity.HasIndex(e => new { e.AutomationId, e.ProductId, e.VariantId }).IsUnique();
     }
 }
 
@@ -85,7 +88,8 @@ internal sealed class SmartAlertProductGroupItemConfiguration : IEntityTypeConfi
         entity.HasKey(e => e.Id);
         entity.HasOne<SmartAlertProductGroup>().WithMany().HasForeignKey(e => e.GroupId).OnDelete(DeleteBehavior.Cascade);
         entity.HasOne<SmartAlertProduct>().WithMany().HasForeignKey(e => e.ProductId).OnDelete(DeleteBehavior.Cascade);
-        entity.HasIndex(e => new { e.GroupId, e.ProductId }).IsUnique();
+        entity.HasOne<SmartAlertProductVariant>().WithMany().HasForeignKey(e => e.VariantId).OnDelete(DeleteBehavior.NoAction);
+        entity.HasIndex(e => new { e.GroupId, e.ProductId, e.VariantId }).IsUnique();
     }
 }
 
@@ -183,6 +187,21 @@ internal sealed class SmartAlertProductConfiguration : IEntityTypeConfiguration<
         entity.Property(e => e.Price).HasPrecision(18, 2);
         entity.Property(e => e.ReferencePrice).HasPrecision(18, 2);
         entity.HasIndex(e => new { e.CompanyExtensionId, e.ExternalProductId }).IsUnique();
+    }
+}
+
+internal sealed class SmartAlertProductVariantConfiguration : IEntityTypeConfiguration<SmartAlertProductVariant>
+{
+    public void Configure(EntityTypeBuilder<SmartAlertProductVariant> entity)
+    {
+        entity.ToTable("SmartAlertProductVariants", "dbo");
+        entity.HasKey(e => e.Id);
+        entity.Property(e => e.ExternalVariantId).HasMaxLength(SmartAlertColumnLengths.ExternalId).IsRequired();
+        entity.Property(e => e.Label).HasMaxLength(SmartAlertColumnLengths.VariantLabel).IsRequired();
+        entity.Property(e => e.StockCode).HasMaxLength(SmartAlertColumnLengths.ProductCode);
+        entity.Property(e => e.Barcode).HasMaxLength(SmartAlertColumnLengths.ProductCode);
+        entity.HasOne<SmartAlertProduct>().WithMany().HasForeignKey(e => e.ProductId).OnDelete(DeleteBehavior.Cascade);
+        entity.HasIndex(e => new { e.ProductId, e.ExternalVariantId }).IsUnique();
     }
 }
 

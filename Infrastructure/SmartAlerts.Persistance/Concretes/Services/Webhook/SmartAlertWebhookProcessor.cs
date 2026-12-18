@@ -80,18 +80,29 @@ public sealed class SmartAlertWebhookProcessor(
         await expiry.CleanupAsync(notice.CompanyId, cancellationToken);
     }
 
-    /// <summary>Açılışta: yarım kalan ürün listesi okumalarını yeniden sıraya alır.</summary>
+    /// <summary>
+    /// Açılışta: yarım kalan ürün listesi okumalarını yeniden sıraya alır. Ürünlerinin varyasyonları hiç okunmamış site
+    /// (varyasyonlar eklenmeden önce okunan) de bir kez yeniden okunur: ürün seçme penceresi varyasyonları ancak böyle gösterir.
+    /// </summary>
     internal async Task ResumeProductSyncsAsync(CancellationToken cancellationToken)
     {
         var since = DateTime.UtcNow - ResumeWindow;
-        var pending = await sourceRepository
-            .GetWhere(s => s.IsEnabled && s.LastProductError == null && s.LastProductRunDate >= since
-                           && (s.LastProductSuccessDate == null || s.LastProductSuccessDate < s.LastProductRunDate), tracking: false)
-            .Select(s => new { s.CompanyId, s.CompanyExtensionId })
+        var sources = await sourceRepository
+            .GetWhere(s => s.IsEnabled, tracking: false)
+            .Select(s => new
+            {
+                s.CompanyId,
+                s.CompanyExtensionId,
+                IsUnfinished = s.LastProductError == null && s.LastProductRunDate >= since
+                               && (s.LastProductSuccessDate == null || s.LastProductSuccessDate < s.LastProductRunDate)
+            })
             .ToListAsync(cancellationToken);
 
-        foreach (var source in pending)
-            queue.Enqueue(new SmartAlertNotice(SmartAlertNoticeKind.ProductSync, source.CompanyId, source.CompanyExtensionId));
+        foreach (var source in sources)
+        {
+            if (source.IsUnfinished || await productReader.NeedsVariantReadAsync(source.CompanyExtensionId, cancellationToken))
+                queue.Enqueue(new SmartAlertNotice(SmartAlertNoticeKind.ProductSync, source.CompanyId, source.CompanyExtensionId));
+        }
     }
 
     private async Task ProcessOrderAsync(
@@ -103,7 +114,7 @@ public sealed class SmartAlertWebhookProcessor(
 
         var orders = await SmartAlertReadRetry.RunAsync(
             () => adapter.FetchByOrderNumberAsync(channel.CompanyId, orderKey, cancellationToken), cancellationToken);
-        var hasProductAutomations = automations.Any(a => a.Trigger is ISmartAlertProductTrigger);
+        var hasProductAutomations = automations.Any(a => a.Trigger is ISmartAlertProductTrigger or ISmartAlertStockTrigger);
         foreach (var source in orders)
         {
             var now = DateTime.UtcNow;
@@ -131,8 +142,10 @@ public sealed class SmartAlertWebhookProcessor(
                 await evaluator.EvaluateProductsAsync(channel.CompanyId, automations, changes, cancellationToken);
             }
 
+            // "Seçtiğim ürünleri içeren siparişler" satırın varyasyonuna da bakar (ürünün yalnız bazı varyasyonları seçiliyse).
+            var items = await productReader.GetLineItemsAsync(read.Order.Lines, cancellationToken);
             var change = new SmartAlertOrderChange(
-                before, read.Order, read.IsCancellation, read.Total, read.CurrencyCode, read.Phones, read.Emails, now);
+                before, read.Order, read.IsCancellation, read.Total, read.CurrencyCode, read.Phones, read.Emails, now, items);
             await evaluator.EvaluateOrderAsync(channel.CompanyId, automations, change, cancellationToken);
         }
     }
@@ -184,7 +197,12 @@ public sealed class SmartAlertWebhookProcessor(
             return;
 
         if (result.RemovedIds.Count > 0)
-            await evaluator.ResolveSubjectsAsync(channel.CompanyId, result.RemovedIds.Select(SmartAlertSubjects.Product).ToList(), cancellationToken);
+        {
+            var subjects = result.RemovedIds.Select(SmartAlertSubjects.Product)
+                .Concat(result.RemovedVariantIds.Select(SmartAlertSubjects.Variant))
+                .ToList();
+            await evaluator.ResolveSubjectsAsync(channel.CompanyId, subjects, cancellationToken);
+        }
 
         if (result.Changes.Count > 0 && await IsRunningAsync(channel.CompanyId, cancellationToken))
         {

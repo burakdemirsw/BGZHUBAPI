@@ -26,7 +26,7 @@ public sealed class SmartAlertProductService(
     private const int MaxSearchWords = 8;
 
     /// <inheritdoc />
-    public async Task<PagedResult<SmartAlertProductResponse>> GetPagedAsync(
+    public async Task<PagedResult<SmartAlertPickerProductResponse>> GetPagedAsync(
         Guid userId, SmartAlertProductPagedRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -46,11 +46,22 @@ public sealed class SmartAlertProductService(
             .Take(MaxSearchWords)
             .ToList();
         var (items, totalCount) = await productRepository.GetPagedAsync(sites.Keys.ToList(), words, pageNumber, pageSize, cancellationToken);
+        var variants = (await productRepository.GetVariantsOfAsync(items.Select(p => p.Id).ToList(), cancellationToken))
+            .ToLookup(v => v.ProductId);
 
-        return PagedResult<SmartAlertProductResponse>.Create(
-            items.Select(p => Map(p, sites.GetValueOrDefault(p.CompanyExtensionId))).ToList(), pageNumber, pageSize, totalCount);
+        return PagedResult<SmartAlertPickerProductResponse>.Create(
+            items.Select(p => new SmartAlertPickerProductResponse(
+                    p.Id,
+                    p.Name,
+                    p.StockCode,
+                    sites.GetValueOrDefault(p.CompanyExtensionId),
+                    p.StockQuantity,
+                    p.IsActive,
+                    p.IsRemoved,
+                    variants[p.Id]
+                        .Select(v => new SmartAlertProductVariantResponse(v.Id, v.Label, v.StockCode, v.Barcode, v.StockQuantity, v.IsActive))
+                        .ToList()))
+                .ToList(),
+            pageNumber, pageSize, totalCount);
     }
-
-    internal static SmartAlertProductResponse Map(SmartAlertProductSummary product, string? sourceName)
-        => new(product.Id, product.Name, product.StockCode, sourceName, product.StockQuantity, product.IsActive, product.IsRemoved);
 }

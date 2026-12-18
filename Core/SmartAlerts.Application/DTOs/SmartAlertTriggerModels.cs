@@ -50,14 +50,33 @@ public sealed record SmartAlertProductSelectionDefinition(
 /// <summary>Ürün seçiminin ekrandaki bir seçeneği.</summary>
 public sealed record SmartAlertProductOption(string Label, string Description);
 
-/// <summary>Otomasyonun bakacağı ürünler: firmanın elle seçtikleri ve yalnız onlara mı bakılacağı.</summary>
-public sealed record SmartAlertProductScope(bool OnlySelected, IReadOnlySet<Guid> SelectedIds)
+/// <summary>
+/// Otomasyonun bakacağı ürünler: firmanın elle (ya da grupla) seçtikleri ve yalnız onlara mı bakılacağı. Ürün bütün
+/// varyasyonlarıyla (<see cref="ProductIds"/>) ya da yalnız bazı varyasyonlarıyla (<see cref="VariantIds"/>) seçilir.
+/// </summary>
+/// <param name="ProductIds">Bütün varyasyonlarıyla seçilen ürünler.</param>
+/// <param name="VariantIds">Tek tek seçilen varyasyonlar.</param>
+/// <param name="VariantProductIds">Tek tek seçilen varyasyonların ürünleri.</param>
+public sealed record SmartAlertProductScope(
+    bool OnlySelected,
+    IReadOnlySet<Guid> ProductIds,
+    IReadOnlySet<Guid> VariantIds,
+    IReadOnlySet<Guid> VariantProductIds)
 {
-    /// <summary>Ürün izleniyor mu; sitedeki ürünle eşleşmeyen konu (null) yalnız bütün ürünlere bakılırken izlenir.</summary>
-    public bool Covers(Guid? productId) => !OnlySelected || (productId is { } id && SelectedIds.Contains(id));
+    /// <summary>Ürün izleniyor mu (bütünüyle ya da bir varyasyonuyla seçili); fiyat olayları ürüne bakar.</summary>
+    public bool CoversProduct(Guid productId)
+        => !OnlySelected || ProductIds.Contains(productId) || VariantProductIds.Contains(productId);
 
-    /// <summary>Siparişin ürünlerinden biri izleniyor mu; yalnız bütün siparişlere bakılırken ürünsüz sipariş de izlenir.</summary>
-    public bool CoversAny(IEnumerable<Guid> productIds) => !OnlySelected || productIds.Any(SelectedIds.Contains);
+    /// <summary>Varyasyon izleniyor mu: ürünü bütünüyle ya da kendisi seçili; stok olayları varyasyona bakar.</summary>
+    public bool CoversVariant(Guid productId, Guid variantId)
+        => !OnlySelected || ProductIds.Contains(productId) || VariantIds.Contains(variantId);
+
+    /// <summary>
+    /// Siparişin satırlarından biri izleniyor mu; satırın varyasyonu bulunamadıysa yalnız ürünü bütünüyle seçiliyken izlenir.
+    /// Yalnız bütün siparişlere bakılırken ürünsüz sipariş de izlenir.
+    /// </summary>
+    public bool CoversAny(IEnumerable<(Guid ProductId, Guid? VariantId)> lines)
+        => !OnlySelected || lines.Any(l => ProductIds.Contains(l.ProductId) || l.VariantId is { } id && VariantIds.Contains(id));
 }
 
 /// <summary>Olayın firmanın değiştirebildiği sınırı.</summary>

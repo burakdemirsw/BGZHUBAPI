@@ -51,6 +51,8 @@ namespace Persistance.Concretes.Services.Settings
             // SmartAlertAutomations'tan sonra: grup otomasyona bağlanır.
             "SmartAlertProductGroups.Tables.sql",
             "SmartAlertAutomationDates.Fields.sql",
+            // SmartAlertProductGroups ve SmartAlertAutomations'tan sonra: seçimlere varyasyon kolonu eklenir.
+            "SmartAlertProductVariants.Tables.sql",
             "StorefrontOrderReturn.Fields.sql",
             "StorefrontOrderEnabled.Fields.sql",
             "OrderSmsQuietHours.Fields.sql",

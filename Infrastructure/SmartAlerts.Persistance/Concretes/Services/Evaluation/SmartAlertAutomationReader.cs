@@ -13,8 +13,8 @@ using SmartAlerts.Persistance.Concretes.Services.Triggers;
 namespace SmartAlerts.Persistance.Concretes.Services.Evaluation;
 
 /// <summary>
-/// Şirketin açık otomasyonlarını sınırları, seçili ürünleri ve müşteri listeleriyle okur. Seçili ürünler, elle seçilenlerle
-/// seçilen ürün gruplarının o anki ürünlerinin birleşimidir.
+/// Şirketin açık otomasyonlarını sınırları, seçili ürünleri ve müşteri listeleriyle okur. Seçili ürünler (bütün varyasyonlarıyla ya
+/// da yalnız bazı varyasyonlarıyla), elle seçilenlerle seçilen ürün gruplarının o anki seçimlerinin birleşimidir.
 /// </summary>
 public sealed class SmartAlertAutomationReader(
     ISmartAlertRepository<SmartAlertAutomation> automationRepository,
@@ -44,15 +44,15 @@ public sealed class SmartAlertAutomationReader(
         var values = (await valueRepository.GetWhere(v => ids.Contains(v.AutomationId), tracking: false).ToListAsync(cancellationToken))
             .ToLookup(v => v.AutomationId);
         var products = (await productRepository.GetWhere(p => ids.Contains(p.AutomationId), tracking: false)
-                .Select(p => new { p.AutomationId, p.ProductId })
+                .Select(p => new { p.AutomationId, p.ProductId, p.VariantId })
                 .ToListAsync(cancellationToken))
-            .ToLookup(p => p.AutomationId, p => p.ProductId);
+            .ToLookup(p => p.AutomationId, p => new SmartAlertProductPick(p.ProductId, p.VariantId));
         var groupProducts = (await (
                     from link in automationGroupRepository.GetWhere(l => ids.Contains(l.AutomationId), tracking: false)
                     join item in groupItemRepository.GetAll(tracking: false) on link.GroupId equals item.GroupId
-                    select new { link.AutomationId, item.ProductId })
+                    select new { link.AutomationId, item.ProductId, item.VariantId })
                 .ToListAsync(cancellationToken))
-            .ToLookup(p => p.AutomationId, p => p.ProductId);
+            .ToLookup(p => p.AutomationId, p => new SmartAlertProductPick(p.ProductId, p.VariantId));
 
         var listIds = automations.Where(a => SmartAlertTriggerCatalog.Find(a.TriggerCode)!.Definition.CustomerList is not null).Select(a => a.Id).ToList();
         var customers = listIds.Count == 0
@@ -69,11 +69,21 @@ public sealed class SmartAlertAutomationReader(
                     a,
                     trigger,
                     ValuesOf(trigger.Definition, values[a.Id]),
-                    new SmartAlertProductScope(a.OnlySelectedProducts, products[a.Id].Concat(groupProducts[a.Id]).ToHashSet()),
+                    ScopeOf(a.OnlySelectedProducts, products[a.Id].Concat(groupProducts[a.Id]).ToList()),
                     customers.Contains(a.Id) ? new SmartAlertCustomerList(customers[a.Id]) : SmartAlertCustomerList.Empty,
                     SmartAlertSchedule.IsRunning(a, today));
             })
             .ToList();
+    }
+
+    private static SmartAlertProductScope ScopeOf(bool onlySelected, List<SmartAlertProductPick> picks)
+    {
+        var variants = picks.Where(p => p.VariantId is not null).ToList();
+        return new SmartAlertProductScope(
+            onlySelected,
+            picks.Where(p => p.VariantId is null).Select(p => p.ProductId).ToHashSet(),
+            variants.Select(p => p.VariantId!.Value).ToHashSet(),
+            variants.Select(p => p.ProductId).ToHashSet());
     }
 
     /// <summary>Sınırların geçerli değeri: kayıtlı değer, yoksa varsayılan; tanımın sınırları sonradan daralırsa sınıra çekilir.</summary>

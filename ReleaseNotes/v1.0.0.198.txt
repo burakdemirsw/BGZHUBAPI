@@ -1,0 +1,9 @@
+Sürüm 1.0.0.198 - 19.12.2026 02:46
+
+Otomasyonlar
+- Stok azaldı, Stok tükendi, Stok eklendi ve Stoğa yeniden girdi otomasyonları her varyasyona (beden / renk) ayrı bakıyor:
+  örneğin bir kabanın 38 bedeni tükenince öteki bedenlerinde stok olsa da haber verilir; uyarıda ürünün adının yanında
+  varyasyonun adı yazar.
+- Ürün gruplarına ve otomasyonlara ürünün yalnız bazı varyasyonları eklenebiliyor; "Seçtiğim ürünleri içeren siparişler"
+  seçilen varyasyonun satıldığı siparişlere bakıyor.
+- Ürünlerinizin varyasyonları sitenizin ürün listesi okununca gelir; ilk okuma kendiliğinden başlar.

@@ -84,8 +84,8 @@ public sealed class SmartAlertAutomationService(
             throw SmartAlertErrors.TooManyAutomations(SmartAlertTriggerCatalog.MaxAutomations);
 
         var values = ValidateValues(definition, request.Values);
-        var productIds = await ValidateProductsAsync(companyId, definition, request, cancellationToken);
-        var groupIds = await ValidateGroupsAsync(companyId, definition, request, productIds.Count, cancellationToken);
+        var picks = await ValidateProductsAsync(companyId, definition, request, cancellationToken);
+        var groupIds = await ValidateGroupsAsync(companyId, definition, request, picks.Count, cancellationToken);
         var customers = ValidateCustomers(definition, request.Customers);
         var today = SmartAlertTime.Today();
         ValidateSchedule(request, automation, today);
@@ -112,7 +112,7 @@ public sealed class SmartAlertAutomationService(
         automation.UpdatedDate = now;
 
         await SaveValuesAsync(automation.Id, values, now, cancellationToken);
-        await SaveProductsAsync(automation.Id, productIds, now, cancellationToken);
+        await SaveProductsAsync(automation.Id, picks, now, cancellationToken);
         await SaveGroupsAsync(automation.Id, groupIds, now, cancellationToken);
         if (customers is not null)
             await SaveCustomersAsync(companyId, automation.Id, customers, now, cancellationToken);
@@ -207,23 +207,22 @@ public sealed class SmartAlertAutomationService(
             throw SmartAlertErrors.EndDatePassed;
     }
 
-    private async Task<List<Guid>> ValidateProductsAsync(
+    /// <summary>Elle seçilen ürünler (bütün varyasyonlarıyla) ve tek tek seçilen varyasyonlar; ürüne bakmayan olayda boş.</summary>
+    private async Task<List<SmartAlertProductPick>> ValidateProductsAsync(
         Guid companyId, SmartAlertTriggerDefinition definition, SaveSmartAlertAutomationRequest request, CancellationToken cancellationToken)
     {
-        var productIds = (request.ProductIds ?? []).Distinct().ToList();
+        var count = (request.ProductIds?.Count ?? 0) + (request.VariantIds?.Count ?? 0);
         if (definition.ProductSelection is null)
         {
-            if (request.OnlySelectedProducts || productIds.Count > 0)
+            if (request.OnlySelectedProducts || count > 0)
                 throw SmartAlertErrors.ProductSelectionNotSupported(definition.Name);
             return [];
         }
 
-        if (productIds.Count > SmartAlertTriggerCatalog.MaxSelectedProducts)
+        if (count > SmartAlertTriggerCatalog.MaxSelectedProducts)
             throw SmartAlertErrors.TooManyProducts(SmartAlertTriggerCatalog.MaxSelectedProducts);
-        if (productIds.Count > 0 && (await productRepository.GetSummariesAsync(companyId, productIds, cancellationToken)).Count != productIds.Count)
-            throw SmartAlertErrors.ProductNotFound;
 
-        return productIds;
+        return await SmartAlertProductPicks.ValidateAsync(productRepository, companyId, request.ProductIds, request.VariantIds, cancellationToken);
     }
 
     /// <summary>
@@ -303,17 +302,18 @@ public sealed class SmartAlertAutomationService(
         }
     }
 
-    private async Task SaveProductsAsync(Guid automationId, List<Guid> productIds, DateTime now, CancellationToken cancellationToken)
+    private async Task SaveProductsAsync(Guid automationId, List<SmartAlertProductPick> picks, DateTime now, CancellationToken cancellationToken)
     {
         var saved = await automationProductRepository.GetWhere(p => p.AutomationId == automationId).ToListAsync(cancellationToken);
-        var selected = productIds.ToHashSet();
-        automationProductRepository.RemoveRange(saved.Where(p => !selected.Contains(p.ProductId)));
-        selected.ExceptWith(saved.Select(p => p.ProductId));
-        await automationProductRepository.AddRangeAsync(selected.Select(id => new SmartAlertAutomationProduct
+        var selected = picks.ToHashSet();
+        automationProductRepository.RemoveRange(saved.Where(p => !selected.Contains(new SmartAlertProductPick(p.ProductId, p.VariantId))));
+        selected.ExceptWith(saved.Select(p => new SmartAlertProductPick(p.ProductId, p.VariantId)));
+        await automationProductRepository.AddRangeAsync(selected.Select(pick => new SmartAlertAutomationProduct
         {
             Id = Guid.NewGuid(),
             AutomationId = automationId,
-            ProductId = id,
+            ProductId = pick.ProductId,
+            VariantId = pick.VariantId,
             CreatedDate = now,
             UpdatedDate = now
         }));
@@ -387,9 +387,9 @@ public sealed class SmartAlertAutomationService(
         var values = (await valueRepository.GetWhere(v => ids.Contains(v.AutomationId), tracking: false).ToListAsync(cancellationToken))
             .ToLookup(v => v.AutomationId);
         var selections = (await automationProductRepository.GetWhere(p => ids.Contains(p.AutomationId), tracking: false)
-                .Select(p => new { p.AutomationId, p.ProductId })
+                .Select(p => new { p.AutomationId, p.ProductId, p.VariantId })
                 .ToListAsync(cancellationToken))
-            .ToLookup(p => p.AutomationId, p => p.ProductId);
+            .ToLookup(p => p.AutomationId, p => new SmartAlertProductPick(p.ProductId, p.VariantId));
         var groupLinks = await (
                 from link in automationGroupRepository.GetWhere(l => ids.Contains(l.AutomationId), tracking: false)
                 join g in groupRepository.GetAll(tracking: false) on link.GroupId equals g.Id
@@ -420,13 +420,11 @@ public sealed class SmartAlertAutomationService(
                 .ToListAsync(cancellationToken))
             .ToDictionary(s => s.AutomationId);
 
-        var productIds = selections.SelectMany(g => g).Distinct().ToList();
         var siteNames = (await referenceRepository.GetChannelsAsync(companyId, SmartAlertChannels.Codes, cancellationToken))
             .ToDictionary(c => c.CompanyExtensionId, c => c.Name);
-        var products = productIds.Count == 0
-            ? new Dictionary<Guid, SmartAlertProductResponse>()
-            : (await productRepository.GetSummariesAsync(companyId, productIds, cancellationToken))
-                .ToDictionary(p => p.Id, p => SmartAlertProductService.Map(p, siteNames.GetValueOrDefault(p.CompanyExtensionId)));
+        var products = (await SmartAlertProductPicks.DescribeAsync(
+                productRepository, companyId, selections.SelectMany(g => g).Distinct().ToList(), siteNames, cancellationToken))
+            .ToDictionary(p => new SmartAlertProductPick(p.Id, p.VariantId));
         var today = SmartAlertTime.Today();
 
         return automations
@@ -434,7 +432,9 @@ public sealed class SmartAlertAutomationService(
             {
                 var definition = SmartAlertTriggerCatalog.Find(a.TriggerCode)!.Definition;
                 var automationValues = SmartAlertAutomationReader.ValuesOf(definition, values[a.Id]);
-                var selected = selections[a.Id].Where(products.ContainsKey).Select(id => products[id]).OrderBy(p => p.Name).ToList();
+                // Sözlük ekleme sırasını korur: ürün adına, sonra varyasyonun sitedeki sırasına göre.
+                var own = selections[a.Id].ToHashSet();
+                var selected = products.Where(p => own.Contains(p.Key)).Select(p => p.Value).ToList();
                 var selectedGroups = groups[a.Id].ToList();
                 var list = customers[a.Id].Select(c => new SmartAlertCustomerResponse(c.Id, c.FullName, c.Phone, c.Email, c.Note)).ToList();
                 var stats = alertStats.GetValueOrDefault(a.Id);
@@ -446,7 +446,7 @@ public sealed class SmartAlertAutomationService(
                     definition.Name,
                     definition.Icon,
                     a.IsEnabled,
-                    Summarize(a, definition, automationValues, selected.Count, selectedGroups, list.Count),
+                    Summarize(a, definition, automationValues, selected, selectedGroups, list.Count),
                     automationValues,
                     a.OnlySelectedProducts,
                     selected,
@@ -467,7 +467,7 @@ public sealed class SmartAlertAutomationService(
     /// grubu: Çok Satanlar, 3 ürün · Başlangıç: 20.12.2026 · Bitiş: 31.12.2026").
     /// </summary>
     private static string Summarize(
-        SmartAlertAutomation automation, SmartAlertTriggerDefinition definition, Dictionary<string, int> values, int productCount,
+        SmartAlertAutomation automation, SmartAlertTriggerDefinition definition, Dictionary<string, int> values, List<SmartAlertProductResponse> products,
         List<SmartAlertProductGroupRef> groups, int customerCount)
     {
         var parts = definition.Parameters
@@ -477,7 +477,7 @@ public sealed class SmartAlertAutomationService(
             .ToList();
         if (definition.ProductSelection is { } selection)
             parts.Add(automation.OnlySelectedProducts
-                ? $"{(groups.Count > 0 ? selection.Groups : selection.OnlySelected).Label}: {SelectionText(productCount, groups)}"
+                ? $"{(groups.Count > 0 ? selection.Groups : selection.OnlySelected).Label}: {SelectionText(products, groups)}"
                 : selection.Default.Label);
         if (definition.CustomerList is not null)
             parts.Add($"{SmartAlertText.Count(customerCount)} müşteri");
@@ -488,12 +488,18 @@ public sealed class SmartAlertAutomationService(
         return string.Join(Separator, parts);
     }
 
-    /// <summary>Seçimin kısa yazılışı: grupların adı ve tek tek seçilen ürün sayısı ("Çok Satanlar, Yeni Sezon, 3 ürün").</summary>
-    private static string SelectionText(int productCount, List<SmartAlertProductGroupRef> groups)
+    /// <summary>
+    /// Seçimin kısa yazılışı: grupların adı, tek tek seçilen ürün ve varyasyon sayısı ("Çok Satanlar, Yeni Sezon, 3 ürün, 2 varyasyon").
+    /// </summary>
+    private static string SelectionText(List<SmartAlertProductResponse> products, List<SmartAlertProductGroupRef> groups)
     {
         var items = groups.Select(g => g.Name).ToList();
-        if (productCount > 0 || items.Count == 0)
+        var productCount = products.Count(p => p.VariantId is null);
+        var variantCount = products.Count - productCount;
+        if (productCount > 0 || (variantCount == 0 && items.Count == 0))
             items.Add($"{SmartAlertText.Count(productCount)} ürün");
+        if (variantCount > 0)
+            items.Add($"{SmartAlertText.Count(variantCount)} varyasyon");
         return string.Join(", ", items);
     }
 }

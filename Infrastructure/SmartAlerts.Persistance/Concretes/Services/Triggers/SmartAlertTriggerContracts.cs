@@ -13,10 +13,16 @@ internal interface ISmartAlertTrigger
     SmartAlertTriggerDefinition Definition { get; }
 }
 
-/// <summary>Ürünün stoğuna ya da fiyatına bakan olay.</summary>
+/// <summary>Ürünün fiyatına bakan olay; ürün başına bakılır.</summary>
 internal interface ISmartAlertProductTrigger : ISmartAlertTrigger
 {
     SmartAlertDecision Evaluate(SmartAlertProductChange change, SmartAlertAutomationState automation);
+}
+
+/// <summary>Stoğa bakan olay; ürünün her varyasyonuna (beden / renk) ayrı bakılır.</summary>
+internal interface ISmartAlertStockTrigger : ISmartAlertTrigger
+{
+    SmartAlertDecision Evaluate(SmartAlertStockChange change, SmartAlertAutomationState automation);
 }
 
 /// <summary>Siparişe (ya da siparişin müşterisine) bakan olay.</summary>
@@ -72,10 +78,21 @@ internal sealed record SmartAlertProductSnapshot(
         => Price != product.Price || !string.Equals(CurrencyCode, product.CurrencyCode, StringComparison.OrdinalIgnoreCase);
 }
 
-/// <summary>Ürünün okunan son hâli ve önceki hâli; ürün ilk kez okunduysa <see cref="Before"/> null.</summary>
-internal sealed record SmartAlertProductChange(SmartAlertProductSnapshot? Before, SmartAlertProduct After)
+/// <summary>
+/// Ürünün okunan son hâli ve önceki hâli; ürün ilk kez okunduysa <see cref="Before"/> null. <see cref="Stock"/> varyasyonlarının
+/// stok değişiklikleridir (varyasyonu okunmamış üründe ürünün kendisi).
+/// </summary>
+internal sealed record SmartAlertProductChange(SmartAlertProductSnapshot? Before, SmartAlertProduct After, IReadOnlyList<SmartAlertStockChange> Stock)
 {
     public string SubjectKey => SmartAlertSubjects.Product(After.Id);
+
+    /// <summary>Varyasyonları okundu mu; okunduysa stok olayları ürüne değil varyasyonlara bakar.</summary>
+    public bool HasVariants => Stock.Any(s => s.VariantId is not null);
+
+    /// <summary>Önceden bilinen ürünün ya da varyasyonlarından birinin stoğu veya fiyatı değişti mi.</summary>
+    public bool HasChanged
+        => Before is { } before && (before.StockDiffers(After) || before.PriceDiffers(After))
+           || Stock.Any(s => s.Before is { } stock && stock.StockDiffers(s.After));
 
     /// <summary>Ürün sitede satışta ve stoğu takip ediliyor (stoksuz da satılan ürün stok uyarısı vermez).</summary>
     public bool TracksStock => After is { IsActive: true, IsRemoved: false, SellsWithoutStock: false };
@@ -84,11 +101,47 @@ internal sealed record SmartAlertProductChange(SmartAlertProductSnapshot? Before
         => new(SubjectKey, After.Name, detail, After.CompanyExtensionId, After.ProductUrl, isNewEvent);
 }
 
+/// <summary>Stoğu izlenen kalemin (varyasyon ya da ürün) stok durumu.</summary>
+/// <param name="IsActive">Satışta mı: varyasyonda ürün de varyasyon da satışta.</param>
+/// <param name="IsRemoved">Sitede yok: varyasyonda ürün ya da varyasyon kalkmış.</param>
+internal sealed record SmartAlertStockState(int StockQuantity, bool IsActive, bool IsRemoved, bool SellsWithoutStock)
+{
+    /// <summary>Stok ya da satış durumu değişti mi.</summary>
+    public bool StockDiffers(SmartAlertStockState after) => this != after;
+}
+
+/// <summary>
+/// Bir varyasyonun (beden / renk) okunan son stoğu ve önceki stoğu; varyasyon ilk kez okunduysa <see cref="Before"/> null.
+/// Varyasyonları okunmamış üründe ürünün kendisidir (<see cref="VariantId"/> null).
+/// </summary>
+/// <param name="Title">Uyarının başlığı: ürün adı, birden çok varyasyonu varsa yanında varyasyonun adı.</param>
+internal sealed record SmartAlertStockChange(
+    SmartAlertStockState? Before,
+    SmartAlertStockState After,
+    Guid ProductId,
+    Guid? VariantId,
+    string Title,
+    Guid CompanyExtensionId,
+    string? LinkUrl)
+{
+    public string SubjectKey => VariantId is { } id ? SmartAlertSubjects.Variant(id) : SmartAlertSubjects.Product(ProductId);
+
+    /// <summary>Satışta ve stoğu takip ediliyor (stoksuz da satılan kalem stok uyarısı vermez).</summary>
+    public bool TracksStock => After is { IsActive: true, IsRemoved: false, SellsWithoutStock: false };
+
+    public SmartAlertFinding Finding(string detail, bool isNewEvent = false)
+        => new(SubjectKey, Title, detail, CompanyExtensionId, LinkUrl, isNewEvent);
+}
+
 /// <summary>Sitenin bildirdiği siparişin son hâli; sipariş ilk kez geldiyse <see cref="Before"/> null.</summary>
 /// <param name="IsCancellation">Sipariş iptal edildi (tamamlanmamış sepet ve silinen sipariş iptal sayılmaz).</param>
 /// <param name="Total">Siparişin tutarı (kargo dahil, iptal edilen adetler hariç).</param>
 /// <param name="Phones">Müşterinin, teslimat ve fatura alıcısının telefonları; yalnız müşteri listesiyle eşleştirmede kullanılır.</param>
 /// <param name="Emails">Müşterinin e-postası; yalnız müşteri listesiyle eşleştirmede kullanılır.</param>
+/// <param name="Items">
+/// Siparişin satırlarındaki, iptal edilmemiş ürünler (sitedeki ürünle eşleşenler) ve varyasyonları (stok kodu ya da barkodla
+/// bulunamadıysa null).
+/// </param>
 internal sealed record SmartAlertOrderChange(
     SmartAlertOrderState? Before,
     SmartAlertOrder After,
@@ -97,13 +150,10 @@ internal sealed record SmartAlertOrderChange(
     string? CurrencyCode,
     IReadOnlyList<string?> Phones,
     IReadOnlyList<string?> Emails,
-    DateTime Now)
+    DateTime Now,
+    IReadOnlyList<(Guid ProductId, Guid? VariantId)> Items)
 {
     public string SubjectKey => SmartAlertSubjects.Order(After.Id);
-
-    /// <summary>Siparişin satırlarındaki, iptal edilmemiş ürünler (sitedeki ürünle eşleşenler).</summary>
-    public IEnumerable<Guid> ProductIds
-        => After.Lines.Where(l => l.ProductId is not null && l.Quantity > l.CancelledQuantity).Select(l => l.ProductId!.Value);
 
     public SmartAlertFinding Finding(string title, string detail, bool isNewEvent = false)
         => new(SubjectKey, title, detail, After.CompanyExtensionId, IsNewEvent: isNewEvent);
@@ -130,6 +180,8 @@ internal static class SmartAlertSubjects
     private const string ProductPrefix = "product:";
 
     public static string Product(Guid productId) => $"{ProductPrefix}{productId:N}";
+
+    public static string Variant(Guid variantId) => $"variant:{variantId:N}";
 
     public static string Order(Guid orderId) => $"order:{orderId:N}";
 }

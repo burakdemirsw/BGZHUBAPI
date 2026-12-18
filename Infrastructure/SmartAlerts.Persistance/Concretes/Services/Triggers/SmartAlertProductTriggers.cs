@@ -5,17 +5,18 @@ using SmartAlerts.Persistance.Concretes.Services.Common;
 
 namespace SmartAlerts.Persistance.Concretes.Services.Triggers;
 
-// Ürün olayları sitenin ürün bildirimiyle (ve sipariş bildirimiyle okunan satır ürünleriyle) tetiklenir. Ürün ilk kez okunduğunda
-// (Before null) önceki hâli bilinmez: stok olayları karar vermez, ürün yalnız kaydedilir.
+// Ürün olayları sitenin ürün bildirimiyle (ve sipariş bildirimiyle okunan satır ürünleriyle) tetiklenir. Stok olayları ürünün
+// her varyasyonuna (beden / renk) ayrı bakar, fiyat olayları ürüne. Ürün ya da varyasyon ilk kez okunduğunda (Before null) önceki
+// hâli bilinmez: stok olayları karar vermez, yalnız kaydedilir.
 
-/// <summary>Stok azaldı: satıştaki ürünün stoğu sınıra ya da altına indi; stok sınırın üstüne çıkınca uyarı sona erer.</summary>
-internal sealed class StockBelowTrigger : ISmartAlertProductTrigger
+/// <summary>Stok azaldı: satıştaki varyasyonun stoğu sınıra ya da altına indi; stok sınırın üstüne çıkınca uyarı sona erer.</summary>
+internal sealed class StockBelowTrigger : ISmartAlertStockTrigger
 {
     public SmartAlertTriggerDefinition Definition { get; } = new(
         SmartAlertCodes.Triggers.StockBelow,
         SmartAlertCodes.Subjects.Product,
         "Stok azaldı",
-        "Satıştaki bir ürünün stoğu belirlediğiniz adede ya da altına indiğinde haber verir. Stok yeniden artınca uyarı kendiliğinden kapanır.",
+        "Satıştaki bir ürünün herhangi bir varyasyonunun (beden / renk) stoğu belirlediğiniz adede ya da altına indiğinde haber verir. Stok yeniden artınca uyarı kendiliğinden kapanır.",
         "fa-solid fa-arrow-trend-down",
         "ürünün stoğu azaldı",
         Lifetime: null,
@@ -23,7 +24,7 @@ internal sealed class StockBelowTrigger : ISmartAlertProductTrigger
         [new(SmartAlertTriggerCatalog.Keys.Threshold, "Stok sınırı", "adet", "Stok bu adet ya da altına inince haber verilir.", 5, 0, 100_000)],
         SmartAlertTriggerCatalog.AllProducts);
 
-    public SmartAlertDecision Evaluate(SmartAlertProductChange change, SmartAlertAutomationState automation)
+    public SmartAlertDecision Evaluate(SmartAlertStockChange change, SmartAlertAutomationState automation)
     {
         if (change.Before is not { } before || !before.StockDiffers(change.After))
             return SmartAlertDecision.None;
@@ -36,14 +37,14 @@ internal sealed class StockBelowTrigger : ISmartAlertProductTrigger
     }
 }
 
-/// <summary>Stok tükendi: satıştaki ürünün stoğu sıfıra indi; stok gelince uyarı sona erer.</summary>
-internal sealed class StockOutTrigger : ISmartAlertProductTrigger
+/// <summary>Stok tükendi: satıştaki varyasyonun stoğu sıfıra indi; stok gelince uyarı sona erer.</summary>
+internal sealed class StockOutTrigger : ISmartAlertStockTrigger
 {
     public SmartAlertTriggerDefinition Definition { get; } = new(
         SmartAlertCodes.Triggers.StockOut,
         SmartAlertCodes.Subjects.Product,
         "Stok tükendi",
-        "Satıştaki bir ürünün stoğu sıfıra indiğinde haber verir. Stok gelince uyarı kendiliğinden kapanır. Stoksuz da satılan ürünler için uyarı gelmez.",
+        "Satıştaki bir ürünün herhangi bir varyasyonunun (beden / renk) stoğu sıfıra indiğinde haber verir. Stok gelince uyarı kendiliğinden kapanır. Stoksuz da satılan ürünler için uyarı gelmez.",
         "fa-solid fa-box-open",
         "ürünün stoğu tükendi",
         Lifetime: null,
@@ -51,7 +52,7 @@ internal sealed class StockOutTrigger : ISmartAlertProductTrigger
         [],
         SmartAlertTriggerCatalog.AllProducts);
 
-    public SmartAlertDecision Evaluate(SmartAlertProductChange change, SmartAlertAutomationState automation)
+    public SmartAlertDecision Evaluate(SmartAlertStockChange change, SmartAlertAutomationState automation)
     {
         if (change.Before is not { } before || !before.StockDiffers(change.After))
             return SmartAlertDecision.None;
@@ -62,14 +63,14 @@ internal sealed class StockOutTrigger : ISmartAlertProductTrigger
     }
 }
 
-/// <summary>Stok eklendi: ürünün stoğu sınırdaki adetten çok arttı (mal girişi, iade). Haberdir; bir gün sonra sona erer.</summary>
-internal sealed class StockAddedTrigger : ISmartAlertProductTrigger
+/// <summary>Stok eklendi: varyasyonun stoğu sınırdaki adetten çok arttı (mal girişi, iade). Haberdir; bir gün sonra sona erer.</summary>
+internal sealed class StockAddedTrigger : ISmartAlertStockTrigger
 {
     public SmartAlertTriggerDefinition Definition { get; } = new(
         SmartAlertCodes.Triggers.StockAdded,
         SmartAlertCodes.Subjects.Product,
         "Stok eklendi",
-        "Bir ürünün stoğu belirlediğiniz adet kadar ya da daha çok arttığında haber verir (ör. mal girişi, iade).",
+        "Bir ürünün herhangi bir varyasyonunun (beden / renk) stoğu belirlediğiniz adet kadar ya da daha çok arttığında haber verir (ör. mal girişi, iade).",
         "fa-solid fa-boxes-stacked",
         "ürüne stok eklendi",
         Lifetime: TimeSpan.FromDays(1),
@@ -77,7 +78,7 @@ internal sealed class StockAddedTrigger : ISmartAlertProductTrigger
         [new(SmartAlertTriggerCatalog.Keys.MinAdded, "En az artış", "adet", "Stok bu kadar ya da daha çok artınca haber verilir.", 1, 1, 100_000)],
         SmartAlertTriggerCatalog.AllProducts);
 
-    public SmartAlertDecision Evaluate(SmartAlertProductChange change, SmartAlertAutomationState automation)
+    public SmartAlertDecision Evaluate(SmartAlertStockChange change, SmartAlertAutomationState automation)
     {
         if (change.Before is not { } before || change.After.IsRemoved)
             return SmartAlertDecision.None;
@@ -92,14 +93,14 @@ internal sealed class StockAddedTrigger : ISmartAlertProductTrigger
     }
 }
 
-/// <summary>Stoğa yeniden girdi: tükenmiş ürünün stoğu geldi. Haberdir; bir gün sonra sona erer.</summary>
-internal sealed class BackInStockTrigger : ISmartAlertProductTrigger
+/// <summary>Stoğa yeniden girdi: tükenmiş varyasyonun stoğu geldi. Haberdir; bir gün sonra sona erer.</summary>
+internal sealed class BackInStockTrigger : ISmartAlertStockTrigger
 {
     public SmartAlertTriggerDefinition Definition { get; } = new(
         SmartAlertCodes.Triggers.BackInStock,
         SmartAlertCodes.Subjects.Product,
         "Stoğa yeniden girdi",
-        "Tükenmiş bir ürünün stoğu yeniden geldiğinde haber verir.",
+        "Tükenmiş bir ürünün ya da varyasyonunun (beden / renk) stoğu yeniden geldiğinde haber verir.",
         "fa-solid fa-box",
         "ürün yeniden stokta",
         Lifetime: TimeSpan.FromDays(1),
@@ -107,7 +108,7 @@ internal sealed class BackInStockTrigger : ISmartAlertProductTrigger
         [],
         SmartAlertTriggerCatalog.AllProducts);
 
-    public SmartAlertDecision Evaluate(SmartAlertProductChange change, SmartAlertAutomationState automation)
+    public SmartAlertDecision Evaluate(SmartAlertStockChange change, SmartAlertAutomationState automation)
     {
         if (change.Before is not { } before || before.StockQuantity > 0 || change.After.StockQuantity <= 0 || change.After.IsRemoved)
             return SmartAlertDecision.None;

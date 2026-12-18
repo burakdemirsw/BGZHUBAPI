@@ -6,7 +6,7 @@ using SmartAlerts.Domain.Constants;
 namespace SmartAlerts.Persistance.Concretes.Services.Triggers;
 
 /// <summary>
-/// Otomasyonların konuları ve olayları. Yeni olay = <see cref="ISmartAlertProductTrigger"/> ya da <see cref="ISmartAlertOrderTrigger"/>
+/// Otomasyonların konuları ve olayları. Yeni olay = <see cref="ISmartAlertStockTrigger"/>, <see cref="ISmartAlertProductTrigger"/> ya da <see cref="ISmartAlertOrderTrigger"/>
 /// sınıfı + <see cref="All"/>'a kayıt; ekran, sihirbaz, bildirim tipi ve uyarı listesi onu kendiliğinden gösterir. Sıra ekrandaki
 /// sıradır.
 /// </summary>

@@ -38,9 +38,12 @@ public class SmartAlertAutomationValue : BaseEntity
     public int Value { get; set; }
 }
 
-/// <summary>Otomasyon için elle seçilen ürün.</summary>
+/// <summary>Otomasyon için elle seçilen ürün ya da ürünün bir varyasyonu.</summary>
 public class SmartAlertAutomationProduct : BaseEntity
 {
     public Guid AutomationId { get; set; }
     public Guid ProductId { get; set; }
+
+    /// <summary>Seçilen varyasyon (<see cref="SmartAlertProductVariant"/>); null ise ürünün bütün varyasyonları.</summary>
+    public Guid? VariantId { get; set; }
 }

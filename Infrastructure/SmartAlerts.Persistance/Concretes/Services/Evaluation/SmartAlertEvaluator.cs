@@ -17,7 +17,8 @@ using SmartAlerts.Persistance.Context.Configurations;
 namespace SmartAlerts.Persistance.Concretes.Services.Evaluation;
 
 /// <summary>
-/// Değişen ürün ve siparişleri şirketin açık otomasyonlarına verir: olay gerçekleştiyse uyarı açar ve bildirir (telefon, açıksa mail ve SMS), süren
+/// Değişen ürün ve siparişleri şirketin açık otomasyonlarına verir (stok olayları ürünün her varyasyonuna ayrı, fiyat olayları ürüne
+/// bakar): olay gerçekleştiyse uyarı açar ve bildirir (telefon, açıksa mail ve SMS), süren
 /// uyarının metnini yeniler, düzeleni kapatır. Kullanıcının kapattığı uyarı, durum düzelene kadar yeniden bildirilmez. Bir
 /// otomasyonun aynı anda bulduğu uyarılar tek bildirimde gider. Başlangıç tarihi gelmemiş otomasyon atlanır.
 /// </summary>
@@ -35,32 +36,53 @@ public sealed class SmartAlertEvaluator(
         var pending = new List<Pending>();
         foreach (var automation in automations)
         {
-            if (!automation.HasStarted || automation.Trigger is not ISmartAlertProductTrigger trigger)
+            if (!automation.HasStarted)
                 continue;
 
             foreach (var change in changes)
             {
-                // İzlenmeyen ürünün (seçimden çıkarılan) açık uyarısı kapanır.
-                var decision = automation.Products.Covers(change.After.Id) ? trigger.Evaluate(change, automation) : SmartAlertDecision.Resolve;
-                if (decision.Kind != SmartAlertDecisionKind.None)
-                    pending.Add(new Pending(automation, change.SubjectKey, decision));
+                // İzlenmeyen ürünün / varyasyonun (seçimden çıkarılan) açık uyarısı kapanır.
+                if (automation.Trigger is ISmartAlertProductTrigger productTrigger)
+                {
+                    Add(automation, change.SubjectKey,
+                        automation.Products.CoversProduct(change.After.Id) ? productTrigger.Evaluate(change, automation) : SmartAlertDecision.Resolve);
+                }
+                else if (automation.Trigger is ISmartAlertStockTrigger stockTrigger)
+                {
+                    foreach (var stock in change.Stock)
+                    {
+                        var isCovered = stock.VariantId is { } variantId
+                            ? automation.Products.CoversVariant(stock.ProductId, variantId)
+                            : automation.Products.CoversProduct(stock.ProductId);
+                        Add(automation, stock.SubjectKey, isCovered ? stockTrigger.Evaluate(stock, automation) : SmartAlertDecision.Resolve);
+                    }
+
+                    // Varyasyonları okununca ürünün kendisine açılmış eski stok uyarısı kapanır; uyarı varyasyona açılır.
+                    if (change.HasVariants)
+                        Add(automation, change.SubjectKey, SmartAlertDecision.Resolve);
+                }
             }
         }
 
         return ApplyAsync(companyId, pending, cancellationToken);
+
+        void Add(SmartAlertAutomationState automation, string subjectKey, SmartAlertDecision decision)
+        {
+            if (decision.Kind != SmartAlertDecisionKind.None)
+                pending.Add(new Pending(automation, subjectKey, decision));
+        }
     }
 
     internal Task EvaluateOrderAsync(
         Guid companyId, IReadOnlyList<SmartAlertAutomationState> automations, SmartAlertOrderChange change, CancellationToken cancellationToken)
     {
-        var productIds = change.ProductIds.ToList();
         var pending = new List<Pending>();
         foreach (var automation in automations)
         {
             if (!automation.HasStarted || automation.Trigger is not ISmartAlertOrderTrigger trigger)
                 continue;
 
-            var isCovered = automation.Definition.ProductSelection is null || automation.Products.CoversAny(productIds);
+            var isCovered = automation.Definition.ProductSelection is null || automation.Products.CoversAny(change.Items);
             var decision = isCovered ? trigger.Evaluate(change, automation) : SmartAlertDecision.Resolve;
             if (decision.Kind != SmartAlertDecisionKind.None)
                 pending.Add(new Pending(automation, change.SubjectKey, decision));

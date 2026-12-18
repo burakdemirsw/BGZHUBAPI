@@ -124,12 +124,12 @@ public class SmartAlertsController(
     [AiAction("smart_alerts.list_products", AiAppActionKind.Read, "İzlenen sitelerin ürünleri, ada / stok koduna göre aranır (searchTerm); otomasyonda elle seçilecek ürünün kimliği buradan alınır.")]
     [HttpPost("products/paged")]
     [MenuAccessRequired(MenuUrls.SmartAlerts, MenuUrls.SmartAlertProductGroups)]
-    public async Task<ActionResult<ApiResponse<PagedResult<SmartAlertProductResponse>>>> GetProductsAsync(
+    public async Task<ActionResult<ApiResponse<PagedResult<SmartAlertPickerProductResponse>>>> GetProductsAsync(
         [FromBody] SmartAlertProductPagedRequest request,
         CancellationToken cancellationToken)
     {
         var data = await productService.GetPagedAsync(CurrentUserId, request, cancellationToken);
-        return Ok(ApiResponse<PagedResult<SmartAlertProductResponse>>.Success(data));
+        return Ok(ApiResponse<PagedResult<SmartAlertPickerProductResponse>>.Success(data));
     }
 
     /// <summary>Şirketin ürün grupları (ör. "Çok Satanlar"), ada göre; ürün sayısı ve kullanan otomasyonlarla.</summary>

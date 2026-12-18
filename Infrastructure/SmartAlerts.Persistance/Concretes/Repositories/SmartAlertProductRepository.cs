@@ -22,9 +22,21 @@ public class SmartAlertProductRepository(SmartAlertsDbContext context) : ISmartA
             .ToDictionaryAsync(p => p.ExternalProductId, StringComparer.OrdinalIgnoreCase, cancellationToken);
 
     /// <inheritdoc />
-    public async Task SaveAsync(IReadOnlyCollection<SmartAlertProduct> newProducts, CancellationToken cancellationToken = default)
+    public async Task<ILookup<Guid, SmartAlertProductVariant>> GetVariantsForUpdateAsync(
+        IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken = default)
+    {
+        var variants = new List<SmartAlertProductVariant>();
+        foreach (var ids in productIds.Chunk(SmartAlertBatch.Size))
+            variants.AddRange(await context.Set<SmartAlertProductVariant>().Where(v => ids.Contains(v.ProductId)).ToListAsync(cancellationToken));
+        return variants.ToLookup(v => v.ProductId);
+    }
+
+    /// <inheritdoc />
+    public async Task SaveAsync(
+        IReadOnlyCollection<SmartAlertProduct> newProducts, IReadOnlyCollection<SmartAlertProductVariant> newVariants, CancellationToken cancellationToken = default)
     {
         context.AddRange(newProducts);
+        context.AddRange(newVariants);
         try
         {
             await context.SaveChangesAsync(cancellationToken);
@@ -37,7 +49,7 @@ public class SmartAlertProductRepository(SmartAlertsDbContext context) : ISmartA
     }
 
     /// <inheritdoc />
-    public async Task<List<Guid>> MarkMissingAsRemovedAsync(
+    public async Task<(List<Guid> ProductIds, List<Guid> VariantIds)> MarkMissingAsRemovedAsync(
         Guid companyExtensionId, IReadOnlySet<string> seenExternalIds, CancellationToken cancellationToken = default)
     {
         var current = await context.Set<SmartAlertProduct>().AsNoTracking()
@@ -46,6 +58,7 @@ public class SmartAlertProductRepository(SmartAlertsDbContext context) : ISmartA
             .ToListAsync(cancellationToken);
 
         var removed = current.Where(p => !seenExternalIds.Contains(p.ExternalProductId)).Select(p => p.Id).ToList();
+        var removedVariants = new List<Guid>();
         var now = DateTime.UtcNow;
         foreach (var ids in removed.Chunk(SmartAlertBatch.Size))
         {
@@ -55,9 +68,16 @@ public class SmartAlertProductRepository(SmartAlertsDbContext context) : ISmartA
                     .SetProperty(p => p.IsRemoved, true)
                     .SetProperty(p => p.IsActive, false)
                     .SetProperty(p => p.UpdatedDate, now), cancellationToken);
+
+            var variants = context.Set<SmartAlertProductVariant>().Where(v => ids.Contains(v.ProductId) && !v.IsRemoved);
+            removedVariants.AddRange(await variants.Select(v => v.Id).ToListAsync(cancellationToken));
+            await variants.ExecuteUpdateAsync(u => u
+                .SetProperty(v => v.IsRemoved, true)
+                .SetProperty(v => v.IsActive, false)
+                .SetProperty(v => v.UpdatedDate, now), cancellationToken);
         }
 
-        return removed;
+        return (removed, removedVariants);
     }
 
     /// <inheritdoc />
@@ -86,6 +106,51 @@ public class SmartAlertProductRepository(SmartAlertsDbContext context) : ISmartA
             .ToListAsync(cancellationToken);
 
     /// <inheritdoc />
+    public async Task<List<SmartAlertProductVariantSummary>> GetVariantSummariesAsync(
+        Guid companyId, IReadOnlyCollection<Guid> variantIds, CancellationToken cancellationToken = default)
+    {
+        var result = new List<SmartAlertProductVariantSummary>();
+        foreach (var ids in variantIds.Chunk(SmartAlertBatch.Size))
+        {
+            result.AddRange(await VariantSummaries(context.Set<SmartAlertProductVariant>().AsNoTracking()
+                    .Where(v => v.CompanyId == companyId && ids.Contains(v.Id)))
+                .ToListAsync(cancellationToken));
+        }
+
+        return result;
+    }
+
+    /// <inheritdoc />
+    public async Task<List<SmartAlertProductVariantSummary>> GetVariantsOfAsync(
+        IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken = default)
+    {
+        var result = new List<SmartAlertProductVariantSummary>();
+        foreach (var ids in productIds.Chunk(SmartAlertBatch.Size))
+        {
+            result.AddRange(await VariantSummaries(context.Set<SmartAlertProductVariant>().AsNoTracking()
+                    .Where(v => ids.Contains(v.ProductId) && !v.IsRemoved)
+                    .OrderBy(v => v.ProductId).ThenBy(v => v.SortOrder))
+                .ToListAsync(cancellationToken));
+        }
+
+        return result;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> HasProductsWithoutVariantsAsync(Guid companyExtensionId, CancellationToken cancellationToken = default)
+    {
+        var products = context.Set<SmartAlertProduct>().AsNoTracking().Where(p => p.CompanyExtensionId == companyExtensionId);
+        if (!await products.AnyAsync(p => !p.IsRemoved, cancellationToken))
+            return false;
+
+        return !await (
+                from variant in context.Set<SmartAlertProductVariant>().AsNoTracking()
+                join product in products on variant.ProductId equals product.Id
+                select variant.Id)
+            .AnyAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
     public Task<Dictionary<Guid, int>> CountBySiteAsync(Guid companyId, CancellationToken cancellationToken = default)
         => context.Set<SmartAlertProduct>().AsNoTracking()
             .Where(p => p.CompanyId == companyId && !p.IsRemoved)
@@ -95,6 +160,10 @@ public class SmartAlertProductRepository(SmartAlertsDbContext context) : ISmartA
 
     private static IQueryable<SmartAlertProductSummary> Summaries(IQueryable<SmartAlertProduct> products)
         => products.Select(p => new SmartAlertProductSummary(p.Id, p.CompanyExtensionId, p.Name, p.StockCode, p.StockQuantity, p.IsActive, p.IsRemoved));
+
+    private static IQueryable<SmartAlertProductVariantSummary> VariantSummaries(IQueryable<SmartAlertProductVariant> variants)
+        => variants.Select(v => new SmartAlertProductVariantSummary(
+            v.Id, v.ProductId, v.Label, v.StockCode, v.Barcode, v.StockQuantity, v.IsActive, v.IsRemoved, v.SortOrder));
 }
 
 /// <summary>Toplu güncellemelerin tek seferdeki satır sayısı.</summary>

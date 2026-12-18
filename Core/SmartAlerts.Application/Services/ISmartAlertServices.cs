@@ -53,7 +53,7 @@ public interface ISmartAlertProductGroupService
 /// <summary>İzlenen sitelerin ürünleri; otomasyon için elle seçilir.</summary>
 public interface ISmartAlertProductService
 {
-    Task<PagedResult<SmartAlertProductResponse>> GetPagedAsync(Guid userId, SmartAlertProductPagedRequest request, CancellationToken cancellationToken = default);
+    Task<PagedResult<SmartAlertPickerProductResponse>> GetPagedAsync(Guid userId, SmartAlertProductPagedRequest request, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Gerçekleşen uyarılar.</summary>

@@ -27,7 +27,7 @@ public sealed class SmartAlertProductGroupService(
     /// <summary>Şirketin kurabileceği en fazla grup.</summary>
     internal const int MaxGroups = 50;
 
-    /// <summary>Bir gruptaki en fazla ürün.</summary>
+    /// <summary>Bir gruptaki en fazla seçim (ürün ya da tek tek seçilen varyasyon).</summary>
     internal const int MaxProducts = 1000;
 
     /// <inheritdoc />
@@ -54,16 +54,14 @@ public sealed class SmartAlertProductGroupService(
         var companyId = await referenceRepository.ResolveCompanyIdAsync(userId, cancellationToken);
         var group = await FindAsync(companyId, id, tracking: false);
 
-        var productIds = await itemRepository.GetWhere(i => i.GroupId == group.Id, tracking: false)
-            .Select(i => i.ProductId)
-            .ToListAsync(cancellationToken);
+        var picks = (await itemRepository.GetWhere(i => i.GroupId == group.Id, tracking: false)
+                .Select(i => new { i.ProductId, i.VariantId })
+                .ToListAsync(cancellationToken))
+            .Select(i => new SmartAlertProductPick(i.ProductId, i.VariantId))
+            .ToList();
         var siteNames = (await referenceRepository.GetChannelsAsync(companyId, SmartAlertChannels.Codes, cancellationToken))
             .ToDictionary(c => c.CompanyExtensionId, c => c.Name);
-        var products = productIds.Count == 0
-            ? []
-            : (await productRepository.GetSummariesAsync(companyId, productIds, cancellationToken))
-                .Select(p => SmartAlertProductService.Map(p, siteNames.GetValueOrDefault(p.CompanyExtensionId)))
-                .ToList();
+        var products = await SmartAlertProductPicks.DescribeAsync(productRepository, companyId, picks, siteNames, cancellationToken);
         var usage = await AutomationNamesAsync([group.Id], cancellationToken);
 
         return new SmartAlertProductGroupResponse(group.Id, group.Name, products, usage[group.Id].ToList());
@@ -85,13 +83,11 @@ public sealed class SmartAlertProductGroupService(
         if (group is null && await groupRepository.GetWhere(g => g.CompanyId == companyId, tracking: false).CountAsync(cancellationToken) >= MaxGroups)
             throw SmartAlertErrors.TooManyProductGroups(MaxGroups);
 
-        var productIds = (request.ProductIds ?? []).Distinct().ToList();
-        if (productIds.Count == 0)
-            throw SmartAlertErrors.ProductGroupEmpty;
-        if (productIds.Count > MaxProducts)
+        if ((request.ProductIds?.Count ?? 0) + (request.VariantIds?.Count ?? 0) > MaxProducts)
             throw SmartAlertErrors.TooManyGroupProducts(MaxProducts);
-        if ((await productRepository.GetSummariesAsync(companyId, productIds, cancellationToken)).Count != productIds.Count)
-            throw SmartAlertErrors.ProductNotFound;
+        var picks = await SmartAlertProductPicks.ValidateAsync(productRepository, companyId, request.ProductIds, request.VariantIds, cancellationToken);
+        if (picks.Count == 0)
+            throw SmartAlertErrors.ProductGroupEmpty;
 
         var now = DateTime.UtcNow;
         if (group is null)
@@ -102,11 +98,11 @@ public sealed class SmartAlertProductGroupService(
 
         group.Name = name;
         group.UpdatedDate = now;
-        await SaveItemsAsync(group.Id, productIds, now, cancellationToken);
+        await SaveItemsAsync(group.Id, picks, now, cancellationToken);
         await groupRepository.SaveChangesAsync();
 
         var usage = await AutomationNamesAsync([group.Id], cancellationToken);
-        return Summary(group, productIds.Count, usage);
+        return Summary(group, picks.Count, usage);
     }
 
     /// <inheritdoc />
@@ -153,17 +149,18 @@ public sealed class SmartAlertProductGroupService(
         return rows.ToLookup(r => r.GroupId, r => r.Name);
     }
 
-    private async Task SaveItemsAsync(Guid groupId, List<Guid> productIds, DateTime now, CancellationToken cancellationToken)
+    private async Task SaveItemsAsync(Guid groupId, List<SmartAlertProductPick> picks, DateTime now, CancellationToken cancellationToken)
     {
         var saved = await itemRepository.GetWhere(i => i.GroupId == groupId).ToListAsync(cancellationToken);
-        var selected = productIds.ToHashSet();
-        itemRepository.RemoveRange(saved.Where(i => !selected.Contains(i.ProductId)));
-        selected.ExceptWith(saved.Select(i => i.ProductId));
-        await itemRepository.AddRangeAsync(selected.Select(productId => new SmartAlertProductGroupItem
+        var selected = picks.ToHashSet();
+        itemRepository.RemoveRange(saved.Where(i => !selected.Contains(new SmartAlertProductPick(i.ProductId, i.VariantId))));
+        selected.ExceptWith(saved.Select(i => new SmartAlertProductPick(i.ProductId, i.VariantId)));
+        await itemRepository.AddRangeAsync(selected.Select(pick => new SmartAlertProductGroupItem
         {
             Id = Guid.NewGuid(),
             GroupId = groupId,
-            ProductId = productId,
+            ProductId = pick.ProductId,
+            VariantId = pick.VariantId,
             CreatedDate = now,
             UpdatedDate = now
         }));
