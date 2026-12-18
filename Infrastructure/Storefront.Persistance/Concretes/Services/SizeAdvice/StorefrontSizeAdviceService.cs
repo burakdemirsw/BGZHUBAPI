@@ -97,8 +97,7 @@ public class StorefrontSizeAdviceService(
     public async Task<StorefrontSizeResultCard> AdvisePageAsync(
         StorefrontWidget widget, StorefrontChatSession session, string? productId, StorefrontSizeInput input, CancellationToken cancellationToken = default)
     {
-        if (StorefrontPhoneRequestRules.IsContactMissing(session))
-            throw StorefrontErrors.PhoneRequiredBeforeChat;
+        EnsureContact(widget, session);
 
         var advice = await AdviseAsync(widget, productId, input, cancellationToken);
         return advice.Card is StorefrontSizeResultCard result
@@ -161,13 +160,13 @@ public class StorefrontSizeAdviceService(
         => card is { IsInStock: true, Product: not null } && await gatewayResolver.FindForOrderingAsync(widget, cancellationToken) is not null;
 
     /// <summary>
-    /// "Bedenimi Bul": ziyaretçinin isteği, baktığı ürünle birlikte sohbete yazılır ve form gösterilir. Formu doldurmadan giden
-    /// ziyaretçi de adı, telefonu ve ürünüyle Sohbetler'de görünür.
+    /// "Bedenimi Bul": ziyaretçinin isteği, baktığı ürünle birlikte sohbete yazılır ve form gösterilir. Mağaza ad ve telefon istiyorsa
+    /// formu doldurmadan giden ziyaretçi de adı, telefonu ve ürünüyle Sohbetler'de görünür.
     /// </summary>
     private async Task<StorefrontActionResult> StartFromPageAsync(
         StorefrontWidget widget, StorefrontChatSession session, string? productId, CancellationToken cancellationToken)
     {
-        StorefrontPhoneRequestRules.EnsureContact(session);
+        EnsureContact(widget, session);
 
         var product = await FindPageProductAsync(widget, productId, cancellationToken)
             ?? throw StorefrontErrors.SizeAdviceUnavailable(UnsupportedText);
@@ -175,6 +174,16 @@ public class StorefrontSizeAdviceService(
         var request = await messageWriter.AddVisitorAsync(session, PageRequestText,
             [StorefrontProductCards.CreatePageView(product.Id, product.Name, product.ImageUrl, product.ProductUrl, widget.AllowedDomains)]);
         return new StorefrontActionResult(NeedsInputText, form, request);
+    }
+
+    /// <summary>
+    /// Mağaza "Bedenimi Bul"da ad ve telefon istiyorsa (<see cref="StorefrontWidget.IsSizeFinderContactRequired"/>) ikisi alınmadan beden
+    /// söylenmez: STOREFRONT_129, widget formu gösterip işlemi yineler.
+    /// </summary>
+    private static void EnsureContact(StorefrontWidget widget, StorefrontChatSession session)
+    {
+        if (widget.IsSizeFinderContactRequired)
+            StorefrontPhoneRequestRules.EnsureContact(session);
     }
 
     /// <summary>Forma yazılanlar ziyaretçinin ağzından: "Boyum 165 cm, kilom 60 kg. Bol, rahat dursun." Ölçü yazılmadıysa null.</summary>

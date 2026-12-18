@@ -148,7 +148,8 @@
  *   seçenek varsa, hepsi tükendiyse ilk sırada çıkar. Sayfanın ürünü, stoğu ve düğmenin yeri platforma göre PRODUCT_PAGES'ta
  *   tanımlıdır; tanınmayan sayfada düğme çıkmaz. Düğme sohbeti açar ve aracın formunu sohbete getirir (askTool: aracın işlemi,
  *   isProductPage); config.isSizeFinderInChat kapalıysa "Bedenimi Bul"un formu ve sonucu sayfadaki küçük penceredir (openSizeWindow:
- *   size-advice), sohbete bir şey yazılmaz. Ad soyad ve telefon alınmadan form gelmez: mağazanın telefon ayarı ne olursa olsun istenir. İstek ve sonuç
+ *   size-advice), sohbete bir şey yazılmaz. Ad soyad ve telefon alınmadan form gelmez: mağazanın telefon ayarı ne olursa olsun istenir
+ *   ("Bedenimi Bul"da mağaza kapatabilir: sunucu sormaz, form doğrudan gelir; pencerede oturum ilk ölçüde açılır). İstek ve sonuç
  *   sohbette kalır; ziyaretçi sorusuna oradan devam eder. Düğme sohbet düğmesiyle birlikte görünür / gizlenir.
  * - Gelince haber ver: asistan stokta olmayan ürün için "stock_alert" kartını gösterir; ziyaretçi bedeni seçip düğmeye basınca
  *   (create_stock_alert) ürün yeniden satışa girdiğinde numarasına SMS gider. Numara sohbetin başında girildiyse kartta maskeli

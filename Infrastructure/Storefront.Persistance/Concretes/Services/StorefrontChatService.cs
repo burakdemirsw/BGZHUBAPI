@@ -344,12 +344,14 @@ public class StorefrontChatService(
         if (!widget.IsSizeFinderEnabled)
             return new StorefrontSizeAdviceResponse();
 
-        // Sayfa açılışında oturum gelmez, yalnız ürüne bakılır. Pencere açılınca adın ve telefonun bilinip bilinmediği de döner.
+        // Sayfa açılışında oturum gelmez, yalnız ürüne bakılır. Pencere açılınca adın ve telefonun bilinip bilinmediği de döner;
+        // mağaza ad ve telefon istemiyorsa (IsSizeFinderContactRequired kapalı) form doğrudan gelir.
         var session = await FindActiveSessionAsync(widget.Id, request.SessionToken, DateTime.UtcNow, cancellationToken);
         if (request.Size is null)
             return new StorefrontSizeAdviceResponse(
                 await sizeAdviceService.FindPageFormAsync(widget, request.ProductId, cancellationToken),
-                IsContactMissing: session is null || StorefrontPhoneRequestRules.IsContactMissing(session));
+                IsContactMissing: widget.IsSizeFinderContactRequired
+                    && (session is null || StorefrontPhoneRequestRules.IsContactMissing(session)));
         if (session is null)
             throw StorefrontErrors.SessionNotFound;
 

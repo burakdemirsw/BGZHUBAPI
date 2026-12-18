@@ -174,9 +174,14 @@ public class StorefrontWidget : BaseEntity
     public bool IsSizeFinderEnabled { get; set; } = true;
     /// <summary>
     /// "Bedenimi Bul" müşteriyi sohbete aktarır (varsayılan açık); kapalıysa beden ürün sayfasındaki pencerede söylenir, sohbet
-    /// açılmaz. Ad soyad ve telefon iki durumda da istenir.
+    /// açılmaz. Ad soyad ve telefonun istenip istenmediği <see cref="IsSizeFinderContactRequired"/>'dadır.
     /// </summary>
     public bool IsSizeFinderInChat { get; set; } = true;
+    /// <summary>
+    /// "Bedenimi Bul" bedeni söylemeden önce ad soyad ve telefon ister (varsayılan açık); iki yolda da (sohbet / sayfadaki pencere)
+    /// geçerlidir. Kapalıyken form doğrudan gelir. "Sohbetten önce telefon" açıksa sohbet yolunda o ayar yine çalışır.
+    /// </summary>
+    public bool IsSizeFinderContactRequired { get; set; } = true;
     /// <summary>
     /// Ürün sayfasındaki düğmede "Ne Zaman Gelir?" ve teslim süreleri (JSON, StorefrontDeliveryEstimateSettings); boşsa hiç
     /// kaydedilmemiştir, araç kapalıdır.

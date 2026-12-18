@@ -26,7 +26,8 @@ internal static class StorefrontPhoneRequestRules
 
     /// <summary>
     /// Ürün sayfasındaki düğme ("Bedenimi Bul", "Gelince Haber Ver", "Üzerimde Gör"): mağazanın telefon ayarı ne olursa olsun ad soyad
-    /// ve telefon alınmadan araç kullanılmaz. Siparişte müşteri kaydı açıldıysa ikisi de bellidir.
+    /// ve telefon alınmadan araç kullanılmaz ("Bedenimi Bul"da mağaza kapatabilir: IsSizeFinderContactRequired). Siparişte müşteri kaydı
+    /// açıldıysa ikisi de bellidir.
     /// </summary>
     public static bool IsContactMissing(StorefrontChatSession session)
         => session.CustomerId is null && (string.IsNullOrWhiteSpace(session.VisitorName) || !HasPhone(session));

@@ -30,15 +30,16 @@ public interface IStorefrontSizeAdviceService
 
     /// <summary>
     /// Ürün sayfasındaki pencerenin sonucu (AI çağrılmaz, sohbete yazılmaz). Ziyaretçi zaten ürünün sayfasında olduğundan "Sepete ekle"
-    /// seçenekleri dönmez. Adı ya da telefonu yoksa STOREFRONT_129; ölçü ve ürün hataları recommend_size ile aynıdır.
+    /// seçenekleri dönmez. Mağaza ad ve telefon istiyorsa (IsSizeFinderContactRequired) biri yoksa STOREFRONT_129; ölçü ve ürün hataları
+    /// recommend_size ile aynıdır.
     /// </summary>
     Task<StorefrontSizeResultCard> AdvisePageAsync(
         StorefrontWidget widget, StorefrontChatSession session, string? productId, StorefrontSizeInput input, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// recommend_size işlemi (AI çağrılmaz): ürün sayfasındaki "Bedenimi Bul"dan gelen istekte formu gösterir, gönderilen formda bedeni
-    /// hesaplar. Sayfadan gelen istekte ziyaretçinin adı ya da telefonu yoksa STOREFRONT_129, geçersiz ölçüde STOREFRONT_157, ürüne beden
-    /// önerilemiyorsa STOREFRONT_158 fırlatır.
+    /// hesaplar. Sayfadan gelen istekte mağaza ad ve telefon istiyorsa (IsSizeFinderContactRequired) biri yoksa STOREFRONT_129, geçersiz
+    /// ölçüde STOREFRONT_157, ürüne beden önerilemiyorsa STOREFRONT_158 fırlatır.
     /// </summary>
     Task<StorefrontActionResult> HandleAsync(
         StorefrontWidget widget, StorefrontChatSession session, StorefrontChatActionRequest request, CancellationToken cancellationToken = default);

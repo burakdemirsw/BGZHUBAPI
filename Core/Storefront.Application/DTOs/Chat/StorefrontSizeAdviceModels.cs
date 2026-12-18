@@ -31,7 +31,7 @@ public sealed record StorefrontSizeAdviceRequest(
 
 /// <summary>
 /// Form: bu ürüne beden önerilebiliyorsa dolu; önerilemiyorsa ya da özellik kapalıysa null (düğme çıkmaz). Result: önerilen beden
-/// (yalnız Size verildiyse). IsContactMissing: ziyaretçinin adı ya da telefonu henüz alınmadı, pencere önce onları ister.
+/// (yalnız Size verildiyse). IsContactMissing: mağaza ad ve telefon istiyor ve biri henüz alınmadı, pencere önce onları ister.
 /// </summary>
 public sealed record StorefrontSizeAdviceResponse(
     StorefrontSizeFormCard? Form = null, StorefrontSizeResultCard? Result = null, bool IsContactMissing = false);

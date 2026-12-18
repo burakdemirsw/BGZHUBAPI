@@ -1,0 +1,5 @@
+Sürüm 1.0.0.166 - 18.12.2026 14:10
+
+Web Sitesi AI Asistanı
+- "Bedenimi Bul" müşteriden ad soyad ve telefon isteyip istemeyeceğini mağazanın ayarına göre belirler; ayar kapalıyken
+  müşteri boyunu ve kilosunu doğrudan yazar, bedenini hemen görür.

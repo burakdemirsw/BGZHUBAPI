@@ -300,6 +300,7 @@ public partial class StorefrontWidgetService(
         widget.IsCombinationEnabled = request.IsCombinationEnabled ?? widget.IsCombinationEnabled;
         widget.IsSizeFinderEnabled = request.IsSizeFinderEnabled ?? widget.IsSizeFinderEnabled;
         widget.IsSizeFinderInChat = request.IsSizeFinderInChat ?? widget.IsSizeFinderInChat;
+        widget.IsSizeFinderContactRequired = request.IsSizeFinderContactRequired ?? widget.IsSizeFinderContactRequired;
         if (request.DeliveryEstimate is { } deliveryEstimate)
             StorefrontDeliveryEstimateRules.Apply(widget, deliveryEstimate);
         widget.IsCombinePageToolEnabled = request.IsCombinePageToolEnabled ?? widget.IsCombinePageToolEnabled;
@@ -523,6 +524,7 @@ public partial class StorefrontWidgetService(
         w.TransferReminderHours,
         w.IsSizeFinderEnabled,
         w.IsSizeFinderInChat,
+        w.IsSizeFinderContactRequired,
         w.IsOperatorRequestEnabled,
         w.IsOrderCancelEnabled,
         w.OrderCancelMode,

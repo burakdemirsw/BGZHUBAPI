@@ -1943,6 +1943,10 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
       her zaman sohbettedir.
     - Pencerede yazılan ad ve telefon da oturuma kaydedilir, müşteri Sohbetler'de "Telefonunu bıraktı, henüz yazmadı" diye
       listelenir. Önbellekte kalmış eski widget düğmeyi `size-advice` ile (ölçüsüz, `FindPageFormAsync`) sorar.
+    - **Ad soyad ve telefonun istenip istenmeyeceğini de mağaza seçer** (`StorefrontWidget.IsSizeFinderContactRequired`, varsayılan
+      açık; kullanıcı kararı, 2026-12-18; `Migrations/Storefront/2026-12-18/AddStorefrontSizeFinderContact.sql`, gömülü). Kapalıyken
+      iki yolda da beden formu doğrudan gelir (`StorefrontSizeAdviceService.EnsureContact`, `size-advice` → `IsContactMissing: false`);
+      pencerede oturum ilk ölçüde açılır. "Sohbetten önce telefon" açıksa sohbet yolunda o ayar yine çalışır.
 - **Ürün sayfasındaki düğme: araçlar tek düğmede sırayla döner** (kullanıcı isteği, 2026-12-17; `Services/PageTool`,
   `StorefrontCodes.PageTools`, `widget.js` → `PAGE_TOOLS`): "Bedenimi Bul" (`size`), "Gelince Haber Ver" (`stock_alert`), "Ne Zaman
   Gelir?" (`delivery`), "Kombinini Gör" (`combine`), "Üzerimde Gör" (`try_on`). Widget düğmeyi sitenin beden seçeneklerinin altına
@@ -1952,7 +1956,8 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   - **Yeni araç ayrı düğme olarak eklenmez, bu düğmeye eklenir:** `PageTools`, `StorefrontPageToolService`, `PAGE_TOOLS`, tıklama türü
     (`ClickTypes` + `CK_StorefrontClicks_ClickType`) ve panelde Tıklama Verileri.
   - **Ad soyad ve telefon alınmadan aracın formu gelmez** (kullanıcı kararı, 2026-12-17): mağazanın telefon ayarı ne olursa olsun
-    istenir (`StorefrontPhoneRequestRules.EnsureContact`, `STOREFRONT_129`). İstek ürünüyle birlikte ziyaretçinin mesajı olarak
+    istenir (`StorefrontPhoneRequestRules.EnsureContact`, `STOREFRONT_129`). İstisna: "Bedenimi Bul"da mağaza kapatabilir
+    (`IsSizeFinderContactRequired`, yukarıda). İstek ürünüyle birlikte ziyaretçinin mesajı olarak
     yazılır (`StorefrontProductCards.CreatePageView`); formu doldurmadan giden de Sohbetler'de adı, telefonu ve ürünüyle görünür.
   - Hangi araçların döneceğini `storefront-chat/page-tools` söyler. Her sayfa açılışında çağrılır: yalnız ürün dizinine bakılır, site
     okunmaz. `size` aksesuar, ayakkabı ve tek beden üründe; `try_on` ürün tükendiyse, günlük görsel sınırı dolduysa ya da kredi yoksa
