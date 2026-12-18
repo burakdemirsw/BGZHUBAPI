@@ -172,7 +172,7 @@ public static class StorefrontServiceRegistration
         // Ürün araçları (arama, ayrıntı, benzer, kombin, beden, fotoğraf) iki asistanda ortaktır: site ve sosyal medya.
         services.AddScoped<StorefrontProductToolkit>();
         services.AddScoped<IStorefrontSizeAdviceService, StorefrontSizeAdviceService>();
-        // Ürün sayfasındaki düğmede sırayla dönen araçlar (Bedenimi Bul, Gelince Haber Ver, Ne Zaman Gelir?, Kombinini Gör, Üzerimde Gör).
+        // Ürün sayfasındaki düğmelerin araçları (Bedenimi Bul, Gelince Haber Ver, Ne Zaman Gelir?, Kombinini Gör, Üzerimde Gör).
         services.AddScoped<IStorefrontPageToolService, StorefrontPageToolService>();
         services.AddScoped<IStorefrontDeliveryEstimateService, StorefrontDeliveryEstimateService>();
         services.AddScoped<IStorefrontCombinationViewService, StorefrontCombinationViewService>();

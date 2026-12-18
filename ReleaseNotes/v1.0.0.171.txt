@@ -1,0 +1,8 @@
+Sürüm 1.0.0.171 - 18.12.2026 15:25
+
+Web Sitesi AI Asistanı
+- Sitenizin ürün sayfasındaki araçlar tek düğmede sırayla dönmek yerine her biri kendi düğmesiyle yan yana gösteriliyor;
+  sığmayanlar alt satıra geçiyor.
+- Gelince Haber Ver ve Üzerimde Gör düğmeleri ayarlardan ayrı kapatılabiliyor; kapalıyken bu araçlar yalnız sohbette sunuluyor.
+- Ne Zaman Gelir? düğmesi, mağaza "Müşteriyi sohbete aktar"ı kapattıysa sohbeti açmıyor; müşteri ilini ürün sayfasındaki küçük
+  pencerede seçip tahmini teslim tarihini orada görüyor.

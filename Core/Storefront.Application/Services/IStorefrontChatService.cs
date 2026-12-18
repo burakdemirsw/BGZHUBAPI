@@ -33,6 +33,12 @@ public interface IStorefrontChatService
     /// </summary>
     Task<StorefrontSizeAdviceResponse> GetSizeAdviceAsync(StorefrontSizeAdviceRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Ürün sayfasındaki "Ne Zaman Gelir?" penceresi (mağaza müşteriyi sohbete aktarmıyorsa; sohbete yazılmaz): il verilmezse bu üründe
+    /// form, verilirse tahmini teslim. Ad soyad ya da telefon alınmadıysa tarih söylenmez (STOREFRONT_129).
+    /// </summary>
+    Task<StorefrontDeliveryPageResponse> GetDeliveryEstimateAsync(StorefrontDeliveryPageRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
+
     /// <summary>Adres formunun ilçe / mahalle listesi.</summary>
     Task<StorefrontAddressOptionsResponse> GetAddressOptionsAsync(StorefrontAddressOptionsRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default);
 

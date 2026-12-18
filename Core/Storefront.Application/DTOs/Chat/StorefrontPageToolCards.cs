@@ -7,6 +7,20 @@ namespace Storefront.Application.DTOs.Chat;
 public sealed record StorefrontDeliveryFormCard(string ProductId, string ProductName, string? ImageUrl) : StorefrontChatCard;
 
 /// <summary>
+/// Ürün sayfasındaki "Ne Zaman Gelir?" penceresi (mağaza müşteriyi sohbete aktarmıyorsa). City verilmezse bu ürün için form istenir
+/// (oturum gerekmez); verilirse SessionToken'la tahmini teslim sorulur. ProductId: ürünün sitedeki numarası.
+/// </summary>
+public sealed record StorefrontDeliveryPageRequest(string PublicKey, string? ProductId, string? City = null, string? SessionToken = null);
+
+/// <summary>
+/// Form: bu üründe tarih söylenebiliyorsa dolu; araç ya da düğmesi kapalıysa, ürün yoksa ya da tükendiyse null. Result: tahmini teslim
+/// (yalnız City verildiyse; "Sepete ekle" seçenekleri olmadan, Product null). IsContactMissing: ad soyad ya da telefon henüz alınmadı,
+/// pencere önce onları ister.
+/// </summary>
+public sealed record StorefrontDeliveryPageResponse(
+    StorefrontDeliveryFormCard? Form = null, StorefrontDeliveryEstimateCard? Result = null, bool IsContactMissing = false);
+
+/// <summary>
 /// Bugün verilen siparişin bir ile tahmini teslimi; tarihleri sunucu hesaplar. City il listesindeki yazımıdır, tarihler Türkiye
 /// günüdür. RangeText ekrandaki yazıdır ("21-23 Aralık, Pazartesi-Çarşamba"); OccasionNote yaklaşan özel güne yetişiyorsa
 /// ("Yılbaşı öncesi elinizde olur."), yoksa null.

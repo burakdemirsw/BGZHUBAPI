@@ -21,8 +21,9 @@ public sealed class StorefrontPageToolService(
 {
     /// <inheritdoc />
     public async Task<bool> HasAnyAsync(StorefrontWidget widget, CancellationToken cancellationToken = default)
-        => widget.IsSizeFinderEnabled || stockAlertService.IsEnabled(widget) || deliveryEstimateService.ShowsPageButton(widget)
-           || combinationViewService.IsEnabled(widget) || await tryOnService.IsEnabledAsync(widget, cancellationToken);
+        => widget.IsSizeFinderEnabled || ShowsStockAlert(widget) || deliveryEstimateService.ShowsPageButton(widget)
+           || combinationViewService.IsEnabled(widget)
+           || (widget.IsTryOnPageButtonEnabled && await tryOnService.IsEnabledAsync(widget, cancellationToken));
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<string>> FindToolsAsync(StorefrontWidget widget, string? productId, CancellationToken cancellationToken = default)
@@ -38,10 +39,11 @@ public sealed class StorefrontPageToolService(
         if (product is null)
             return [];
 
+        // Her araç sayfada kendi düğmesidir; düğmesi kapatılan araç (Gelince Haber Ver, Ne Zaman Gelir?, Üzerimde Gör) sohbette kalır.
         var tools = new List<string>();
         if (widget.IsSizeFinderEnabled && sizeAdviceService.CanAdvise(product.Name, product.Category, product.SearchText))
             tools.Add(StorefrontCodes.PageTools.Size);
-        if (stockAlertService.IsEnabled(widget))
+        if (ShowsStockAlert(widget))
             tools.Add(StorefrontCodes.PageTools.StockAlert);
         // Teslim tarihi ve kombin, hemen alınabilecek ürünü sepete götürmek içindir. Teslim tarihi düğmesiz de sohbette sorulur.
         if (product.TotalStock > 0 && deliveryEstimateService.ShowsPageButton(widget))
@@ -49,8 +51,12 @@ public sealed class StorefrontPageToolService(
         if (product.TotalStock > 0 && await combinationViewService.CanOfferAsync(widget, id, cancellationToken))
             tools.Add(StorefrontCodes.PageTools.Combine);
         // Günlük görsel sınırı satın alınamayan üründe harcanmaz.
-        if (product.TotalStock > 0 && await tryOnService.CanOfferAsync(widget, product.Name, product.Category, cancellationToken))
+        if (product.TotalStock > 0 && widget.IsTryOnPageButtonEnabled
+            && await tryOnService.CanOfferAsync(widget, product.Name, product.Category, cancellationToken))
             tools.Add(StorefrontCodes.PageTools.TryOn);
         return tools;
     }
+
+    private bool ShowsStockAlert(StorefrontWidget widget)
+        => widget.IsStockAlertPageButtonEnabled && stockAlertService.IsEnabled(widget);
 }

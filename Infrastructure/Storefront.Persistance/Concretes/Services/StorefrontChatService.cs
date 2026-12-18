@@ -24,6 +24,7 @@ using Storefront.Persistance.Concretes.Services.Catalog;
 using Storefront.Persistance.Concretes.Services.Chat;
 using Storefront.Persistance.Concretes.Services.Checkout;
 using Storefront.Persistance.Concretes.Services.Common;
+using Storefront.Persistance.Concretes.Services.Delivery;
 
 namespace Storefront.Persistance.Concretes.Services;
 
@@ -112,7 +113,8 @@ public class StorefrontChatService(
             hasProducts,
             hasProducts && StorefrontCodes.WidgetThemes.ShowsFeaturedProducts(widget.ThemeCode)
                 ? await featuredProducts.GetAsync(widget, cancellationToken)
-                : []);
+                : [],
+            IsDeliveryEstimateInChat: StorefrontDeliveryEstimateRules.GetSettings(widget).IsInChat);
     }
 
     /// <summary>Mağaza fotoğrafla aramayı kapatmadı ve sunucuda resimle arama çalışıyor.</summary>
@@ -335,6 +337,25 @@ public class StorefrontChatService(
     {
         var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
         return new StorefrontPageToolsResponse(await pageToolService.FindToolsAsync(widget, request.ProductId, cancellationToken));
+    }
+
+    /// <inheritdoc />
+    public async Task<StorefrontDeliveryPageResponse> GetDeliveryEstimateAsync(
+        StorefrontDeliveryPageRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
+    {
+        var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
+        // Form istenirken oturum olmayabilir; ad ve telefon alınmadıysa pencere önce onları ister (her zaman istenir).
+        var session = await FindActiveSessionAsync(widget.Id, request.SessionToken, DateTime.UtcNow, cancellationToken);
+        if (string.IsNullOrWhiteSpace(request.City))
+            return new StorefrontDeliveryPageResponse(
+                await deliveryEstimateService.FindPageFormAsync(widget, request.ProductId, cancellationToken),
+                IsContactMissing: session is null || StorefrontPhoneRequestRules.IsContactMissing(session));
+        if (session is null)
+            throw StorefrontErrors.SessionNotFound;
+
+        EnsureNotBlocked(session);
+        return new StorefrontDeliveryPageResponse(
+            Result: await deliveryEstimateService.EstimatePageAsync(widget, session, request.ProductId, request.City, cancellationToken));
     }
 
     /// <inheritdoc />

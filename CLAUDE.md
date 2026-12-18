@@ -1941,40 +1941,45 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   - Formun sonucu sıradaki adımla biter: önerilen beden stoktaysa karttan sepete eklemeye çağırır (`AddToCartText`), değilse ya da
     sohbetten sipariş alınmıyorsa soru sormaya (`ContinueText`). Bu metin AI'dan gelmez, Bilgi Bankası talimatı onu değiştirmez.
   - **Ürün sayfasındaki "Bedenimi Bul"** (`StorefrontWidget.IsSizeFinderEnabled`, varsayılan açık;
-    `Migrations/Storefront/2026-12-14/AddStorefrontSizeFinder.sql`) "Ürün sayfasındaki düğme"nin ilk aracıdır (aşağıda).
+    `Migrations/Storefront/2026-12-14/AddStorefrontSizeFinder.sql`) "Ürün sayfasındaki düğmeler"in ilk aracıdır (aşağıda).
     - **Müşterinin sohbete aktarılıp aktarılmayacağını mağaza seçer** (`StorefrontWidget.IsSizeFinderInChat`, varsayılan açık; kullanıcı
       kararı, 2026-12-17). Açıksa düğme sohbeti açar ve formu sohbete getirir (`recommend_size`, `IsProductPage`). Kapalıysa form ve
-      sonuç ürün sayfasındaki pencerededir (`size-advice`, `AdvisePageAsync`): sohbet açılmaz, sohbete bir şey yazılmaz. Öteki araçlar
-      her zaman sohbettedir.
+      sonuç ürün sayfasındaki pencerededir (`size-advice`, `AdvisePageAsync`): sohbet açılmaz, sohbete bir şey yazılmaz. "Ne Zaman
+      Gelir?" de aynı seçimi taşır (aşağıda); öteki araçlar her zaman sohbettedir.
     - Pencerede yazılan ad ve telefon da oturuma kaydedilir, müşteri Sohbetler'de "Telefonunu bıraktı, henüz yazmadı" diye
       listelenir. Önbellekte kalmış eski widget düğmeyi `size-advice` ile (ölçüsüz, `FindPageFormAsync`) sorar.
     - **Ad soyad ve telefonun istenip istenmeyeceğini de mağaza seçer** (`StorefrontWidget.IsSizeFinderContactRequired`, varsayılan
       açık; kullanıcı kararı, 2026-12-18; `Migrations/Storefront/2026-12-18/AddStorefrontSizeFinderContact.sql`, gömülü). Kapalıyken
       iki yolda da beden formu doğrudan gelir (`StorefrontSizeAdviceService.EnsureContact`, `size-advice` → `IsContactMissing: false`);
       pencerede oturum ilk ölçüde açılır. "Sohbetten önce telefon" açıksa sohbet yolunda o ayar yine çalışır.
-- **Ürün sayfasındaki düğme: araçlar tek düğmede sırayla döner** (kullanıcı isteği, 2026-12-17; `Services/PageTool`,
-  `StorefrontCodes.PageTools`, `widget.js` → `PAGE_TOOLS`): "Bedenimi Bul" (`size`), "Gelince Haber Ver" (`stock_alert`), "Ne Zaman
-  Gelir?" (`delivery`), "Kombinini Gör" (`combine`), "Üzerimde Gör" (`try_on`). Widget düğmeyi sitenin beden seçeneklerinin altına
-  koyar; basılınca o anda yazan araç sohbette kendi işlemiyle başlar (`recommend_size`, `create_stock_alert`, `estimate_delivery`,
-  `show_combination`, `create_try_on` + `IsProductPage`): yalnız formu gelir, kayıt ya da görsel oluşmaz ("Kombinini Gör" ürünleri
-  hemen gösterir).
-  - **Yeni araç ayrı düğme olarak eklenmez, bu düğmeye eklenir:** `PageTools`, `StorefrontPageToolService`, `PAGE_TOOLS`, tıklama türü
-    (`ClickTypes` + `CK_StorefrontClicks_ClickType`) ve panelde Tıklama Verileri.
+- **Ürün sayfasındaki düğmeler: her araç kendi düğmesidir, düğmeler yan yana durur** (kullanıcı kararı, 2026-12-18; önceki "tek
+  düğmede sırayla döner" kaldırıldı, geri getirilmez; `Services/PageTool`, `StorefrontCodes.PageTools`, `widget.js` → `PAGE_TOOLS`):
+  "Bedenimi Bul" (`size`), "Gelince Haber Ver" (`stock_alert`), "Ne Zaman Gelir?" (`delivery`), "Kombinini Gör" (`combine`), "Üzerimde
+  Gör" (`try_on`). Widget düğmeleri sitenin beden seçeneklerinin altına koyar, sığmayan alt satıra geçer; basılan araç sohbette kendi
+  işlemiyle başlar (`recommend_size`, `create_stock_alert`, `estimate_delivery`, `show_combination`, `create_try_on` +
+  `IsProductPage`): yalnız formu gelir, kayıt ya da görsel oluşmaz ("Kombinini Gör" ürünleri hemen gösterir).
+  - **Her aracın düğmesi ayrı açılıp kapanır** (Ayarlar → Özellikler): "Bedenimi Bul" (`IsSizeFinderEnabled`) ve "Kombinini Gör"
+    (`IsCombinePageToolEnabled`) yalnız düğmedir, anahtarları düğmenin anahtarıdır. Sohbette de çalışan araçların düğmesi ayrıdır,
+    kapalıyken araç yalnız sohbettedir: "Gelince Haber Ver" `IsStockAlertPageButtonEnabled`, "Üzerimde Gör" `IsTryOnPageButtonEnabled`
+    (ikisi varsayılan açık; `Migrations/Storefront/2026-12-18/AddStorefrontPageToolButtons.sql`, gömülü), "Ne Zaman Gelir?"
+    `DeliveryEstimateJson.IsPageButtonEnabled`.
+  - **Yeni araç da kendi düğmesiyle ve kendi aç / kapa ayarıyla eklenir:** `PageTools`, `StorefrontPageToolService`, `PAGE_TOOLS`,
+    tıklama türü (`ClickTypes` + `CK_StorefrontClicks_ClickType`) ve panelde Özellikler kartı ile Tıklama Verileri.
   - **Ad soyad ve telefon alınmadan aracın formu gelmez** (kullanıcı kararı, 2026-12-17): mağazanın telefon ayarı ne olursa olsun
     istenir (`StorefrontPhoneRequestRules.EnsureContact`, `STOREFRONT_129`). İstisna: "Bedenimi Bul"da mağaza kapatabilir
     (`IsSizeFinderContactRequired`, yukarıda). İstek ürünüyle birlikte ziyaretçinin mesajı olarak
     yazılır (`StorefrontProductCards.CreatePageView`); formu doldurmadan giden de Sohbetler'de adı, telefonu ve ürünüyle görünür.
-  - Hangi araçların döneceğini `storefront-chat/page-tools` söyler. Her sayfa açılışında çağrılır: yalnız ürün dizinine bakılır, site
+  - Hangi araçların düğmesi konacağını `storefront-chat/page-tools` söyler. Her sayfa açılışında çağrılır: yalnız ürün dizinine bakılır, site
     okunmaz. `size` aksesuar, ayakkabı ve tek beden üründe; `try_on` ürün tükendiyse, günlük görsel sınırı dolduysa ya da kredi yoksa
     çıkmaz. `delivery` ve `combine` yalnız stoktaki üründe çıkar; `combine` ürünün birlikte alınanı yoksa çıkmaz (dizinden, 10 dk
     saklanır).
-  - `stock_alert` mağazada açık olması demektir; tükenen seçenek olup olmadığına widget sayfanın canlı stoğundan bakar (`soldOut`):
+  - `stock_alert` mağazada ve düğmesi açık olması demektir; tükenen seçenek olup olmadığına widget sayfanın canlı stoğundan bakar (`soldOut`):
     yoksa çıkmaz, bütün seçenekler tükendiyse ilk sırada durur.
   - Ürün sayfası tanıma, stok ve düğmenin yeri platforma göre `widget.js` → `PRODUCT_PAGES`'tadır (bugün yalnız Ticimax); yeni
     platform oraya eklenir. Tıklamaları `product_page` yerinde `product_size` / `product_alert` / `product_delivery` /
     `product_combine` / `product_try_on` olarak sayılır.
-  - **"Ne Zaman Gelir?"** (`Services/Delivery`, `StorefrontWidget.DeliveryEstimateJson`, **varsayılan kapalı**; Ayarlar → Görünüm →
-    Ürün sayfası): müşteri ilini seçer, bugün verilen siparişin en erken / en geç teslim günü ve ürünün "Sepete ekle" seçenekleri
+  - **"Ne Zaman Gelir?"** (`Services/Delivery`, `StorefrontWidget.DeliveryEstimateJson`, **varsayılan kapalı**; Ayarlar →
+    Özellikler): müşteri ilini seçer, bugün verilen siparişin en erken / en geç teslim günü ve ürünün "Sepete ekle" seçenekleri
     gelir (`delivery_form` → `delivery_estimate`). **Tarihi sunucu hesaplar, AI yazmaz:** kargoya verilme süresi + (müşterinin ili
     ürünlerin gönderildiği ille aynıysa) aynı ilde, değilse öteki illerde teslim süresi; hepsi iş günüdür, mağaza girer
     (`StorefrontDeliveryEstimateRules`). İş günü hafta içidir; resmî tatiller ve dinî bayramlar (Ümmü'l-Kura takvimiyle,
@@ -1984,13 +1989,17 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
       ("İzmir'e ne zaman gelir?"), asistan `estimate_delivery_date` aracıyla aynı hesabı yapar (`StorefrontDeliveryEstimateTool`;
       ürün belliyse kartıyla, il bilinmiyorsa il formuyla; tükenen üründe tarih yok). Düğme ayardaki `IsPageButtonEnabled`'dır
       (kaydında yoksa açık sayılır); kapalıyken yalnız sohbette çalışır.
+    - **Düğmenin müşteriyi sohbete aktarıp aktarmayacağını mağaza seçer** (kullanıcı isteği, 2026-12-18; "Bedenimi Bul"daki gibi):
+      `DeliveryEstimateJson.IsInChat` (kaydında yoksa açık, kolon gerekmez). Kapalıyken il ve tarih ürün sayfasındaki pencerededir
+      (`storefront-chat/delivery-estimate`, `FindPageFormAsync` / `EstimatePageAsync`; config `IsDeliveryEstimateInChat`): sohbete
+      bir şey yazılmaz, pencerede "Sepete ekle" yoktur (müşteri sayfanın kendi düğmesini kullanır). Ad soyad ve telefon yine istenir.
     - Teslim yaklaşan özel günden (Yılbaşı, Sevgililer Günü, Anneler Günü, Babalar Günü; 21 gün kala) önceyse kart ve metin
       söyler ("Yılbaşı öncesi elinizde olur."). Yeni özel gün `StorefrontDeliveryCalendar`'a eklenir.
   - **"Kombinini Gör"** (`StorefrontWidget.IsCombinePageToolEnabled`, **varsayılan kapalı**; `StorefrontCombinationViewService`):
     önce mağazanın sitesindeki kombin, yoksa birlikte alınan ürünler (bkz. "Birlikte alınan ürünler") `combination` kartında
     "Ekle" düğmeleriyle gelir. Birlikte alınanlar açık değilse düğme çıkmaz; önerilecek stoklu ürün yoksa `STOREFRONT_273`.
 - **Tahmini görsel** (`Services/TryOn`; `Migrations/Storefront/2026-12-15/AddStorefrontTryOn.sql`, gömülü, `AppSchemaInstaller` kurar):
-  ziyaretçi bir giysinin kendisinde nasıl duracağını görür. Mağaza Ayarlar → Görünüm → Sohbet araçları'ndan açar
+  ziyaretçi bir giysinin kendisinde nasıl duracağını görür. Mağaza Ayarlar → Özellikler'den açar
   (`StorefrontWidget.IsTryOnEnabled`, **varsayılan kapalı**) ve günlük sınırı belirler (`TryOnDailyLimit`, 1-500, varsayılan 20).
   - **Sınır firma başınadır, kişi başına değil:** bugün (Türkiye günü) `Ready` olanlar + süresi (`PendingLifetime`, 5 dk) geçmemiş
     `Pending` olanlar sayılır (`dbo.StorefrontTryOnImages`); oluşturulamayan sayılmaz. Sohbette aynı anda tek görsel hazırlanır.

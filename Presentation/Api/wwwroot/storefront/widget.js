@@ -8,7 +8,7 @@
  *
  * - Bağımlılığı yoktur. Görünüm Shadow DOM içinde çizilir; sitenin stilleri widget'ı, widget'ın stilleri siteyi etkilemez.
  * - Sunucudan gelen metin her zaman metin olarak basılır (innerHTML yalnız sabit SVG simgeleri ve stil için kullanılır).
- * - Uçlar: POST {api}/storefront-chat/config | session | resume-cart | phone | message | action | history | typing | rate | feedback | click | site-order | page-tools | size-advice. Fiyat istekte gönderilmez; sunucu canlı okur.
+ * - Uçlar: POST {api}/storefront-chat/config | session | resume-cart | phone | message | action | history | typing | rate | feedback | click | site-order | page-tools | size-advice | delivery-estimate. Fiyat istekte gönderilmez; sunucu canlı okur.
  * - Widget ayarında "sohbetten önce telefon" açıksa (session cevabında isPhoneRequired) yazma alanı kapalı kalır; ziyaretçi
  *   ad soyadını (tek kutu) ve cep telefonunu girince (phone) açılır. Sunucu telefonsuz mesajı / kart işlemini STOREFRONT_129 ile reddeder; widget o
  *   durumda telefon kartını yeniden gösterir. Numara sitedeki üyelerde arka planda aranır (phone isteği beklemez); kayıtlı bir
@@ -141,14 +141,14 @@
  *   Form (create_try_on) işi sıraya alır ve "try_on_image"
  *   kartını status: pending ile getirir; görsel arka planda hazırlanınca aynı jobId'li kart (ready / failed) yeni mesajla yoklamada
  *   gelir ve bekleyen kartın yazısı değişir. expiresAt'e kadar gelmezse oluşturulamadı sayılır.
- * - Ürün sayfasındaki düğme: config.hasPageTools açıksa sitenin ürün sayfasında, beden seçeneklerinin altına tek düğme konur
- *   (startPageTools). Düğmede o üründe kullanılabilen araçlar (PAGE_TOOLS: "Bedenimi Bul", "Gelince Haber Ver", "Ne Zaman Gelir?",
- *   "Kombinini Gör", "Üzerimde Gör")
- *   sırayla döner; basılınca o anda yazan araç açılır. Araçları sunucu söyler (page-tools); "Gelince Haber Ver" yalnız sayfada tükenen
- *   seçenek varsa, hepsi tükendiyse ilk sırada çıkar. Sayfanın ürünü, stoğu ve düğmenin yeri platforma göre PRODUCT_PAGES'ta
+ * - Ürün sayfasındaki düğmeler: config.hasPageTools açıksa sitenin ürün sayfasında, beden seçeneklerinin altına o üründe
+ *   kullanılabilen her araç için ayrı düğme yan yana konur (startPageTools; PAGE_TOOLS: "Bedenimi Bul", "Gelince Haber Ver",
+ *   "Ne Zaman Gelir?", "Kombinini Gör", "Üzerimde Gör"); sığmayan alt satıra geçer. Araçları sunucu söyler (page-tools; mağaza her
+ *   aracın düğmesini ayrı açıp kapatır); "Gelince Haber Ver" yalnız sayfada tükenen seçenek varsa, hepsi tükendiyse ilk sırada çıkar. Sayfanın ürünü, stoğu ve düğmenin yeri platforma göre PRODUCT_PAGES'ta
  *   tanımlıdır; tanınmayan sayfada düğme çıkmaz. Düğme sohbeti açar ve aracın formunu sohbete getirir (askTool: aracın işlemi,
- *   isProductPage); config.isSizeFinderInChat kapalıysa "Bedenimi Bul"un formu ve sonucu sayfadaki küçük penceredir (openSizeWindow:
- *   size-advice), sohbete bir şey yazılmaz. Ad soyad ve telefon alınmadan form gelmez: mağazanın telefon ayarı ne olursa olsun istenir
+ *   isProductPage); config.isSizeFinderInChat kapalıysa "Bedenimi Bul"un, config.isDeliveryEstimateInChat kapalıysa "Ne Zaman
+ *   Gelir?"in formu ve sonucu sayfadaki küçük penceredir (PAGE_TOOLS.openWindow: size-advice / delivery-estimate), sohbete bir şey
+ *   yazılmaz. Ad soyad ve telefon alınmadan form gelmez: mağazanın telefon ayarı ne olursa olsun istenir
  *   ("Bedenimi Bul"da mağaza kapatabilir: sunucu sormaz, form doğrudan gelir; pencerede oturum ilk ölçüde açılır). İstek ve sonuç
  *   sohbette kalır; ziyaretçi sorusuna oradan devam eder. Düğme sohbet düğmesiyle birlikte görünür / gizlenir.
  * - Gelince haber ver: asistan stokta olmayan ürün için "stock_alert" kartını gösterir; ziyaretçi bedeni seçip düğmeye basınca
@@ -200,7 +200,7 @@
   let chatCode = null;
   let chatCodeFor = null;
   let stopPlacement = null;
-  /** Ürün sayfasındaki düğme { node, stop }. */
+  /** Ürün sayfasındaki düğmeler { node }. */
   let pageButton = null;
   // Panelin önizlemesi sayfadan çıkarken widget'ı kaldırır; sitede çağrılmaz.
   window.__bgzStorefrontChat = {
@@ -214,7 +214,6 @@
       if (stopPlacement) stopPlacement();
       cancelRecording();
       if (host) host.remove();
-      if (pageButton) pageButton.stop();
       if (pageButton) pageButton.node.remove();
       delete window.__bgzStorefrontChat;
     },
@@ -2738,13 +2737,14 @@ label.sf-star:hover { transform: scale(1.12); }
   }
 
   /**
-   * Ürün sayfasındaki düğmede yazan araca ya da beden balonuna basıldı. Araç sohbette sürer; mağaza "Bedenimi Bul"da müşteriyi sohbete
-   * aktarmıyorsa beden sayfadaki pencerede bulunur.
+   * Ürün sayfasındaki araç düğmesine ya da beden balonuna basıldı. Araç sohbette sürer; mağaza müşteriyi sohbete aktarmıyorsa
+   * ("Bedenimi Bul", "Ne Zaman Gelir?") araç sayfadaki pencerede açılır.
    */
   function openTool(name, productId, opener) {
-    if (name === 'size' && ui.config.isSizeFinderInChat === false) {
+    const tool = PAGE_TOOLS[name];
+    if (tool.openWindow && ui.config[tool.inChat] === false) {
       hideTeaser();
-      openSizeWindow(productId, opener);
+      tool.openWindow(productId, opener);
       return;
     }
     askTool(name, productId);
@@ -5295,13 +5295,17 @@ label.sf-star:hover { transform: scale(1.12); }
   // Ne Zaman Gelir? ve Kombinini Gör
   // ---------------------------------------------------------------------------------------------------------------
 
-  /** "Ne Zaman Gelir?": il seçilince (estimate_delivery) tahmini teslim günleri gelir. Seçilen il bu sekmede hatırlanır. */
-  function deliveryFormCard(card) {
+  /**
+   * "Ne Zaman Gelir?": il seçilince (estimate_delivery) tahmini teslim günleri gelir. Seçilen il bu sekmede hatırlanır. onSubmit: form
+   * sohbette değil ürün sayfasındaki pencerede; başlığı pencere yazar.
+   */
+  function deliveryFormCard(card, onSubmit) {
     const city = el('select', { class: 'sf-select', name: 'city', autocomplete: 'address-level1' });
     fillSelect(city, 'İl seçin', CITIES, tab.get('deliveryCity'));
     return formCard({
-      title: 'Ne zaman gelir?',
+      title: onSubmit ? null : 'Ne zaman gelir?',
       icon: 'truck',
+      submit: onSubmit,
       body: () => [stockAlertLine(card, null), field('Teslimat ili', city)],
       required: [{ name: 'city', message: 'Lütfen teslimat ilini seçin.' }],
       submitLabel: 'Tarihi göster',
@@ -5313,8 +5317,11 @@ label.sf-star:hover { transform: scale(1.12); }
     });
   }
 
-  /** Seçilen ile tahmini teslim günleri (sunucu hesaplar), yaklaşan özel gün ve ürünün "Sepete ekle" seçenekleri. */
-  function deliveryEstimateCard(card) {
+  /**
+   * Seçilen ile tahmini teslim günleri (sunucu hesaplar), yaklaşan özel gün ve ürünün "Sepete ekle" seçenekleri. inWindow: ürün
+   * sayfasındaki pencerede; "Başka il seç" formu yeniden gösterir (otherCity), done pencereyi kapatır.
+   */
+  function deliveryEstimateCard(card, inWindow) {
     const nodes = [
       el('div', { class: 'sf-size' },
         el('div', { class: 'sf-size-badge' }, icon('truck')),
@@ -5326,7 +5333,9 @@ label.sf-star:hover { transform: scale(1.12); }
     ];
     if (card.product) nodes.push(sizedProductActions(card.product, null));
     nodes.push(
-      el('button', { type: 'button', class: 'sf-btn sf-btn-link', onclick: () => runAction('estimate_delivery', { productId: card.productId }) }, 'Başka il seç'),
+      inWindow
+        ? el('div', { class: 'sf-actions' }, el('button', { type: 'button', class: 'sf-btn', onclick: () => inWindow.otherCity() }, 'Başka il seç'), inWindow.done)
+        : el('button', { type: 'button', class: 'sf-btn sf-btn-link', onclick: () => runAction('estimate_delivery', { productId: card.productId }) }, 'Başka il seç'),
       el('div', { class: 'sf-privacy' }, 'Bugün verilen sipariş için tahmindir; kargo yoğunluğuna göre değişebilir.'));
     return el('div', { class: 'sf-card sf-form' }, nodes);
   }
@@ -5557,12 +5566,14 @@ label.sf-star:hover { transform: scale(1.12); }
   // ---------------------------------------------------------------------------------------------------------------
 
   /**
-   * Düğmede dönen araçlar; adları sunucununkilerle aynıdır (StorefrontCodes.PageTools). action: aracı sohbette başlatan işlem, card: gelen
-   * form. gate: ad soyad ve telefon formunun neden istendiği. Yeni araç buraya eklenir.
+   * Ürün sayfasındaki düğmelerin araçları; adları sunucununkilerle aynıdır (StorefrontCodes.PageTools). action: aracı sohbette başlatan işlem, card: gelen
+   * form. gate: ad soyad ve telefon formunun neden istendiği. inChat: mağaza müşteriyi sohbete aktarmıyorsa (config'teki bu alan false)
+   * araç sayfadaki pencerede açılır (openWindow). Yeni araç buraya eklenir.
    */
   const PAGE_TOOLS = {
     size: {
       label: 'Bedenimi Bul', icon: 'ruler', clickType: 'product_size', action: 'recommend_size', card: 'size_form',
+      inChat: 'isSizeFinderInChat', openWindow: (productId, opener) => openSizeWindow(productId, opener),
       gate: {
         title: 'Bedeninizi bulalım',
         text: 'Önce adınızı ve cep telefonunuzu yazın; sonra boyunuza ve kilonuza göre bedeninizi söyleyelim.',
@@ -5579,6 +5590,7 @@ label.sf-star:hover { transform: scale(1.12); }
     },
     delivery: {
       label: 'Ne Zaman Gelir?', icon: 'truck', clickType: 'product_delivery', action: 'estimate_delivery', card: 'delivery_form',
+      inChat: 'isDeliveryEstimateInChat', openWindow: (productId, opener) => openDeliveryWindow(productId, opener),
       gate: {
         title: 'Ne zaman elinizde olur?',
         text: 'Adınızı ve cep telefonunuzu yazın; sonra ilinizi seçin, ürünün ne zaman elinizde olacağını söyleyelim.',
@@ -5604,11 +5616,7 @@ label.sf-star:hover { transform: scale(1.12); }
   };
 
   const NO_SIZE_ADVICE = 'Bu ürün için beden önerilemiyor.';
-
-  /** Bir araç düğmede bu kadar durur. */
-  const PAGE_TOOL_TURN_MS = 3500;
-  /** Yazı, parmak inerken değiştiyse (bu süre içinde) ziyaretçinin gördüğü önceki araç açılır. */
-  const PAGE_TOOL_GRACE_MS = 400;
+  const NO_DELIVERY_ESTIMATE = 'Bu ürün için teslim tarihi söylenemiyor.';
 
   /**
    * Sitelerin ürün sayfaları. productId: sayfadaki ürünün numarası (ürün sayfası değilse boş). soldOut: satışta olmayan seçenekler
@@ -5631,15 +5639,16 @@ label.sf-star:hover { transform: scale(1.12); }
   ];
 
   /**
-   * Düğme sitenin yazı tipini ve rengini alır; köşesi sohbet temasınınkiyle aynıdır. Boşluk içeridedir: site dış boşluğu sıfırlayabilir.
-   * Dönen araçlar üst üste durur, düğmenin genişliği en uzun yazıya göredir: yazı değişince sayfa oynamaz.
+   * Düğmeler sitenin yazı tipini ve rengini alır; köşesi sohbet temasınınkiyle aynıdır. Boşluk içeridedir: site dış boşluğu
+   * sıfırlayabilir. Düğmeler yan yana durur, sığmayan alt satıra geçer.
    */
   const PAGE_TOOLS_CSS = `
 :host { clear: both; }
 :host([hidden]) { display: none !important; }
 .sf-place { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 0; }
 button {
-  display: inline-flex; align-items: center; justify-content: center; min-height: 40px; max-width: 100%; box-sizing: border-box; margin: 0; padding: 8px 16px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; max-width: 100%; box-sizing: border-box; margin: 0;
+  padding: 8px 16px;
   border: 1px solid; border-radius: 10px; background: transparent; color: inherit; font: inherit; font-size: 14px; line-height: 1.3; cursor: pointer;
   transition: opacity .15s ease; -webkit-tap-highlight-color: transparent;
 }
@@ -5647,20 +5656,13 @@ button:hover { opacity: .7; }
 button:focus-visible { outline: 2px solid; outline-offset: 2px; }
 .sf-boutique { border-radius: 0; }
 .sf-soft { border-radius: 999px; }
-.sf-faces { display: grid; overflow: hidden; }
-.sf-face { grid-area: 1 / 1; display: flex; align-items: center; justify-content: center; gap: 8px; opacity: 0; }
-.sf-on { opacity: 1; }
-.sf-in { animation: sf-in .35s ease; }
-.sf-out { animation: sf-out .35s ease; }
 .sf-icon { display: inline-flex; line-height: 0; }
 svg { width: 18px; height: 18px; }
-@keyframes sf-in { from { transform: translateY(100%); opacity: 0; } }
-@keyframes sf-out { from { opacity: 1; } to { transform: translateY(-100%); opacity: 0; } }
 `;
 
   /** Ürün sayfa başına bir kez sorulur. */
   let pageToolsStarted = false;
-  /** Sayfanın ürünü (sitedeki numarası) ve düğmede dönen araçların adları. */
+  /** Sayfanın ürünü (sitedeki numarası) ve düğmesi konan araçların adları. */
   let pageTools = { productId: null, names: [] };
 
   /** Sayfanın ürünü, stoğu ve düğmenin yerleri; ürün sayfası değilse ya da platform tanınmıyorsa undefined. */
@@ -5668,7 +5670,7 @@ svg { width: 18px; height: 18px; }
     return PRODUCT_PAGES.map((item) => Object.assign({}, item, { productId: item.productId() })).find((item) => item.productId);
   }
 
-  /** Düğmede dönecek araçlar: tükenen seçenek yoksa "Gelince Haber Ver" çıkmaz, hepsi tükendiyse ilk sıradadır. */
+  /** Düğmesi konacak araçlar: tükenen seçenek yoksa "Gelince Haber Ver" çıkmaz, hepsi tükendiyse ilk sıradadır. */
   function sortPageTools(names, soldOut) {
     const known = names.filter((name) => PAGE_TOOLS[name]);
     const others = known.filter((name) => name !== 'stock_alert');
@@ -5676,7 +5678,7 @@ svg { width: 18px; height: 18px; }
     return soldOut === 'all' ? ['stock_alert'].concat(others) : known;
   }
 
-  /** Sayfanın ürününde kullanılabilen araçların düğmesini koyar; araç yoksa ya da hata olursa sayfa düğmesiz kalır. */
+  /** Sayfanın ürününde kullanılabilen her araç için düğme koyar; araç yoksa ya da hata olursa sayfa düğmesiz kalır. */
   async function startPageTools() {
     if (!ui || isPreview || pageToolsStarted || !ui.config.hasPageTools) return;
     pageToolsStarted = true;
@@ -5698,88 +5700,50 @@ svg { width: 18px; height: 18px; }
       trackClick('product_page', { productAction: PAGE_TOOLS[name].clickType, productId });
       openTool(name, productId, opener);
     };
-    // Hareketi azaltan ziyaretçide yazı dönmez, araçlar yan yana durur.
-    const isStill = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const groups = isStill ? names.map((name) => [name]) : [names];
-    const buttons = groups.map((group) => pageToolButton(group, open));
+    const buttons = names.map((name) => pageToolButton(name, open));
 
     const node = document.createElement('div');
     node.setAttribute('data-storefront-tools', '');
     node.hidden = host.style.display === 'none';
     const style = document.createElement('style');
     style.textContent = PAGE_TOOLS_CSS;
-    node.attachShadow({ mode: 'open' }).append(style, el('div', { class: 'sf-place' }, buttons.map((button) => button.node)));
+    node.attachShadow({ mode: 'open' }).append(style, el('div', { class: 'sf-place' }, buttons));
     place.node.insertAdjacentElement(place.position, node);
-    pageButton = { node, stop: () => buttons.forEach((button) => button.stop()) };
+    pageButton = { node };
   }
 
-  /**
-   * Verilen araçların sırayla döndüğü düğme; tek araç varsa yazı değişmez. Basılınca o anda yazan araç açılır (open). Fare üstündeyken,
-   * klavyeyle seçiliyken, sekme arka plandayken ve sohbet açıkken dönmez.
-   */
-  function pageToolButton(names, open) {
-    const faces = names.map((name, index) => el('span', { class: index ? 'sf-face' : 'sf-face sf-on', 'aria-hidden': index ? 'true' : 'false' },
-      icon(PAGE_TOOLS[name].icon), PAGE_TOOLS[name].label));
-    let current = 0;
-    let previous = 0;
-    let turnedAt = 0;
-    let pressed = null;
-    const node = el('button', {
+  /** Bir aracın düğmesi; basılınca araç açılır (open). */
+  function pageToolButton(name, open) {
+    const tool = PAGE_TOOLS[name];
+    return el('button', {
       type: 'button',
       class: `sf-${ui.config.themeCode || DEFAULT_THEME}`,
-      onpointerdown: () => { pressed = Date.now() - turnedAt < PAGE_TOOL_GRACE_MS ? previous : current; },
-      onpointercancel: () => { pressed = null; },
-      onclick: (e) => {
-        const index = pressed === null ? current : pressed;
-        pressed = null;
-        open(names[index], e.currentTarget);
-      },
-    }, el('span', { class: 'sf-faces' }, faces));
-
-    let timer = null;
-    const stop = () => clearInterval(timer);
-    const turn = () => {
-      if (!node.isConnected) {
-        stop();
-        return;
-      }
-      if (document.visibilityState === 'hidden' || state.open || node.matches(':hover, :focus-visible')) return;
-      previous = current;
-      current = (current + 1) % names.length;
-      turnedAt = Date.now();
-      faces.forEach((face, index) => {
-        face.className = index === current ? 'sf-face sf-on sf-in' : index === previous ? 'sf-face sf-out' : 'sf-face';
-        face.setAttribute('aria-hidden', index === current ? 'false' : 'true');
-      });
-    };
-    if (names.length > 1) timer = setInterval(turn, PAGE_TOOL_TURN_MS);
-    return { node, stop };
+      onclick: (e) => open(name, e.currentTarget),
+    }, icon(tool.icon), tool.label);
   }
 
   /**
-   * "Bedenimi Bul" penceresi (config.isSizeFinderInChat kapalı): bilinmiyorsa ad soyad ve telefon, sonra beden formu, yerinde sonuç.
-   * Sohbet açılmaz, sohbete bir şey yazılmaz; ad ve telefon sohbet oturumuna kaydedilir, bir kez istenir.
+   * Ürün sayfasındaki pencerenin içi (sohbet açılmaz). show: içeriği koyar, odaklanacak öğeyi verir. showContact: aracın gate yazısıyla
+   * ad soyad ve telefonu alır, oturuma kaydeder (bir kez istenir), sonra next çalışır.
    */
-  async function openSizeWindow(productId, opener) {
+  function pageWindowBody(gate) {
     const body = el('div', { class: 'sf-page-body', 'aria-live': 'polite' }, el('div', { class: 'sf-card sf-muted' }, 'Yükleniyor…'));
     const show = (node, focused) => {
       body.replaceChildren(node);
       if (focused && !isMobile()) focused.focus({ preventScroll: true });
     };
-    const showSizes = (form) => show(form, form.elements.namedItem('height'));
-    /** Adı ve telefonu alır, sonra next çalışır. */
     const showContact = (next) => {
       const { name, phone, nodes } = contactFields();
       show(formCard({
-        title: PAGE_TOOLS.size.gate.title,
+        title: gate.title,
         icon: 'user',
-        intro: PAGE_TOOLS.size.gate.text,
+        intro: gate.text,
         body: () => nodes,
         required: [
           { name: 'name', message: 'Adınızı ve soyadınızı girin.' },
           { name: 'phone', message: 'Cep telefonunuzu girin.' },
         ],
-        submitLabel: PAGE_TOOLS.size.gate.submit,
+        submitLabel: gate.submit,
         payload: (v) => ({ name: v.name, phone: v.phone, acceptsAdvertSms: !!v.acceptsAdvertSms }),
         submit: submitting('Kaydediliyor…', async (contact) => {
           await saveContact(contact);
@@ -5787,6 +5751,16 @@ svg { width: 18px; height: 18px; }
         }),
       }), name.value ? phone : name);
     };
+    return { body, show, showContact };
+  }
+
+  /**
+   * "Bedenimi Bul" penceresi (config.isSizeFinderInChat kapalı): bilinmiyorsa ad soyad ve telefon, sonra beden formu, yerinde sonuç.
+   * Sohbet açılmaz, sohbete bir şey yazılmaz; ad ve telefon sohbet oturumuna kaydedilir, bir kez istenir.
+   */
+  async function openSizeWindow(productId, opener) {
+    const { body, show, showContact } = pageWindowBody(PAGE_TOOLS.size.gate);
+    const showSizes = (form) => show(form, form.elements.namedItem('height'));
     const submitSizes = submitting('Hesaplanıyor…', async (payload, form) => {
       let advice;
       try {
@@ -5813,6 +5787,42 @@ svg { width: 18px; height: 18px; }
       const showForm = () => showSizes(sizeForm(page.form, submitSizes));
       if (page.isContactMissing) showContact(showForm);
       else showForm();
+    } catch (e) {
+      show(el('div', { class: 'sf-card' }, e.message), null);
+    }
+  }
+
+  /**
+   * "Ne Zaman Gelir?" penceresi (config.isDeliveryEstimateInChat kapalı): bilinmiyorsa ad soyad ve telefon (her zaman istenir), sonra
+   * il, yerinde tahmini teslim. Sohbet açılmaz, sohbete bir şey yazılmaz; sepete müşteri sayfanın kendi düğmesiyle ekler.
+   */
+  async function openDeliveryWindow(productId, opener) {
+    const { body, show, showContact } = pageWindowBody(PAGE_TOOLS.delivery.gate);
+    let cityForm = null;
+    const showCities = () => show(cityForm, cityForm.elements.namedItem('city'));
+    const submitCity = submitting('Hesaplanıyor…', async (payload) => {
+      let page;
+      try {
+        page = await call('delivery-estimate', payload);
+      } catch (e) {
+        // Oturumun süresi dolmuş: ad ve telefon yeniden alınır, seçilen il kalır.
+        if (e.code !== PHONE_REQUIRED) throw e;
+        showContact(showCities);
+        return;
+      }
+      if (!page.result) throw new ChatError(NO_DELIVERY_ESTIMATE, 0, null);
+      const done = el('button', { type: 'button', class: 'sf-btn sf-btn-primary', onclick: () => closePage() }, 'Tamam');
+      show(deliveryEstimateCard(page.result, { otherCity: showCities, done }), done);
+    });
+
+    showLayer({ title: PAGE_TOOLS.delivery.label, opener, body, isFit: true });
+    try {
+      const page = await post('delivery-estimate', { publicKey, sessionToken, productId });
+      if (!body.isConnected) return;
+      if (!page.form) throw new ChatError(NO_DELIVERY_ESTIMATE, 0, null);
+      cityForm = deliveryFormCard(page.form, submitCity);
+      if (page.isContactMissing) showContact(showCities);
+      else showCities();
     } catch (e) {
       show(el('div', { class: 'sf-card' }, e.message), null);
     }
@@ -7024,8 +7034,8 @@ svg { width: 18px; height: 18px; }
     size_result: sizeResultCard,
     try_on_form: tryOnFormCard,
     try_on_image: tryOnImageCard,
-    delivery_form: deliveryFormCard,
-    delivery_estimate: deliveryEstimateCard,
+    delivery_form: (card) => deliveryFormCard(card, null),
+    delivery_estimate: (card) => deliveryEstimateCard(card, null),
     combination: combinationCard,
     link: linkCard,
   };

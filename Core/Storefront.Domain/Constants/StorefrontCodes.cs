@@ -324,7 +324,7 @@ public static class StorefrontCodes
         public const string ProductSheet = "product_sheet";
         /// <summary>Sohbetin ve "Mesajlar" ekranının altı; burada yalnız "Powered by" bağlantısı durur.</summary>
         public const string Footer = "footer";
-        /// <summary>Sitenin ürün sayfası (araçların sırayla döndüğü düğme, <see cref="PageTools"/>).</summary>
+        /// <summary>Sitenin ürün sayfası (araçların yan yana duran düğmeleri, <see cref="PageTools"/>).</summary>
         public const string ProductPage = "product_page";
         /// <summary>"Sepetinize eklendi" kartındaki birlikte alınan ürün.</summary>
         public const string CartAdded = "cart_added";
@@ -336,7 +336,7 @@ public static class StorefrontCodes
         public const string Header = "header";
     }
 
-    /// <summary>Sitenin ürün sayfasındaki düğmede sırayla dönen araçlar; her biri sohbette kendi formunu açar.</summary>
+    /// <summary>Sitenin ürün sayfasındaki düğmelerin araçları (her biri ayrı düğme); her biri sohbette kendi formunu açar.</summary>
     public static class PageTools
     {
         /// <summary>"Bedenimi Bul".</summary>

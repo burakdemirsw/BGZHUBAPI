@@ -102,6 +102,10 @@ public class StorefrontWidget : BaseEntity
     /// <summary>"Gelince haber ver": asistan stokta olmayan ürün için SMS isteği alır (varsayılan kapalı).</summary>
     public bool IsStockAlertEnabled { get; set; }
     /// <summary>
+    /// "Gelince haber ver" sitenin ürün sayfasında kendi düğmesiyle de görünür (varsayılan açık); kapalıyken yalnız sohbette sunulur.
+    /// </summary>
+    public bool IsStockAlertPageButtonEnabled { get; set; } = true;
+    /// <summary>
     /// Asistanın haber SMS'lerinin gideceği terminal (şirketin NetGSM / Telsam eklentisi). "Gelince haber ver", "fiyatı düşünce
     /// haber ver", havale takibi ve sepet hatırlatmasının SMS'i ortak kullanır; biri açıkken zorunludur.
     /// </summary>
@@ -210,6 +214,10 @@ public class StorefrontWidget : BaseEntity
     /// üretme yoksa etkisi yoktur.
     /// </summary>
     public bool IsTryOnEnabled { get; set; }
+    /// <summary>
+    /// Tahmini görsel sitenin ürün sayfasında "Üzerimde Gör" düğmesiyle de sunulur (varsayılan açık); kapalıyken yalnız sohbette.
+    /// </summary>
+    public bool IsTryOnPageButtonEnabled { get; set; } = true;
     /// <summary>Mağazanın bir günde (Türkiye günü) oluşturulabilecek tahmini görsel sayısı; dolunca o gün yenisi oluşturulmaz.</summary>
     public int TryOnDailyLimit { get; set; } = 20;
     /// <summary>

@@ -6,8 +6,8 @@ using Storefront.Domain.Entities;
 namespace Storefront.Application.Services;
 
 /// <summary>
-/// Sitenin ürün sayfasındaki düğmede hangi araçların sırayla döneceği ("Bedenimi Bul", "Gelince Haber Ver", "Ne Zaman Gelir?",
-/// "Kombinini Gör", "Üzerimde Gör"). Araç sohbette kendi işlemiyle başlar (recommend_size, create_stock_alert, estimate_delivery,
+/// Sitenin ürün sayfasına hangi araçların düğmesinin konacağı ("Bedenimi Bul", "Gelince Haber Ver", "Ne Zaman Gelir?",
+/// "Kombinini Gör", "Üzerimde Gör"); her araç kendi düğmesidir, düğmesi ayarlardan ayrı kapatılır. Araç sohbette kendi işlemiyle başlar (recommend_size, create_stock_alert, estimate_delivery,
 /// show_combination, create_try_on; IsProductPage).
 /// </summary>
 public interface IStorefrontPageToolService

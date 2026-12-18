@@ -32,7 +32,7 @@ public class StorefrontChatController(IStorefrontChatService chatService) : Cont
     public const string RateLimitPolicyName = "storefront-chat";
     /// <summary>Widget'ın kendiliğinden attığı, AI ve site çağrısı yapmayan istekler (ayar, yoklama, yazıyor bilgisi).</summary>
     public const string BackgroundRateLimitPolicyName = "storefront-chat-background";
-    /// <summary>Beden önerisi her ürün sayfası açılışında da sorulur; mesaj sınırından ayrı sayılır.</summary>
+    /// <summary>Ürün sayfasındaki pencereler (Bedenimi Bul, Ne Zaman Gelir?); beden her sayfa açılışında da sorulur, mesaj sınırından ayrı sayılır.</summary>
     public const string SizeAdviceRateLimitPolicyName = "storefront-size-advice";
 
     /// <summary>Widget'ın görünüm ayarları (başlık, açılış mesajı, konum, renk).</summary>
@@ -81,7 +81,7 @@ public class StorefrontChatController(IStorefrontChatService chatService) : Cont
     }
 
     /// <summary>
-    /// Ürün sayfasındaki düğmede bu ürün için sırayla dönecek araçlar (size, stock_alert, try_on). Araç sohbette başlar (action:
+    /// Ürün sayfasına bu ürün için düğmesi konacak araçlar (size, stock_alert, delivery, combine, try_on), her biri ayrı düğme. Araç sohbette başlar (action:
     /// recommend_size, create_stock_alert, create_try_on; isProductPage); sohbet oturumu gerekmez.
     /// </summary>
     [AllowAnonymous]
@@ -109,6 +109,21 @@ public class StorefrontChatController(IStorefrontChatService chatService) : Cont
     {
         var data = await chatService.GetSizeAdviceAsync(request, GetClientContext(), cancellationToken);
         return Ok(ApiResponse<StorefrontSizeAdviceResponse>.Success(data));
+    }
+
+    /// <summary>
+    /// Ürün sayfasındaki "Ne Zaman Gelir?" penceresi: il verilmezse bu üründe formu döner (oturum gerekmez), verilirse tahmini teslimi
+    /// söyler (ad soyad ve telefon alınmış oturum ister). Müşteriyi sohbete aktaran mağazada tarih sohbettedir (action: estimate_delivery).
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("delivery-estimate")]
+    [EnableRateLimiting(SizeAdviceRateLimitPolicyName)]
+    public async Task<ActionResult<ApiResponse<StorefrontDeliveryPageResponse>>> GetDeliveryEstimateAsync(
+        [FromBody] StorefrontDeliveryPageRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await chatService.GetDeliveryEstimateAsync(request, GetClientContext(), cancellationToken);
+        return Ok(ApiResponse<StorefrontDeliveryPageResponse>.Success(data));
     }
 
     /// <summary>Adres formunun listesi: ilin ilçeleri ya da (district verilirse) ilçenin mahalle ve köyleri.</summary>

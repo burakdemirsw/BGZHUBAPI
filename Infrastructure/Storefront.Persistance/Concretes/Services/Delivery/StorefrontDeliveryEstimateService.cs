@@ -2,8 +2,10 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
 using Storefront.Application.DTOs.Catalog;
 using Storefront.Application.DTOs.Chat;
+using Storefront.Application.Repositories;
 using Storefront.Application.Services;
 using Storefront.Domain.Entities;
 using Storefront.Domain.Exceptions;
@@ -17,6 +19,7 @@ namespace Storefront.Persistance.Concretes.Services.Delivery;
 /// <inheritdoc />
 public class StorefrontDeliveryEstimateService(
     IStorefrontProductService productService,
+    IStorefrontRepository<StorefrontCatalogProduct> catalogRepository,
     StorefrontAssistantMessageWriter messageWriter,
     StorefrontOrderGatewayResolver gatewayResolver) : IStorefrontDeliveryEstimateService
 {
@@ -48,6 +51,42 @@ public class StorefrontDeliveryEstimateService(
     /// <inheritdoc />
     public StorefrontDeliveryFormCard CreateForm(StorefrontWidget widget, StorefrontCatalogProductModel product)
         => new(product.ExternalProductId, product.Name, StorefrontDomainRules.ResolveSiteUrl(product.ImageUrl, widget.AllowedDomains));
+
+    /// <inheritdoc />
+    public async Task<StorefrontDeliveryFormCard?> FindPageFormAsync(StorefrontWidget widget, string? productId, CancellationToken cancellationToken = default)
+        => ShowsPageButton(widget) && await FindPageProductAsync(widget, productId, cancellationToken) is { } product
+            ? new StorefrontDeliveryFormCard(product.Id, product.Name, StorefrontDomainRules.ResolveSiteUrl(product.ImageUrl, widget.AllowedDomains))
+            : null;
+
+    /// <inheritdoc />
+    public async Task<StorefrontDeliveryEstimateCard> EstimatePageAsync(
+        StorefrontWidget widget, StorefrontChatSession session, string? productId, string city, CancellationToken cancellationToken = default)
+    {
+        if (!ShowsPageButton(widget))
+            throw StorefrontErrors.DeliveryEstimateUnavailable;
+        StorefrontPhoneRequestRules.EnsureContact(session);
+
+        var product = await FindPageProductAsync(widget, productId, cancellationToken) ?? throw StorefrontErrors.ProductNotFound;
+        var estimate = Estimate(widget, city) ?? throw StorefrontErrors.DeliveryCityInvalid;
+        // Pencerede sepete eklenmez: müşteri ürünü sayfanın kendi düğmesiyle ekler.
+        return ToCard(product.Id, product.Name, estimate, null);
+    }
+
+    /// <summary>Ürün sayfasının stoktaki ürünü (düğme yalnız stoktaki üründe çıkar); yalnız ürün dizinine bakılır.</summary>
+    private async Task<PageProduct?> FindPageProductAsync(StorefrontWidget widget, string? productId, CancellationToken cancellationToken)
+    {
+        var id = productId?.Trim();
+        if (string.IsNullOrEmpty(id))
+            return null;
+
+        return await catalogRepository
+            .GetWhere(p => p.CompanyExtensionId == widget.CompanyExtensionId && p.ExternalProductId == id && p.IsActive && p.TotalStock > 0,
+                tracking: false)
+            .Select(p => new PageProduct(id, p.Name, p.ImageUrl))
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    private sealed record PageProduct(string Id, string Name, string? ImageUrl);
 
     /// <inheritdoc />
     public async Task<StorefrontActionResult> HandleAsync(
