@@ -2563,10 +2563,21 @@ Pazaryeri soruları ve site sohbetleri (ileride sosyal medya) tek listede. Ekran
   `ResolvedDate`, `ResolvedByUserId`; `POST set-resolved/{id}`, listede `IsResolved` süzgeci; 2026-12-18,
   `Inbox/2026-12-18/AddInboxComplaintResolution.sql` API'den önce). Yeni kayıt çözümlenmemiş başlar.
   Başka katmandan (asistan, ileride kanal) şikâyet `IConversationComplaintRecorder` (core Application) ile yazılır, Inbox'a
-  doğrudan başvurulmaz. Site asistanının `record_complaint` aracı (`StorefrontComplaintTool`) her zaman açıktır, müşteriye
+  doğrudan başvurulmaz. Site asistanının `record_complaint` aracı (`StorefrontComplaintTool`) ayara bağlıdır
+  (`StorefrontWidgets.IsComplaintRecordEnabled`, varsayılan açık; kullanıcı isteği 2026-12-18; kapalıyken araç ve talimatı
+  modele verilmez, elle kayıt sürer; `Storefront/2026-12-18/AddStorefrontComplaintRecord.sql`, gömülü), müşteriye söylenmez; tip yalnız aktif tiplerin adından seçilir, aynı konuşmada aynı tipte AI'ın çözümlenmemiş kaydı güncellenir, elle
   söylenmez; tip yalnız aktif tiplerin adından seçilir, aynı konuşmada aynı tipte AI'ın çözümlenmemiş kaydı güncellenir, elle
   yazılan ezilmez, çözümlenmiş kayda dokunulmaz (müşteri yine şikâyet ederse yeni kayıt açılır). Script sırası: `Inbox/2026-12-16/CreateInboxComplaintTables.sql` (API'den önce) → API → client →
   `AddComplaintMenus.sql` (iki gruptaki Sohbetler satırının altına "Müşteri Şikâyetleri", rolleri o satırdan).
+  - **AI'ın kendiliğinden şikâyet kaydı her uygulamada kendi ayarına bağlıdır (kullanıcı isteği 2026-12-18), hepsi varsayılan
+    açık:** Web Sitesi AI Asistanı `StorefrontWidgets.IsComplaintRecordEnabled`, Sosyal Medya AI Asistanı
+    `SocialAssistantSettings.IsComplaintRecordEnabled` (`SocialAssistant/2026-12-18/AddSocialAssistantComplaintRecord.sql`),
+    Soru & Cevap `MarketplaceQuestionAiSettings.IsComplaintRecordEnabled` (satır yoksa açık;
+    `Extension/2026-12-18/AddMarketplaceQuestionComplaintRecord.sql`); scriptler gömülüdür. Kapalıyken şikâyet aracı / talimatı
+    modele verilmez. Yeni AI kanalı şikâyet kaydedecekse aynı biçimde kendi ayarıyla eklenir.
+  - **Soru & Cevap'ta araç yoktur, şikâyet cevabın JSON'undan okunur:** ayar açıkken sabit talimata "ŞİKÂYET KAYDI" bölümü
+    eklenir (`MarketplaceQuestionAiPromptBuilder`, `{COMPLAINT}`), model `complaint: {type, description}` yazar, ayrı AI isteği
+    yapılmaz. Konuşma kimliği soru kimliğidir; elle ve otomatik taslakta kaydedilir, Test Alanı'nda (QuestionId boş) kaydedilmez.
 
 ### Abonelik ve Faturalama (2026-12-13)
 

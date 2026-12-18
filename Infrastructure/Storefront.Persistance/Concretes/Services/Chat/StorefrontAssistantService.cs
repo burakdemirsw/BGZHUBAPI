@@ -154,7 +154,9 @@ public class StorefrontAssistantService(
             turn.CanNotifyOperator = operatorRequestService.IsEnabled(widget);
             turn.CanCollectLead = leadService.IsEnabled(widget);
             turn.Links = await GetLinksAsync(widget, cancellationToken);
-            turn.ComplaintTypes = await GetComplaintTypesAsync(widget, cancellationToken);
+            turn.CanRecordComplaint = widget.IsComplaintRecordEnabled;
+            if (turn.CanRecordComplaint)
+                turn.ComplaintTypes = await GetComplaintTypesAsync(widget, cancellationToken);
             var instructions = await BuildInstructionsAsync(turn, cancellationToken);
             var input = await BuildHistoryAsync(session.Id, widget.MessageFooter, cancellationToken);
             await attachAsync(input);
@@ -283,7 +285,8 @@ public class StorefrontAssistantService(
             StorefrontOperatorRequestTool.AppendRules(builder, session, DateTime.UtcNow);
         if (turn.CanCollectLead)
             StorefrontLeadTool.AppendRules(builder, turn.CanNotifyOperator);
-        StorefrontComplaintTool.AppendRules(builder);
+        if (turn.CanRecordComplaint)
+            StorefrontComplaintTool.AppendRules(builder);
         AppendWorkingHours(builder, turn);
         StorefrontPageTrail.Append(builder, await GetPageCardsAsync(session.Id, cancellationToken));
 
@@ -800,7 +803,8 @@ public class StorefrontAssistantService(
             tools.Add(StorefrontLeadTool.Definition);
         if (turn.KnowledgeOverflow.Count > 0)
             tools.Add(StorefrontKnowledgeSearchTool.Definition);
-        tools.Add(StorefrontComplaintTool.Definition(turn.ComplaintTypes));
+        if (turn.CanRecordComplaint)
+            tools.Add(StorefrontComplaintTool.Definition(turn.ComplaintTypes));
         if (turn.Coupon.CanOffer)
             tools.Add(StorefrontCouponTool.Definition);
         if (links.Count == 0)
@@ -911,7 +915,7 @@ public class StorefrontAssistantService(
                     GetString(args, "reason"), IsTrue(args, "is_confirmed"), turn, cancellationToken),
                 StorefrontLeadTool.Name when turn.CanCollectLead => ShowLeadForm(GetString(args, "topic"), turn),
                 StorefrontKnowledgeSearchTool.Name when turn.KnowledgeOverflow.Count > 0 => StorefrontKnowledgeSearchTool.Read(args, turn.KnowledgeOverflow),
-                StorefrontComplaintTool.Name => await RecordComplaintAsync(GetString(args, "type"), GetString(args, "description"), turn, cancellationToken),
+                StorefrontComplaintTool.Name when turn.CanRecordComplaint => await RecordComplaintAsync(GetString(args, "type"), GetString(args, "description"), turn, cancellationToken),
                 StorefrontCouponTool.Name when turn.Coupon.CanOffer => await OfferCouponAsync(turn, cancellationToken),
                 ShowStockAlertTool when turn.CanAlertStock => await ShowStockAlertAsync(GetString(args, "product_id"), turn, cancellationToken),
                 ShowPriceAlertTool when turn.CanAlertPrice => await ShowPriceAlertAsync(GetString(args, "product_id"), turn, cancellationToken),
@@ -1348,6 +1352,8 @@ public class StorefrontAssistantService(
         /// <summary>Sohbette verilen kupon ve kararsız ziyaretçiye verilip verilemeyeceği.</summary>
         public StorefrontCouponState Coupon { get; set; } = StorefrontCouponState.None;
         public List<StorefrontChatCard> Cards { get; } = [];
+        /// <summary>Mağaza şikâyetlerin Müşteri Şikâyetleri'ne kendiliğinden kaydedilmesini açık tutuyor.</summary>
+        public bool CanRecordComplaint { get; set; }
         /// <summary>Şikâyet kaydında seçilebilecek tipler (firmanın aktif tipleri).</summary>
         public IReadOnlyList<string> ComplaintTypes { get; set; } = [];
         /// <summary>Gösterilebilecek yönlendirme sayfaları (anahtar → sayfa).</summary>

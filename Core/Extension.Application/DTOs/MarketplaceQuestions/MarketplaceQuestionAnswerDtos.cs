@@ -122,6 +122,7 @@ public static class MarketplaceQuestionAiCategories
 /// <param name="AnswerFooter">AI'ın yazdığı her cevabın sonuna olduğu gibi eklenen metin (imza, teşekkür); boşsa eklenmez.</param>
 /// <param name="AnswerFooterMaxLength">Cevap sonu metninin en fazla uzunluğu.</param>
 /// <param name="AddFooterToManualAnswers">Cevap sonu metni panelden gönderilen her cevaba (elle yazılan dahil) da eklenir.</param>
+/// <param name="IsComplaintRecordEnabled">AI soruda gördüğü şikâyeti Müşteri Şikâyetleri'ne kaydeder (kayıt yoksa açık).</param>
 public sealed record MarketplaceQuestionAiSettingsResponse(
     bool IsConfigured,
     string DefaultTone,
@@ -132,7 +133,8 @@ public sealed record MarketplaceQuestionAiSettingsResponse(
     string FixedInstructions,
     string? AnswerFooter = null,
     int AnswerFooterMaxLength = 0,
-    bool AddFooterToManualAnswers = false);
+    bool AddFooterToManualAnswers = false,
+    bool IsComplaintRecordEnabled = true);
 
 /// <summary>Bir pazaryerinin Soru &amp; Cevap AI ayarı.</summary>
 /// <param name="CompanyExtensionId">dbo.CompanyExtensions.Id (kaydetmede pazaryerini belirtir).</param>
@@ -187,12 +189,14 @@ public sealed record MarketplaceQuestionTestDraftSendResult(
 /// tek boşluk olur; bağlantı, e-posta ve telefon kabul edilmez (pazaryeri reddeder).
 /// </param>
 /// <param name="AddFooterToManualAnswers">Metin elle yazılan cevaplara da eklensin mi; gönderilmezse kayıtlı değer korunur.</param>
+/// <param name="IsComplaintRecordEnabled">AI soruda gördüğü şikâyeti Müşteri Şikâyetleri'ne kaydetsin mi; gönderilmezse kayıtlı değer korunur.</param>
 public sealed record SaveMarketplaceQuestionAiSettingsRequest(
     string? DefaultTone,
     List<SaveMarketplaceQuestionAiChannelSettingRequest>? Channels,
     string? DefaultLength = null,
     string? AnswerFooter = null,
-    bool? AddFooterToManualAnswers = null);
+    bool? AddFooterToManualAnswers = null,
+    bool? IsComplaintRecordEnabled = null);
 
 /// <summary>Bir pazaryerinin ayarını kaydetme isteği.</summary>
 /// <param name="CompanyExtensionId">Kullanıcının şirketine ait pazaryeri kaydı.</param>

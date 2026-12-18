@@ -7,6 +7,7 @@ using Ai.Application.DTOs.KnowledgeBase;
 using Ai.Application.Services;
 using Application.DTOs.BackgroundJobs;
 using Application.Repositories;
+using Application.Services;
 using Domain.Exceptions;
 using Extension.Application.DTOs.MarketplaceQuestions;
 using Extension.Application.Repositories;
@@ -36,6 +37,7 @@ public sealed class MarketplaceQuestionAiSettingService(
     IBackgroundJobRepository backgroundJobRepository,
     IAiChatContextService aiContextService,
     IAiAppModelService appModelService,
+    IConversationComplaintRecorder complaintRecorder,
     IOptions<MarketplaceQuestionAutoAnswerOptions> autoAnswerOptions) : IMarketplaceQuestionAiSettingService
 {
 
@@ -98,6 +100,8 @@ public sealed class MarketplaceQuestionAiSettingService(
             setting.AnswerFooter = footer;
         if (request.AddFooterToManualAnswers is { } addToManual)
             setting.AddFooterToManualAnswers = addToManual;
+        if (request.IsComplaintRecordEnabled is { } recordsComplaints)
+            setting.IsComplaintRecordEnabled = recordsComplaints;
         setting.UpdatedDate = now;
 
         var ids = validated.Select(v => v.Request.CompanyExtensionId).ToList();
@@ -225,6 +229,9 @@ public sealed class MarketplaceQuestionAiSettingService(
 
         var (tone, length) = MarketplaceQuestionAiPromptBuilder.ResolveStyle(null, null, setting?.DefaultTone, setting?.DefaultLength);
         var footer = MarketplaceQuestionAiPromptBuilder.NormalizeAnswerFooter(setting?.AnswerFooter);
+        // Ayar satırı yoksa şikâyet kaydı açıktır (cevap servisiyle aynı kural).
+        var recordsComplaints = setting?.IsComplaintRecordEnabled ?? true;
+        var complaintTypes = recordsComplaints ? await complaintRecorder.GetActiveTypeNamesAsync(companyId, cancellationToken) : null;
         return new MarketplaceQuestionAiSettingsResponse(
             setting is not null,
             tone,
@@ -235,10 +242,12 @@ public sealed class MarketplaceQuestionAiSettingService(
             MarketplaceQuestionAiPromptBuilder.BuildFixedInstructions(
                 tone, length,
                 MarketplaceQuestionAiPromptBuilder.AiMaxAnswerLength(MarketplaceQuestionAiPromptBuilder.DefaultMaxAnswerLength, footer),
-                footer),
+                footer,
+                complaintTypes),
             footer,
             MarketplaceQuestionAiPromptBuilder.MaxAnswerFooterLength,
-            setting?.AddFooterToManualAnswers ?? false);
+            setting?.AddFooterToManualAnswers ?? false,
+            recordsComplaints);
     }
 
     private sealed record CompanyChannel(Guid CompanyExtensionId, string ProviderCode, string ProviderName, string? ProviderPhotoUrl, bool IsCompanyEnabled, bool CanSendAnswer, bool HasAiModel);

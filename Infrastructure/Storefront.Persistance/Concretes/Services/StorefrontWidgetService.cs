@@ -253,6 +253,7 @@ public partial class StorefrontWidgetService(
         widget.CompanyExtensionId = request.CompanyExtensionId;
         widget.AssistantMode = request.AssistantMode ?? widget.AssistantMode;
         widget.IsLeadFormEnabled = request.IsLeadFormEnabled ?? widget.IsLeadFormEnabled;
+        widget.IsComplaintRecordEnabled = request.IsComplaintRecordEnabled ?? widget.IsComplaintRecordEnabled;
         widget.IsOrderEnabled = isOrderEnabled;
         widget.AllowedDomains = string.Join(',', domains);
         widget.Position = position;
@@ -582,7 +583,8 @@ public partial class StorefrontWidgetService(
         w.IsStockAlertContactRequired,
         w.IsCombineContactRequired,
         w.IsTryOnContactRequired,
-        w.IsTestMode);
+        w.IsTestMode,
+        w.IsComplaintRecordEnabled);
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexColorRegex();

@@ -117,6 +117,7 @@
     <EmbeddedResource Include="Migrations\CartReminder\2026-12-17\AddCartReminder.sql" LogicalName="CartReminder.Tables.sql" />
     <EmbeddedResource Include="Migrations\CartReminder\2026-12-17\AddCartReminderDisplayNumber.sql" LogicalName="CartReminderDisplayNumber.Fields.sql" />
     <EmbeddedResource Include="Migrations\SocialAssistant\2026-12-17\AddSocialAssistant.sql" LogicalName="SocialAssistant.Tables.sql" />
+    <EmbeddedResource Include="Migrations\SocialAssistant\2026-12-18\AddSocialAssistantComplaintRecord.sql" LogicalName="SocialAssistantComplaintRecord.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-14\AddStorefrontOrderReturn.sql" LogicalName="StorefrontOrderReturn.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-14\AddStorefrontOrderEnabled.sql" LogicalName="StorefrontOrderEnabled.Fields.sql" />
     <EmbeddedResource Include="Migrations\OrderSms\2026-12-14\AddOrderSmsQuietHours.sql" LogicalName="OrderSmsQuietHours.Fields.sql" />
@@ -146,6 +147,7 @@
     <EmbeddedResource Include="Migrations\Storefront\2026-12-18\AddStorefrontPageToolContact.sql" LogicalName="StorefrontPageToolContact.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-18\AddStorefrontSizeAdviceEnabled.sql" LogicalName="StorefrontSizeAdviceEnabled.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-18\AddStorefrontTestMode.sql" LogicalName="StorefrontTestMode.Fields.sql" />
+    <EmbeddedResource Include="Migrations\Storefront\2026-12-18\AddStorefrontComplaintRecord.sql" LogicalName="StorefrontComplaintRecord.Fields.sql" />
     <EmbeddedResource Include="Migrations\2026-12-15\AddUserSessions.sql" LogicalName="UserSessions.Tables.sql" />
     <!-- Kartla ödemenin deneme ortamı (Lisanslar > Kartla Ödeme) -->
     <EmbeddedResource Include="Migrations\2026-12-16\AddPayTrSimulation.sql" LogicalName="PayTrSimulation.Fields.sql" />
@@ -155,6 +157,7 @@
     <EmbeddedResource Include="Migrations\2026-12-17\AddAiCreditLoadUsd.sql" LogicalName="AiCreditLoadUsd.Fields.sql" />
     <EmbeddedResource Include="Migrations\Extension\2026-12-15\AddMarketplaceQuestionAlwaysSendCategories.sql" LogicalName="MarketplaceQuestionAlwaysSend.Fields.sql" />
     <EmbeddedResource Include="Migrations\Extension\2026-12-15\AddMarketplaceQuestionAnswerFooter.sql" LogicalName="MarketplaceQuestionAnswerFooter.Fields.sql" />
+    <EmbeddedResource Include="Migrations\Extension\2026-12-18\AddMarketplaceQuestionComplaintRecord.sql" LogicalName="MarketplaceQuestionComplaintRecord.Fields.sql" />
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="Concretes\Services\E-Commerce\**" />

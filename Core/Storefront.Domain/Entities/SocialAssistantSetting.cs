@@ -54,6 +54,11 @@ public class SocialAssistantSetting : BaseEntity
     public bool IsProductPairingEnabled { get; set; }
     /// <summary>Teklif, randevu, demo isteyenden ad, telefon ve istek sorulur; kayıt Talepler'e düşer.</summary>
     public bool IsLeadEnabled { get; set; }
+    /// <summary>
+    /// Müşterinin şikâyeti Müşteri Şikâyetleri'ne kendiliğinden kaydedilir (varsayılan açık). Kapalıyken asistana şikâyet kaydetme
+    /// aracı verilmez; Sohbetler'den elle kayıt sürer.
+    /// </summary>
+    public bool IsComplaintRecordEnabled { get; set; } = true;
     /// <summary>Kararsız müşteriye bir kez indirim kuponu verilir (kupon Web Sitesi AI Asistanı'nınkidir).</summary>
     public bool IsCouponEnabled { get; set; }
     /// <summary>Tükenen ürün gelince SMS ile haber verilir (Instagram 24 saatten sonra mesaja izin vermez).</summary>

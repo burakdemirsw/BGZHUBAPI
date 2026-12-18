@@ -49,6 +49,7 @@ public sealed class MarketplaceQuestionAnswerService(
     IMarketplaceQuestionSizeAdviceService sizeAdviceService,
     IMarketplaceQuestionPushNotifier pushNotifier,
     IEnumerable<IMarketplaceQuestionChangeListener> changeListeners,
+    IConversationComplaintRecorder complaintRecorder,
     ILogger<MarketplaceQuestionAnswerService> logger) : IMarketplaceQuestionAnswerService
 {
     // Trendyol en az 10 karakter ister; diğer sağlayıcılar için de anlamlı bir alt sınırdır.
@@ -743,8 +744,10 @@ public sealed class MarketplaceQuestionAnswerService(
         var style = MarketplaceQuestionAiPromptBuilder.ResolveStyle(tone, length, setting?.DefaultTone, setting?.DefaultLength);
         var instructionSections = await knowledgeService.GetActiveInstructionsAsync(source.CompanyId, cancellationToken);
         var policies = await knowledgeService.GetActivePoliciesAsync(cancellationToken);
+        var complaintTypes = await GetComplaintTypesAsync(source.CompanyId, setting, cancellationToken);
         var instructions = MarketplaceQuestionAiPromptBuilder.BuildInstructions(
-            style.Tone, style.Length, instructionSections, MarketplaceQuestionAiPromptBuilder.AiMaxAnswerLength(maxLength, footer), policies, footer);
+            style.Tone, style.Length, instructionSections, MarketplaceQuestionAiPromptBuilder.AiMaxAnswerLength(maxLength, footer), policies, footer,
+            complaintTypes);
         var message = MarketplaceQuestionAiPromptBuilder.BuildQuestionMessage(input);
         var startedDate = DateTime.UtcNow;
         var stopwatch = Stopwatch.StartNew();
@@ -773,6 +776,9 @@ public sealed class MarketplaceQuestionAnswerService(
 
         var draft = MarketplaceQuestionAiPromptBuilder.ParseDraft(result.Response);
         var answer = MarketplaceQuestionAiPromptBuilder.AppendAnswerFooter(draft.Answer, footer);
+        // Test Alanı'ndaki soru (QuestionId boş) kaydedilmez.
+        if (complaintTypes is not null && source.QuestionId is { } questionId && draft.Complaint is { } complaint)
+            await RecordComplaintAsync(source.CompanyId, questionId, complaint, cancellationToken);
 
         var reasons = new List<string>();
         if (draft.NeedsReview)
@@ -806,6 +812,43 @@ public sealed class MarketplaceQuestionAnswerService(
                 sizeAdvice,
                 mandatoryReasons.Count > 0)
         };
+    }
+
+    /// <summary>
+    /// Şirket şikâyet kaydını açık tuttuysa (ayar satırı yoksa da açık) aktif şikâyet tiplerinin adları, tip yoksa boş liste;
+    /// kapalıysa null (AI'dan şikâyet istenmez). Tipler okunamazsa şikâyet tipsiz istenir, cevap bozulmaz.
+    /// </summary>
+    private async Task<IReadOnlyList<string>?> GetComplaintTypesAsync(Guid companyId, MarketplaceQuestionAiSetting? setting, CancellationToken cancellationToken)
+    {
+        if (setting is { IsComplaintRecordEnabled: false })
+            return null;
+
+        try
+        {
+            return await complaintRecorder.GetActiveTypeNamesAsync(companyId, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Şikâyet tipleri okunamadı. Company={CompanyId}", companyId);
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// Soruda görülen şikâyet Müşteri Şikâyetleri'ne yazılır (konuşma = soru). Aynı soruda yeniden taslak üretilirse AI'ın kaydı
+    /// güncellenir, çoğalmaz. Kaydedilemezse taslak yine döner.
+    /// </summary>
+    private async Task RecordComplaintAsync(Guid companyId, Guid questionId, MarketplaceQuestionAiComplaint complaint, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await complaintRecorder.RecordAsync(
+                new ConversationComplaintRecord(companyId, questionId, complaint.TypeName, complaint.Description), cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Soru şikâyeti kaydedilemedi. QuestionId={QuestionId}", questionId);
+        }
     }
 
     /// <summary>AI Geçmişi'ndeki gerekçe; beden hesabı yapıldıysa sonucu başa yazılır (kalıcı kaydı budur).</summary>

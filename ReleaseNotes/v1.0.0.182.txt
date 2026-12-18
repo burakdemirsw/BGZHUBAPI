@@ -1,0 +1,14 @@
+Sürüm 1.0.0.182 - 18.12.2026 21:12
+
+Web Sitesi AI Asistanı
+- Asistanın müşteri şikâyetlerini kendiliğinden kaydetmesi ayara bağlandı (Ayarlar → Özellikler → Şikâyetleri kaydet).
+  Kapalıyken asistan şikâyet kaydetmez; var olan asistanlarda açık kalır.
+
+Soru & Cevap Merkezi
+- Yapay zekâ cevap hazırlarken soruda şikâyet görürse şikâyeti Müşteri Şikâyetleri'ne kaydeder (tip + kısa açıklama; ayrı
+  bir yapay zekâ isteği yapılmaz). Ayarlar → Cevaplama → Şikâyetleri kaydet ile kapatılır; Test Alanı'ndaki sorular kaydedilmez. Aynı soruda
+  yeniden cevap hazırlanırsa kayıt çoğalmaz, güncellenir.
+
+Sosyal Medya AI Asistanı
+- Asistanın müşteri şikâyetlerini kendiliğinden kaydetmesi ayara bağlandı (Ayarlar → Özellikler → Şikâyetleri kaydet).
+  Kapalıyken asistan şikâyet kaydetmez; var olan ayarlarda açık kalır.

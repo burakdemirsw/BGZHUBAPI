@@ -27,7 +27,12 @@ public sealed record MarketplaceQuestionAiPromptInput(
 
 /// <summary>AI çıktısının çözümlenmiş hali.</summary>
 /// <param name="Reasoning">Modelin kısa gerekçesi (AI Geçmişi'nde gösterilir; müşteriye gitmez).</param>
-public sealed record MarketplaceQuestionAiParsedDraft(string Answer, string Category, bool NeedsReview, string? ReviewReason, string? Reasoning = null);
+/// <param name="Complaint">Soruda şikâyet varsa AI'ın yazdığı kayıt (yalnız şikâyet kaydı açıkken istenir); yoksa boş.</param>
+public sealed record MarketplaceQuestionAiParsedDraft(
+    string Answer, string Category, bool NeedsReview, string? ReviewReason, string? Reasoning = null, MarketplaceQuestionAiComplaint? Complaint = null);
+
+/// <summary>AI'ın sorudan çıkardığı şikâyet: firmanın aktif tiplerinden biri (uymuyorsa boş) ve mağaza için kısa açıklama.</summary>
+public sealed record MarketplaceQuestionAiComplaint(string? TypeName, string Description);
 
 /// <summary>
 /// Soru-cevap AI'ının talimatını ve soru mesajını kurar, model çıktısını çözer, cevabın pazaryeri kurallarına
@@ -156,7 +161,7 @@ public static partial class MarketplaceQuestionAiPromptBuilder
         - Verilmiş bir siparişle ilgili sorun ya da istek varsa category "order_issue" yaz.
         - Siyasi, dini ya da ayrımcı içerik varsa category "other" yaz.
 
-        {FOOTER}ÇIKTI
+        {FOOTER}{COMPLAINT}ÇIKTI
         Yalnızca şu JSON nesnesini döndür, başka hiçbir metin yazma:
         {"answer": "müşteriye gidecek cevap", "category": "size_recommendation | measurement | stock | product_info | shipping | order_issue | complaint | price | other", "needsReview": true, "reviewReason": "needsReview true ise kısa neden, değilse null", "reasoning": "mağaza için en fazla 2 cümle: cevabı hangi bilgiye (ürün bilgisi, bilgi kaynağı, onaylı cevap, müşterinin önceki sorusu) dayanarak verdin; müşteriye gitmez"}
         """;
@@ -171,21 +176,37 @@ public static partial class MarketplaceQuestionAiPromptBuilder
 
         """;
 
+    // Şirket şikâyet kaydını açık tuttuysa eklenir; "complaint" alanı yalnız bu bölüm varken istenir. {TYPE} tip satırıdır.
+    private const string ComplaintInstructions = """
+        ŞİKÂYET KAYDI
+        - Müşteri mağazadan, siparişinden, üründen ya da hizmetten şikâyet ediyorsa (mağazaya ulaşamama, mesajına dönülmemesi,
+          geciken ya da gelmeyen kargo, hasarlı, eksik ya da yanlış ürün, iade / para iadesi sorunu, kötü hizmet gibi) JSON'a
+          "complaint" alanını ekle: {"type": "tip", "description": "açıklama"}. category ne olursa olsun bunu yap. Soru, istek,
+          ürün ya da beden danışması şikâyet değildir; o zaman "complaint": null yaz.
+        - description: şikâyetin, mağazanın soruyu okumadan anlayacağı kısa açıklaması (ne oldu, ne zamandan beri, hangi sipariş).
+          Ad, telefon, adres yazma.
+        {TYPE}
+        - Kayıt mağazanın iç kaydıdır: cevapta kaydettiğini ya da ilettiğini söyleme.
+
+
+        """;
+
     /// <summary>
     /// Talimat (system) metni: platform politikaları (varsa), şirketin talimatı (boşsa <see cref="DefaultInstructions"/>) ve
     /// sabit bölüm (beden hesabı, ton, uzunluk, cevap sonu metni, çıktı biçimi). Ton ve uzunluk <see cref="ResolveStyle"/> ile
     /// çözülmüş olmalıdır; tanınmayanlar varsayılana düşer. <paramref name="maxAnswerLength"/> AI'ın yazacağı bölümün sınırıdır
-    /// (<see cref="AiMaxAnswerLength"/>).
+    /// (<see cref="AiMaxAnswerLength"/>). <paramref name="complaintTypes"/> boş değilse (tipsiz şirkette boş liste) şikâyet kaydı
+    /// istenir; null ise istenmez.
     /// </summary>
     public static string BuildInstructions(
         string? tone, string? length, IReadOnlyList<MarketplaceQuestionInstructionSection>? sections = null, int maxAnswerLength = DefaultMaxAnswerLength,
-        IReadOnlyList<MarketplaceQuestionInstructionSection>? policies = null, string? answerFooter = null)
+        IReadOnlyList<MarketplaceQuestionInstructionSection>? policies = null, string? answerFooter = null, IReadOnlyList<string>? complaintTypes = null)
     {
         var body = sections is { Count: > 0 } ? ComposeInstructions(sections) : string.Empty;
         if (string.IsNullOrWhiteSpace(body))
             body = DefaultInstructions;
         var policyText = KnowledgeBasePolicyPrompt.Build((policies ?? []).Select(p => (p.Title, p.Content)));
-        return (policyText is null ? string.Empty : policyText + "\n\n") + body + "\n\n" + BuildFixedInstructions(tone, length, maxAnswerLength, answerFooter);
+        return (policyText is null ? string.Empty : policyText + "\n\n") + body + "\n\n" + BuildFixedInstructions(tone, length, maxAnswerLength, answerFooter, complaintTypes);
     }
 
     /// <summary>Bölümleri talimat metnine çevirir: büyük harfli başlık, altında içerik; bölümler arasında boş satır.</summary>
@@ -203,7 +224,8 @@ public static partial class MarketplaceQuestionAiPromptBuilder
     /// Talimatın panelden değiştirilemeyen bölümü (beden hesabı, ton, uzunluk, cevap sonu metni, JSON çıktı biçimi); ekranda
     /// salt okunur gösterilir. Cevap sonu metni <see cref="NormalizeAnswerFooter"/> ile düzeltilmiş olmalıdır.
     /// </summary>
-    public static string BuildFixedInstructions(string? tone, string? length, int maxAnswerLength = DefaultMaxAnswerLength, string? answerFooter = null)
+    public static string BuildFixedInstructions(
+        string? tone, string? length, int maxAnswerLength = DefaultMaxAnswerLength, string? answerFooter = null, IReadOnlyList<string>? complaintTypes = null)
     {
         var toneGuide = tone is not null && ToneGuides.TryGetValue(tone.Trim(), out var t) ? t : ToneGuides[DefaultTone];
         var lengthGuide = length is not null && LengthGuides.TryGetValue(length.Trim(), out var l) ? l : LengthGuides[DefaultLength];
@@ -214,7 +236,17 @@ public static partial class MarketplaceQuestionAiPromptBuilder
             .Replace("{MAX}", maxAnswerLength.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
             .Replace("{FOOTER}", string.IsNullOrEmpty(answerFooter)
                 ? string.Empty
-                : FooterInstructions.Replace("{TEXT}", answerFooter, StringComparison.Ordinal), StringComparison.Ordinal);
+                : FooterInstructions.Replace("{TEXT}", answerFooter, StringComparison.Ordinal), StringComparison.Ordinal)
+            .Replace("{COMPLAINT}", complaintTypes is null ? string.Empty : BuildComplaintInstructions(complaintTypes), StringComparison.Ordinal);
+    }
+
+    /// <summary>Şikâyet kaydı bölümü; tip seçeneği firmanın aktif tipleridir, tip tanımlanmadıysa şikâyet tipsiz istenir.</summary>
+    private static string BuildComplaintInstructions(IReadOnlyList<string> types)
+    {
+        var typeLine = types.Count > 0
+            ? "- type şu tiplerden biri olur: " + string.Join(", ", types.Select(t => $"\"{t}\"")) + "; hiçbiri uymuyorsa null."
+            : "- type için null yaz.";
+        return ComplaintInstructions.Replace("{TYPE}", typeLine, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -346,7 +378,8 @@ public static partial class MarketplaceQuestionAiPromptBuilder
                         string.IsNullOrWhiteSpace(category) ? DefaultCategory : category.Trim().ToLowerInvariant(),
                         ReadBool(root, "needsReview"),
                         NullIfEmpty(ReadString(root, "reviewReason")),
-                        NullIfEmpty(ReadString(root, "reasoning")));
+                        NullIfEmpty(ReadString(root, "reasoning")),
+                        ReadComplaint(root));
                 }
             }
             catch (JsonException)
@@ -423,6 +456,16 @@ public static partial class MarketplaceQuestionAiPromptBuilder
 
     private static string? NullIfEmpty(string? value) =>
         string.IsNullOrWhiteSpace(value) || value.Trim().Equals("null", StringComparison.OrdinalIgnoreCase) ? null : value.Trim();
+
+    /// <summary>"complaint" nesnesi; yoksa, null ise ya da açıklaması boşsa şikâyet yok sayılır.</summary>
+    private static MarketplaceQuestionAiComplaint? ReadComplaint(JsonElement root)
+    {
+        if (!root.TryGetProperty("complaint", out var complaint) || complaint.ValueKind != JsonValueKind.Object)
+            return null;
+
+        var description = NullIfEmpty(ReadString(complaint, "description"));
+        return description is null ? null : new MarketplaceQuestionAiComplaint(NullIfEmpty(ReadString(complaint, "type")), description);
+    }
 
     [GeneratedRegex(@"(https?://|www\.)\S+|\b[\w-]+\.(com|net|org|tr)\b", RegexOptions.IgnoreCase)]
     private static partial Regex LinkRegex();

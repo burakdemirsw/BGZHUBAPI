@@ -37,7 +37,8 @@ public sealed record SocialAssistantSettingsResponse(
 /// <summary>
 /// Sosyal medyada açılan özellikler. Ayrıntıları (teslim süreleri, kupon, iptal edilebilir durumlar, SMS terminali, birlikte alınan
 /// ürünler) aynı sitenin Web Sitesi AI Asistanı ayarlarındadır. RatingStyle: <see cref="Storefront.Domain.Constants.SocialAssistantCodes.RatingStyles"/>.
-/// PrivacyNoticeUrl boşsa Web Sitesi AI Asistanı'ndaki aydınlatma metni kullanılır.
+/// PrivacyNoticeUrl boşsa Web Sitesi AI Asistanı'ndaki aydınlatma metni kullanılır. IsComplaintRecordEnabled: müşterinin şikâyeti
+/// Müşteri Şikâyetleri'ne kendiliğinden kaydedilir (verilmezse açık).
 /// </summary>
 public sealed record SocialAssistantFeatures(
     bool IsDeliveryEstimateEnabled,
@@ -55,7 +56,8 @@ public sealed record SocialAssistantFeatures(
     bool IsPrivacyConsentRequired,
     string? PrivacyNoticeUrl,
     bool IsAdvertSmsConsentAsked,
-    bool IsTryOnEnabled = false);
+    bool IsTryOnEnabled = false,
+    bool IsComplaintRecordEnabled = true);
 
 /// <summary>
 /// Seçili sitenin Web Sitesi AI Asistanı'nda hazır olanlar (özellik açık olsa da bunlar yoksa çalışmaz). HasStorefront: sitenin Web

@@ -83,16 +83,20 @@ namespace Persistance.Concretes.Services.Settings
             "StorefrontPageToolContact.Fields.sql",
             "StorefrontSizeAdviceEnabled.Fields.sql",
             "StorefrontTestMode.Fields.sql",
+            "StorefrontComplaintRecord.Fields.sql",
             "UserSessions.Tables.sql",
             "PayTrSimulation.Fields.sql",
             "ProductCodes.Fields.sql",
             "AiCreditLoadUsd.Fields.sql",
             "MarketplaceQuestionAlwaysSend.Fields.sql",
             "MarketplaceQuestionAnswerFooter.Fields.sql",
+            "MarketplaceQuestionComplaintRecord.Fields.sql",
             "CartReminder.Tables.sql",
             // CartReminder.Tables'tan sonra: kolon tabloya eklenir.
             "CartReminderDisplayNumber.Fields.sql",
             "SocialAssistant.Tables.sql",
+            // SocialAssistant.Tables'tan sonra: kolon tabloya eklenir.
+            "SocialAssistantComplaintRecord.Fields.sql",
         ];
 
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);

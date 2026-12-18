@@ -17,6 +17,11 @@ public class StorefrontWidget : BaseEntity
     public string AssistantMode { get; set; } = StorefrontCodes.AssistantModes.Sales;
     /// <summary>Asistan teklif, demo ya da görüşme isteyen ziyaretçiye talep formunu gösterir (varsayılan kapalı); talepler Talepler ekranına düşer.</summary>
     public bool IsLeadFormEnabled { get; set; }
+    /// <summary>
+    /// Asistan ziyaretçinin şikâyetini Müşteri Şikâyetleri'ne kendiliğinden kaydeder (varsayılan açık). Kapalıyken asistana şikâyet
+    /// kaydetme aracı verilmez; Sohbetler'den elle kayıt sürer.
+    /// </summary>
+    public bool IsComplaintRecordEnabled { get; set; } = true;
     public string PublicKey { get; set; } = string.Empty;
     /// <summary>Virgülle ayrılmış alan adları (www'siz, küçük harf).</summary>
     public string AllowedDomains { get; set; } = string.Empty;

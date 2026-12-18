@@ -31,6 +31,12 @@ namespace Extension.Domain.Entities
         /// </summary>
         public bool AddFooterToManualAnswers { get; set; }
 
+        /// <summary>
+        /// AI cevabı hazırlarken soruda şikâyet görürse şikâyeti Müşteri Şikâyetleri'ne kaydeder (varsayılan açık; satır yoksa da
+        /// açık sayılır). Test Alanı'ndaki sorular kaydedilmez.
+        /// </summary>
+        public bool IsComplaintRecordEnabled { get; set; } = true;
+
         public virtual Company Company { get; set; } = null!;
     }
 }
