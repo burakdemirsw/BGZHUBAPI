@@ -46,22 +46,6 @@ public partial class MarketplaceToolRouter
         "WAITING_FOR_PACKAGING"
     ];
 
-    /// <summary>
-    /// Satış özetinde ciroya sayılmayan sipariş durumları.
-    /// </summary>
-    private static readonly HashSet<OrderStatusEnum> IkasNonRevenueStatuses =
-    [
-        OrderStatusEnum.DRAFT,
-        OrderStatusEnum.CANCELLED,
-        OrderStatusEnum.REFUNDED
-    ];
-
-    /// <summary>
-    /// Siparişin faturası kesilmiş mi: faturayı kesen uygulama (e-fatura entegratörü) ikas'ta siparişe ekler (<c>addOrderInvoice</c>);
-    /// faturasız siparişte liste boş ya da hiç gelmez.
-    /// </summary>
-    private static bool IsIkasInvoiced(IkasOrder order) => order.Invoices is { Count: > 0 };
-
     private sealed record IkasDateRangeArgs(DateTime? StartDate = null, DateTime? EndDate = null);
 
     private static OpenAiPropertyDefinition BuildIkasStatusFilter<TEnum>(string description) where TEnum : struct, Enum =>
@@ -376,8 +360,7 @@ public partial class MarketplaceToolRouter
                 foreach (var paymentType in paymentTypes)
                     AddToGroup(_byPaymentMethod, paymentType, total);
 
-                var isClosed = IkasNonRevenueStatuses.Contains(order.Status)
-                    || order.OrderPaymentStatus is OrderPaymentStatusEnum.FAILED or OrderPaymentStatusEnum.REFUNDED;
+                var isClosed = IkasOrderStates.IsClosed(order);
                 AddInvoice(order, isClosed, total);
 
                 if (isClosed)
@@ -443,12 +426,13 @@ public partial class MarketplaceToolRouter
             + "verildiği hâlde faturası kesilmemiş siparişlerdir. Taslak, iptal, iade ya da ödemesi başarısız faturasızlar ayrı gruptadır, "
             + $"varsa ayrıca söyle. notInvoicedOrderNumbers bu iki faturasız gruptan en çok {MaxNotInvoicedOrderNumbers}, "
             + "shippedNotInvoicedOrderNumbers kargoya verilmiş faturasızlardan en çok "
-            + $"{MaxNotInvoicedOrderNumbers} siparişin numarasıdır; grup daha büyükse bunu belirt. Dönemde hiç faturalı sipariş yoksa "
+            + $"{MaxNotInvoicedOrderNumbers} siparişin numarasıdır; grup daha büyükse bunu belirt. Faturasız siparişlerin listesi "
+            + $"(müşteri, tutar…) istenirse {IkasGetOrdersTool}'u invoiceStatus: notInvoiced ile çağır. Dönemde hiç faturalı sipariş yoksa "
             + "faturalar başka sistemde kesilip ikas'a yazılmıyor olabilir, bunu söyle.");
 
         private void AddInvoice(IkasOrder order, bool isClosed, decimal total)
         {
-            if (IsIkasInvoiced(order))
+            if (IkasOrderStates.IsInvoiced(order))
             {
                 AddToGroup(_byInvoice, Invoiced, total);
                 return;

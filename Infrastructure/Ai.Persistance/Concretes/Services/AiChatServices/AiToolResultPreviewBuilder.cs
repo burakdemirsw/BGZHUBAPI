@@ -45,6 +45,15 @@ internal static class AiToolResultPreviewBuilder
         + "satırlar verildi. Bu satırlardan toplam ya da dağılım hesaplama; kullanıcı istemediyse ek sorgu da yazma. Kaç kayıt "
         + "olduğunu (totalCount) söyle, özeti devam sorusu olarak öner.";
 
+    // Sipariş listesi ekranda çizildiği hâlde model aynı siparişleri tabloyla yeniden yazıyordu (2026-12-19, "sipariş numarası ve
+    // müşteri adlarıyla listele": 10 satırlık tablo + altında 10 kart).
+    private static readonly string OrderListNote = "Siparişler cevabının altında kullanıcının ekranında gösteriliyor: birden çok "
+        + "sipariş satır satır tabloda (sipariş no, tarih, müşteri, tutar, durum, ödeme; satıra tıklayınca ayrıntı açılır), tek "
+        + $"sipariş kartta; en çok {AiChatRenderPayloadBuilder.MaxRenderPayloadOrderCards} sipariş görünür. Bu siparişleri tabloyla "
+        + "ya da madde madde yeniden yazma, kullanıcı bu kolonları saymış olsa da. Kaç sipariş olduğunu (totalCount) ve öne çıkan "
+        + "bir iki noktayı bir iki cümleyle söyle. Kullanıcı tabloda olmayan bir bilgi (ör. telefon, kargo takip numarası) istediyse "
+        + "yalnız o bilgiyi sipariş numarasıyla kısa liste olarak ver.";
+
     private const string ExcelDownloadHint = "Cevabının altında Excel indir düğmesi çıkar; dosyada listenin tamamı bulunur.";
 
     // Türkçe harfler \u00FC gibi kaçışla yazılınca aynı metin birkaç kat token tutuyordu; çıktı HTML'e değil modele gider.
@@ -119,7 +128,9 @@ internal static class AiToolResultPreviewBuilder
                 execution.TotalCount,
                 execution.IsShownOnScreen ? null : false,
                 execution is { IsExportable: true, IsShownOnScreen: true, RowCount: > 0 } ? ExcelDownloadHint : null,
-                isPartialList && omittedRowCount > 0 ? PartialListNote : null,
+                isPartialList && omittedRowCount > 0 ? PartialListNote
+                    : AiChatRenderPayloadBuilder.RendersOrderCards(execution) ? OrderListNote
+                    : null,
                 Preview: preview,
                 PreviewText: previewText), ModelJsonOptions);
         }

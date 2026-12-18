@@ -3107,8 +3107,11 @@ Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core
     Kullanıcı sayı sorduysa `IsShownOnScreen = false` olur ve ekrana kart çizilmez. Yanıtında toplam farklı adla ya da
     gövdenin dışında dönen sağlayıcı `TotalCount`'u kendisi doldurur (örn. ikas). Yalnız özet dönen tool
     `SummaryTools`'a yazılır.
-  - Sohbette en fazla 10 sipariş kartı çizilir (`AiChatRenderPayloadBuilder.MaxRenderPayloadOrderCards`), toplam
-    blokta `TotalCount` olarak gider. Sağlayıcının ham yanıtı mesaja (`RenderPayloadJson`) yazılmaz.
+  - Sohbette en fazla 10 sipariş çizilir (`AiChatRenderPayloadBuilder.MaxRenderPayloadOrderCards`; client'ta birden çoğu kısa
+    tabloda, satıra basınca kart açılır, tek sipariş kartta), toplam blokta `TotalCount` olarak gider. Sağlayıcının ham yanıtı
+    mesaja (`RenderPayloadJson`) yazılmaz. **Sipariş ekrana çizilecekse önizlemeye `previewNote` (`OrderListNote`) eklenir**
+    (`AiChatRenderPayloadBuilder.RendersOrderCards`): model aynı siparişleri tabloyla yeniden yazmaz, kullanıcı kolon saymış olsa
+    da; tabloda olmayan bilgiyi (telefon, kargo no) kısa liste verir (2026-12-19'a kadar 10 satırlık tablo + 10 kart çıkıyordu).
   - Geçmişteki araç çağrısı ve sonucu modele hep çift gider (`AiToolCallPairer`); eşsiz sonuç OpenAI'ın isteği
     reddetmesine (400) ve sohbetin kilitlenmesine yol açar. `AiMessages.CreatedDate` `datetime`'dır (~3 ms'ye yuvarlanır):
     sıra zaman damgasına dayanıyorsa kayıtlar arası en az 10 ms bırakılır.
@@ -3265,10 +3268,18 @@ Dış API dokümantasyonları ve projedeki karşılıkları. Interface'ler `Core
     `OVER_PAID`): bekleyen, kısmen ödenmiş ve durumu bilinmeyen siparişler ciroya girmez, `AwaitingPayment…`'ta ayrı toplanır (kapıda
     ödeme kaybolmasın); ödemesi başarısız / iade edilmiş sipariş hiç sayılmaz. Tarihe göre ürün listesi her sayfada baştan tarandığı için
     Excel onu tek sayfada ister.
-  - **Siparişin faturası kesilmiş mi: ikas'ta siparişe eklenmiş fatura (`invoices`) var mı** (`IsIkasInvoiced`; faturayı kesen
-    uygulama, örn. e-fatura entegratörü, `addOrderInvoice` ile ekler; faturasızda liste boş ya da `null`). ikas'ın listede fatura
-    süzgeci yoktur: "faturası kesilmemiş" sorusu `ikas_get_sales_summary`'nin `byInvoice` dağılımıyla (Faturalı / Faturasız:
-    kargoya verilmemiş / kargoya verilmiş / taslak-iptal-iade) ve faturasız sipariş numaralarıyla (en çok 100) cevaplanır. Özet
+  - **Siparişin faturası kesilmiş mi: ikas'ta siparişe eklenmiş fatura (`invoices`) var mı** (`IkasOrderStates.IsInvoiced`;
+    faturayı kesen uygulama, örn. e-fatura entegratörü, `addOrderInvoice` ile ekler; faturasızda liste boş ya da `null`).
+    "Faturası kesilmemiş" sayısı `ikas_get_sales_summary`'nin `byInvoice` dağılımıyla (Faturalı / Faturasız: kargoya verilmemiş /
+    kargoya verilmiş / taslak-iptal-iade) ve faturasız sipariş numaralarıyla (en çok 100) cevaplanır.
+  - **ikas'ın listede fatura süzgeci yoktur** (2026-12-19'da denendi): `invoicesStoreAppId`'de `eq: null` / `ne: null` hiçbir şey
+    süzmez, `in` / `nin` faturayı kesen uygulamanın kimliğini ister ve mağazanın fatura uygulamaları API'den alınamaz. Bu yüzden
+    `ikas_get_orders`'ın `invoiceStatus` süzgeci (`invoiced` / `notInvoiced`, `IkasService.InvoiceFilter.cs`) dönemi yalnız
+    kimlik, durum ve faturayla tarar (`BuildListOrderInvoiceScanQuery`, 31 günlük parçalar sondan başa), uyan kimlikleri 5 dk
+    saklar (`IMemoryCache`; Excel sayfa sayfa okurken dönem yeniden taranmaz, tarihsiz listenin "şimdi"si anahtarda dakikaya
+    yuvarlanır) ve sayfanın siparişlerini kimlikle okur (`id: { in }`, taramadaki sırayla). `notInvoiced` taslak, iptal, iade ve
+    ödemesi başarısız / iade edilmiş siparişi saymaz (`IkasOrderStates`; özetin iki "Faturasız" grubuyla aynı tanım). 1.075
+    siparişlik gün ≈ 1-2 sn. Faturasızı gönderim durumuyla (`UNFULFILLED`) tahmin etmek yanlıştır (model öyle yapıyordu). Özet
     ayrıca ödeme tipi, kargo yöntemi, depo ve kupon dağılımı, iadeler düşülmüş ciro (`netTotalFinalPrice`), kargo ücreti ve KDV
     toplamı verir. ikas'ın fatura tipi (`type`) modele verilmez: bireysel müşterinin faturası da `COMPANY` geliyor.
   - **Sipariş sorgusu (`BuildListOrderQuery`) bütün ikas işlerinde ortaktır** (AI Sohbet, Sipariş Takip & İade, E-Ticaret SMS,

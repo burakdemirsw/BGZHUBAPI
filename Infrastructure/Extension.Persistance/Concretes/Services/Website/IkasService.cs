@@ -12,6 +12,7 @@ using System.Threading.Tasks;
 using Extension.Application.DTOs.Marketplace;
 using Extension.Application.Services.Marketplace;
 using Domain.Exceptions;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Extension.Persistance.Concretes.Services.Website.GraphQl;
 using Extension.Persistance.Concretes.Services.Website.RateLimit;
@@ -22,6 +23,7 @@ public partial class IkasService(
     IMarketplaceCredentialProvider credentialProvider,
     IExtensionRequestLogContextAccessor contextAccessor,
     IkasRequestLimiter requestLimiter,
+    IMemoryCache memoryCache,
     ILogger<IkasService> logger) : IIkasService
 {
     private const string ProviderCode = "ikas";
@@ -110,6 +112,10 @@ public partial class IkasService(
 
         if (query.StartDate.HasValue && query.EndDate.HasValue && query.StartDate > query.EndDate)
             throw AppErrors.IkasInvalidDateRange;
+
+        if (IkasInvoiceStatuses.Normalize(query.InvoiceStatus) is { } invoiceStatus)
+            return ExecuteWithLogContextAsync(companyId, "ikas_get_orders",
+                () => GetOrdersByInvoiceStatusAsync(companyId, SanitizeQuery(query) with { InvoiceStatus = invoiceStatus }, cancellationToken));
 
         return ExecuteWithLogContextAsync(companyId, "ikas_get_orders", async () =>
         {

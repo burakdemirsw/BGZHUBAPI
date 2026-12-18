@@ -21,7 +21,7 @@ internal static class AiChatRenderPayloadBuilder
     internal const string MarketplaceSelectRouteType = "marketplace_select";
 
     private const int MaxRenderPayloadTableRows = 10;
-    private const int MaxRenderPayloadOrderCards = 10;
+    internal const int MaxRenderPayloadOrderCards = 10;
 
     private static readonly JsonSerializerOptions MarketplaceJsonOptions = new() { PropertyNameCaseInsensitive = true };
 
@@ -192,6 +192,16 @@ internal static class AiChatRenderPayloadBuilder
             // Geçersiz JSON: yapısal blok üretilmez, metin bloğu yeterlidir.
         }
     }
+
+    /// <summary>
+    /// Sonuç ekranda sipariş olarak çizilir mi (birden çok sipariş satır satır tabloda, tek sipariş kartta). Model aynı siparişleri
+    /// cevabında yeniden yazmasın diye önizlemeye not düşülür (<see cref="AiToolResultPreviewBuilder"/>).
+    /// </summary>
+    internal static bool RendersOrderCards(NebimToolExecutionResponse execution)
+        => execution is { Success: true, IsShownOnScreen: true }
+            && string.Equals(execution.RouteType, MarketplaceSelectRouteType, StringComparison.OrdinalIgnoreCase)
+            && !string.IsNullOrWhiteSpace(execution.ResponseJson)
+            && TryBuildMarketplaceOrderCards(execution.ToolName, execution.ResponseJson) is { Count: > 0 };
 
     /// <summary>
     /// Pazaryeri tool çıktısını sağlayıcıya özgü modele çözüp ortak sipariş kartlarına dönüştürür.

@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using Extension.Application.DTOs.Marketplace;
+using Extension.Persistance.Concretes.Services.Website;
 
 namespace Extension.Persistance.Concretes.Services.Marketplace;
 
@@ -152,8 +153,8 @@ public partial class MarketplaceToolRouter
                 NullIfBlank(package.Note),
                 NullIfBlank(package.ErrorMessage),
                 NullIfBlank(package.RefundSource))).ToList(),
-            IsIkasInvoiced(order),
-            !IsIkasInvoiced(order) ? null : order.Invoices.Select(invoice => new IkasModelInvoice(
+            IkasOrderStates.IsInvoiced(order),
+            !IkasOrderStates.IsInvoiced(order) ? null : order.Invoices.Select(invoice => new IkasModelInvoice(
                 NullIfBlank(invoice.InvoiceNumber),
                 NullIfBlank(invoice.AppName),
                 FromIkasTime(invoice.CreatedAt))).ToList(),

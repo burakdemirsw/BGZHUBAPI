@@ -1921,8 +1921,10 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
             Name = IkasGetOrdersTool,
             Description = "İkas siparişlerini çeker (select); sipariş, gönderim ve ödeme durumuna, ödeme tipine, kargo yöntemine göre süzülebilir, serbest metinle aranabilir. Dönem toplamı için ikas_get_sales_summary kullan. "
                 + $"Tarih verilmezse son {IkasOrderRange.DefaultDays} gün gelir, cevapta bunu belirt. Dönem toplamı, adet ya da en çok satanlar için siparişleri sayfa sayfa okuma, {IkasGetSalesSummaryTool} kullan. "
-                + "Her siparişte faturasının kesilip kesilmediği (isInvoiced) ve faturaları (numara, kesen uygulama, tarih) gelir; "
-                + $"faturasız sipariş sayısı ya da listesi için de siparişleri sayfa sayfa okuma, {IkasGetSalesSummaryTool} kullan. "
+                + "Her siparişte faturasının kesilip kesilmediği (isInvoiced) ve faturaları (numara, kesen uygulama, tarih) gelir. "
+                + $"Faturası kesilmemiş ya da kesilmiş siparişleri listelemek için invoiceStatus ver (notInvoiced / invoiced); faturasızı "
+                + "gönderim durumuyla (UNFULFILLED) tahmin etme. notInvoiced taslak, iptal, iade ve ödemesi başarısız siparişleri saymaz. "
+                + $"Yalnız faturasız sipariş sayısı sorulduysa liste çekme, {IkasGetSalesSummaryTool} kullan. "
                 + "Siparişte ayrıca: kupon kodu ve indirimler (adjustments), iadeler yansıtılmış toplam (netTotal), kargo ücreti, KDV, ödeme / "
                 + "teslim / iptal tarihi, depo, şube ve personel (ikasPOS), siparişi kimin oluşturduğu (createdBy), müşteri grubu / segmenti, "
                 + "fatura bilgisi (billing; yoksa fatura adresi teslimat adresidir), hediye paketi, paketin kargo hatası ve iade kaynağı; "
@@ -1943,6 +1945,13 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
                     ["paymentMethodTypes"] = BuildIkasStatusFilter<PaymentMethodTypeEnum>("Ödeme tipi (opsiyonel), örn. CASH_ON_DELIVERY / CREDIT_CARD_ON_DELIVERY kapıda ödeme, MONEY_ORDER havale / EFT."),
                     ["shippingMethods"] = BuildIkasStatusFilter<OrderShippingMethodEnum>("Kargo yöntemi (opsiyonel), örn. CLICK_AND_COLLECT mağazadan teslim."),
                     ["search"] = new() { Type = "string", Description = "Serbest metin arama (opsiyonel), örn. müşteri adı." },
+                    ["invoiceStatus"] = new()
+                    {
+                        Type = "string",
+                        Enum = [.. IkasInvoiceStatuses.All],
+                        Description = "Fatura durumu (opsiyonel): notInvoiced faturası kesilmemiş açık siparişler, invoiced faturası kesilmiş siparişler. "
+                            + "Verilince dönemin bütün siparişleri taranır, büyük dönemde yavaştır."
+                    },
                     ["page"] = new() { Type = "integer", Description = "Sayfa numarası. Varsayılan 1." },
                     ["limit"] = new() { Type = "integer", Description = "Sayfa boyutu. Varsayılan 50." }
                 }

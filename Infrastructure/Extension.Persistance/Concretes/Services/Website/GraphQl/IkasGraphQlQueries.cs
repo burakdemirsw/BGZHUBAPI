@@ -250,34 +250,69 @@ internal static class IkasGraphQlQueries
         """;
 
     /// <summary>
+    /// listOrder'ın süzgeçleri (sayfalama hariç); sipariş listesi ve fatura taraması aynı süzgeçleri kullanır.
+    /// </summary>
+    private static string BuildListOrderFilters(IkasOrderQuery query)
+    {
+        var idFilter = query.OrderIds is { Count: > 0 }
+            ? BuildStringInFilter("id", query.OrderIds)
+            : BuildStringEqFilter("id", query.OrderId);
+        var orderNumberFilter = string.IsNullOrWhiteSpace(query.OrderNumber) ? string.Empty : $"orderNumber: {{ in: [\"{EscapeString(query.OrderNumber)}\"] }}";
+        var customerEmailFilter = string.IsNullOrWhiteSpace(query.CustomerEmail) ? string.Empty : $"customerEmail: {{ in: [\"{EscapeString(query.CustomerEmail)}\"] }}";
+        var searchFilter = string.IsNullOrWhiteSpace(query.Search) ? string.Empty : $"search: \"{EscapeString(query.Search.Trim())}\"";
+
+        return string.Join("\n    ", new[]
+        {
+            idFilter,
+            orderNumberFilter,
+            customerEmailFilter,
+            BuildOrderedAtFilter(query.StartDate, query.EndDate),
+            BuildEnumInFilter("orderPackageStatus", query.OrderPackageStatuses),
+            BuildEnumInFilter("orderPaymentStatus", query.OrderPaymentStatuses),
+            BuildEnumInFilter("status", query.OrderStatuses),
+            BuildEnumInFilter("paymentMethodType", query.PaymentMethodTypes),
+            BuildEnumInFilter("shippingMethod", query.ShippingMethods),
+            searchFilter
+        }.Where(filter => filter.Length > 0));
+    }
+
+    /// <summary>
+    /// Fatura süzgeci için dönemin hafif taraması: yalnız kimlik, durum ve fatura kimliği okunur (<see cref="IkasInvoiceStatuses"/>).
+    /// Sıra sipariş listesiyle aynıdır (<c>-orderedAt</c>).
+    /// </summary>
+    public static string BuildListOrderInvoiceScanQuery(IkasOrderQuery query) => $$"""
+query {
+  listOrder(
+    {{BuildListOrderFilters(query)}}
+    pagination: {
+      page: {{query.Page}}
+      limit: {{query.Limit}}
+    }
+    sort: "-orderedAt"
+  ) {
+    hasNext
+    count
+    data {
+      id
+      status
+      orderPaymentStatus
+      invoices {
+        id
+      }
+    }
+  }
+}
+""";
+
+    /// <summary>
     /// Filtre ve sayfalama bilgisine göre listOrder sorgusunu oluşturur.
     /// </summary>
     public static string BuildListOrderQuery(IkasOrderQuery query)
     {
-        var idFilter = BuildStringEqFilter("id", query.OrderId);
-        var orderNumberFilter = string.IsNullOrWhiteSpace(query.OrderNumber) ? string.Empty : $"orderNumber: {{ in: [\"{EscapeString(query.OrderNumber)}\"] }}";
-        var customerEmailFilter = string.IsNullOrWhiteSpace(query.CustomerEmail) ? string.Empty : $"customerEmail: {{ in: [\"{EscapeString(query.CustomerEmail)}\"] }}";
-        var orderedAtFilter = BuildOrderedAtFilter(query.StartDate, query.EndDate);
-        var packageStatusFilter = BuildEnumInFilter("orderPackageStatus", query.OrderPackageStatuses);
-        var paymentStatusFilter = BuildEnumInFilter("orderPaymentStatus", query.OrderPaymentStatuses);
-        var statusFilter = BuildEnumInFilter("status", query.OrderStatuses);
-        var paymentMethodFilter = BuildEnumInFilter("paymentMethodType", query.PaymentMethodTypes);
-        var shippingMethodFilter = BuildEnumInFilter("shippingMethod", query.ShippingMethods);
-        var searchFilter = string.IsNullOrWhiteSpace(query.Search) ? string.Empty : $"search: \"{EscapeString(query.Search.Trim())}\"";
-
         return $$"""
 query {
   listOrder(
-    {{idFilter}}
-    {{orderNumberFilter}}
-    {{customerEmailFilter}}
-    {{orderedAtFilter}}
-    {{packageStatusFilter}}
-    {{paymentStatusFilter}}
-    {{statusFilter}}
-    {{paymentMethodFilter}}
-    {{shippingMethodFilter}}
-    {{searchFilter}}
+    {{BuildListOrderFilters(query)}}
     pagination: {
       page: {{query.Page}}
       limit: {{query.Limit}}

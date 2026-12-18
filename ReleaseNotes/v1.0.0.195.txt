@@ -1,0 +1,8 @@
+Sürüm 1.0.0.195 - 19.12.2026 01:49
+
+AI Sohbet
+- ikas siparişleri faturası kesilmiş ya da kesilmemiş olarak listelenebiliyor (örn. "dün faturası kesilmemiş siparişleri
+  müşteri adlarıyla listele"). Liste satış özetindeki faturasız sayısıyla aynıdır; taslak, iptal, iade ve ödemesi başarısız
+  siparişler faturasız sayılmaz. Excel'e de aynı liste aktarılır.
+- Siparişler ekranda gösterildiğinde yapay zekâ aynı siparişleri cevabında ayrıca tabloyla yazmıyor; kısa bir özet veriyor.
+  Telefon, kargo takip numarası gibi tabloda olmayan bir bilgi istenirse yalnız onu yazıyor.
