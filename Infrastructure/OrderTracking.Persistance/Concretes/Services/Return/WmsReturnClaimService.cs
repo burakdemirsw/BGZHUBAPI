@@ -47,7 +47,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
         /// <summary>Kod açıklamaları bu dilden okunur.</summary>
         private const string Lang = WmsDefaults.LangCode;
 
-        /// <summary>WmsCodeSequences satırı; belge numarası <c>1-RC-{sıra}</c> olarak üretilir.</summary>
+        /// <summary>Belge numarasının türü: <c>1-RC-{sıra}</c>. Sayaç <c>dbo.WmsReturnClaimSequences</c>'tedir.</summary>
         private const string SequenceCode = "RC";
 
         /// <summary>dbo.WmsReturnClaimStatus: 9 İptal. İptal edilmiş talep yeni talebi engellemez.</summary>
@@ -1218,38 +1218,69 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
             Clean(value) is { } text ? text.Length <= maxLength ? text : text[..maxLength] : null;
 
         /// <summary>
-        /// Belge numarası: <c>1-RC-{sıra}</c>. Sıra satırı yoksa açılır; eşzamanlı çağrılarda
-        /// satır <c>SaveChanges</c> ile aynı transaction içinde ilerletilir.
+        /// Belge numarası: <c>1-RC-{sıra}</c>. Sayaç şirketin <c>WmsReturnClaimSequences</c> satırıdır ve
+        /// <c>UPDLOCK, HOLDLOCK</c> ile okunur: aynı şirketin eşzamanlı talepleri sırayla numara alır (kilit talebin
+        /// transaction'ı bitene kadar sürer). Satır yoksa açılır. Sıradaki numara zaten kullanılmışsa (ilk kullanım, eski
+        /// sayaçtan geçiş) şirketin en büyük talep numarasından devam edilir; numara çakışıp talep açılışı kilitlenmez.
         /// </summary>
         private async Task<string> NextClaimNumberAsync(Guid companyId, CancellationToken cancellationToken)
         {
-            var systemUserId = await _systemUserProvider.ResolveAsync(null, cancellationToken);
+            var sequences = _context.Set<WmsReturnClaimSequence>();
+            var tableName = sequences.EntityType.GetTableName();
+            var sequence = await sequences
+                .FromSqlRaw($"SELECT * FROM dbo.[{tableName}] WITH (UPDLOCK, HOLDLOCK) WHERE CompanyId = {{0}}", companyId)
+                .FirstOrDefaultAsync(cancellationToken);
 
-            var sequence = await _context.Set<WmsCodeSequence>()
-                .FirstOrDefaultAsync(s => s.CompanyId == companyId && s.SequenceCode == SequenceCode, cancellationToken);
-
+            var now = DateTime.UtcNow;
             if (sequence is null)
             {
-                sequence = new WmsCodeSequence
+                var systemUserId = await _systemUserProvider.ResolveAsync(null, cancellationToken);
+                sequence = new WmsReturnClaimSequence
                 {
                     Id = Guid.NewGuid(),
                     CompanyId = companyId,
-                    SequenceCode = SequenceCode,
                     LastNumber = 0,
-                    CreatedDate = DateTime.UtcNow,
-                    UpdatedDate = DateTime.UtcNow,
-                    // Belgeyi müşteri açar; sıra satırının audit kullanıcısı sistem kullanıcısıdır.
+                    CreatedDate = now,
+                    UpdatedDate = now,
+                    // Belgeyi müşteri açar; sayaç satırının audit kullanıcısı sistem kullanıcısıdır.
                     CreatedUserId = systemUserId,
                     LastUpdatedUserId = systemUserId
                 };
 
-                await _context.Set<WmsCodeSequence>().AddAsync(sequence, cancellationToken);
+                await sequences.AddAsync(sequence, cancellationToken);
             }
 
-            sequence.LastNumber += 1;
-            sequence.UpdatedDate = DateTime.UtcNow;
+            var next = sequence.LastNumber + 1;
+            var candidate = FormatClaimNumber(next);
+            if (await _context.Set<WmsReturnClaim>().AnyAsync(
+                    c => c.CompanyId == companyId && c.ClaimNumber == candidate, cancellationToken))
+                next = await LastClaimNumberAsync(companyId, cancellationToken) + 1;
 
-            return $"1-{SequenceCode}-{sequence.LastNumber}";
+            sequence.LastNumber = next;
+            sequence.UpdatedDate = now;
+
+            return FormatClaimNumber(next);
+        }
+
+        private static string FormatClaimNumber(long number) => $"1-{SequenceCode}-{number}";
+
+        /// <summary>Şirketin en büyük <c>1-RC-{sıra}</c> numarasındaki sıra; talep yoksa 0.</summary>
+        private async Task<long> LastClaimNumberAsync(Guid companyId, CancellationToken cancellationToken)
+        {
+            var prefix = $"1-{SequenceCode}-";
+
+            // Aynı önekli numaralarda uzun olan büyüktür; eşit uzunlukta metin sırası sayı sırasıdır.
+            var last = await _context.Set<WmsReturnClaim>().AsNoTracking()
+                .Where(c => c.CompanyId == companyId && c.ClaimNumber.StartsWith(prefix))
+                .OrderByDescending(c => c.ClaimNumber.Length)
+                .ThenByDescending(c => c.ClaimNumber)
+                .Select(c => c.ClaimNumber)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            return last is not null
+                   && long.TryParse(last.AsSpan(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+                ? number
+                : 0;
         }
 
         /// <summary>

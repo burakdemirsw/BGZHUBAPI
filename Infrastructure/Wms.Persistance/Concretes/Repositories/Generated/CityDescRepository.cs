@@ -10,7 +10,7 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 {
     public class CityDescRepository : WmsRepository<WmsCityDesc>, ICityDescRepository
     {
-        public CityDescRepository(WmsHubDbContext context) : base(context)
+        public CityDescRepository(WmsDbContext context) : base(context)
         {
         }
     }

@@ -27,7 +27,9 @@ OUT = {
 # El yazimi servis/controller'i olanlar; bunlar uretilmez.
 MANUAL = {'WmsWarehouse', 'WmsOrderImportSetting', 'WmsOperationLog', 'WmsCompanySetting',
           'WmsReturnClaimOrderStatusSetting', 'WmsReturnClaimPolicy', 'WmsReturnClaimAutoApprovalRule',
-          'WmsReturnClaimPhoto', 'WmsOrderTrackingPromotion', 'WmsOrderShipment', 'WmsReturnClaimExcludedProduct'}
+          'WmsReturnClaimPhoto', 'WmsOrderTrackingPromotion', 'WmsOrderShipment', 'WmsReturnClaimExcludedProduct',
+          # Iade talebi numarasinin sayaci: yalniz WmsReturnClaimService ilerletir, ucu yoktur.
+          'WmsReturnClaimSequence'}
 
 # CompanyId'si olmayan belge alt satirlari -> (ust belgeye baglandigi kolon, ust belge). Sirketi ust belgeden bulunur;
 # API'de ayni eslesme WmsRecordCompanyResolver.ParentReferences'tadir, ikisi birlikte degisir.
@@ -46,15 +48,15 @@ CHILD_PARENT = {
     'WmsCurrAccBookCurrency': ('CurrAccBookId', 'WmsCurrAccBook'),
 }
 
-# Firma veritabanina tasinmayan, her zaman ana veritabaninda (BgzHub) duran tablolar: Siparis Takip & Iade tablolari ve
-# sirketten bagimsiz ortak tanimlar. Repository'leri WmsHubDbContext alir. API'de ayni kural WmsHubEntities'tedir,
-# firma veritabanini kuran aracta (tools/company-db) da vardir; ucu birlikte degisir.
+# Firma veritabanina tasinmayan, her zaman ana veritabaninda (BgzHub) duran tablolar: yalniz Siparis Takip & Iade
+# tablolari. Repository'leri WmsHubDbContext alir; sirketten bagimsiz ortak tanimlar (il, para birimi...) firma
+# veritabanindadir. API'de ayni kural WmsHubEntities'tedir, firma veritabanini kuran aracta (tools/company-db) da vardir;
+# ucu birlikte degisir.
 ORDER_TRACKING = re.compile(r'^Wms(ReturnClaim|OrderTracking|BeforeReturn|AfterReturn|OrderShipment)')
 
 
 def is_hub(entity):
-    return bool(ORDER_TRACKING.match(entity['cls'])) or (
-        entity['cls'] not in CHILD_PARENT and not any(p['name'] == 'CompanyId' for p in entity['all_props']))
+    return bool(ORDER_TRACKING.match(entity['cls']))
 
 
 # Uretilen DTO / servise girmeyen kolonlar: degerini el yazimi servisler yazar. Guncelleme istegine girerlerse

@@ -10,7 +10,7 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 {
     public class ItemBarcodeTypeRepository : WmsRepository<WmsItemBarcodeType>, IItemBarcodeTypeRepository
     {
-        public ItemBarcodeTypeRepository(WmsHubDbContext context) : base(context)
+        public ItemBarcodeTypeRepository(WmsDbContext context) : base(context)
         {
         }
     }

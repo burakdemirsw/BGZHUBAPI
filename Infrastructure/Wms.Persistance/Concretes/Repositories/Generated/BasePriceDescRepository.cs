@@ -10,7 +10,7 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 {
     public class BasePriceDescRepository : WmsRepository<WmsBasePriceDesc>, IBasePriceDescRepository
     {
-        public BasePriceDescRepository(WmsHubDbContext context) : base(context)
+        public BasePriceDescRepository(WmsDbContext context) : base(context)
         {
         }
     }

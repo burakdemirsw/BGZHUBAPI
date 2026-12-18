@@ -10,7 +10,7 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 {
     public class TaxOfficeRepository : WmsRepository<WmsTaxOffice>, ITaxOfficeRepository
     {
-        public TaxOfficeRepository(WmsHubDbContext context) : base(context)
+        public TaxOfficeRepository(WmsDbContext context) : base(context)
         {
         }
     }

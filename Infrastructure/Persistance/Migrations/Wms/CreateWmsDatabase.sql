@@ -1,4 +1,13 @@
 ﻿/*
+    ⚠ 2026-12-18'den beri bu script ana veritabanına (BgzHub) basılmaz; başta bunu denetleyen bir koruma vardır.
+      WMS verisi şirketin kendi veritabanındadır (CLAUDE.md 5.8). Firma veritabanı şablondan (BgzFirma_Sablon) açılır,
+      tablolar orada Wms öneksizdir. Bu dosya üreteçlerin (generate-entities.py, generate-api.py) kaynağı ve LocalDB
+      doğrulaması (validate-schema.sh) içindir; aşağıdaki "Ana veritabanının içinde" kararı eskidir.
+      Şema değişikliği Migrations/Wms/<tarih>/ altına idempotent script olarak yazılır, buraya da işlenir ve
+      tools/company-db/Update-CompanyDatabases.ps1 ile firma veritabanlarına ve şablona basılır. Sipariş Takip & İade
+      tablolarının (WmsReturnClaim…, WmsOrderTracking…, WmsBeforeReturn…, WmsAfterReturn…, WmsOrderShipment…)
+      değişikliği ise yalnız BgzHub'a basılır.
+
     WMS şeması (taslak – düzenlemeye açık)
 
     Tasarım kararları:
@@ -49,7 +58,15 @@ GO
 -- WMS tabloları dbo.Companies / dbo.Users / dbo.ExtensionDefinitions'a FK verir; bunlar yoksa hiçbir tablo oluşturulmaz.
 IF OBJECT_ID(N'dbo.Companies', N'U') IS NULL OR OBJECT_ID(N'dbo.Users', N'U') IS NULL OR OBJECT_ID(N'dbo.ExtensionDefinitions', N'U') IS NULL
 BEGIN
-    RAISERROR(N'Kurulum iptal edildi: dbo.Companies, dbo.Users veya dbo.ExtensionDefinitions bulunamadı. Bu script BgzHub veritabanında çalıştırılmalıdır.', 16, 1);
+    RAISERROR(N'Kurulum iptal edildi: dbo.Companies, dbo.Users veya dbo.ExtensionDefinitions bulunamadı.', 16, 1);
+    SET NOEXEC ON;
+END
+GO
+
+-- Ana veritabanında çalışmaz: firma tablolarını (2026-12-18'de kaldırıldı) yeniden açardı. Rehberi taşıyan veritabanı ana veritabanıdır.
+IF DB_NAME() = N'BgzHub' OR OBJECT_ID(N'dbo.CompanyDatabases', N'U') IS NOT NULL
+BEGIN
+    RAISERROR(N'Kurulum iptal edildi: bu script ana veritabanına basılmaz. Şema değişikliği Migrations/Wms altına yazılır ve tools/company-db/Update-CompanyDatabases.ps1 ile firma veritabanlarına basılır.', 16, 1);
     SET NOEXEC ON;
 END
 GO
@@ -2872,7 +2889,7 @@ GO
 
 -- E-ticaret sitesi (website) siparişleri için iade kaydı. WmsClaims pazaryerinden gelen iade talebini
 -- taşır; bu belge ise kendi sitemizdeki bir siparişin iadesidir: sipariş zorunludur, belge numarası
--- WmsCodeSequences'ten üretilir, iade edilecek ürünler satırlardadır.
+-- WmsReturnClaimSequences'ten üretilir (1-RC-{sıra}), iade edilecek ürünler satırlardadır.
 -- İade ürün satırı + adet bazındadır: bir siparişe birden çok belge açılabilir, ancak bir adet yalnızca
 -- bir kez talep edilir (iptal edilmemiş her belge adedi tüketir; kontrol servistedir, sipariş kilidi altında).
 IF OBJECT_ID(N'dbo.WmsReturnClaims', N'U') IS NULL
@@ -2980,7 +2997,6 @@ BEGIN
         UpdatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
         CONSTRAINT UQ_WmsReturnClaimLines_SortOrder UNIQUE (ClaimHeaderId, SortOrder),
         CONSTRAINT FK_WmsReturnClaimLines_ReturnReasons FOREIGN KEY (CompanyId, ReturnReasonCode) REFERENCES dbo.WmsReturnReasons (CompanyId, ReturnCode),
-        CONSTRAINT FK_WmsReturnClaimLines_Batch FOREIGN KEY (CompanyId, BatchCode) REFERENCES dbo.WmsBatch (CompanyId, BatchCode),
         CONSTRAINT FK_WmsReturnClaimLines_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id)
     );
     CREATE INDEX IX_WmsReturnClaimLines_Item ON dbo.WmsReturnClaimLines (CompanyId, ItemCode, ColorCode, ItemDim1Code);
@@ -3138,6 +3154,28 @@ BEGIN
         CONSTRAINT FK_WmsReturnClaimAutoApprovalRules_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
         CONSTRAINT FK_WmsReturnClaimAutoApprovalRules_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
         CONSTRAINT FK_WmsReturnClaimAutoApprovalRules_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+END
+GO
+
+-- İade talebi numarasının sayacı (1-RC-{sıra}), şirket başına tek satır. Sipariş Takip & İade'nindir, ana veritabanında
+-- durur; WMS'in sayaç tablosu (WmsCodeSequences) firma veritabanındadır. Satır ilk talepte açılır; sayaç geride kalırsa
+-- servis şirketin en büyük talep numarasından devam eder.
+IF OBJECT_ID(N'dbo.WmsReturnClaimSequences', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsReturnClaimSequences
+    (
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsReturnClaimSequences PRIMARY KEY DEFAULT NEWID(),
+        CompanyId           UNIQUEIDENTIFIER NOT NULL,
+        LastNumber          BIGINT           NOT NULL DEFAULT 0,
+        CreatedUserId       UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsReturnClaimSequences_Company UNIQUE (CompanyId),
+        CONSTRAINT FK_WmsReturnClaimSequences_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsReturnClaimSequences_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsReturnClaimSequences_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 END
 GO

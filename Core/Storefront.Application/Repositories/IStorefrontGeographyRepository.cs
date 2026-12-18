@@ -5,12 +5,12 @@ using Storefront.Application.DTOs.Geography;
 
 namespace Storefront.Application.Repositories;
 
-/// <summary>Ortak ilçe / mahalle tablolarından (WmsDistrict, WmsQuarter) salt okunur listeler.</summary>
+/// <summary>Ortak ilçe / mahalle tablolarından (AddressDistricts, AddressQuarters) salt okunur listeler.</summary>
 public interface IStorefrontGeographyRepository
 {
     /// <summary>
-    /// İlin ilçeleri. Yalnız mahallesi tanımlı ilçeler döner: WmsDistrict'te sipariş aktarımından kalma, ilçe olmayan
-    /// kayıtlar ("Ev", "Ofis") da vardır.
+    /// İlin ilçeleri. Yalnız mahallesi tanımlı ilçeler döner: tabloda mahallesi olmayan eski adlı / tekrar eden ilçeler
+    /// (Eyüp, Eminönü, Merkez) de vardır; eski adla yazılmış adresler eşleşsin diye silinmez.
     /// </summary>
     Task<List<StorefrontDistrictModel>> GetDistrictsAsync(string cityCode, CancellationToken cancellationToken = default);
 

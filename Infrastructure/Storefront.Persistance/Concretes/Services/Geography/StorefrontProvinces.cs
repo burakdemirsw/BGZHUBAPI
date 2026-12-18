@@ -6,12 +6,12 @@ using Storefront.Persistance.Concretes.Services.Common;
 
 namespace Storefront.Persistance.Concretes.Services.Geography;
 
-/// <summary>İl: WmsCity kodu ("TR.34") ve resmî adı.</summary>
+/// <summary>İl: kodu ("TR.34"; AddressDistricts.CityCode ve WMS'in il koduyla aynı biçim) ve resmî adı.</summary>
 internal sealed record StorefrontProvince(string Code, string Name);
 
 /// <summary>
-/// Türkiye'nin illeri. WmsCity'de il dışı kayıtlar ve eski adlar ("Afyon") bulunduğu için ad tablodan okunmaz; kod plaka
-/// numarasıdır.
+/// Türkiye'nin illeri. WMS'in il tablosunda il dışı kayıtlar ve eski adlar ("Afyon") bulunduğu için ad tablodan okunmaz;
+/// kod plaka numarasıdır.
 /// </summary>
 internal static class StorefrontProvinces
 {

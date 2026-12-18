@@ -15,8 +15,8 @@ namespace Wms.Persistance.Context
     /// <remarks>
     /// <b>Şirketin firma veritabanına bağlanır</b> (<c>IWmsTenantScope</c>, <c>WmsTenantConnectionInterceptor</c>,
     /// <c>dbo.CompanyDatabases</c>); orada tablolar <c>Wms</c> öneksizdir (<see cref="WmsFirmTableNames"/>). Şirketten
-    /// bağımsız ortak tanımlar ve Sipariş Takip &amp; İade tabloları ana veritabanındadır (BgzHub, <c>Wms</c> önekli): onlar
-    /// <see cref="WmsHubDbContext"/> ile okunur (<c>WmsHubEntities</c>).
+    /// bağımsız ortak tanımlar (il, para birimi…) da firma veritabanındadır. Yalnız Sipariş Takip &amp; İade tabloları ana
+    /// veritabanındadır (BgzHub, <c>Wms</c> önekli): onlar <see cref="WmsHubDbContext"/> ile okunur (<c>WmsHubEntities</c>).
     /// </remarks>
     public class WmsDbContext : DbContext
     {

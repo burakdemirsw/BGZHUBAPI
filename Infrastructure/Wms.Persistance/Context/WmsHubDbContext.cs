@@ -4,8 +4,8 @@ namespace Wms.Persistance.Context
 {
     /// <summary>
     /// <see cref="WmsDbContext"/>'in her zaman <b>ana veritabanına</b> (BgzHub) bağlanan, tabloları <c>Wms</c> önekiyle okuyan hâli. Firma veritabanına taşınmayan
-    /// WMS tabloları bununla okunur ve yazılır: şirketten bağımsız ortak tanımlar (il, ilçe, durum kodları…) ve Sipariş
-    /// Takip &amp; İade'nin tabloları (<c>WmsHubEntities</c>).
+    /// WMS tabloları bununla okunur ve yazılır: yalnız Sipariş Takip &amp; İade'nin tabloları (<c>WmsHubEntities</c>). Ana
+    /// sistemin <c>Users</c> tablosu da bununla okunur (sistem kullanıcısı).
     /// </summary>
     public sealed class WmsHubDbContext : WmsDbContext
     {

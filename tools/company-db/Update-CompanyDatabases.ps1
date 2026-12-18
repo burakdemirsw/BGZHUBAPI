@@ -1,17 +1,21 @@
 ﻿<#
-    Bir WMS göç scriptini ana veritabanına (BgzHub) ve kayıtlı bütün firma veritabanlarına basar.
+    Bir WMS göç scriptini kayıtlı bütün firma veritabanlarına ve şablon veritabanına (BgzFirma_Sablon) basar.
 
-    Script ana veritabanı için yazılır (dbo.Wms* adlarıyla). Firma veritabanında adlardaki "Wms" öneki atılır (New-CompanyDatabase.ps1
-    ile aynı kural: WmsItems -> Items) ve "USE ..." satırları çıkarılır. Script idempotent olmalıdır (IF NOT EXISTS, CREATE OR ALTER):
-    yeni firma veritabanı ana veritabanından kurulduğu için ikinci kez basılabilir.
+    Ana veritabanına (BgzHub) basılmaz: orada WMS tablosu yoktur, yalnız Sipariş Takip & İade'nin tabloları durur (onların
+    scriptleri ana veritabanına elle basılır; Sipariş Takip tablosuna dokunan script burada reddedilir). Şablon da firma
+    veritabanı gibi güncellenir; yeni firma veritabanı ondan kurulur (New-CompanyDatabase.ps1).
+
+    Script dbo.Wms* adlarıyla yazılır (CreateWmsDatabase.sql ve üreteçlerle aynı adlar). Basılırken adlardaki "Wms" öneki atılır
+    (WmsItems -> Items; API'de WmsFirmTableNames) ve "USE ..." satırları çıkarılır. Script idempotent olmalıdır (IF NOT EXISTS,
+    CREATE OR ALTER): ikinci kez basılabilir.
 
     Her veritabanı kendi işleminde (transaction) çalışır: bir bölüm hata verirse o veritabanında hiçbir değişiklik kalmaz ve sonraki
     veritabanına geçilmez. Bağlantı bilgisi API'nin appsettings.json dosyasından okunur, ekrana yazılmaz.
 
     Örnek:
       .\Update-CompanyDatabases.ps1 -ScriptPath ..\..\Infrastructure\Persistance\Migrations\Wms\2026-12-17\AddNebimDocumentFlow.sql
-      .\Update-CompanyDatabases.ps1 -ScriptPath <script> -FirmsOnly       # ana veritabanına basılmışsa
       .\Update-CompanyDatabases.ps1 -ScriptPath <script> -WhatIf          # yalnız nereye basılacağını yazar
+    -FirmsOnly eski addır, etkisi yoktur (araç artık hep yalnız firma veritabanlarına ve şablona basar).
 #>
 param(
     [Parameter(Mandatory)][string]$ScriptPath,
@@ -81,27 +85,36 @@ function Get-Summary($connection) {
 # ── Script ve hedefler ─────────────────────────────────────────────────────────
 $path = (Resolve-Path $ScriptPath).Path
 $sql = [IO.File]::ReadAllText($path, [Text.Encoding]::UTF8)
-$mainBatches = Split-Batches $sql
+# Sipariş Takip & İade ayrı bir uygulamadır: tabloları ana veritabanındadır, firma veritabanına girmez.
+$orderTracking = [regex]::Match($sql, '(?<![A-Za-z0-9])Wms(ReturnClaim|OrderTracking|BeforeReturn|AfterReturn|OrderShipment)[A-Za-z]*')
+if ($orderTracking.Success) {
+    throw "Script Sipariş Takip & İade tablosuna dokunuyor ($($orderTracking.Value)); o tablolar firma veritabanına girmez, script ana veritabanına elle basılır."
+}
 $firmBatches = Split-Batches (ConvertTo-FirmName $sql)
+if ($FirmsOnly) { Write-Host '-FirmsOnly eski addır: araç artık hep yalnız firma veritabanlarına ve şablona basar.' }
+$TemplateDatabase = 'BgzFirma_Sablon'
 
 $main = Open-Sql $MainDb
 try {
     $command = $main.CreateCommand()
     $command.CommandText = "SELECT OBJECT_ID(N'dbo.CompanyDatabases', N'U')"
     if ($command.ExecuteScalar() -is [DBNull]) { throw 'dbo.CompanyDatabases yok. Önce Migrations/2026-12-15/AddCompanyDatabases.sql çalıştırılmalı.' }
-    $command.CommandText = 'SELECT d.DatabaseName, d.ServerName, d.Status, CAST(IIF(DB_ID(d.DatabaseName) IS NULL, 0, 1) AS bit) AS DbExists FROM dbo.CompanyDatabases d ORDER BY d.DatabaseName'
+    # Şablon da firma veritabanı gibi güncellenir (rehberde yoktur, durumu "şablon" yazılır); yeni firma ondan kurulur.
+    $command.CommandText = @"
+SELECT d.DatabaseName, d.ServerName, CAST(d.Status AS nvarchar(10)) AS Status, CAST(IIF(DB_ID(d.DatabaseName) IS NULL, 0, 1) AS bit) AS DbExists
+FROM dbo.CompanyDatabases d
+UNION ALL
+SELECT N'$TemplateDatabase', NULL, N'şablon', CAST(IIF(DB_ID(N'$TemplateDatabase') IS NULL, 0, 1) AS bit)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.CompanyDatabases WHERE DatabaseName = N'$TemplateDatabase')
+ORDER BY 1
+"@
     $firms = New-Object System.Data.DataTable
     $reader = $command.ExecuteReader(); try { $firms.Load($reader) } finally { $reader.Close() }
-
-    Write-Host "Script : $(Split-Path $path -Leaf) ($($mainBatches.Count) bölüm)"
-    if (-not $FirmsOnly) {
-        if ($WhatIf) { Write-Host "  $MainDb : basılacak" }
-        else {
-            Write-Host "  $MainDb önce : $(Get-Summary $main)"
-            Invoke-Script $main $mainBatches
-            Write-Host "  $MainDb sonra: $(Get-Summary $main)"
-        }
+    if (-not @($firms.Rows | Where-Object { $_.DatabaseName -eq $TemplateDatabase -and $_.DbExists }).Count) {
+        throw "Şablon veritabanı yok: $TemplateDatabase. Önce New-TemplateDatabase.ps1 çalıştırılmalı (yeni firma ondan kurulur)."
     }
+
+    Write-Host "Script : $(Split-Path $path -Leaf) ($($firmBatches.Count) bölüm)"
 } finally { $main.Close() }
 
 foreach ($firm in $firms.Rows) {

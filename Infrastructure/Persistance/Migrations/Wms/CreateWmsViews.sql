@@ -15,8 +15,18 @@
       dbo.WmsAllCurrAcc       — cari kartı + varsayılan adres/iletişim + sipariş istatistikleri
 
     Kurulum: CreateWmsDatabase.sql sonrası çalıştırılır. Tekrar çalıştırılabilir (CREATE OR ALTER).
+
+    ⚠ 2026-12-18'den beri görünümler ana veritabanında (BgzHub) değil, firma veritabanlarında ve şablondadır
+      (BgzFirma_Sablon, öneksiz tablo adlarıyla). Script ana veritabanında hiçbir şey yapmadan durur.
 */
 USE BgzHub;
+GO
+
+IF DB_NAME() = N'BgzHub' OR OBJECT_ID(N'dbo.CompanyDatabases', N'U') IS NOT NULL
+BEGIN
+    RAISERROR(N'İptal edildi: WMS görünümleri ana veritabanına basılmaz (firma tabloları orada yok).', 16, 1);
+    SET NOEXEC ON;
+END
 GO
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -551,4 +561,7 @@ CROSS APPLY
                                       WHERE il.ShipmentLineId = sl.ShipmentLineId AND ih.IsReturn = 0), 0)
 ) i
 WHERE sl.OrderLineId IS NULL AND sh.IsReturn = 0;
+GO
+
+SET NOEXEC OFF;
 GO

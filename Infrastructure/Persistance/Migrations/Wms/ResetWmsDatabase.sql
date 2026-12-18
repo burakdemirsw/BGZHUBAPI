@@ -1,4 +1,9 @@
 ﻿/*
+    ⚠ 2026-12-18'den beri kullanılmaz: ana veritabanında yalnız Sipariş Takip & İade tabloları (canlı veri) kaldı; firma tabloları
+      ve ortak tanımlar kaldırıldı (Migrations/Wms/2026-12-18/DropFirmTablesFromHub.sql, DropCommonTablesFromHub.sql).
+      Script ana veritabanında hiçbir şey yapmadan durur. Firma veritabanı şablondan yeniden açılır
+      (tools/company-db/New-CompanyDatabase.ps1).
+
     BgzHub: yalnızca WMS tablolarını (dbo.Wms*) kaldırır; ardından CreateWmsDatabase.sql ile şema temiz kurulur.
 
     Neden: Tablo adlandırması birkaç kez değişti (WMS_/cd/bs önekli → öneksiz → WMS_ → Wms) ve WMS ayrı
@@ -19,6 +24,12 @@ USE BgzHub;
 GO
 
 SET NOCOUNT ON;
+
+IF DB_NAME() = N'BgzHub' OR OBJECT_ID(N'dbo.CompanyDatabases', N'U') IS NOT NULL
+BEGIN
+    RAISERROR(N'Sıfırlama iptal edildi: ana veritabanında Sipariş Takip & İade verisi var; bu script artık kullanılmaz.', 16, 1);
+    RETURN;
+END
 
 -- 1 yapıldığında WMS verisi (sipariş, gelen kutusu, senkron durumu...) uyarı vermeden silinir.
 DECLARE @Force BIT = 0;

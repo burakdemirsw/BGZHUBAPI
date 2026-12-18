@@ -10,7 +10,7 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 {
     public class LogSeverityRepository : WmsRepository<WmsLogSeverity>, ILogSeverityRepository
     {
-        public LogSeverityRepository(WmsHubDbContext context) : base(context)
+        public LogSeverityRepository(WmsDbContext context) : base(context)
         {
         }
     }

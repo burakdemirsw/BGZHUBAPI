@@ -12,15 +12,12 @@ namespace Storefront.Persistance.Concretes.Repositories;
 /// <inheritdoc />
 public class StorefrontGeographyRepository(StorefrontDbContext context) : IStorefrontGeographyRepository
 {
-    private const string TurkishLangCode = "TR";
-
     /// <inheritdoc />
     public Task<List<StorefrontDistrictModel>> GetDistrictsAsync(string cityCode, CancellationToken cancellationToken = default)
-        => (from d in context.Districts.AsNoTracking()
-            join desc in context.DistrictDescriptions.AsNoTracking() on d.DistrictCode equals desc.DistrictCode
-            where d.CityCode == cityCode && d.IsActive && desc.LangCode == TurkishLangCode
-                  && context.Quarters.Any(q => q.DistrictCode == d.DistrictCode && q.IsActive)
-            select new StorefrontDistrictModel(d.DistrictCode, desc.DistrictDescription))
+        => context.Districts.AsNoTracking()
+            .Where(d => d.CityCode == cityCode && d.IsActive
+                        && context.Quarters.Any(q => q.DistrictCode == d.DistrictCode && q.IsActive))
+            .Select(d => new StorefrontDistrictModel(d.DistrictCode, d.DistrictName))
             .ToListAsync(cancellationToken);
 
     /// <inheritdoc />

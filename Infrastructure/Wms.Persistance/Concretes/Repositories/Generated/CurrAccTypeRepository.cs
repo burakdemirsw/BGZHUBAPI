@@ -10,7 +10,7 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 {
     public class CurrAccTypeRepository : WmsRepository<WmsCurrAccType>, ICurrAccTypeRepository
     {
-        public CurrAccTypeRepository(WmsHubDbContext context) : base(context)
+        public CurrAccTypeRepository(WmsDbContext context) : base(context)
         {
         }
     }

@@ -11,7 +11,7 @@ namespace Storefront.Persistance.Context;
 /// <summary>
 /// Site chatbotu (Storefront) veri erişim bağlamı. Ana sistemle <b>aynı veritabanını</b> kullanır ancak yalnız
 /// dbo.Storefront* tablolarını, ana sistemin salt okunur Users / CompanyExtensions / ExtensionDefinitions tablolarını
-/// ve ortak ilçe / mahalle listesini (WmsDistrict, WmsDistrictDesc, WmsQuarter) map'ler. AIMessageDbContext ve WmsDbContext'e dokunulmaz.
+/// ve ortak ilçe / mahalle listesini (AddressDistricts, AddressQuarters) map'ler. AIMessageDbContext ve WmsDbContext'e dokunulmaz.
 /// </summary>
 public class StorefrontDbContext : DbContext
 {
@@ -30,9 +30,6 @@ public class StorefrontDbContext : DbContext
 
     /// <summary>İlçeler — yalnız okuma.</summary>
     public DbSet<StorefrontDistrictRef> Districts => Set<StorefrontDistrictRef>();
-
-    /// <summary>İlçe adları — yalnız okuma.</summary>
-    public DbSet<StorefrontDistrictDescRef> DistrictDescriptions => Set<StorefrontDistrictDescRef>();
 
     /// <summary>Mahalle ve köyler — yalnız okuma.</summary>
     public DbSet<StorefrontQuarterRef> Quarters => Set<StorefrontQuarterRef>();
@@ -66,24 +63,16 @@ public class StorefrontDbContext : DbContext
 
         modelBuilder.Entity<StorefrontDistrictRef>(entity =>
         {
-            entity.ToTable("WmsDistrict", "dbo");
+            entity.ToTable("AddressDistricts", "dbo");
             entity.HasKey(e => e.DistrictCode);
             entity.Property(e => e.DistrictCode).HasMaxLength(30);
             entity.Property(e => e.CityCode).HasMaxLength(10);
-        });
-
-        modelBuilder.Entity<StorefrontDistrictDescRef>(entity =>
-        {
-            entity.ToTable("WmsDistrictDesc", "dbo");
-            entity.HasKey(e => new { e.DistrictCode, e.LangCode });
-            entity.Property(e => e.DistrictCode).HasMaxLength(30);
-            entity.Property(e => e.LangCode).HasMaxLength(10);
-            entity.Property(e => e.DistrictDescription).HasMaxLength(100);
+            entity.Property(e => e.DistrictName).HasMaxLength(100);
         });
 
         modelBuilder.Entity<StorefrontQuarterRef>(entity =>
         {
-            entity.ToTable("WmsQuarter", "dbo");
+            entity.ToTable("AddressQuarters", "dbo");
             entity.HasKey(e => e.QuarterCode);
             entity.Property(e => e.QuarterCode).HasMaxLength(30);
             entity.Property(e => e.DistrictCode).HasMaxLength(30);
@@ -112,7 +101,7 @@ public class StorefrontDbContext : DbContext
             .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             .Select(e => e.Entity)
             .FirstOrDefault(e => e is StorefrontUserRef or StorefrontCompanyExtensionRef or StorefrontExtensionRef
-                or StorefrontDistrictRef or StorefrontDistrictDescRef or StorefrontQuarterRef);
+                or StorefrontDistrictRef or StorefrontQuarterRef);
 
         if (changed is not null)
             throw new InvalidOperationException(

@@ -10,7 +10,7 @@ namespace Wms.Persistance.Concretes.Repositories.Generated
 {
     public class CommunicationTypeRepository : WmsRepository<WmsCommunicationType>, ICommunicationTypeRepository
     {
-        public CommunicationTypeRepository(WmsHubDbContext context) : base(context)
+        public CommunicationTypeRepository(WmsDbContext context) : base(context)
         {
         }
     }
