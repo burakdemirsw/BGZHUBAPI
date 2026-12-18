@@ -36,6 +36,12 @@ public sealed record AnthropicChatRequest(
 {
     public bool IsThinkingIncluded { get; init; } = true;
 
+    /// <summary>
+    /// false ise model düşünmeden cevaplar (kapatamayan modelde düşünme açık kalır) ve düzey en fazla "high" gider; bkz.
+    /// <see cref="AnthropicThinking"/>.
+    /// </summary>
+    public bool IsThinkingEnabled { get; init; } = true;
+
     /// <summary>İsteğin yazılacağı çalışma alanı; yalnız kuruluş anahtarıyla verilir, boşsa anahtarın kendi alanı.</summary>
     public string? WorkspaceId { get; init; }
 
@@ -269,10 +275,15 @@ public sealed class AnthropicChatClient(
         // güncel liste gider, değişikliklerin metni talimata eklenir.
         var isInline = request.HasInlineToolChanges;
         var tools = isInline ? request.Tools : request.CurrentTools ?? request.Tools;
-        var instructions = isInline ? request.Instructions : AppendToolChangeTexts(request.Instructions, request.Input);
+        var thinkingOff = request.IsThinkingEnabled ? null : AnthropicThinking.OffConfig(request.Model);
+        // Not soru boyunca aynıdır; sonradan eklenen araç metinlerinden önce durur, istemin başı değişmez
+        var baseInstructions = thinkingOff is null ? request.Instructions : AppendText(request.Instructions, AnthropicThinking.OffInstruction);
+        var instructions = isInline ? baseInstructions : AppendToolChangeTexts(baseInstructions, request.Input);
         var hasTools = tools is { Count: > 0 } || request.WebSearch is not null;
-        // Araçlar kapatıldıysa (token sınırı) istemin başı değişmiştir; eski düşünme blokları geçersizdir.
-        var conversation = AnthropicMessageMapper.MapConversation(request.Input, request.IsThinkingIncluded && hasTools, isInline);
+        // Araçlar kapatıldıysa (token sınırı) istemin başı değişmiştir; eski düşünme blokları geçersizdir. Düşünmesi kapalı
+        // model önceki cevapların düşünme bloklarını okumaz.
+        var isThinkingIncluded = request.IsThinkingIncluded && hasTools && AnthropicThinking.ReadsThinkingBlocks(thinkingOff);
+        var conversation = AnthropicMessageMapper.MapConversation(request.Input, isThinkingIncluded, isInline);
         // Geçmişinde araç çağrısı olan istek araç tanımı da ister; kullanılmasın diye tool_choice none verilir.
         var closedTools = hasTools ? [] : conversation.CalledToolNames.Select(name => new OpenAiTool { Name = name }).ToList();
 
@@ -290,9 +301,16 @@ public sealed class AnthropicChatClient(
             ToolChoice = closedTools.Count > 0 || (hasTools && request.IsToolUseClosed) ? (ToolChoice)new ToolChoiceNone() : null,
             // Araç döngüsünde sonraki tur aynı konuşmayı önbellekten okur; tek seferlik istekte yazma ücreti boşa gider
             CacheControl = hasTools ? new CacheControlEphemeral() : null,
-            OutputConfig = ResolveEffort(request.Effort) is { } effort ? new OutputConfig { Effort = effort } : null
+            // Düşünme verilmezse güncel modeller kendisi karar verir (adaptive); kapalıyken "high" üstü düzeyi kabul etmezler
+            Thinking = thinkingOff,
+            OutputConfig = ResolveEffort(thinkingOff is null ? request.Effort : AnthropicThinking.CapEffort(request.Effort)) is { } effort
+                ? new OutputConfig { Effort = effort }
+                : null
         };
     }
+
+    private static string AppendText(string? instructions, string text)
+        => string.IsNullOrWhiteSpace(instructions) ? text : instructions + "\n\n" + text;
 
     /// <summary>Eski biçim: soru sürerken gelen talimat metinleri sırasıyla talimatın sonuna eklenir.</summary>
     private static string? AppendToolChangeTexts(string? instructions, IReadOnlyList<OpenAiInputItem> input)

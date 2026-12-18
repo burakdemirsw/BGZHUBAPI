@@ -1316,6 +1316,11 @@ Sistem Yöneticisi'ne atanır (menü script'i `Wms/2026-12-14/MergeOrderTracking
   açık / kapalı, en yüksek düzeydeki arama ve sayfa sınırı, soru başına kredi, varsayılan ve izin verilen en yüksek düzey. Genel
   satır + şirket satırı (boş alan genelden gelir); arama ikisinde de açıksa çalışır ve **kapalı başlar**. Kodda sınır yazılmaz,
   `IAiAppAnswerSettingService.ResolveAsync` kullanılır.
+  - **Düşünme aç / kapa** (`IsThinkingEnabled`, boşsa açık; şirketin değeri genelin yerine geçer, 2026-12-18): kapalıyken düzey en
+    fazla `AiAnswerEfforts.MaxWithoutThinking` (high) olur, derin araştırma yapılmaz (`AiAnswerRules.IsThinkingEnabled` →
+    `AiCallOptions`). Claude'da nasıl kapanacağı modele göredir (`AnthropicThinking`: Opus 5.5 / Fable / Mythos kapatamaz, Sonnet
+    5.5 `between_tools`, diğerleri `disabled`; düşünmesiz talimat notu eklenir), reddeden yeni model düşünmeyle yinelenir. OpenAI'da
+    düşünen modele `none` gider. Düşünme açıkken istek eskisi gibidir (`thinking` gönderilmez, model kendisi düşünür).
 - **İnternette arama** (`AiCallOptions.WebSearch`): aramayı sağlayıcı yapar (Claude `web_search` / `web_fetch`, OpenAI `web_search`);
   ücreti `web_search_price` sağlayıcı ayarıyla (1.000 arama, USD) istek logunun maliyetine, oradan krediye eklenir.
   - Arama araçları bir sorunun bütün isteklerinde aynı kalır (değişirse Claude önceki yanıtlarını reddeder). Araçlar listeden

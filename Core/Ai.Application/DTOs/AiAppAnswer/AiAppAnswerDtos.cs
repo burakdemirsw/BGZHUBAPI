@@ -28,13 +28,18 @@ public sealed record AiAnswerSettingBounds(int MaxWebSearches, int MaxWebPages, 
 /// <param name="MaxCreditsPerQuestion">Bir sorunun harcayabileceği en fazla kredi; genelde boşsa sınır yok.</param>
 /// <param name="DefaultEffort">Kullanıcı seçmediyse geçerli düşünme düzeyi (AiAnswerEfforts); genelde boşsa modelin kendi seviyesi.</param>
 /// <param name="MaxEffort">Seçilebilecek en yüksek düşünme düzeyi; genelde boşsa sınır yok.</param>
+/// <param name="IsThinkingEnabled">
+/// Model cevaplamadan önce düşünür; genelde boşsa açık. Kapalıyken düşünme düzeyi en fazla
+/// <see cref="AiAnswerEfforts.MaxWithoutThinking"/> olur (derin araştırma yapılmaz).
+/// </param>
 public sealed record AiAnswerSettingValues(
     bool IsWebSearchEnabled,
     int? MaxWebSearches,
     int? MaxWebPages,
     decimal? MaxCreditsPerQuestion,
     string? DefaultEffort = null,
-    string? MaxEffort = null);
+    string? MaxEffort = null,
+    bool? IsThinkingEnabled = null);
 
 public sealed record AiAppAnswerSettingsRequest(string AppCode);
 
@@ -49,6 +54,7 @@ public sealed record SaveAiAppAnswerSettingsRequest(
 
 /// <param name="CanEditCompany">Kullanıcı şirketinin ayarını değiştirebilir.</param>
 /// <param name="IsWebSearchSupported">Uygulamada seçili model internette arayabiliyor.</param>
+/// <param name="IsThinkingToggleSupported">Uygulamada seçili modelde düşünme kapatılabiliyor; değilse düşünme ayarı uygulanmaz.</param>
 /// <param name="Company">Şirketin kendi ayarı; hiç kaydetmediyse null.</param>
 /// <param name="Effective">Şirkette şu an geçerli değerler.</param>
 /// <param name="EffortOptions">Geçerli değerlerle soru sorarken seçilebilen düzeyler.</param>
@@ -57,6 +63,7 @@ public sealed record AiAppAnswerSettingsResponse(
     bool IsSystemAdmin,
     bool CanEditCompany,
     bool IsWebSearchSupported,
+    bool IsThinkingToggleSupported,
     AiAnswerSettingValues General,
     AiAnswerSettingValues? Company,
     AiAnswerSettingValues Effective,
@@ -85,10 +92,12 @@ public sealed record AiAnswerEffortLevel(string Code, bool IsAllowed, bool IsDee
 /// <param name="MaxWebSearches">Seçilen düzeyde en fazla arama.</param>
 /// <param name="MaxWebPages">Seçilen düzeyde en fazla açılan sayfa.</param>
 /// <param name="MaxCostUsd">Sorunun harcayabileceği en fazla tutar (soru başına kredinin karşılığı); sınır yoksa null.</param>
+/// <param name="IsThinkingEnabled">Model düşünerek cevaplar; şirkette kapalıysa ve model düşünmeyi kapatabiliyorsa false.</param>
 public sealed record AiAnswerRules(
     AiAnswerEffort Effort,
     string? ModelEffort,
     bool IsWebSearchEnabled,
     int MaxWebSearches,
     int MaxWebPages,
-    decimal? MaxCostUsd);
+    decimal? MaxCostUsd,
+    bool IsThinkingEnabled = true);

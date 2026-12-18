@@ -12,6 +12,7 @@ using Application.DTOs.RoleUser;
 using Application.Repositories;
 using Application.Services;
 using Microsoft.EntityFrameworkCore;
+using Persistance.Concretes.Services.Billing;
 
 namespace Ai.Persistance.Concretes.Services
 {
@@ -20,7 +21,8 @@ namespace Ai.Persistance.Concretes.Services
         IAiRequestLogRepository logRepository,
         ICompanyRepository companyRepository,
         ICompanyAccessService companyAccess,
-        IRoleUserService roleUserService) : IAiAppUsageReportService
+        IRoleUserService roleUserService,
+        IAiCreditSettingsService creditSettingsService) : IAiAppUsageReportService
     {
         private const int DefaultPeriodDays = 30;
         private const int MaxPeriodDays = 366;
@@ -82,19 +84,25 @@ namespace Ai.Persistance.Concretes.Services
                 .ToListAsync(cancellationToken);
 
             var priced = rows.Where(r => r.CostUsd is not null).ToList();
+            var costUsd = priced.Count > 0 ? priced.Sum(r => r.CostUsd) : null;
+            // Krediden isteğin dolar maliyeti düşülür (AiRequestLogService); kredisi oranla aynı hesaptan çıkar
+            var creditSetting = await creditSettingsService.GetAsync(cancellationToken);
+            decimal? CreditsOf(decimal? usd) => usd is { } value ? AiCreditCalculator.SpentCredits(value, creditSetting) : null;
+
             return new AiRecordUsageResponse(
                 CurrencyCodes.LocalCurrencyCode,
                 rows.Count,
                 rows.Count(r => r.IsSuccess && r.CostUsd is null),
                 rows.Sum(r => (long)(r.TotalTokens ?? 0)),
-                priced.Count > 0 ? priced.Sum(r => r.CostUsd) : null,
+                costUsd,
                 priced.Count > 0 && priced.All(r => r.LocalCost is not null) ? priced.Sum(r => r.LocalCost) : null,
                 rows.Take(MaxRecordRequests)
                     .Select(r => new AiRecordUsageItemResponse(
                         // Log tarihleri sunucu saatiyle yazılır; saat dilimi eklenince tarayıcı doğru okur.
                         DateTime.SpecifyKind(r.CreatedDate, DateTimeKind.Local),
-                        r.Source, r.Model, r.IsSuccess, r.DurationMs, r.TotalTokens, r.CostUsd, r.LocalCost))
-                    .ToList());
+                        r.Source, r.Model, r.IsSuccess, r.DurationMs, r.TotalTokens, r.CostUsd, r.LocalCost, CreditsOf(r.CostUsd)))
+                    .ToList(),
+                CreditsOf(costUsd));
         }
 
         private static (DateOnly Start, DateOnly End) ResolvePeriod(AiAppUsageReportRequest request)

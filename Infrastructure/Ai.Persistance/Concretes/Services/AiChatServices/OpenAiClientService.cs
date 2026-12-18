@@ -50,6 +50,9 @@ public class OpenAiClientService : IOpenAiClientService
     private const string OutputTextType = "output_text";
     private const string WebSearchName = "web_search";
 
+    // Düşünme kapalıyken düşünen OpenAI modeline giden seviye
+    private const string NoReasoningEffort = "none";
+
     private static readonly JsonSerializerOptions SnakeCaseWriteOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
@@ -198,7 +201,7 @@ public class OpenAiClientService : IOpenAiClientService
                 ? logContext
                 : logContext with { IsFallbackAttempt = true, FallbackFromProvider = orderedModels[modelIndex - 1] };
 
-            var effort = ResolveEffort(modelInfo, options);
+            var effort = ResolveOpenAiEffort(modelInfo, options);
             var requestBody = new OpenAiRequest
             {
                 Model = selectedModel,
@@ -375,6 +378,13 @@ public class OpenAiClientService : IOpenAiClientService
     /// <summary>Modelin ayarında düşünme seviyesi yoksa model seviye almıyordur, istenen seviye de gönderilmez.</summary>
     private static string? ResolveEffort(AiChatModelInfo? model, AiCallOptions options)
         => model?.ReasoningEffort is { } ownEffort ? options.Effort ?? ownEffort : null;
+
+    /// <summary>
+    /// OpenAI'da düşünme seviyeyle kapanır: düşünme kapalıyken düşünen modele "none" gider; kabul etmeyen model kendi seviyesiyle
+    /// yinelenir (DropRejectedPart). Claude'da düşünmeyi istemci kapatır, seviye korunur.
+    /// </summary>
+    private static string? ResolveOpenAiEffort(AiChatModelInfo? model, AiCallOptions options)
+        => !options.IsThinkingEnabled && model?.ReasoningEffort is not null ? NoReasoningEffort : ResolveEffort(model, options);
 
     private static bool IsPaidSearch(OpenAiOutputItem item)
         => item.Action is not { ValueKind: JsonValueKind.Object } action
@@ -662,6 +672,7 @@ public class OpenAiClientService : IOpenAiClientService
             WebSearch = options.WebSearch,
             IsToolUseClosed = options.IsToolUseClosed,
             IsLongAnswer = options.IsLongAnswer,
+            IsThinkingEnabled = options.IsThinkingEnabled,
             OnProgress = options.OnProgress,
             CurrentTools = tools,
             AreToolChangesFlattened = DateTime.UtcNow < _inlineToolChangesPausedUntil
@@ -715,6 +726,18 @@ public class OpenAiClientService : IOpenAiClientService
         await LogAnthropicAsync(logContext, result, pricing);
         if (result.IsCanceled)
             throw new OperationCanceledException(cancellationToken);
+
+        // Model düşünmeyi kapatmayı kabul etmedi (AnthropicThinking'de olmayan yeni model): soru düşünmeyle cevaplanır
+        if (result.StatusCode == (int)HttpStatusCode.BadRequest && !request.IsThinkingEnabled
+            && result.ResponseBody?.Contains("thinking", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            _logger.LogWarning("Claude düşünmesiz isteği kabul etmedi; istek düşünmeyle yineleniyor. Model={Model}, Error={Error}", request.Model, result.Error);
+            request = request with { IsThinkingEnabled = true };
+            result = await _anthropicChatClient.SendAsync(request, cancellationToken);
+            await LogAnthropicAsync(logContext, result, pricing);
+            if (result.IsCanceled)
+                throw new OperationCanceledException(cancellationToken);
+        }
 
         // Konuşmanın içinde araç değiştirme reddedildi: bir süre eski biçim (güncel araç listesi, talimata ekli metin) kullanılır
         if (result.StatusCode == (int)HttpStatusCode.BadRequest && request.HasInlineToolChanges)

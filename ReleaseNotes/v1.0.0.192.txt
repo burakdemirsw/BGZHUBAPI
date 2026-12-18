@@ -1,0 +1,6 @@
+Sürüm 1.0.0.192 - 18.12.2026 23:55
+
+AI Sohbet
+- Düşünme ayarı: Ayarlar → Yapay Zekâ'dan kapatılınca yapay zekâ soruları düşünmeden, daha hızlı ve daha az krediyle
+  cevaplıyor; bu sırada düşünme düzeyi en fazla "Yüksek" olur, derin araştırma yapılmaz. Düşünmeyi kapatamayan modelde
+  ayar uygulanmaz, sorular yine düşünülerek cevaplanır.

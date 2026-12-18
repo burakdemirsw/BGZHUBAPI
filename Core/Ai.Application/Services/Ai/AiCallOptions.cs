@@ -20,6 +20,10 @@ namespace Ai.Application.Services;
 /// Sorunun ilk isteğindeki araçlar. Doluysa Claude'a araç listesi olarak bunlar gider; sonradan eklenenler input'taki
 /// <see cref="OpenAiInputItem.ToolChange"/> kayıtlarıyla verilir. Diğer sağlayıcılar güncel araç listesini kullanır.
 /// </param>
+/// <param name="IsThinkingEnabled">
+/// false ise model düşünmeden cevaplar (Claude ve OpenAI; düşünmeyi kapatamayan modelde düşünme açık kalır). Bir sorunun bütün
+/// isteklerinde aynı olmalıdır.
+/// </param>
 public sealed record AiCallOptions(
     AiWebSearchLimits? WebSearch = null,
     bool IsToolUseClosed = false,
@@ -27,7 +31,8 @@ public sealed record AiCallOptions(
     int MinTimeoutSeconds = 0,
     bool IsLongAnswer = false,
     Action<AiModelProgress>? OnProgress = null,
-    IReadOnlyList<OpenAiTool>? InitialTools = null);
+    IReadOnlyList<OpenAiTool>? InitialTools = null,
+    bool IsThinkingEnabled = true);
 
 /// <param name="MaxSearches">Tek istekte en fazla arama.</param>
 /// <param name="MaxPages">Tek istekte en fazla açılan sayfa; 0 ise sayfa açılmaz, yalnız arama sonuçları okunur.</param>

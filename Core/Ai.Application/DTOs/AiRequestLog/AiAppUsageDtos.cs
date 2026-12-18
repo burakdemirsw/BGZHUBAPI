@@ -76,7 +76,8 @@ public record AiRecordUsageRequest(string AppCode, Guid RecordId);
 
 /// <summary>
 /// Kaydın bir AI isteği. CreatedDate saat dilimiyle döner. CostUsd null: modelin fiyatı tanımlı değil ya da istek
-/// başarısız; LocalCost null: ayrıca kur henüz işlenmemiş olabilir.
+/// başarısız; LocalCost null: ayrıca kur henüz işlenmemiş olabilir. Credits: şirketin AI kredisinden düşen miktar (maliyetin
+/// Kredi Ayarları'ndaki oranla karşılığı); CostUsd null ise null.
 /// </summary>
 public record AiRecordUsageItemResponse(
     DateTime CreatedDate,
@@ -86,13 +87,14 @@ public record AiRecordUsageItemResponse(
     long? DurationMs,
     int? TotalTokens,
     decimal? CostUsd,
-    decimal? LocalCost);
+    decimal? LocalCost,
+    decimal? Credits = null);
 
 /// <summary>
 /// Bir sohbetin / sorunun AI maliyeti (yalnız Sistem Yöneticisi). CostUsd hiçbir isteğin maliyeti bilinmiyorsa null;
 /// LocalCost, maliyeti bilinen isteklerden birinin kuru bile işlenmemişse null (eksik toplam gösterilmez).
 /// UnpricedCount: başarılı olup modelinin fiyatı tanımlı olmayan, toplama girmeyen istekler. Requests en yeniden eskiye
-/// son istekler; toplamlar bütün istekleri kapsar.
+/// son istekler; toplamlar bütün istekleri kapsar. Credits: kaydın şirketin AI kredisinden düşen toplamı; CostUsd null ise null.
 /// </summary>
 public record AiRecordUsageResponse(
     string LocalCurrencyCode,
@@ -101,4 +103,5 @@ public record AiRecordUsageResponse(
     long TotalTokens,
     decimal? CostUsd,
     decimal? LocalCost,
-    IReadOnlyList<AiRecordUsageItemResponse> Requests);
+    IReadOnlyList<AiRecordUsageItemResponse> Requests,
+    decimal? Credits = null);

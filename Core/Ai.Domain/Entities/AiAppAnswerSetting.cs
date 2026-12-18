@@ -34,6 +34,9 @@ namespace Ai.Domain.Entities
         /// <summary>Bir sorunun harcayabileceği en fazla kredi; genel ayarda da boşsa sınır yoktur.</summary>
         public decimal? MaxCreditsPerQuestion { get; set; }
 
+        /// <summary>Model cevaplamadan önce düşünür; şirkette boşsa genel ayarın değeri, genelde de boşsa açık.</summary>
+        public bool? IsThinkingEnabled { get; set; }
+
         public virtual Company? Company { get; set; }
     }
 }

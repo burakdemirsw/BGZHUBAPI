@@ -104,6 +104,7 @@ namespace Ai.Persistance.Concretes.Services
                 entity.MaxCreditsPerQuestion = request.Values.MaxCreditsPerQuestion;
                 entity.DefaultEffort = AiAnswerEfforts.Find(request.Values.DefaultEffort)?.Code;
                 entity.MaxEffort = AiAnswerEfforts.Find(request.Values.MaxEffort)?.Code;
+                entity.IsThinkingEnabled = request.Values.IsThinkingEnabled;
                 entity.UpdatedDate = now;
             }
 
@@ -132,6 +133,7 @@ namespace Ai.Persistance.Concretes.Services
             var rows = await GetCachedRowsAsync(ValidateApp(appCode), cancellationToken);
             var effective = Merge(GeneralOf(rows), CompanyOf(rows, companyId));
             var abilities = await ReadModelAsync(model, cancellationToken);
+            var isThinkingOff = IsThinkingOff(effective, abilities);
             var effort = ResolveEffort(effective, abilities, requestedEffort);
             decimal? maxCostUsd = effective.MaxCreditsPerQuestion is { } credits
                 ? AiCreditCalculator.ToUsd(credits, await _creditSettingsService.GetAsync(cancellationToken))
@@ -146,7 +148,8 @@ namespace Ai.Persistance.Concretes.Services
                 effective.IsWebSearchEnabled && abilities.CanSearchWeb,
                 LimitOf(effective.MaxWebSearches, effort),
                 LimitOf(effective.MaxWebPages, effort),
-                maxCostUsd);
+                maxCostUsd,
+                IsThinkingEnabled: !isThinkingOff);
         }
 
         // ══════════════════════════════════════════════════════════════════════════════
@@ -158,24 +161,42 @@ namespace Ai.Persistance.Concretes.Services
         private sealed record Editor(Guid CompanyId, bool IsSystemAdmin, bool CanEditCompany);
 
         /// <param name="OwnEffort">Modelin ayarlarındaki düşünme seviyesi; boşsa model düşünme seviyesi almaz.</param>
-        private sealed record ModelAbilities(bool CanSearchWeb, string? OwnEffort);
+        /// <param name="CanTurnOffThinking">Model düşünmeden cevaplayabilir; değilse düşünme ayarı uygulanmaz.</param>
+        private sealed record ModelAbilities(bool CanSearchWeb, string? OwnEffort, bool CanTurnOffThinking);
 
         private async Task<ModelAbilities> ReadModelAsync(AiAppModelSelection? model, CancellationToken cancellationToken)
         {
             if (model is null)
-                return new ModelAbilities(false, null);
+                return new ModelAbilities(false, null, false);
 
-            var info = await _contextService.FindModelAsync(model.AiProviderId, model.ModelCodes.FirstOrDefault(), cancellationToken);
-            return new ModelAbilities(AiProviderKind.CanSearchWeb(model.ProviderName), info?.ReasoningEffort);
+            var modelCode = model.ModelCodes.FirstOrDefault();
+            var info = await _contextService.FindModelAsync(model.AiProviderId, modelCode, cancellationToken);
+            return new ModelAbilities(AiProviderKind.CanSearchWeb(model.ProviderName), info?.ReasoningEffort, CanTurnOffThinking(model.ProviderName, modelCode, info));
         }
 
+        /// <summary>Claude'da modele göre (Opus 5.5 / Fable kapatamaz); OpenAI'da yalnız düşünen (seviye alan) model kapatılır.</summary>
+        private static bool CanTurnOffThinking(string? providerName, string? modelCode, AiChatModelInfo? info)
+            => AiProviderKind.Resolve(providerName) switch
+            {
+                AiProviderKind.Anthropic => AnthropicThinking.CanTurnOff(modelCode),
+                AiProviderKind.OpenAi => info?.ReasoningEffort is not null,
+                _ => false
+            };
+
+        private static bool IsThinkingOff(AiAnswerSettingValues effective, ModelAbilities model)
+            => effective.IsThinkingEnabled == false && model.CanTurnOffThinking;
+
+        /// <summary>Düşünme kapalıyken izin verilen en yüksek düzey: derin araştırma düşünmeden yapılmaz.</summary>
+        private static string? MaxEffortOf(AiAnswerSettingValues effective, ModelAbilities model)
+            => IsThinkingOff(effective, model) ? AiAnswerEfforts.LowerOf(effective.MaxEffort, AiAnswerEfforts.MaxWithoutThinking) : effective.MaxEffort;
+
         private static AiAnswerEffort ResolveEffort(AiAnswerSettingValues effective, ModelAbilities model, string? requestedEffort = null)
-            => AiAnswerEfforts.Resolve(effective.MaxEffort, requestedEffort, effective.DefaultEffort, model.OwnEffort);
+            => AiAnswerEfforts.Resolve(MaxEffortOf(effective, model), requestedEffort, effective.DefaultEffort, model.OwnEffort);
 
         private static AiAnswerEffortOptions BuildEffortOptions(AiAnswerSettingValues effective, ModelAbilities model)
         {
             var canSearch = effective.IsWebSearchEnabled && model.CanSearchWeb;
-            var highest = AiAnswerEfforts.Find(effective.MaxEffort) ?? AiAnswerEfforts.All[^1];
+            var highest = AiAnswerEfforts.Find(MaxEffortOf(effective, model)) ?? AiAnswerEfforts.All[^1];
             return new AiAnswerEffortOptions(
                 model.OwnEffort is not null || canSearch,
                 canSearch,
@@ -214,7 +235,8 @@ namespace Ai.Persistance.Concretes.Services
                     company.MaxWebPages ?? general.MaxWebPages,
                     company.MaxCreditsPerQuestion ?? general.MaxCreditsPerQuestion,
                     company.DefaultEffort ?? general.DefaultEffort,
-                    company.MaxEffort ?? general.MaxEffort);
+                    company.MaxEffort ?? general.MaxEffort,
+                    company.IsThinkingEnabled ?? general.IsThinkingEnabled);
 
         private async Task<AiAppAnswerSettingsResponse> BuildResponseAsync(string app, Editor editor, CancellationToken cancellationToken)
         {
@@ -229,6 +251,7 @@ namespace Ai.Persistance.Concretes.Services
                 editor.IsSystemAdmin,
                 editor.CanEditCompany,
                 model.CanSearchWeb,
+                model.CanTurnOffThinking,
                 general,
                 company,
                 effective,
@@ -260,7 +283,8 @@ namespace Ai.Persistance.Concretes.Services
                     .Select(s => new SettingRow(
                         s.CompanyId,
                         new AiAnswerSettingValues(
-                            s.IsWebSearchEnabled, s.MaxWebSearches, s.MaxWebPages, s.MaxCreditsPerQuestion, s.DefaultEffort, s.MaxEffort)))
+                            s.IsWebSearchEnabled, s.MaxWebSearches, s.MaxWebPages, s.MaxCreditsPerQuestion, s.DefaultEffort, s.MaxEffort,
+                            s.IsThinkingEnabled)))
                     .ToListAsync(cancellationToken);
             }) ?? [];
 

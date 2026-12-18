@@ -36,6 +36,12 @@ public static class AiAnswerEfforts
         new("max", LimitPercent: 100, TokenBudgetFactor: 6, MaxToolRounds: 60, TimeoutSeconds: 600, IsDeepResearch: true)
     ];
 
+    /// <summary>
+    /// Düşünme kapalıyken seçilebilecek en yüksek düzey: derin araştırma düşünmeden yapılmaz, bazı Claude modelleri (Haiku 5.5,
+    /// Sonnet 5.5) daha yükseğini düşünmesiz kabul etmez.
+    /// </summary>
+    public const string MaxWithoutThinking = "high";
+
     private const string FallbackCode = "medium";
 
     public static AiAnswerEffort? Find(string? code)
@@ -47,5 +53,15 @@ public static class AiAnswerEfforts
     {
         var effort = codes.Select(Find).FirstOrDefault(item => item is not null) ?? Find(FallbackCode)!;
         return Find(maxCode) is { } max && max.LimitPercent < effort.LimitPercent ? max : effort;
+    }
+
+    /// <summary>İki üst sınırdan düşük olanın kodu; boş sınır "sınır yok" demektir.</summary>
+    public static string? LowerOf(string? maxCode, string? otherMaxCode)
+    {
+        var max = Find(maxCode);
+        var other = Find(otherMaxCode);
+        if (max is null || other is null)
+            return (max ?? other)?.Code;
+        return (max.LimitPercent <= other.LimitPercent ? max : other).Code;
     }
 }

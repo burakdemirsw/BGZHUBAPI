@@ -6,6 +6,7 @@
                              kapalıysa hiçbir şirkette çalışmaz. Şirketin satırında boş sınır, genel ayarın değeridir. Hiç
                              satır yoksa arama kapalıdır ve davranış eskisi gibidir. Düşünme düzeyleri: low, medium, high,
                              xhigh, max (API: AiAnswerEfforts); arama ve sayfa sınırı en yüksek düzey içindir.
+                             IsThinkingEnabled boşsa düşünme açıktır; kapalıyken düzey en fazla high olur.
 
     Ayrıca OpenAI ve Claude sağlayıcılarına "web_search_price" ayar tanımı eklenir: 1.000 aramanın USD ücreti (14.12.2026'da
     ikisinde de 10). Soru maliyetine ve AI kredisine girer; fiyat değişirse sağlayıcının ayarlarından düzeltilir.
@@ -41,6 +42,9 @@ BEGIN TRY
         ALTER TABLE dbo.AiAppAnswerSettings ADD DefaultEffort VARCHAR(10) NULL;
     IF COL_LENGTH(N'dbo.AiAppAnswerSettings', N'MaxEffort') IS NULL
         ALTER TABLE dbo.AiAppAnswerSettings ADD MaxEffort VARCHAR(10) NULL;
+    -- Düşünme aç / kapa (2026-12-18): boşsa şirkette genel ayarın değeri, genelde açık
+    IF COL_LENGTH(N'dbo.AiAppAnswerSettings', N'IsThinkingEnabled') IS NULL
+        ALTER TABLE dbo.AiAppAnswerSettings ADD IsThinkingEnabled BIT NULL;
 
     -- Sağlayıcının adı serbest yazılır ("Open AI", "Claude"); API de adı aynı şekilde tanır (AiProviderKind).
     INSERT INTO dbo.AiProviderSettingDefinitions

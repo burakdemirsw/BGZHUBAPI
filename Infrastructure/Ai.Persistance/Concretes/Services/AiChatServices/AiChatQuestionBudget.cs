@@ -39,7 +39,8 @@ internal sealed class AiChatQuestionBudget(AiAnswerRules rules, AiWebSearchLimit
     /// <param name="isToolUseClosed">Model araç çağırmadan son cevabını yazar.</param>
     /// <remarks>Arama sınırları soru boyunca aynı gider: araç listesi değişirse Claude önceki yanıtlarını reddeder.</remarks>
     public AiCallOptions ToCallOptions(bool isToolUseClosed = false)
-        => new(webSearch, isToolUseClosed, rules.ModelEffort, rules.Effort.TimeoutSeconds, rules.Effort.IsDeepResearch);
+        => new(webSearch, isToolUseClosed, rules.ModelEffort, rules.Effort.TimeoutSeconds, rules.Effort.IsDeepResearch,
+            IsThinkingEnabled: rules.IsThinkingEnabled);
 
     public void Record(OpenAiCallResult result)
     {

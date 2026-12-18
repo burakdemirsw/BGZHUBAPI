@@ -43,6 +43,13 @@ namespace Persistance.Concretes.Services.Billing
 
         public static decimal ToUsd(decimal credits, AiCreditSetting setting) => Math.Round(credits / setting.CreditsPerUsd, 8);
 
+        /// <summary>
+        /// Harcamanın kredi karşılığı (krediden düşülen dolar × oran). Tek cevabın kredisi çoğunlukla 0,01'den küçüktür; bakiyedeki
+        /// gibi aşağı yuvarlanmaz, dört ondalıkla döner.
+        /// </summary>
+        public static decimal SpentCredits(decimal usd, AiCreditSetting setting) =>
+            Math.Round(usd * setting.CreditsPerUsd, 4, MidpointRounding.AwayFromZero);
+
         /// <summary>Yaklaşık cevap sayısı; kesinlik izlenimi vermesin diye iki anlamlı basamağa yuvarlanır (3.912 → 3.900).</summary>
         public static int ApproxAnswers(decimal usd, AiCreditSetting setting)
         {
