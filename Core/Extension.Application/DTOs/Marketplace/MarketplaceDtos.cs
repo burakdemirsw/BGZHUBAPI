@@ -86,6 +86,12 @@ public sealed record MarketplaceToolResult(
     /// </summary>
     public string? ModelResultJson { get; init; }
 
+    /// <summary>
+    /// Modele <see cref="DataJson"/> yerine önizlenecek kısa kayıtlar (beden / renk gibi iç içe bilgi düzleştirilmiş). Önizleme
+    /// satır ve uzunluk sınırını aynı uygular, iç listeleri ise kesmez. Ekrandaki kart ve tablo <see cref="DataJson"/>'dan çizilir.
+    /// </summary>
+    public string? ModelDataJson { get; init; }
+
     public static MarketplaceToolResult Ok(string provider, string toolName, string dataJson, int? rowCount = null)
         => new(true, provider, toolName, dataJson, rowCount, null);
 

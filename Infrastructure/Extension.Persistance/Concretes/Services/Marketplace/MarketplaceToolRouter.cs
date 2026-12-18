@@ -71,6 +71,10 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
     private const string ArasGetTrackingTool = "aras_get_tracking";
     private const string SuratGetTrackingTool = "surat_get_tracking";
 
+    private const string ProviderTimeoutMessage =
+        "Sağlayıcı zamanında cevap vermedi (zaman aşımı). Kullanıcıya söyle, biraz sonra yeniden dene. Kayıt değiştiren bir işlemse "
+        + "değişiklik yapılmış olabilir: yeniden göndermeden önce kaydın son hâlini oku.";
+
     // Modeller sayısal argümanları bazen string olarak gönderir ("quantity":"10"); bu durumda argümanlar düşmesin.
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -402,6 +406,12 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
             var result = await ExecuteToolCoreAsync(companyId, toolName, argumentsJson, cancellationToken);
             return ApplyResultView(toolName, argumentsJson, result);
         }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Soru iptal edilmedi; sağlayıcının isteği zaman aşımına düştü (HttpClient TaskCanceledException fırlatır). Bütün cevap
+            // düşmesin, araç başarısız döner ve model kullanıcıya söyler.
+            return MarketplaceToolResult.Fail(providerCode, toolName, ProviderTimeoutMessage);
+        }
         finally
         {
             _extensionRequestLogContextAccessor.Clear();
@@ -709,8 +719,8 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
             if (query.OrderId is null or <= 0)
                 return MarketplaceToolResult.Fail("ticimax", TicimaxGetOrderByOrderIdTool, "orderId zorunludur.");
 
-            var order = await _ticimaxService.GetOrderByOrderIdAsync(companyId, query.OrderId.Value, cancellationToken);
-            return ToTicimaxOrderResult(TicimaxGetOrderByOrderIdTool, order);
+            return await ReadTicimaxOrderAsync(TicimaxGetOrderByOrderIdTool,
+                () => _ticimaxService.GetOrderByOrderIdOrThrowAsync(companyId, query.OrderId.Value, cancellationToken));
         }
 
         if (toolName.Equals(TicimaxGetOrderByOrderNumberTool, StringComparison.OrdinalIgnoreCase))
@@ -719,8 +729,8 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
             if (string.IsNullOrWhiteSpace(query.OrderNumber))
                 return MarketplaceToolResult.Fail("ticimax", TicimaxGetOrderByOrderNumberTool, "orderNumber zorunludur.");
 
-            var order = await _ticimaxService.GetOrderByOrderNumberAsync(companyId, query.OrderNumber, cancellationToken);
-            return ToTicimaxOrderResult(TicimaxGetOrderByOrderNumberTool, order);
+            return await ReadTicimaxOrderAsync(TicimaxGetOrderByOrderNumberTool,
+                () => _ticimaxService.GetOrderByOrderNumberOrThrowAsync(companyId, query.OrderNumber, cancellationToken));
         }
 
         if (toolName.Equals(TicimaxGetProductsTool, StringComparison.OrdinalIgnoreCase))
@@ -729,7 +739,8 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
             {
                 var query = DeserializeOrDefault<TicimaxProductQuery>(payload) ?? new TicimaxProductQuery();
                 var products = await _ticimaxService.GetProductsAsync(companyId, query, cancellationToken);
-                return MarketplaceToolResult.Ok("ticimax", TicimaxGetProductsTool, JsonSerializer.Serialize(products), products.Count);
+                return MarketplaceToolResult.Ok("ticimax", TicimaxGetProductsTool, JsonSerializer.Serialize(products), products.Count)
+                    with { ModelDataJson = SerializeModelData(ToTicimaxProductModel(products)) };
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -746,7 +757,8 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
             try
             {
                 var stocks = await _ticimaxService.GetStocksAsync(companyId, query, cancellationToken);
-                return MarketplaceToolResult.Ok("ticimax", TicimaxGetStocksTool, JsonSerializer.Serialize(stocks), stocks.Count);
+                return MarketplaceToolResult.Ok("ticimax", TicimaxGetStocksTool, JsonSerializer.Serialize(stocks), stocks.Count)
+                    with { ModelDataJson = SerializeModelData(ToTicimaxStockModel(stocks)) };
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -770,13 +782,14 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
                 if (!string.IsNullOrWhiteSpace(query.OrderNumber))
                 {
                     var matches = await _ikasService.GetOrderByOrderNumberAsync(companyId, query.OrderNumber, cancellationToken);
-                    return MarketplaceToolResult.Ok("ikas", IkasGetOrdersTool, JsonSerializer.Serialize(matches), matches.Count);
+                    return MarketplaceToolResult.Ok("ikas", IkasGetOrdersTool, JsonSerializer.Serialize(matches), matches.Count)
+                        with { ModelDataJson = SerializeModelData(ToIkasOrderModel(matches)) };
                 }
 
                 query = IkasOrderRange.Apply(query with { EndDate = ExtraInclusiveEnd(query.EndDate) }, DateTime.Now);
                 var orderPage = await _ikasService.GetOrdersAsync(companyId, query, cancellationToken);
                 return MarketplaceToolResult.Ok("ikas", IkasGetOrdersTool, JsonSerializer.Serialize(orderPage.Orders), orderPage.Orders.Count)
-                    with { TotalCount = orderPage.TotalCount };
+                    with { TotalCount = orderPage.TotalCount, ModelDataJson = SerializeModelData(ToIkasOrderModel(orderPage.Orders)) };
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -790,7 +803,8 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
             {
                 var query = DeserializeOrDefault<IkasProductQuery>(payload) ?? new IkasProductQuery();
                 var products = await _ikasService.GetProductsAsync(companyId, query, cancellationToken);
-                return MarketplaceToolResult.Ok("ikas", IkasGetProductsTool, JsonSerializer.Serialize(products), products.Count);
+                return MarketplaceToolResult.Ok("ikas", IkasGetProductsTool, JsonSerializer.Serialize(products), products.Count)
+                    with { ModelDataJson = SerializeModelData(ToIkasProductModel(products)) };
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -931,12 +945,17 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
     /// <summary>
     /// Tipli servis sonucunu modele gidecek JSON'a çevirir; doğrulama veya API hatasını başarısız tool sonucuna dönüştürür.
     /// </summary>
-    private static async Task<MarketplaceToolResult> ExecuteTypedAsync<T>(string provider, string toolName, Func<Task<T>> action, Func<T, int?> countResolver)
+    /// <param name="modelData">Modele ham sonuç yerine önizlenecek kısa kayıtlar (<see cref="MarketplaceToolResult.ModelDataJson"/>).</param>
+    private static async Task<MarketplaceToolResult> ExecuteTypedAsync<T>(
+        string provider, string toolName, Func<Task<T>> action, Func<T, int?> countResolver, Func<T, object>? modelData = null)
     {
         try
         {
             var result = await action();
-            return MarketplaceToolResult.Ok(provider, toolName, JsonSerializer.Serialize(result), countResolver(result));
+            return MarketplaceToolResult.Ok(provider, toolName, JsonSerializer.Serialize(result), countResolver(result)) with
+            {
+                ModelDataJson = modelData is null ? null : SerializeModelData(modelData(result))
+            };
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

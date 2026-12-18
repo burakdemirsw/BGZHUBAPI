@@ -210,15 +210,8 @@ public partial class TicimaxService
     /// </summary>
     public Task<TicimaxOrderStatusUpdateResult> UpdateOrderStatusAsync(Guid companyId, TicimaxUpdateOrderStatusRequest request, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
+        var status = ValidateOrderStatusRequest(request);
         var orderNumber = request.OrderNumber?.Trim();
-        if (request.OrderId is not > 0 && string.IsNullOrEmpty(orderNumber))
-            throw AppErrors.TicimaxOrderIdOrNoRequired;
-
-        if (!TryParseOrderStatus(request.Status, out var status) || !AssignableOrderStatuses.Contains(status))
-            throw AppErrors.TicimaxInvalidOrderStatus(
-                $"{request.Status} (atanabilecek durumlar: {string.Join(", ", AssignableOrderStatuses)})");
 
         return ExecuteOrderServiceAsync(
             companyId,
@@ -294,23 +287,13 @@ public partial class TicimaxService
     /// </summary>
     public async Task<List<TicimaxStockUpdateResult>> UpdateStocksAsync(Guid companyId, TicimaxUpdateStockRequest request, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(request);
+        ValidateStockRequest(request);
 
-        var items = request.Items ?? [];
-        if (items.Count == 0)
-            throw AppErrors.TicimaxStockItemsRequired;
-        if (items.Count > MaxStockUpdateItems)
-            throw AppErrors.TicimaxTooManyStockItems(MaxStockUpdateItems);
-
+        var items = request.Items!;
         var targets = new List<(TicimaxStockUpdateItem Item, string Key, TicimaxProductStockResponse Product, TicimaxVariantStockResponse Variant)>(items.Count);
         foreach (var item in items)
         {
-            var key = StockItemKey(item);
-            if (key is null)
-                throw AppErrors.TicimaxStockItemsRequired;
-            if (item.Quantity is not >= 0)
-                throw AppErrors.TicimaxInvalidStockQuantity(key);
-
+            var key = StockItemKey(item)!;
             var (product, variant) = await ResolveStockVariantAsync(companyId, item, key, cancellationToken);
             targets.Add((item, key, product, variant));
         }
@@ -345,6 +328,43 @@ public partial class TicimaxService
         }
 
         return results;
+    }
+
+    /// <summary>
+    /// Sipariş durumu isteğinin Ticimax'a sormadan görülen hataları (sipariş belirtilmemiş, atanamayan durum); AI Sohbet'in onay
+    /// kapısı da kullanır. Geçerliyse atanacak durumu döner.
+    /// </summary>
+    internal static WebSiparisDurumlari ValidateOrderStatusRequest(TicimaxUpdateOrderStatusRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.OrderId is not > 0 && string.IsNullOrWhiteSpace(request.OrderNumber))
+            throw AppErrors.TicimaxOrderIdOrNoRequired;
+
+        if (!TryParseOrderStatus(request.Status, out var status) || !AssignableOrderStatuses.Contains(status))
+            throw AppErrors.TicimaxInvalidOrderStatus(
+                $"{request.Status} (atanabilecek durumlar: {string.Join(", ", AssignableOrderStatuses)})");
+
+        return status;
+    }
+
+    /// <summary>Stok isteğinin Ticimax'a sormadan görülen hataları (boş / fazla satır, kodsuz satır, geçersiz adet); onay kapısı da kullanır.</summary>
+    internal static void ValidateStockRequest(TicimaxUpdateStockRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var items = request.Items ?? [];
+        if (items.Count == 0)
+            throw AppErrors.TicimaxStockItemsRequired;
+        if (items.Count > MaxStockUpdateItems)
+            throw AppErrors.TicimaxTooManyStockItems(MaxStockUpdateItems);
+
+        foreach (var item in items)
+        {
+            var key = StockItemKey(item) ?? throw AppErrors.TicimaxStockItemsRequired;
+            if (item.Quantity is not >= 0)
+                throw AppErrors.TicimaxInvalidStockQuantity(key);
+        }
     }
 
     private static string? StockItemKey(TicimaxStockUpdateItem item) =>

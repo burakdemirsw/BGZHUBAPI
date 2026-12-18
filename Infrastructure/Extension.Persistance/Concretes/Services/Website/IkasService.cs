@@ -789,6 +789,7 @@ public partial class IkasService(
         if (string.IsNullOrWhiteSpace(content))
             return default;
 
+        // Okunamayan yanıt boş sonuç sayılmaz: sayfa sayfa okuyan özet o sayfada durup eksik toplamı tam diye gösterirdi.
         try
         {
             return JsonSerializer.Deserialize<T>(content, JsonOptions);
@@ -796,7 +797,7 @@ public partial class IkasService(
         catch (JsonException ex)
         {
             logger.LogError(ex, "GraphQL yanıtı deserialized edilemedi. Yanıt: {Content}", content);
-            return default;
+            throw new IkasApiException("İkas yanıtı okunamadı; sonuç eksik kalmasın diye işlem durduruldu.", statusCode: null, errorCode: null);
         }
     }
 

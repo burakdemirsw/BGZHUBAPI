@@ -1,0 +1,230 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json;
+using Extension.Application.DTOs.Marketplace;
+
+namespace Extension.Persistance.Concretes.Services.Marketplace;
+
+/// <summary>
+/// Modele giden kısa kayıtlar (<see cref="MarketplaceToolResult.ModelDataJson"/>). Ham kayıt derin ya da çok alanlı olunca genel
+/// önizleme asıl bilgiyi keser: ürünün beden / renk özellikleri dördüncü seviyede kalır, ikas siparişinin müşterisi ve ürün
+/// satırları ilk 20 alandan sonra gelir. Burada kayıt düzleştirilir; ekrandaki kart ve tablo ham kayıttan çizilmeye devam eder.
+/// </summary>
+public partial class MarketplaceToolRouter
+{
+    // Kayıt başına modele giden en çok varyasyon / sipariş satırı; tam sayı VariantCount / LineCount'tadır.
+    private const int ModelMaxVariants = 100;
+    private const int ModelMaxOrderLines = 100;
+
+    private static string SerializeModelData(object data) => JsonSerializer.Serialize(data, TicimaxModelJsonOptions);
+
+    private static List<TicimaxModelProduct> ToTicimaxProductModel(List<TicimaxProductResponse> products)
+        => products.Select(product => new TicimaxModelProduct(
+            product.Id,
+            NullIfBlank(product.Name),
+            NullIfBlank(product.Brand),
+            NullIfBlank(product.MainCategory),
+            product.IsActive ? null : false,
+            product.TotalStock,
+            product.Variants.Select(variant => NullIfBlank(variant.Currency)).FirstOrDefault(currency => currency is not null),
+            product.Variants.Count,
+            product.Variants.Take(ModelMaxVariants).Select(variant => new ModelVariant(
+                JoinTicimaxOptions(variant.Attributes),
+                NullIfBlank(variant.StockCode),
+                JoinCodes([variant.Barcode, .. variant.Barcodes]),
+                (decimal)variant.StockQuantity,
+                (decimal)variant.SalePrice,
+                variant.DiscountedPrice > 0 ? (decimal)variant.DiscountedPrice : null,
+                IsActive: variant.IsActive ? null : false,
+                PriceExcludesVat: variant.IsVatIncluded ? null : true,
+                VatRate: variant.IsVatIncluded ? null : variant.VatRate)).ToList(),
+            NullIfBlank(product.Url))).ToList();
+
+    private static List<TicimaxModelProduct> ToTicimaxStockModel(List<TicimaxProductStockResponse> products)
+        => products.Select(product => new TicimaxModelProduct(
+            product.ProductCardId,
+            NullIfBlank(product.ProductName),
+            NullIfBlank(product.Brand),
+            null,
+            product.IsActive ? null : false,
+            product.TotalStock,
+            product.Variants.Select(variant => NullIfBlank(variant.Currency)).FirstOrDefault(currency => currency is not null),
+            product.Variants.Count,
+            product.Variants.Take(ModelMaxVariants).Select(variant => new ModelVariant(
+                JoinTicimaxOptions(variant.Attributes),
+                NullIfBlank(variant.ProductCode),
+                NullIfBlank(variant.Barcode),
+                (decimal)variant.StockQuantity,
+                (decimal)variant.SalePrice,
+                variant.DiscountedPrice > 0 ? (decimal)variant.DiscountedPrice : null,
+                IsMatched: variant.IsMatched ? true : null,
+                IsActive: variant.IsActive ? null : false)).ToList(),
+            null)).ToList();
+
+    private static List<IkasModelProduct> ToIkasProductModel(List<IkasProductDetailResponse> products)
+        => products.Select(product => new IkasModelProduct(
+            product.Id,
+            product.Name,
+            NullIfBlank(product.Brand),
+            JoinCodes(product.Categories),
+            JoinCodes(product.Tags),
+            product.TotalStock,
+            product.Variants.Select(variant => NullIfBlank(variant.Currency)).FirstOrDefault(currency => currency is not null),
+            product.CreatedAt?.ToLocalTime(),
+            product.Variants.Count,
+            product.Variants.Take(ModelMaxVariants).Select(variant => new ModelVariant(
+                JoinOptions(variant.VariantValues.Select(value => (value.Name, value.Value))),
+                NullIfBlank(variant.Sku),
+                JoinCodes(variant.Barcodes),
+                variant.TotalStock,
+                variant.SellPrice,
+                variant.DiscountPrice is > 0 ? variant.DiscountPrice : null,
+                BuyPrice: variant.BuyPrice is > 0 ? variant.BuyPrice : null,
+                StockByLocation: variant.Stocks.Count > 1
+                    ? string.Join(", ", variant.Stocks.Select(stock => $"{stock.StockLocationName ?? "Depo"}: {stock.StockCount.ToString(CultureInfo.InvariantCulture)}"))
+                    : null,
+                IsActive: variant.IsActive ? null : false,
+                SellsWhenOutOfStock: variant.SellIfOutOfStock ? true : null)).ToList())).ToList();
+
+    private static List<IkasModelOrder> ToIkasOrderModel(List<IkasOrder> orders)
+        => orders.Select(order => new IkasModelOrder(
+            order.Id,
+            order.OrderNumber,
+            FromIkasTime(order.OrderedAt),
+            order.Status.ToString(),
+            NullIfBlank(order.OrderPackageStatus),
+            order.OrderPaymentStatus?.ToString(),
+            order.TotalFinalPrice ?? order.TotalPrice,
+            NullIfBlank(order.CurrencyCode),
+            NullIfBlank(order.SalesChannel?.Name),
+            NullIfBlank(order.Customer?.FullName) ?? NullIfBlank($"{order.Customer?.FirstName} {order.Customer?.LastName}"),
+            NullIfBlank(order.Customer?.Email),
+            NullIfBlank(order.Customer?.Phone) ?? NullIfBlank(order.ShippingAddress?.Phone),
+            order.CustomerOrderCount,
+            FormatIkasAddress(order.ShippingAddress),
+            NullIfBlank(order.Note),
+            NullIfBlank(order.CancelReason),
+            JoinCodes(order.PaymentMethods.Select(method => method.PaymentGatewayName ?? method.Type.ToString())),
+            order.OrderPackages.Count == 0 ? null : order.OrderPackages.Select(package => new IkasModelPackage(
+                NullIfBlank(package.OrderPackageNumber),
+                package.OrderPackageFulfillStatus?.ToString(),
+                NullIfBlank(package.TrackingInfo?.CargoCompany),
+                NullIfBlank(package.TrackingInfo?.TrackingNumber),
+                NullIfBlank(package.TrackingInfo?.TrackingLink))).ToList(),
+            order.OrderLineItems.Count,
+            order.OrderLineItems.Take(ModelMaxOrderLines).Select(line => new IkasModelOrderLine(
+                NullIfBlank(line.Variant?.Name),
+                JoinOptions((line.Variant?.VariantValues ?? []).Select(value => (value.VariantTypeName, value.VariantValueName))),
+                NullIfBlank(line.Variant?.Sku),
+                JoinCodes(line.Variant?.BarcodeList ?? []),
+                line.Quantity,
+                line.FinalPrice ?? line.Price,
+                line.Status?.ToString())).ToList())).ToList();
+
+    // Ticimax özelliğin türünü (Renk, Beden) Type'ta verir; adı her zaman türü söylemez.
+    private static string? JoinTicimaxOptions(IEnumerable<TicimaxVariantAttributeResponse> attributes)
+        => JoinOptions(attributes.Select(attribute => (NullIfBlank(attribute.Type) ?? attribute.Name, attribute.Value)));
+
+    /// <summary>"Renk: Siyah, Beden: M"; değeri olmayan özellik yazılmaz, hiç yoksa <c>null</c>.</summary>
+    private static string? JoinOptions(IEnumerable<(string? Name, string? Value)> options)
+    {
+        var parts = options
+            .Where(option => !string.IsNullOrWhiteSpace(option.Value))
+            .Select(option => NullIfBlank(option.Name) is { } name ? $"{name}: {option.Value!.Trim()}" : option.Value!.Trim())
+            .ToList();
+        return parts.Count == 0 ? null : string.Join(", ", parts);
+    }
+
+    private static string? JoinCodes(IEnumerable<string?> codes)
+    {
+        var distinct = codes.Select(NullIfBlank).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return distinct.Count == 0 ? null : string.Join(", ", distinct);
+    }
+
+    private static string? FormatIkasAddress(IkasOrderAddress? address)
+    {
+        if (address is null)
+            return null;
+
+        var parts = new[] { address.AddressLine1, address.AddressLine2, address.District?.Name, address.City?.Name }
+            .Select(NullIfBlank).OfType<string>().ToList();
+        return parts.Count == 0 ? null : string.Join(", ", parts);
+    }
+
+    /// <param name="Options">Varyasyonun özellikleri, ör. "Renk: Siyah, Beden: M".</param>
+    /// <param name="IsMatched">Aranan barkod / koda uyan varyasyon; diğerleri alternatif beden / renktir.</param>
+    /// <param name="StockByLocation">Birden çok depo varsa depo başına stok.</param>
+    private sealed record ModelVariant(
+        string? Options,
+        string? Code,
+        string? Barcode,
+        decimal Stock,
+        decimal? Price,
+        decimal? DiscountedPrice,
+        decimal? BuyPrice = null,
+        string? StockByLocation = null,
+        bool? IsMatched = null,
+        bool? IsActive = null,
+        bool? SellsWhenOutOfStock = null,
+        bool? PriceExcludesVat = null,
+        double? VatRate = null);
+
+    private sealed record TicimaxModelProduct(
+        int ProductCardId,
+        string? Name,
+        string? Brand,
+        string? Category,
+        bool? IsActive,
+        double TotalStock,
+        string? Currency,
+        int VariantCount,
+        List<ModelVariant> Variants,
+        string? Url);
+
+    private sealed record IkasModelProduct(
+        string ProductId,
+        string? Name,
+        string? Brand,
+        string? Categories,
+        string? Tags,
+        decimal TotalStock,
+        string? Currency,
+        DateTime? CreatedDate,
+        int VariantCount,
+        List<ModelVariant> Variants);
+
+    private sealed record IkasModelOrder(
+        string OrderId,
+        string OrderNumber,
+        DateTime? OrderDate,
+        string Status,
+        string? PackageStatus,
+        string? PaymentStatus,
+        decimal? Total,
+        string? Currency,
+        string? SalesChannel,
+        string? CustomerName,
+        string? CustomerEmail,
+        string? CustomerPhone,
+        double? CustomerOrderCount,
+        string? ShippingAddress,
+        string? Note,
+        string? CancelReason,
+        string? PaymentMethods,
+        List<IkasModelPackage>? Packages,
+        int LineCount,
+        List<IkasModelOrderLine> Lines);
+
+    private sealed record IkasModelPackage(string? PackageNumber, string? Status, string? CargoCompany, string? TrackingNumber, string? TrackingLink);
+
+    private sealed record IkasModelOrderLine(
+        string? ProductName,
+        string? Options,
+        string? Sku,
+        string? Barcode,
+        int Quantity,
+        decimal? UnitPrice,
+        string? Status);
+}

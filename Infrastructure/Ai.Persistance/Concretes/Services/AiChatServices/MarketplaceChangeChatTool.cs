@@ -118,26 +118,29 @@ internal sealed class MarketplaceChangeChatTool(IMarketplaceToolRouter toolRoute
 
         var result = await toolRouter.ExecuteToolAsync(context.CompanyId, toolName, approved.ToJsonString(), cancellationToken);
 
-        // Hata da "done" yazar: sonucu bilinmeyen değişiklik (iade, sipariş) aynı onayla ikinci kez gönderilmez.
+        // Hata da "done" yazar: sonucu bilinmeyen değişiklik (iade, sipariş) aynı onayla ikinci kez gönderilmez. Kendi model sonucunu
+        // yazmayan tool'un sonucu olduğu gibi gider (stokta yazılamayan satır, önceki / yeni fiyat).
         return Success(toolName, new Dictionary<string, object?>
         {
             ["success"] = result.Success,
             ["status"] = AiChatActionApproval.DoneStatus,
             [ReferenceProperty] = changeId,
-            [ResultProperty] = ParseObject(result.ModelResultJson)?[ResultProperty],
+            [ResultProperty] = ParseObject(result.ModelResultJson)?[ResultProperty] ?? ParseNode(result.DataJson),
             ["error"] = result.ErrorMessage,
             ["hint"] = result.Success ? null : FailedHint
         });
     }
 
-    private static JsonObject? ParseObject(string? json)
+    private static JsonObject? ParseObject(string? json) => ParseNode(json) as JsonObject;
+
+    private static JsonNode? ParseNode(string? json)
     {
         if (string.IsNullOrWhiteSpace(json))
             return null;
 
         try
         {
-            return JsonNode.Parse(json) as JsonObject;
+            return JsonNode.Parse(json);
         }
         catch (JsonException)
         {

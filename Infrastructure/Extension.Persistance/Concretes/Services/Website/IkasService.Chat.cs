@@ -40,18 +40,9 @@ public partial class IkasService
     /// </summary>
     public async Task<List<IkasStockChangeResult>> ChangeVariantStocksAsync(Guid companyId, IkasStockChangeRequest request, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(request);
+        ValidateStockChange(request);
 
-        var items = request.Items ?? [];
-        ValidateChatItems(items.Select(item => item.Code).ToList());
-        foreach (var item in items)
-        {
-            if (item.Quantity is null)
-                throw AppErrors.IkasUpdateValueRequired(item.Code!.Trim());
-            if (item.Quantity < 0)
-                throw AppErrors.IkasNegativeValueNotAllowed;
-        }
-
+        var items = request.Items!;
         var variants = await ResolveVariantsByCodeAsync(companyId, items.Select(item => item.Code!.Trim()).ToList(), cancellationToken);
         var locations = await GetStockLocationsAsync(companyId, cancellationToken);
 
@@ -84,11 +75,9 @@ public partial class IkasService
     /// </summary>
     public async Task<List<IkasPriceChangeResult>> ChangeVariantPricesAsync(Guid companyId, IkasPriceChangeRequest request, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(request);
+        ValidatePriceChange(request);
 
-        var items = request.Items ?? [];
-        ValidateChatItems(items.Select(item => item.Code).ToList());
-
+        var items = request.Items!;
         var variants = await ResolveVariantsByCodeAsync(companyId, items.Select(item => item.Code!.Trim()).ToList(), cancellationToken);
         var changes = items.Select(item =>
         {
@@ -171,10 +160,7 @@ public partial class IkasService
     /// </summary>
     public async Task<IkasShipmentResult> UpdatePackageStatusAsync(Guid companyId, IkasUpdatePackageStatusRequest request, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
-        if (!Enum.TryParse<OrderPackageFulfillStatusEnum>(request.Status?.Trim(), ignoreCase: true, out var status) || !AssignablePackageStatuses.Contains(status))
-            throw AppErrors.IkasInvalidPackageStatus(request.Status, string.Join(", ", AssignablePackageStatuses));
+        var status = ValidatePackageStatusRequest(request);
 
         var order = await GetShippableOrderAsync(companyId, request.OrderNumber, cancellationToken);
         var package = ResolvePackage(order, request.PackageNumber);
@@ -195,6 +181,62 @@ public partial class IkasService
 
             return MapToShipmentResult(order.OrderNumber, response?.Data?.UpdateOrderPackageStatus);
         });
+    }
+
+    // ── Onay kapısı da kullanır: ikas'a sormadan görülen hatalar (AI Sohbet'te kullanıcıdan boşuna onay istenmesin) ──
+
+    internal static void ValidateStockChange(IkasStockChangeRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var items = request.Items ?? [];
+        ValidateChatItems(items.Select(item => item.Code).ToList());
+        foreach (var item in items)
+        {
+            if (item.Quantity is null)
+                throw AppErrors.IkasUpdateValueRequired(item.Code!.Trim());
+            if (item.Quantity < 0)
+                throw AppErrors.IkasNegativeValueNotAllowed;
+        }
+    }
+
+    /// <summary>Verilen değerlerin kendi içindeki hatası; mevcut fiyatla karşılaştırma değişiklik sırasında yapılır.</summary>
+    internal static void ValidatePriceChange(IkasPriceChangeRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var items = request.Items ?? [];
+        ValidateChatItems(items.Select(item => item.Code).ToList());
+        foreach (var item in items)
+        {
+            var code = item.Code!.Trim();
+            if (item.SellPrice is null && item.DiscountPrice is null && !item.RemoveDiscount)
+                throw AppErrors.IkasUpdateValueRequired(code);
+            if (item.SellPrice <= 0 || item.DiscountPrice < 0)
+                throw AppErrors.IkasNegativeValueNotAllowed;
+            if (!item.RemoveDiscount && item.DiscountPrice > 0 && item.DiscountPrice >= item.SellPrice)
+                throw AppErrors.IkasInvalidDiscountPrice(code);
+        }
+    }
+
+    internal static OrderPackageFulfillStatusEnum ValidatePackageStatusRequest(IkasUpdatePackageStatusRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (!Enum.TryParse<OrderPackageFulfillStatusEnum>(request.Status?.Trim(), ignoreCase: true, out var status) || !AssignablePackageStatuses.Contains(status))
+            throw AppErrors.IkasInvalidPackageStatus(request.Status, string.Join(", ", AssignablePackageStatuses));
+        if (NormalizeOptional(request.OrderNumber) is null)
+            throw AppErrors.IkasOrderNumberRequired;
+
+        return status;
+    }
+
+    internal static void ValidateFulfillRequest(IkasFulfillOrderRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (NormalizeOptional(request.OrderNumber) is null)
+            throw AppErrors.IkasOrderNumberRequired;
     }
 
     private static void ValidateChatItems(List<string?> codes)

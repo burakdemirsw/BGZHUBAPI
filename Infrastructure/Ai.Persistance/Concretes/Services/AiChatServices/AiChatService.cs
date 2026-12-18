@@ -125,13 +125,6 @@ internal sealed class AiChatService(
         return new AiChatEnqueueResponse(request.ConversationId, userMessage.Id, DateTime.Now);
     }
 
-    /// <inheritdoc />
-    public Task<ProductSearchResult> SearchProductsAsync(ProductSearchRequest request)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        return Task.FromResult(new ProductSearchResult(false, "Only get_nebim_order tool is enabled for now.", null));
-    }
-
     // ══════════════════════════════════════════════════════════════════════════════
     // TURN PIPELINE
     // ══════════════════════════════════════════════════════════════════════════════

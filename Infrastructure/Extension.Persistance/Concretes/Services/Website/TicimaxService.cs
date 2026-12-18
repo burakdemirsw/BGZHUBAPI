@@ -68,11 +68,24 @@ public partial class TicimaxService(
     }
 
     /// <inheritdoc />
-    public async Task<WebSiparis?> GetOrderByOrderNumberOrThrowAsync(Guid companyId, string orderNumber, CancellationToken cancellationToken = default)
+    public Task<WebSiparis?> GetOrderByOrderNumberOrThrowAsync(Guid companyId, string orderNumber, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(orderNumber);
+        return FindOrderWithDetailsOrThrowAsync(companyId, new TicimaxOrderQuery(OrderNumber: orderNumber.Trim(), Page: 1, PageSize: 1), cancellationToken);
+    }
 
-        var query = new TicimaxOrderQuery(OrderNumber: orderNumber.Trim(), Page: 1, PageSize: 1);
+    /// <inheritdoc />
+    public Task<WebSiparis?> GetOrderByOrderIdOrThrowAsync(Guid companyId, int orderId, CancellationToken cancellationToken = default)
+    {
+        if (orderId <= 0)
+            throw new ArgumentOutOfRangeException(nameof(orderId), "orderId 0'dan büyük olmalıdır.");
+
+        return FindOrderWithDetailsOrThrowAsync(companyId, new TicimaxOrderQuery(OrderId: orderId, Page: 1, PageSize: 1), cancellationToken);
+    }
+
+    /// <summary>Tek siparişi ürün ve ödeme detaylarıyla okur; istek sınırında kısa bekleyip yeniden dener, servis hatası fırlatılır.</summary>
+    private async Task<WebSiparis?> FindOrderWithDetailsOrThrowAsync(Guid companyId, TicimaxOrderQuery query, CancellationToken cancellationToken)
+    {
         var orders = await SelectOrdersWithRetryAsync(
             companyId,
             await GetOrderConnectionAsync(companyId, cancellationToken),

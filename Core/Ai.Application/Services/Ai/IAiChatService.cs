@@ -30,13 +30,6 @@ namespace Ai.Application.Services
         /// <param name="cancellationToken">İptal token'ı</param>
         /// <returns>Kuyruğa alınan mesaj bilgisi</returns>
         Task<AiChatEnqueueResponse> EnqueueMessageAsync(AiChatRequest request, CancellationToken cancellationToken = default);
-
-        /// <summary>
-        /// Ürün arama (AI function tool için).
-        /// </summary>
-        /// <param name="request">Arama kriterleri</param>
-        /// <returns>Bulunan ürünler</returns>
-        Task<ProductSearchResult> SearchProductsAsync(ProductSearchRequest request);
     }
 
     /// <summary>
@@ -205,51 +198,4 @@ namespace Ai.Application.Services
         List<AiAnswerSource>? Sources = null,
         AiChatRunSummary? Summary = null,
         List<AiChatMemoryNote>? Memories = null);
-
-    /// <summary>
-    /// Ürün arama isteği (AI function tool).
-    /// </summary>
-    public record ProductSearchRequest(
-        Guid CompanyId,
-        string? ItemCode = null,
-        string? Barcode = null,
-        string? Name = null,
-        string? Color = null,
-        string? Size = null,
-        string? Category = null,
-        string? ProductUrl = null,
-        int MaxResults = 10
-    );
-
-    /// <summary>
-    /// Ürün arama sonucu.
-    /// </summary>
-    public record ProductSearchResult(
-        bool Success,
-        string? Error,
-        List<ProductSearchItem>? Products
-    );
-
-    /// <summary>
-    /// Arama sonucunda dönen ürün bilgisi.
-    /// </summary>
-    public record ProductSearchItem(
-        Guid Id,
-        string ProductCode,
-        string Name,
-        string? ItemCode,
-        string? Barcode,
-        string? Brand,
-        string? Category,
-        string? Color,
-        string? Size,
-        decimal? Price,
-        decimal? SalePrice,
-        string? Currency,
-        string? Availability,
-        string? ImageUrl,
-        string? ProductUrl,
-        int Stock,
-        List<string>? AdditionalImages = null
-    );
 }

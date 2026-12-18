@@ -17,11 +17,18 @@ internal static class AiToolResultPreviewBuilder
     private const int MaxNestedArrayItems = 5;
     private const int MaxPreviewDepth = 4;
 
+    // Aracın kısalttığı kayıtların iç listesi (ürünün bedenleri, siparişin satırları, özetin en çok satanları) asıl bilgidir;
+    // yalnız uzunluk sınırı (MaxPreviewCharacters) keser.
+    private const int MaxModelDataNestedItems = 100;
+
     // Sonuç, sorunun kalan her araç turunda modele yeniden gider: tek geniş liste (100 satır x 20 kolon) bütün soruyu şişirir.
     // Yaklaşık 10 bin token; bugünkü en uzun sonuçların birkaç katı.
     private const int MaxPreviewCharacters = 40_000;
 
     private static readonly PreviewLimits DefaultLimits = new(MaxRows: 10, MaxStringLength: 300);
+
+    // Aracın modele kısalttığı kayıtlar (ModelDataJson): satır sınırı aynı, iç listeler kesilmez.
+    private static readonly PreviewLimits ModelDataLimits = new(MaxRows: 10, MaxStringLength: 300, MaxNestedItems: MaxModelDataNestedItems);
 
     // Özel sorguda model sonucun tamamına bakar: 24 saatin, 31 günün ya da tablo kolonlarının ilk 10'u yanlış sonuca götürür.
     private static readonly PreviewLimits CustomQueryLimits = new(MaxRows: 100, MaxStringLength: 2000);
@@ -38,8 +45,8 @@ internal static class AiToolResultPreviewBuilder
     // Türkçe harfler \u00FC gibi kaçışla yazılınca aynı metin birkaç kat token tutuyordu; çıktı HTML'e değil modele gider.
     private static readonly JsonSerializerOptions ModelJsonOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    /// <summary>Önizlemenin satır ve metin sınırı.</summary>
-    private sealed record PreviewLimits(int MaxRows, int MaxStringLength);
+    /// <summary>Önizlemenin satır, metin ve iç liste sınırı.</summary>
+    private sealed record PreviewLimits(int MaxRows, int MaxStringLength, int MaxNestedItems = MaxNestedArrayItems);
 
     /// <summary>
     /// Modele gönderilen tool sonucu zarfı. Alan adları model yönergeleriyle (rowCount, previewRowCount...) eşleşir.
@@ -68,17 +75,20 @@ internal static class AiToolResultPreviewBuilder
         if (!string.IsNullOrEmpty(execution.ModelResultJson))
             return execution.ModelResultJson;
 
-        if (string.IsNullOrWhiteSpace(execution.ResponseJson))
+        var isModelData = !string.IsNullOrWhiteSpace(execution.ModelDataJson);
+        var json = isModelData ? execution.ModelDataJson! : execution.ResponseJson;
+        if (string.IsNullOrWhiteSpace(json))
             return JsonSerializer.Serialize(new ToolResultEnvelope(true, execution.ToolName, execution.RowCount, "none", null, null, false), ModelJsonOptions);
 
         var isPartialList = IsPartialCustomQueryList(execution);
-        var limits = isPartialList
-            ? PartialListLimits
-            : NebimCustomQueryTools.IsCustomQueryTool(execution.ToolName) ? CustomQueryLimits : DefaultLimits;
+        var limits = isPartialList ? PartialListLimits
+            : isModelData ? ModelDataLimits
+            : NebimCustomQueryTools.IsCustomQueryTool(execution.ToolName) ? CustomQueryLimits
+            : DefaultLimits;
 
         try
         {
-            using var document = JsonDocument.Parse(execution.ResponseJson);
+            using var document = JsonDocument.Parse(json);
             var isTruncated = false;
             // Sayfa bilgisiyle sarılı listenin kayıtları en dıştaki liste gibi sayılır; iç içe liste sınırına (5) düşmez.
             var listPropertyName = AiToolResultCollection.FindListPropertyName(document.RootElement);
@@ -109,10 +119,10 @@ internal static class AiToolResultPreviewBuilder
         }
         catch (JsonException)
         {
-            var isTextTruncated = execution.ResponseJson.Length > limits.MaxStringLength;
+            var isTextTruncated = json.Length > limits.MaxStringLength;
             var fallbackText = isTextTruncated
-                ? execution.ResponseJson[..limits.MaxStringLength] + "..."
-                : execution.ResponseJson;
+                ? json[..limits.MaxStringLength] + "..."
+                : json;
 
             return JsonSerializer.Serialize(new ToolResultEnvelope(
                 true,
@@ -211,15 +221,11 @@ internal static class AiToolResultPreviewBuilder
     /// <param name="listPropertyName">Kök nesnedeki asıl kayıt listesinin adı (<see cref="AiToolResultCollection"/>); yalnız kökte kullanılır.</param>
     private static object? BuildPreviewValue(JsonElement element, int depth, PreviewLimits limits, ref bool isTruncated, string? listPropertyName = null)
     {
-        if (depth >= MaxPreviewDepth)
+        // Sınırdaki düz değer olduğu gibi yazılır; yalnız atılan liste / nesne sonucu kesilmiş yapar.
+        if (depth >= MaxPreviewDepth && element.ValueKind is JsonValueKind.Array or JsonValueKind.Object)
         {
             isTruncated = true;
-            return element.ValueKind switch
-            {
-                JsonValueKind.Array => $"Array({element.GetArrayLength()} items)",
-                JsonValueKind.Object => "Object(truncated)",
-                _ => ReadScalarPreview(element, limits, ref isTruncated)
-            };
+            return element.ValueKind == JsonValueKind.Array ? $"Array({element.GetArrayLength()} items)" : "Object(truncated)";
         }
 
         switch (element.ValueKind)
@@ -246,7 +252,7 @@ internal static class AiToolResultPreviewBuilder
             case JsonValueKind.Array:
             {
                 var list = new List<object?>();
-                var itemLimit = depth == 0 ? limits.MaxRows : MaxNestedArrayItems;
+                var itemLimit = depth == 0 ? limits.MaxRows : limits.MaxNestedItems;
                 foreach (var item in element.EnumerateArray())
                 {
                     if (list.Count >= itemLimit)

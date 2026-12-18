@@ -30,6 +30,12 @@ public interface ITicimaxService
     Task<WebSiparis?> GetOrderByOrderNumberOrThrowAsync(Guid companyId, string orderNumber, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// <see cref="GetOrderByOrderNumberOrThrowAsync"/> ile aynı, sipariş ID'siyle: ürün ve ödeme detaylarıyla getirir, sitede yoksa null,
+    /// servis hatası yutulmaz. AI Sohbet'in sipariş araçları bunu kullanır.
+    /// </summary>
+    Task<WebSiparis?> GetOrderByOrderIdOrThrowAsync(Guid companyId, int orderId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Tek siparişi ID ya da numarasıyla (ürün / ödeme detayı olmadan) okur; sitede yoksa null. <see cref="GetOrderByOrderIdAsync"/>
     /// ve <see cref="GetOrderByOrderNumberAsync"/>'ten farklı olarak servis hatası yutulmaz (<c>TICIMAX_API</c> fırlatılır):
     /// "sipariş yok" ile "servis hatası" ayırt edilebilmeli.

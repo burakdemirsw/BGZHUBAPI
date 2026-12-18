@@ -1,0 +1,9 @@
+Sürüm 1.0.0.185 - 18.12.2026 22:04
+
+AI Sohbet
+- Ticimax ve ikas: ürünlerin bütün beden / renk seçenekleri ve stokları yapay zekâya gidiyor; önceden ilk beşi görünüyor,
+  "o beden yok" denebiliyordu. ikas siparişlerinde müşteri, ürün satırları ve kargo paketleri de artık okunuyor.
+- Ticimax ve ikas: stok, fiyat, sipariş durumu ve kargo bilgisi değişiklikleri önce özetle gösteriliyor, siz onaylayınca
+  yapılıyor.
+- Ticimax'a ulaşılamadığında sipariş "bulunamadı" denmiyor, bağlantı sorunu olduğu söyleniyor. Site geç cevap verdiğinde
+  ya da ikas'ın cevabı okunamadığında yapay zekâ eksik bilgiyle cevap vermiyor, sorunu size söylüyor.

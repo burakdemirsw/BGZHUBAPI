@@ -149,6 +149,7 @@ internal sealed class AiChatToolExecutor(
             TotalCount = result.TotalCount,
             IsShownOnScreen = result.IsShownOnScreen,
             ModelResultJson = result.ModelResultJson,
+            ModelDataJson = result.ModelDataJson,
             ArgumentsJson = arguments,
             IsExportable = marketplaceListReader.CanRead(toolName)
         };

@@ -4,15 +4,6 @@ using System.Text.Json.Serialization;
 
 namespace Extension.Application.DTOs.Marketplace;
 
-public enum IkasOrderPackageFulfillStatus
-{
-    CREATED,
-    READY_FOR_SHIPMENT,
-    SHIPPED,
-    DELIVERED,
-    CANCELLED
-}
-
 // Eksik durum kodu yanıtın tamamının okunamamasına (boş sipariş listesine) yol açar; ikas yeni kod eklerse buraya da
 // eklenir. Sayısal değerler kaymasın diye yeni kodlar sona yazılır.
 public enum OrderPackageFulfillStatusEnum

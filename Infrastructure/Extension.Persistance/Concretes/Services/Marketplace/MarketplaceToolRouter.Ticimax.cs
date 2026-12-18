@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Ai.Application.Services;
 using Domain.Exceptions;
 using Extension.Application.DTOs.Marketplace;
+using Extension.Application.Services.Marketplace;
 using Extension.Persistance.Concretes.Services.Website;
 using TicimaxOrderService;
 
@@ -247,9 +248,8 @@ public partial class MarketplaceToolRouter
                 ["startDate", "endDate"]),
             BuildTool(TicimaxUpdateOrderStatusTool,
                 "Ticimax siparişinin durumunu değiştirir; istenirse kargo takip numarası / bağlantısı yazar ve müşteriye durum e-postası "
-                + "gönderir. Bu bir yazma işlemidir ve müşterinin gördüğü sipariş durumunu değiştirir: önce siparişi göster, yalnızca "
-                + "kullanıcı siparişi, yeni durumu ve e-posta gidip gitmeyeceğini açıkça onayladıktan sonra çağır. İptal ve iade bu "
-                + "araçla yapılamaz.",
+                + "gönderir. Bu bir yazma işlemidir ve müşterinin gördüğü sipariş durumunu değiştirir: önce siparişi göster. "
+                + ApprovalFlowRule + " İptal ve iade bu araçla yapılamaz.",
                 TicimaxCredentialHint,
                 new()
                 {
@@ -258,15 +258,15 @@ public partial class MarketplaceToolRouter
                     ["status"] = new() { Type = "string", Enum = TicimaxAssignableStatusNames, Description = "Yeni durum (zorunlu)." },
                     ["trackingNumber"] = new() { Type = "string", Description = "Kargo takip numarası (opsiyonel, kargoya verildiğinde)." },
                     ["trackingLink"] = new() { Type = "string", Description = "Kargo takip bağlantısı (opsiyonel)." },
-                    ["notifyCustomer"] = new() { Type = "boolean", Description = "true ise müşteriye durum e-postası gider. Varsayılan false." }
+                    ["notifyCustomer"] = new() { Type = "boolean", Description = "true ise müşteriye durum e-postası gider. Varsayılan false." },
+                    [MarketplaceChangeApproval.ChangeIdArgument] = ChangeIdParameter()
                 },
                 ["status"]),
             BuildTool(TicimaxUpdateStockTool,
                 "Ticimax'ta ürün varyasyonlarının stok adedini günceller (tek seferde en fazla 20 varyasyon); güncellemeden sonra stok "
                 + "yeniden okunur, isApplied=false olan satırı kullanıcıya bildir. quantity eklenecek miktar değil, yeni toplam stoktur. "
-                + "Bu bir yazma işlemidir ve sitedeki satılabilir stoğu değiştirir: önce ticimax_get_stocks ile mevcut stoğu göster, "
-                + "yalnızca kullanıcı ürünleri ve yeni adetleri açıkça onayladıktan sonra çağır. Ürün kodu birden çok varyasyona "
-                + "uyuyorsa barkod kullan.",
+                + "Bu bir yazma işlemidir ve sitedeki satılabilir stoğu değiştirir: önce ticimax_get_stocks ile mevcut stoğu göster. "
+                + ApprovalFlowRule + " Ürün kodu birden çok varyasyona uyuyorsa barkod kullan.",
                 TicimaxCredentialHint,
                 new()
                 {
@@ -285,7 +285,8 @@ public partial class MarketplaceToolRouter
                             },
                             Required = ["quantity"]
                         }
-                    }
+                    },
+                    [MarketplaceChangeApproval.ChangeIdArgument] = ChangeIdParameter()
                 },
                 ["items"])
         ],
@@ -307,7 +308,7 @@ public partial class MarketplaceToolRouter
         {
             var args = DeserializeOrDefault<TicimaxDateRangeArgs>(payload) ?? new TicimaxDateRangeArgs();
             return ExecuteTypedAsync(provider, TicimaxGetSalesSummaryTool,
-                () => GetTicimaxSalesSummaryAsync(companyId, args, cancellationToken), r => r.OrderCount);
+                () => GetTicimaxSalesSummaryAsync(companyId, args, cancellationToken), r => r.OrderCount, modelData: r => r);
         }
 
         if (toolName.Equals(TicimaxGetOrderProductSummaryTool, StringComparison.OrdinalIgnoreCase))
@@ -552,6 +553,21 @@ public partial class MarketplaceToolRouter
     }
 
     /// <summary>
+    /// Tek siparişi okur; servis hatası (yetki, istek sınırı, bağlantı) "sipariş yok" sayılmaz, araç hatası olarak döner.
+    /// </summary>
+    private static async Task<MarketplaceToolResult> ReadTicimaxOrderAsync(string toolName, Func<Task<WebSiparis?>> read)
+    {
+        try
+        {
+            return ToTicimaxOrderResult(toolName, await read());
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return MarketplaceToolResult.Fail("ticimax", toolName, ex.Message);
+        }
+    }
+
+    /// <summary>
     /// Ticimax siparişinin sohbet sonucu: ekrandaki sipariş kartı ham kayıttan (<c>DataJson</c>) çizilir, modele ürün satırlarıyla
     /// kısa özet gider. Ham kayıt 100'ü aşkın alanla geldiğinden genel önizleme ürün satırlarına ulaşmadan keser.
     /// </summary>
@@ -790,11 +806,12 @@ public partial class MarketplaceToolRouter
 
     private async Task<WebSiparis> FindTicimaxOrderAsync(Guid companyId, int? orderId, string? orderNumber, CancellationToken cancellationToken)
     {
+        // Servis hatası yutulmaz: kesinti "sipariş bulunamadı" sanılmasın.
         WebSiparis? order;
         if (orderId is > 0)
-            order = await _ticimaxService.GetOrderByOrderIdAsync(companyId, orderId.Value, cancellationToken);
+            order = await _ticimaxService.GetOrderByOrderIdOrThrowAsync(companyId, orderId.Value, cancellationToken);
         else if (!string.IsNullOrWhiteSpace(orderNumber))
-            order = await _ticimaxService.GetOrderByOrderNumberAsync(companyId, orderNumber, cancellationToken);
+            order = await _ticimaxService.GetOrderByOrderNumberOrThrowAsync(companyId, orderNumber, cancellationToken);
         else
             throw AppErrors.TicimaxOrderIdOrNoRequired;
 

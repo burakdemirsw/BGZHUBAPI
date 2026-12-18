@@ -124,4 +124,9 @@ public record NebimToolExecutionResponse(
 
     /// <summary>Aracın modele verilmek üzere kendi hazırladığı sonuç (özel rapor); boşsa <see cref="ResponseJson"/> özetlenir.</summary>
     public string? ModelResultJson { get; init; }
+
+    /// <summary>
+    /// Modele <see cref="ResponseJson"/> yerine önizlenecek kısa kayıtlar; önizleme iç listeleri kesmez. Boşsa ResponseJson önizlenir.
+    /// </summary>
+    public string? ModelDataJson { get; init; }
 }

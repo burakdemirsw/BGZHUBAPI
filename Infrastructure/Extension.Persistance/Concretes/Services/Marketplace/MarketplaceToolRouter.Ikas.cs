@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Ai.Application.Services;
 using Domain.Exceptions;
 using Extension.Application.DTOs.Marketplace;
+using Extension.Application.Services.Marketplace;
 using Extension.Persistance.Concretes.Services.Website;
 
 namespace Extension.Persistance.Concretes.Services.Marketplace;
@@ -109,8 +110,8 @@ public partial class MarketplaceToolRouter
             BuildTool(IkasUpdateStocksTool,
                 "İkas'ta varyantların stoğunu değiştirir (tek seferde en fazla 20 varyant). quantity eklenecek miktar değil, depodaki yeni "
                 + "toplam stoktur. Bu bir yazma işlemidir ve sitedeki satılabilir stoğu değiştirir: önce ikas_get_stocks ile mevcut stoğu "
-                + "göster, yalnızca kullanıcı ürünleri ve yeni adetleri açıkça onayladıktan sonra çağır. Birden çok depo varsa hangisi "
-                + "olduğunu kullanıcıya sor. isAccepted=false ise değişikliğin yazılmadığını söyle.",
+                + "göster; birden çok depo varsa hangisi olduğunu kullanıcıya sor. " + ApprovalFlowRule
+                + " isAccepted=false ise değişikliğin yazılmadığını söyle.",
                 IkasCredentialHint,
                 new()
                 {
@@ -129,14 +130,15 @@ public partial class MarketplaceToolRouter
                             },
                             Required = ["code", "quantity"]
                         }
-                    }
+                    },
+                    [MarketplaceChangeApproval.ChangeIdArgument] = ChangeIdParameter()
                 },
                 ["items"]),
             BuildTool(IkasUpdatePricesTool,
                 "İkas'ta varyantların satış ve / veya indirimli fiyatını değiştirir (tek seferde en fazla 20 varyant, varsayılan fiyat listesi). "
                 + "Verilmeyen fiyat mevcut değerinde kalır; indirimi kaldırmak için removeDiscount=true ver. Bu bir yazma işlemidir ve sitedeki "
-                + "satış fiyatını değiştirir: önce ikas_get_products ile mevcut fiyatı göster, yalnızca kullanıcı ürünleri ve yeni fiyatları "
-                + "açıkça onayladıktan sonra çağır. Ürünün bütün bedenleri / renkleri değişecekse her varyantı ayrı satır olarak gönder.",
+                + "satış fiyatını değiştirir: önce ikas_get_products ile mevcut fiyatı göster. " + ApprovalFlowRule
+                + " Ürünün bütün bedenleri / renkleri değişecekse her varyantı ayrı satır olarak gönder.",
                 IkasCredentialHint,
                 new()
                 {
@@ -156,14 +158,15 @@ public partial class MarketplaceToolRouter
                             },
                             Required = ["code"]
                         }
-                    }
+                    },
+                    [MarketplaceChangeApproval.ChangeIdArgument] = ChangeIdParameter()
                 },
                 ["items"]),
             BuildTool(IkasFulfillOrderTool,
                 "İkas siparişinin gönderilmeyi bekleyen bütün ürünlerini kargoya verildi yapar; istenirse kargo firması ve takip bilgisini yazar, "
                 + "müşteriye bildirim gönderir. Bu bir yazma işlemidir ve müşterinin gördüğü sipariş durumunu değiştirir: önce siparişi göster "
-                + "(ödemesi PAID değilse kullanıcıyı uyar), yalnızca kullanıcı siparişi, takip bilgisini ve bildirim gidip gitmeyeceğini açıkça "
-                + "onayladıktan sonra çağır. Paketi zaten oluşturulmuş siparişte ikas_update_package_status kullan.",
+                + "(ödemesi PAID değilse kullanıcıyı uyar). " + ApprovalFlowRule
+                + " Paketi zaten oluşturulmuş siparişte ikas_update_package_status kullan.",
                 IkasCredentialHint,
                 new()
                 {
@@ -171,13 +174,14 @@ public partial class MarketplaceToolRouter
                     ["cargoCompany"] = new() { Type = "string", Description = "Kargo firması (opsiyonel)." },
                     ["trackingNumber"] = new() { Type = "string", Description = "Kargo takip numarası (opsiyonel)." },
                     ["trackingLink"] = new() { Type = "string", Description = "Kargo takip bağlantısı (opsiyonel)." },
-                    ["notifyCustomer"] = new() { Type = "boolean", Description = "true ise müşteriye bildirim gider. Varsayılan false." }
+                    ["notifyCustomer"] = new() { Type = "boolean", Description = "true ise müşteriye bildirim gider. Varsayılan false." },
+                    [MarketplaceChangeApproval.ChangeIdArgument] = ChangeIdParameter()
                 },
                 ["orderNumber"]),
             BuildTool(IkasUpdatePackageStatusTool,
                 "İkas siparişinin var olan paketinin durumunu (kargoya hazır, kargoya verildi, teslim edildi, teslim edilemedi) ve kargo takip "
-                + "bilgisini değiştirir. Bu bir yazma işlemidir ve müşterinin gördüğü durumu değiştirir: önce siparişi göster, yalnızca kullanıcı "
-                + "siparişi ve yeni durumu açıkça onayladıktan sonra çağır. İptal ve iade bu araçla yapılamaz.",
+                + "bilgisini değiştirir. Bu bir yazma işlemidir ve müşterinin gördüğü durumu değiştirir: önce siparişi göster. "
+                + ApprovalFlowRule + " İptal ve iade bu araçla yapılamaz.",
                 IkasCredentialHint,
                 new()
                 {
@@ -187,7 +191,8 @@ public partial class MarketplaceToolRouter
                     ["cargoCompany"] = new() { Type = "string", Description = "Kargo firması (opsiyonel)." },
                     ["trackingNumber"] = new() { Type = "string", Description = "Kargo takip numarası (opsiyonel)." },
                     ["trackingLink"] = new() { Type = "string", Description = "Kargo takip bağlantısı (opsiyonel)." },
-                    ["notifyCustomer"] = new() { Type = "boolean", Description = "true ise takip bilgisiyle birlikte müşteriye bildirim gider. Varsayılan false." }
+                    ["notifyCustomer"] = new() { Type = "boolean", Description = "true ise takip bilgisiyle birlikte müşteriye bildirim gider. Varsayılan false." },
+                    [MarketplaceChangeApproval.ChangeIdArgument] = ChangeIdParameter()
                 },
                 ["orderNumber", "status"])
         ],
@@ -201,7 +206,7 @@ public partial class MarketplaceToolRouter
         {
             var args = DeserializeOrDefault<IkasDateRangeArgs>(payload) ?? new IkasDateRangeArgs();
             return ExecuteTypedAsync(provider, IkasGetSalesSummaryTool,
-                () => GetIkasSalesSummaryAsync(companyId, args, cancellationToken), r => r.OrderCount);
+                () => GetIkasSalesSummaryAsync(companyId, args, cancellationToken), r => r.OrderCount, modelData: r => r);
         }
 
         if (toolName.Equals(IkasGetCustomersTool, StringComparison.OrdinalIgnoreCase))
