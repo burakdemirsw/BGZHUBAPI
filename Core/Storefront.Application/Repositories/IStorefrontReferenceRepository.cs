@@ -39,6 +39,12 @@ public interface IStorefrontReferenceRepository
     Task<StorefrontExtensionRef?> FindExtensionDefinitionAsync(string code, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Verilen sağlayıcı kodlarındaki aktif eklenti tanımlarının görseli (Eklenti Tanımları), düzeltilmiş koda göre ("ikas");
+    /// görseli olmayan tanım sözlükte yer almaz.
+    /// </summary>
+    Task<Dictionary<string, string>> GetExtensionPhotosAsync(IReadOnlyCollection<string> providerCodes, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Ürün dizini senkronlanacak eklentiler: aktif widget'ı olan şirketlerin ve Sosyal Medya AI Asistanı'nın ürün sitesi olarak
     /// seçilen, açık ve desteklenen eklentiler.
     /// companyId verilirse yalnız o şirket.

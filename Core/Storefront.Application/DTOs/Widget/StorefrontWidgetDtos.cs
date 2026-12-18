@@ -127,7 +127,7 @@ public record StorefrontCancelStatusNameResponse(string Code, string SiteName);
 /// siparişinin durumunu sohbetten sorabilir (sitenin siparişi okunabiliyor); iptal ve iade / değişim talebi de buna bağlıdır.
 /// CanReturnOrder: iade / değişim talebi açılabilir (Sipariş Takip &amp; İade o altyapıda çalışıyor).
 /// CanUseCombinations: sitede tanımlı kombinler okunabiliyor; sohbetten sipariş alınması gerekmez. HasCatalog: sitenin ürünleri
-/// okunur.
+/// okunur. PhotoUrl: Eklenti Tanımları'ndaki görseli; panel altyapının adının yanında yuvarlak logo olarak gösterir (yoksa null).
 /// </summary>
 public record StorefrontPlatformResponse(
     string Code,
@@ -146,7 +146,8 @@ public record StorefrontPlatformResponse(
     bool CanTrackOrders,
     bool CanUseCombinations,
     bool CanReturnOrder,
-    bool HasCatalog);
+    bool HasCatalog,
+    string? PhotoUrl = null);
 
 /// <summary>
 /// Ayar ekranının ilk yüklemesi: kayıtlı widget (yoksa null), seçilebilecek eklentiler, ürün dizininin durumu (widget

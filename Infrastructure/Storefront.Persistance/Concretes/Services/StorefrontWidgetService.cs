@@ -83,10 +83,19 @@ public partial class StorefrontWidgetService(
 
         return new StorefrontWidgetPageResponse(
             widget is null ? null : ToResponse(widget), sources, catalog, orderTrackingUrl, smsTerminals,
-            photoService.IsEnabled, await voiceService.IsTranscriptionEnabledAsync(cancellationToken), sourceFeatures.DescribePlatforms(),
+            photoService.IsEnabled, await voiceService.IsTranscriptionEnabledAsync(cancellationToken), await DescribePlatformsAsync(cancellationToken),
             StorefrontCodes.PoweredBy.DefaultUrl,
             await tryOnService.IsAvailableAsync(cancellationToken),
             widget is null ? 0 : await tryOnService.CountTodayAsync(companyId, cancellationToken));
+    }
+
+    /// <summary>Asistanın bağlanabildiği altyapılar, Eklenti Tanımları'ndaki logolarıyla (panel ayarın yanındaki altyapı adında gösterir).</summary>
+    private async Task<IReadOnlyList<StorefrontPlatformResponse>> DescribePlatformsAsync(CancellationToken cancellationToken)
+    {
+        var photos = await referenceRepository.GetExtensionPhotosAsync(StorefrontCodes.SourceProviders.Supported, cancellationToken);
+        return sourceFeatures.DescribePlatforms()
+            .Select(p => p with { PhotoUrl = photos.GetValueOrDefault(p.Code) })
+            .ToList();
     }
 
     /// <summary>Sitede çalışan ayarlar ve başka bir tanıma bağlı ayarların eksiği; panel eksiği olan ayarı açtırmaz.</summary>

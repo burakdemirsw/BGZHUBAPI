@@ -92,6 +92,21 @@ public class StorefrontReferenceRepository(StorefrontDbContext context) : IStore
             .FirstOrDefaultAsync(cancellationToken);
 
     /// <inheritdoc />
+    public async Task<Dictionary<string, string>> GetExtensionPhotosAsync(
+        IReadOnlyCollection<string> providerCodes, CancellationToken cancellationToken = default)
+    {
+        var rows = await context.ExtensionDefinitions.AsNoTracking()
+            .Where(d => d.IsActive && providerCodes.Contains(d.Code) && d.PhotoUrl != null && d.PhotoUrl != "")
+            .Select(d => new { d.Code, d.PhotoUrl })
+            .ToListAsync(cancellationToken);
+
+        var photos = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in rows)
+            photos.TryAdd(ExtensionCodeNormalizer.Normalize(row.Code), row.PhotoUrl!.Trim());
+        return photos;
+    }
+
+    /// <inheritdoc />
     public async Task<List<StorefrontCatalogTarget>> GetCatalogTargetsAsync(
         IReadOnlyCollection<string> providerCodes, Guid? companyId = null, CancellationToken cancellationToken = default)
     {

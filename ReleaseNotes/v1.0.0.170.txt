@@ -1,0 +1,5 @@
+Sürüm 1.0.0.170 - 18.12.2026 14:58
+
+Web Sitesi AI Asistanı Ayarları
+- Ayar ekranına sitelerin (Ticimax, ikas, Shopify) logosu da gönderiliyor; yalnız bazı sitelerde çalışan ayarların yanında
+  sitenin yuvarlak logosu görünür. Logo Eklenti Tanımları'ndaki görseldir.

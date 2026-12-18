@@ -23,11 +23,13 @@ public class StorefrontCompanyExtensionRef
     public bool IsEnabled { get; set; }
 }
 
-/// <summary>dbo.ExtensionDefinitions — eklentinin kodu ve adı için okunur.</summary>
+/// <summary>dbo.ExtensionDefinitions — eklentinin kodu, adı ve görseli için okunur.</summary>
 public class StorefrontExtensionRef
 {
     public Guid Id { get; set; }
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
+    /// <summary>Eklenti Tanımları'ndaki görsel; ayar ekranında sitenin logosu olarak gösterilir.</summary>
+    public string? PhotoUrl { get; set; }
     public bool IsActive { get; set; }
 }
