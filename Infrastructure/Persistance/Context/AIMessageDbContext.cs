@@ -43,6 +43,8 @@ namespace Persistance.Context
         public DbSet<PushNotificationType> PushNotificationTypes { get; set; }
         public DbSet<CompanyPushNotificationSetting> CompanyPushNotificationSettings { get; set; }
         public DbSet<PushNotificationLog> PushNotificationLogs { get; set; }
+        public DbSet<NotificationSmsSetting> NotificationSmsSettings { get; set; }
+        public DbSet<NotificationSmsDelivery> NotificationSmsDeliveries { get; set; }
         public DbSet<NotificationInboxItem> NotificationInboxItems { get; set; }
         public DbSet<Message> Messages { get; set; }
         public DbSet<MessageReactionReason> MessageReactionReasons { get; set; }
@@ -395,6 +397,25 @@ namespace Persistance.Context
                 entity.Property(l => l.Title).IsRequired().HasMaxLength(120);
                 entity.HasIndex(l => new { l.CompanyId, l.TypeCode, l.ReferenceKey }).HasDatabaseName("IX_PushNotificationLogs_Company_Type_Reference");
                 entity.HasOne<Company>().WithMany().HasForeignKey(l => l.CompanyId).OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<NotificationSmsSetting>(entity =>
+            {
+                entity.ToTable("NotificationSmsSettings");
+                entity.Property(s => s.AppCode).IsRequired().HasMaxLength(50);
+                entity.HasIndex(s => new { s.CompanyId, s.AppCode }).IsUnique().HasDatabaseName("UX_NotificationSmsSettings_Company_App");
+                entity.HasOne<Company>().WithMany().HasForeignKey(s => s.CompanyId).OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<NotificationSmsDelivery>(entity =>
+            {
+                entity.ToTable("NotificationSmsDeliveries");
+                entity.Property(d => d.AppCode).IsRequired().HasMaxLength(50);
+                entity.Property(d => d.TypeCode).IsRequired().HasMaxLength(100);
+                entity.Property(d => d.ProviderCode).HasMaxLength(50);
+                entity.Property(d => d.ErrorMessage).HasMaxLength(300);
+                entity.HasIndex(d => new { d.CompanyId, d.CreatedDate }).HasDatabaseName("IX_NotificationSmsDeliveries_Company_Created");
+                entity.HasOne<Company>().WithMany().HasForeignKey(d => d.CompanyId).OnDelete(DeleteBehavior.Cascade);
             });
 
             modelBuilder.Entity<NotificationInboxItem>(entity =>

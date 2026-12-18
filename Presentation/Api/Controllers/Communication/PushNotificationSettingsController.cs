@@ -32,7 +32,7 @@ public class PushNotificationSettingsController : ControllerBase
             : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
 
     /// <summary>Şirketin bildirim tipleri ve ayarları, uygulamalara göre gruplu (uygulama verilirse yalnız o uygulama).</summary>
-    [AiAction("notifications.get_settings", AiAppActionKind.Read, "Bildirimlerin ayarları: hangi uygulamada hangi bildirim açık, hangisi mail olarak da gidiyor (isteğe bağlı tek uygulama).", MenuUrl = MenuUrls.NotificationSettings)]
+    [AiAction("notifications.get_settings", AiAppActionKind.Read, "Bildirimlerin ayarları: hangi uygulamada hangi bildirim açık, hangisi mail ya da SMS olarak da gidiyor, SMS'leri hangi SMS terminali gönderiyor (isteğe bağlı tek uygulama).", MenuUrl = MenuUrls.NotificationSettings)]
     [HttpPost("list")]
     public async Task<ActionResult<ApiResponse<PushNotificationSettingsResponse>>> GetAsync([FromBody] PushNotificationSettingsRequest request, CancellationToken cancellationToken)
     {
@@ -41,7 +41,7 @@ public class PushNotificationSettingsController : ControllerBase
     }
 
     /// <summary>Verilen tiplerin ayarını kaydeder; dönen yanıt şirketin bütün ayarlarıdır.</summary>
-    [AiAction("notifications.save_settings", AiAppActionKind.Change, "Verilen bildirim tiplerini ve maillerini açar ya da kapatır; şirketin bütün kullanıcılarına uygulanır. Yalnız mail değişecekse isEnabled'ın bugünkü değeri gönderilir.", MenuUrl = MenuUrls.NotificationSettings, CurrentValueAction = "notifications.get_settings")]
+    [AiAction("notifications.save_settings", AiAppActionKind.Change, "Verilen bildirim tiplerini, maillerini ve SMS'lerini açar ya da kapatır, uygulamanın SMS terminalini seçer; şirketin bütün kullanıcılarına uygulanır. Yalnız mail ya da SMS değişecekse isEnabled'ın bugünkü değeri gönderilir; SMS açılacaksa uygulamanın SMS terminali seçili olmalıdır.", MenuUrl = MenuUrls.NotificationSettings, CurrentValueAction = "notifications.get_settings")]
     [HttpPost("save")]
     public async Task<ActionResult<ApiResponse<PushNotificationSettingsResponse>>> SaveAsync([FromBody] SavePushNotificationSettingsRequest request, CancellationToken cancellationToken)
     {

@@ -773,5 +773,7 @@ namespace Domain.Exceptions
         public static AppException PushSubscriptionNotFound => new("PUSH_002", "Bu cihazda bildirimler açık değil.", (int)HttpStatusCode.NotFound);
         public static AppException PushNotificationTypeNotFound(string code) => new("PUSH_003", $"Bildirim tipi bulunamadı: {code}", (int)HttpStatusCode.BadRequest);
         public static AppException PushNotificationParameterInvalid(string typeName, int min, int max) => new("PUSH_004", $"\"{typeName}\" ayarı {min} ile {max} arasında olmalı.", (int)HttpStatusCode.BadRequest);
+        public static AppException NotificationSmsTerminalRequired(string appName) => new("PUSH_005", $"{appName} bildirimlerini SMS olarak göndermek için şirketinizde açık bir SMS terminali (NetGSM, Telsam) seçin.", (int)HttpStatusCode.BadRequest);
+        public static AppException NotificationSmsTerminalInvalid => new("PUSH_006", "Seçilen SMS terminali şirketinizde bulunamadı.", (int)HttpStatusCode.BadRequest);
     }
 }

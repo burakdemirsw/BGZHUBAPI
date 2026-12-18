@@ -43,10 +43,20 @@ namespace Application.Services
     }
 
     /// <summary>
+    /// Gönderilecek bildirim SMS'lerinin bellekteki kuyruğu (yayınlayan iş SMS firmasını beklemez). Kalıcı değildir: API yeniden
+    /// başlarken sıradaki SMS kaybolabilir.
+    /// </summary>
+    public interface INotificationSmsQueue
+    {
+        void Enqueue(NotificationSmsJob job);
+    }
+
+    /// <summary>
     /// Uygulamaların bildirim yayınladığı tek giriş noktası. Tipin sistemde ve şirkette açık olup olmadığını, alıcıları
     /// (şirketin tipin menüsüne yetkili, aktif kullanıcıları) yayıncı çözer; bildirim hepsinin uygulama içindeki
     /// listesine (zil simgesi), ayrıca bildirimi açılmış cihazlarına gider. Şirket tipin mailini açtıysa aynı haber alıcılara mail
-    /// olarak da yazılır; bildirimi kapatıp yalnız mail almak da olur.
+    /// olarak da yazılır, SMS'ini açtıysa alıcılardan telefonu kayıtlı olanlara uygulamanın SMS terminaliyle SMS gider; bildirimi
+    /// kapatıp yalnız mail ya da SMS almak da olur.
     /// </summary>
     public interface IPushNotificationPublisher
     {
@@ -56,7 +66,8 @@ namespace Application.Services
         /// <summary>
         /// Bildirimi yayınlar: tip şirkette kapalıysa ya da alıcı yoksa bir şey yapmaz; yoksa gönderim kaydı yazılır. Bildirim
         /// açıksa alıcıların uygulama içindeki listesine (<see cref="INotificationInboxService"/>) eklenir ve kuyruğa girer, mail
-        /// açıksa mail kuyruğuna (<see cref="IMailOutbox"/>) yazılır. Alıcı sayısını döner.
+        /// açıksa mail kuyruğuna (<see cref="IMailOutbox"/>), SMS açıksa SMS kuyruğuna (<see cref="INotificationSmsQueue"/>) yazılır.
+    /// Alıcı sayısını döner.
         /// </summary>
         Task<int> PublishAsync(PushNotificationMessage message, CancellationToken cancellationToken = default);
 
@@ -84,7 +95,8 @@ namespace Application.Services
     }
 
     /// <summary>
-    /// Şirketin bildirim ayarları (Bildirim Ayarları ekranı): tip bazında bildirim ve mail aç / kapat, ayar değeri. Kullanıcı kendi
+    /// Şirketin bildirim ayarları (Bildirim Ayarları ekranı): tip bazında bildirim, mail ve SMS aç / kapat, ayar değeri, uygulama
+    /// başına bildirim SMS'lerinin terminali. Kullanıcı kendi
     /// şirketininkini, Sistem Yöneticisi her şirketinkini görür ve değiştirir.
     /// </summary>
     public interface IPushNotificationSettingService

@@ -26,7 +26,7 @@ public record PushTestResponse(bool IsSent);
 
 /// <summary>
 /// Uygulamanın yayınladığı bildirim. Alıcıları (şirketin tipin menüsüne yetkili, aktif
-/// kullanıcıları) ve şirketin tip ayarını (bildirim, mail) yayıncı çözer; uygulama cihaz ve mail adresi bilmez.
+/// kullanıcıları) ve şirketin tip ayarını (bildirim, mail, SMS) yayıncı çözer; uygulama cihaz, mail adresi ve telefon bilmez.
 /// </summary>
 /// <param name="CompanyId">Bildirimin şirketi.</param>
 /// <param name="TypeCode">Bildirim tipi (ör. MQ_NEW_QUESTION).</param>
@@ -41,6 +41,10 @@ public record PushTestResponse(bool IsSent);
 /// 0'dan büyükse aynı tip ve <paramref name="Tag"/> için bu süre içinde aynı kişiye ikinci mail yazılmaz (cihazda yeni bildirim
 /// öncekinin yerine geçer, mailde geçmez). Sık gelen haberde verilir (ör. sohbetteki her yeni mesaj).
 /// </param>
+/// <param name="SmsBody">
+/// SMS'te yazacak metin (uygulamanın adından sonra); boşsa başlık ve <paramref name="Body"/>. En çok
+/// <see cref="NotificationSmsPolicy.MaxLength"/> karakter; uzunsa kısaltılır.
+/// </param>
 public record PushNotificationMessage(
     Guid CompanyId,
     string TypeCode,
@@ -51,17 +55,23 @@ public record PushNotificationMessage(
     IReadOnlyCollection<string>? ReferenceKeys = null,
     IReadOnlyCollection<Guid>? RecipientUserIds = null,
     string? EmailBody = null,
-    int EmailRepeatMinutes = 0);
+    int EmailRepeatMinutes = 0,
+    string? SmsBody = null);
 
-/// <summary>Şirkette bir tipin geçerli durumu: bildirim ve mail açık mı, ayarın değeri (şirket değeri, yoksa tipin varsayılanı).</summary>
-public record PushNotificationTypeState(bool IsPushEnabled, bool IsEmailEnabled, int? ParameterValue)
+/// <summary>Şirkette bir tipin geçerli durumu: bildirim, mail ve SMS açık mı, ayarın değeri (şirket değeri, yoksa tipin varsayılanı).</summary>
+public record PushNotificationTypeState(bool IsPushEnabled, bool IsEmailEnabled, int? ParameterValue, bool IsSmsEnabled = false)
 {
     /// <summary>Haber en az bir yoldan gidiyor; kapalıysa uygulama bildirimi hiç hazırlamaz.</summary>
-    public bool IsEnabled => IsPushEnabled || IsEmailEnabled;
+    public bool IsEnabled => IsPushEnabled || IsEmailEnabled || IsSmsEnabled;
 }
 
 /// <summary>Kuyruktaki gönderim: aynı bildirim, alıcıların bildirim açık bütün cihazlarına gider.</summary>
 public record PushJob(IReadOnlyCollection<Guid> UserIds, string Title, string Body, string Url, string? Tag);
+
+/// <summary>
+/// Kuyruktaki bildirim SMS'i: aynı metin, alıcılardan telefon numarası kayıtlı olanlara uygulamanın SMS terminaliyle gider.
+/// </summary>
+public record NotificationSmsJob(Guid CompanyId, string AppCode, string TypeCode, IReadOnlyCollection<Guid> UserIds, string Text);
 
 // ══════════════════════════════════════════════════════════════
 // Tip tanımları (uygulamaların kodunda)
@@ -104,6 +114,10 @@ public record PushNotificationParameterDefinition(
 /// Şirket bu bildirimi mail olarak da alabilir (varsayılan kapalı, Bildirimler bölümünden açılır). Her bildirim alıcı başına bir
 /// maildir: çok sık giden tipte açılacaksa <see cref="PushNotificationMessage.EmailRepeatMinutes"/> verilir.
 /// </param>
+/// <param name="SupportsSms">
+/// Şirket bu bildirimi SMS olarak da alabilir (varsayılan kapalı). SMS uygulamanın Bildirimler bölümünde seçilen SMS terminaliyle,
+/// alıcılardan telefon numarası kayıtlı olanlara gider; ücretini şirketin SMS firması alır. Sık giden tipte açılmaz.
+/// </param>
 public record PushNotificationTypeDefinition(
     string Code,
     string Name,
@@ -112,7 +126,8 @@ public record PushNotificationTypeDefinition(
     bool IsDefaultEnabled,
     int SortOrder,
     PushNotificationParameterDefinition? Parameter = null,
-    bool SupportsEmail = false);
+    bool SupportsEmail = false,
+    bool SupportsSms = false);
 
 // ══════════════════════════════════════════════════════════════
 // Şirket ayarları (Bildirim Ayarları)
@@ -125,13 +140,38 @@ public record PushNotificationTypeDefinition(
 public record PushNotificationSettingsRequest(Guid? CompanyId = null, string? AppCode = null);
 
 /// <param name="EmailDailyLimit">Şirkete 24 saatte yazılan en çok bildirim maili; dolunca yalnız bildirim gider.</param>
-public record PushNotificationSettingsResponse(Guid CompanyId, List<PushNotificationAppSettingsResponse> Apps, int EmailDailyLimit);
+/// <param name="SmsDailyLimit">Şirkete 24 saatte gönderilen en çok bildirim SMS'i; dolunca SMS gitmez, bildirim ve mail yine gider.</param>
+public record PushNotificationSettingsResponse(Guid CompanyId, List<PushNotificationAppSettingsResponse> Apps, int EmailDailyLimit, int SmsDailyLimit);
 
-public record PushNotificationAppSettingsResponse(string AppCode, string AppName, List<PushNotificationTypeSettingResponse> Types);
+/// <summary>Bir uygulamanın bildirimleri.</summary>
+/// <param name="AppCode">Uygulama Tanımları'ndaki uygulama kodu.</param>
+/// <param name="AppName">Uygulamanın ekrandaki adı.</param>
+/// <param name="Types">Uygulamanın bildirim tipleri ve şirketin seçimi.</param>
+/// <param name="Sms">Uygulamanın SMS olarak da alınabilen bildirimi varsa SMS terminali seçimi; yoksa boş.</param>
+public record PushNotificationAppSettingsResponse(
+    string AppCode,
+    string AppName,
+    List<PushNotificationTypeSettingResponse> Types,
+    PushNotificationAppSmsResponse? Sms = null);
+
+/// <summary>Uygulamanın bildirim SMS'lerini gönderen terminal ve alıcıların telefon durumu.</summary>
+/// <param name="CompanyExtensionId">Seçili SMS terminali (şirketin eklentisi); boşsa seçilmemiş.</param>
+/// <param name="Terminals">Şirketin SMS terminalleri (NetGSM, Telsam); şirkette kapalı olan seçilemez.</param>
+/// <param name="RecipientCount">Bildirimi alan kullanıcılardan telefon numarası kayıtlı olanlar (SMS bunlara gider).</param>
+/// <param name="RecipientWithoutPhoneCount">Bildirimi alan ama telefon numarası kayıtlı olmayan kullanıcılar.</param>
+public record PushNotificationAppSmsResponse(
+    Guid? CompanyExtensionId,
+    List<NotificationSmsTerminalResponse> Terminals,
+    int RecipientCount,
+    int RecipientWithoutPhoneCount);
+
+/// <summary>Şirketin SMS terminali eklentisi; <see cref="IsEnabled"/> false ise eklenti şirkette kapalıdır.</summary>
+public record NotificationSmsTerminalResponse(Guid CompanyExtensionId, string Name, bool IsEnabled);
 
 /// <summary>
 /// Tip ve şirketin seçimi. <see cref="IsCustomized"/> false ise şirket seçim yapmamıştır, varsayılan geçer.
-/// <see cref="IsEnabled"/> bildirimin, <see cref="IsEmailEnabled"/> mailin anahtarıdır; ikisi birbirinden bağımsızdır.
+/// <see cref="IsEnabled"/> bildirimin, <see cref="IsEmailEnabled"/> mailin, <see cref="IsSmsEnabled"/> SMS'in anahtarıdır; birbirinden
+/// bağımsızdır.
 /// </summary>
 public record PushNotificationTypeSettingResponse(
     string Code,
@@ -142,7 +182,9 @@ public record PushNotificationTypeSettingResponse(
     bool IsCustomized,
     PushNotificationParameterResponse? Parameter,
     bool SupportsEmail,
-    bool IsEmailEnabled);
+    bool IsEmailEnabled,
+    bool SupportsSms = false,
+    bool IsSmsEnabled = false);
 
 /// <summary>Tipin ayarı ve şirketteki değeri (<see cref="Value"/>: şirket değeri, yoksa varsayılan).</summary>
 public record PushNotificationParameterResponse(
@@ -154,11 +196,25 @@ public record PushNotificationParameterResponse(
     int? MaxValue,
     int Value);
 
-/// <summary>Şirketin seçimlerini kaydeder; listede olmayan tip değişmez.</summary>
-public record SavePushNotificationSettingsRequest(Guid? CompanyId, List<PushNotificationTypeSettingRequest> Settings);
+/// <summary>
+/// Şirketin seçimlerini kaydeder; listede olmayan tip ve uygulamanın SMS terminali değişmez. SMS'i açık bildirimi olan uygulamada
+/// (kayıttan sonra) SMS terminali seçili ve şirkette açık olmalıdır.
+/// </summary>
+public record SavePushNotificationSettingsRequest(
+    Guid? CompanyId,
+    List<PushNotificationTypeSettingRequest> Settings,
+    List<NotificationSmsTerminalRequest>? SmsTerminals = null);
+
+/// <summary>Uygulamanın bildirim SMS'lerini gönderecek SMS terminali; boş verilirse seçim kaldırılır.</summary>
+public record NotificationSmsTerminalRequest(string AppCode, Guid? CompanyExtensionId);
 
 /// <summary>
-/// Bir tipin seçimi; <see cref="ParameterValue"/> boşsa tipin varsayılanı geçer. <see cref="IsEmailEnabled"/> bildirimin mail
-/// olarak da gidip gitmeyeceğidir: boşsa mail seçimi değişmez, maili olmayan tipte yok sayılır.
+/// Bir tipin seçimi; <see cref="ParameterValue"/> boşsa tipin varsayılanı geçer. <see cref="IsEmailEnabled"/> bildirimin mail,
+/// <see cref="IsSmsEnabled"/> SMS olarak da gidip gitmeyeceğidir: boşsa seçim değişmez, maili / SMS'i olmayan tipte yok sayılır.
 /// </summary>
-public record PushNotificationTypeSettingRequest(string Code, bool IsEnabled, int? ParameterValue = null, bool? IsEmailEnabled = null);
+public record PushNotificationTypeSettingRequest(
+    string Code,
+    bool IsEnabled,
+    int? ParameterValue = null,
+    bool? IsEmailEnabled = null,
+    bool? IsSmsEnabled = null);

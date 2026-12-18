@@ -55,6 +55,7 @@
     <EmbeddedResource Include="Migrations\2026-12-12\AddPushNotifications.sql" LogicalName="PushNotifications.Tables.sql" />
     <EmbeddedResource Include="Migrations\2026-12-13\AddNotificationInbox.sql" LogicalName="NotificationInbox.Tables.sql" />
     <EmbeddedResource Include="Migrations\2026-12-17\AddNotificationEmail.sql" LogicalName="PushNotifications.Email.sql" />
+    <EmbeddedResource Include="Migrations\2026-12-18\AddNotificationSms.sql" LogicalName="PushNotifications.Sms.sql" />
   </ItemGroup>
   <!-- AI loglarının kaynağı ve yerel para (TRY) maliyeti, kur tablosu: yoksa API açılırken AiCostSchemaInstaller kurar -->
   <ItemGroup>

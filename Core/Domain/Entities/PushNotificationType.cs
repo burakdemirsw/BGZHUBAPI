@@ -28,6 +28,9 @@ namespace Domain.Entities
 
         /// <summary>Bildirim mail olarak da alınabilir; şirket açmadan mail gitmez.</summary>
         public bool SupportsEmail { get; set; }
+
+        /// <summary>Bildirim SMS olarak da alınabilir; şirket açmadan ve uygulamanın SMS terminalini seçmeden SMS gitmez.</summary>
+        public bool SupportsSms { get; set; }
         public bool IsActive { get; set; } = true;
         public int SortOrder { get; set; }
 

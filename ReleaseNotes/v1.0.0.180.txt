@@ -1,0 +1,6 @@
+Sürüm 1.0.0.180 - 18.12.2026 20:55
+
+Bildirimler
+- Bildirimler SMS olarak da gönderilebiliyor (ilk olarak Otomasyonlar'da): SMS, uygulamanın Ayarlar → Bildirimler
+  bölümünde seçilen SMS terminaliyle, bildirimi alan ve telefon numarası kayıtlı kullanıcılara gider. Firmaya günde en çok
+  50 bildirim SMS'i gönderilir; sınır dolunca bildirim ve mail yine gider.

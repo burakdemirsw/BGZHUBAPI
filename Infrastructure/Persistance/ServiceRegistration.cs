@@ -9,6 +9,7 @@ using Application.DTOs.Common;
 using Application.DTOs.ExchangeRate;
 using Application.DTOs.Logging;
 using Application.DTOs.Mailing;
+using Application.DTOs.PushNotification;
 using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -129,6 +130,13 @@ namespace Persistance
             services.AddSingleton<PushQueue>();
             services.AddSingleton<IPushQueue>(provider => provider.GetRequiredService<PushQueue>());
             services.AddHostedService<PushSender>();
+            // Bildirimin SMS'i: yayıncı kuyruğa yazar, NotificationSmsSender uygulamanın seçili SMS terminaliyle gönderir
+            services.AddOptions<NotificationSmsOptions>().BindConfiguration(NotificationSmsOptions.SectionName);
+            services.AddScoped<NotificationSmsTerminalStore>();
+            services.AddScoped<NotificationSmsDeliveryService>();
+            services.AddSingleton<NotificationSmsQueue>();
+            services.AddSingleton<INotificationSmsQueue>(provider => provider.GetRequiredService<NotificationSmsQueue>());
+            services.AddHostedService<NotificationSmsSender>();
             services.AddScoped<ILogService, LogService>();
             // AppLogs: yalnız hatalı / yavaş istekler yazılır, süresi dolan kayıtları APP_LOG_CLEANUP işi siler
             services.AddOptions<RequestAuditOptions>().BindConfiguration(RequestAuditOptions.SectionName);

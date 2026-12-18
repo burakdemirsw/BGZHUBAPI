@@ -2662,8 +2662,20 @@ Pazaryeri soruları ve site sohbetleri (ileride sosyal medya) tek listede. Ekran
     yeni mesaj 60).
   - Şirkete 24 saatte en çok `Mailing:NotificationDailyLimit` (200) bildirim maili yazılır, dolunca yalnız bildirim gider;
     kuyrukta bildirim mailleri öteki hesap maillerinden sonra gönderilir.
-  - `PushNotificationTypeState.IsEnabled` "bildirim ya da mail açık" demektir; uygulama yayınlamadan önce ona bakar.
+  - `PushNotificationTypeState.IsEnabled` "bildirim, mail ya da SMS açık" demektir; uygulama yayınlamadan önce ona bakar.
   - Kolonlar: `Migrations/2026-12-17/AddNotificationEmail.sql` (gömülü, `PushNotificationSchemaInstaller` ekler).
+- **Uygulama bildiriminin SMS'i (2026-12-18):** uygulamaya ayrı bildirim SMS'i ya da SMS terminali seçimi yazılmaz. Bildirim tipine
+  `SupportsSms: true` verilir; Ayarlar → Bildirimler'de o bildirimin altında SMS anahtarı (`CompanyPushNotificationSettings.IsSmsEnabled`,
+  varsayılan kapalı), bölümün başında uygulamanın SMS terminali (`dbo.NotificationSmsSettings`, şirket + uygulama başına; "santral"
+  kategorisindeki NetGSM / Telsam eklentisi) çıkar. SMS'i açık bildirimi olan uygulamada terminal şirkette açık olmadan kayıt
+  reddedilir (`PUSH_005`).
+  - `PushNotificationPublisher` SMS'i kuyruğa yazar (`INotificationSmsQueue`), `NotificationSmsSender` arka planda
+    `ISmsSenderService` ile gönderir: alıcı bildirimin alıcılarından telefon numarası kayıtlı olanlardır (aynı numaraya tek SMS),
+    metin `NotificationSmsPolicy.BuildText` (uygulama adı + başlık + metin, en çok 300 karakter; `PushNotificationMessage.SmsBody`
+    ile değiştirilir). Her deneme `dbo.NotificationSmsDeliveries`'e yazılır, telefon saklanmaz.
+  - Şirkete 24 saatte en çok `NotificationSms:DailyLimit` (50, bütün uygulamalar) bildirim SMS'i gider; dolunca SMS gitmez,
+    bildirim ve mail yine gider. Sık giden tipe `SupportsSms` verilmez (her SMS ücretlidir). Tablolar
+    `Migrations/2026-12-18/AddNotificationSms.sql` (gömülü, `PushNotificationSchemaInstaller` kurar).
 - Hazır metinler koddadır; panelde değiştirilen metin `dbo.MailTemplates`'e yazılır ve onun yerine geçer. Kapatılan şablonun
   maili gitmez.
 - **Tür (`MailCategories`) listeden çıkmayı belirler:** duyuru ve tanıtımda çıkma bağlantısı ve `List-Unsubscribe` başlığı
@@ -2870,6 +2882,8 @@ Firmanın kurduğu otomasyon sitede bir olay yakalayınca uyarı açılır, tele
 - **Mail ayrı yazılmaz, ortak bildirim yapısından gider** (2026-12-17): bütün olay tipleri `SupportsEmail: true`'dur, firma olay olay
   Ayarlar → Bildirimler'den açar (varsayılan kapalı). Alıcılar bildirimin alıcılarıdır (Otomasyonlar menüsü olan kullanıcılar).
   Mailde yakalanan konular satır satır yazılır (`SmartAlertNotificationTexts` → `EmailBody`, en çok 50 satır); telefonda kısa metin kalır.
+- **SMS de ortak bildirim yapısından gider** (2026-12-18, kullanıcı isteği): olay tipleri `SupportsSms: true`'dur; firma olay olay
+  Ayarlar → Bildirimler'den açar, SMS terminalini aynı bölümde seçer. Metin telefondaki kısa metindir.
 - **Uçlar** (`api/SmartAlerts`, şirket kullanıcıdan): `GET overview`, `POST settings/save`, `POST products/sync`, `GET automations/catalog`,
   `GET automations`, `POST automations/save`, `POST automations/set-enabled`, `POST automations/delete`, `POST products/paged`,
   `GET product-groups`, `GET product-groups/{id}`, `POST product-groups/save`, `POST product-groups/delete`,

@@ -30,6 +30,7 @@ namespace Persistance.Concretes.Services
         private readonly INotificationInboxNotifier _inboxNotifier;
         private readonly IPushQueue _queue;
         private readonly IMailOutbox _mailOutbox;
+        private readonly INotificationSmsQueue _smsQueue;
         private readonly ILogger<PushNotificationPublisher> _logger;
 
         public PushNotificationPublisher(
@@ -42,6 +43,7 @@ namespace Persistance.Concretes.Services
             INotificationInboxNotifier inboxNotifier,
             IPushQueue queue,
             IMailOutbox mailOutbox,
+            INotificationSmsQueue smsQueue,
             ILogger<PushNotificationPublisher> logger)
         {
             _typeRepository = typeRepository;
@@ -53,6 +55,7 @@ namespace Persistance.Concretes.Services
             _inboxNotifier = inboxNotifier;
             _queue = queue;
             _mailOutbox = mailOutbox;
+            _smsQueue = smsQueue;
             _logger = logger;
         }
 
@@ -91,6 +94,11 @@ namespace Persistance.Concretes.Services
 
             if (state.IsEmailEnabled)
                 await _mailOutbox.EnqueueAsync(BuildMail(message, type, userIds), cancellationToken);
+
+            // Telefonu kayıtlı alıcıları, uygulamanın SMS terminalini ve günlük sınırı gönderen iş çözer
+            if (state.IsSmsEnabled)
+                _smsQueue.Enqueue(new NotificationSmsJob(message.CompanyId, type.AppCode, type.Code, userIds,
+                    NotificationSmsPolicy.BuildText(AppCodes.NameOf(type.AppCode), message)));
             return userIds.Count;
         }
 
@@ -122,27 +130,18 @@ namespace Persistance.Concretes.Services
             return new PushNotificationTypeState(
                 setting?.IsEnabled ?? type.IsDefaultEnabled,
                 type.SupportsEmail && setting is { IsEmailEnabled: true },
-                setting?.ParameterValue ?? type.ParameterDefaultValue);
+                setting?.ParameterValue ?? type.ParameterDefaultValue,
+                type.SupportsSms && setting is { IsSmsEnabled: true });
         }
 
         /// <summary>
-        /// Şirketin aktif kullanıcılarından rolünde tipin menüsü bulunanlar (cihazında bildirim açık olmasa da).
-        /// Menü adresi yetki kontrolündeki gibi başında / olan ve olmayan biçimiyle eşlenir. Kullanıcı listesi verilirse
-        /// yalnız onların arasından seçilir.
+        /// Şirketin aktif kullanıcılarından rolünde tipin menüsü bulunanlar (<see cref="NotificationRecipients"/>). Kullanıcı listesi
+        /// verilirse yalnız onların arasından seçilir.
         /// </summary>
         private async Task<List<Guid>> FindRecipientsAsync(Guid companyId, string menuUrl,
             IReadOnlyCollection<Guid>? onlyUserIds, CancellationToken cancellationToken)
         {
-            var url = menuUrl.TrimStart('/').ToLowerInvariant();
-            var urlWithSlash = "/" + url;
-            var roleIds = _roleMenuRepository
-                .GetWhere(rm => !rm.IsBlocked && !rm.Menu.IsBlocked
-                    && (rm.Menu.Url.ToLower() == url || rm.Menu.Url.ToLower() == urlWithSlash), tracking: false)
-                .Select(rm => rm.RoleId);
-
-            var users = _userRepository
-                .GetWhere(u => u.CompanyId == companyId && !u.IsBlocked
-                    && u.RoleUsers.Any(ru => roleIds.Contains(ru.RoleId)), tracking: false);
+            var users = NotificationRecipients.Query(_userRepository, _roleMenuRepository, companyId, [menuUrl]);
             if (onlyUserIds is not null)
             {
                 var allowedUserIds = onlyUserIds.ToList();

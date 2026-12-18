@@ -17,7 +17,7 @@ using SmartAlerts.Persistance.Context.Configurations;
 namespace SmartAlerts.Persistance.Concretes.Services.Evaluation;
 
 /// <summary>
-/// Değişen ürün ve siparişleri şirketin açık otomasyonlarına verir: olay gerçekleştiyse uyarı açar ve bildirir (telefon, açıksa mail), süren
+/// Değişen ürün ve siparişleri şirketin açık otomasyonlarına verir: olay gerçekleştiyse uyarı açar ve bildirir (telefon, açıksa mail ve SMS), süren
 /// uyarının metnini yeniler, düzeleni kapatır. Kullanıcının kapattığı uyarı, durum düzelene kadar yeniden bildirilmez. Bir
 /// otomasyonun aynı anda bulduğu uyarılar tek bildirimde gider. Başlangıç tarihi gelmemiş otomasyon atlanır.
 /// </summary>
@@ -203,7 +203,7 @@ public sealed class SmartAlertEvaluator(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // Uyarı listede durur; yalnız bildirimi (telefon, mail) gitmemiştir.
+            // Uyarı listede durur; yalnız bildirimi (telefon, mail, SMS) gitmemiştir.
             logger.LogWarning(ex, "Akıllı Uyarılar: bildirim gönderilemedi. CompanyId={CompanyId}, AutomationId={AutomationId}", companyId, id);
         }
     }
