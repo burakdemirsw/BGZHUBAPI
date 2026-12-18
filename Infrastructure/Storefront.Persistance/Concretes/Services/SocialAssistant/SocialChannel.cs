@@ -26,10 +26,16 @@ internal interface ISocialChannel
     Task SendTextAsync(Guid conversationId, string text, CancellationToken cancellationToken);
 
     Task SendProductsAsync(Guid conversationId, IReadOnlyList<SocialProductCard> cards, CancellationToken cancellationToken);
+
+    /// <summary>Metin ve altında dokunulunca seçimi müşterinin mesajı olarak gönderen düğmeler (Instagram hızlı cevapları).</summary>
+    Task SendQuickRepliesAsync(Guid conversationId, string text, IReadOnlyList<SocialQuickReply> options, CancellationToken cancellationToken);
 }
 
 /// <summary>Kanalın sınırları: mesajın en uzun hâli, bir mesajdaki en fazla ürün kartı ve cevap penceresi (saat).</summary>
 internal sealed record SocialChannelProfile(string Name, int MaxTextLength, int MaxCards, int ReplyWindowHours);
+
+/// <summary>Hızlı cevap düğmesi: müşterinin gördüğü (ve basınca mesajı olan) yazı ve asistanın okuduğu kod.</summary>
+internal sealed record SocialQuickReply(string Title, string Payload);
 
 internal sealed record SocialChannelAccount(Guid CompanyExtensionId, string Name, bool IsConnected);
 
@@ -60,6 +66,7 @@ internal sealed record SocialThread(
     Guid CompanyId,
     Guid CompanyExtensionId,
     string? CustomerName,
+    string? CustomerUsername,
     DateTime? ReplyWindowEnd,
     IReadOnlyList<SocialThreadMessage> Messages);
 

@@ -103,10 +103,12 @@ internal sealed class SocialAssistantReplyRunner(
 /// <summary>
 /// Tek konuşmanın cevabı. Temsilci AI açıldıktan sonra yazdıysa AI o konuşmada durur (Sohbetler'deki "AI'ya devret" ile yeniden
 /// açılır). Kredi biterse, konuşmanın harcama sınırı dolarsa ya da cevap birkaç denemede üretilemezse mesaj temsilciye kalır.
+/// Engelli hesabın mesajlarına yazılmaz. Puan düğmesine basan müşterinin puanı kaydedilir, yalnız puan verdiyse AI'a gidilmez.
 /// </summary>
 internal sealed class SocialAssistantConversationProcessor(
     IStorefrontRepository<SocialAssistantSetting> settingRepository,
     IStorefrontRepository<SocialAssistantConversation> stateRepository,
+    IStorefrontRepository<SocialAssistantBlockedAccount> blockedRepository,
     IStorefrontRepository<StorefrontWidget> widgetRepository,
     IEnumerable<ISocialChannel> channels,
     SocialAssistantEngine engine,
@@ -159,18 +161,24 @@ internal sealed class SocialAssistantConversationProcessor(
             return await SkipAsync(state, lastCustomer, null, cancellationToken);
         if (!isWindowOpen)
             return await SkipAsync(state, lastCustomer, "Cevap süresi doldu.", cancellationToken);
+        if (await IsBlockedAsync(thread, channelCode, cancellationToken))
+            return await SkipAsync(state, lastCustomer, "Hesap engelli; mesaj temsilciye kaldı.", cancellationToken);
+        if (ReadRating(setting, state, unanswered) is { } onlyRating && onlyRating)
+            return await ThankForRatingAsync(channel, thread, state, lastCustomer, cancellationToken);
         if (!await aiCreditService.HasCreditAsync(setting.CompanyId, AppCodes.SocialAssistant, cancellationToken))
             return await LeaveToAgentAsync(channel, setting, thread, state, lastCustomer, "AI kredisi yok.", true, cancellationToken);
         if (await IsCostLimitReachedAsync(setting, thread.ConversationId, cancellationToken))
             return await LeaveToAgentAsync(channel, setting, thread, state, lastCustomer, "Konuşmanın harcama sınırı doldu.", true, cancellationToken);
 
-        var widget = SocialAssistantWidgets.Build(setting, await GetDomainAsync(setting, cancellationToken));
-        var photo = setting.IsPhotoEnabled ? await ReadPhotoAsync(unanswered, cancellationToken) : null;
+        var storefront = await SocialAssistantWidgets.FindStorefrontAsync(widgetRepository, setting, cancellationToken);
+        var widget = SocialAssistantWidgets.Build(setting, await GetDomainAsync(setting, cancellationToken), storefront);
+        // Fotoğraf ürün aramada ve iade / değişim talebinde (ürünün fotoğrafı) kullanılır.
+        var photo = setting.IsPhotoEnabled || setting.IsOrderReturnEnabled ? await ReadPhotoAsync(unanswered, cancellationToken) : null;
         var transcripts = setting.IsVoiceEnabled
             ? await TranscribeAsync(setting.CompanyId, thread.ConversationId, thread.Messages.Where(m => m.SentDate > from).ToList(), cancellationToken)
             : new Dictionary<Guid, string>();
 
-        var reply = await engine.ReplyAsync(new SocialAssistantRequest(setting, widget, channel.Profile, thread, photo, transcripts), cancellationToken);
+        var reply = await engine.ReplyAsync(new SocialAssistantRequest(setting, widget, channel.Profile, thread, photo, transcripts, state), cancellationToken);
         if (!reply.IsAnswered)
         {
             state.FailedAttempts++;
@@ -182,6 +190,8 @@ internal sealed class SocialAssistantConversationProcessor(
         }
 
         await SendAsync(channel, thread.ConversationId, reply, cancellationToken);
+        if (reply.AskRating && await SendRatingAsync(channel, setting, thread.ConversationId, cancellationToken))
+            state.RatingAskedDate = DateTime.UtcNow;
         state.HandledUntil = lastCustomer;
         state.FailedAttempts = 0;
         state.LastError = null;
@@ -214,6 +224,62 @@ internal sealed class SocialAssistantConversationProcessor(
             await channel.SendTextAsync(conversationId, text.Length > channel.Profile.MaxTextLength ? text[..channel.Profile.MaxTextLength] : text, cancellationToken);
         }
     }
+
+    /// <summary>Puan düğmeleri; gönderilemezse puan sorulmamış sayılır (cevap yine de gitmiştir).</summary>
+    private async Task<bool> SendRatingAsync(ISocialChannel channel, SocialAssistantSetting setting, Guid conversationId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await channel.SendQuickRepliesAsync(conversationId, SocialAssistantRating.Question, SocialAssistantRating.Options(setting.RatingStyle), cancellationToken);
+            return true;
+        }
+        catch (AppException ex)
+        {
+            logger.LogWarning(ex, "Puan düğmeleri gönderilemedi. Conversation={ConversationId}", conversationId);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Puan sorulduktan sonraki ilk müşteri mesajı düğmelerden biriyse puan yazışmanın durumuna kaydedilir. Dönüş: puan yoksa null;
+    /// cevaplanmamış tek mesaj puansa true (AI'a gidilmez), başka mesaj da varsa false (cevap yazılır).
+    /// </summary>
+    private static bool? ReadRating(SocialAssistantSetting setting, SocialAssistantConversation state, IReadOnlyList<SocialThreadMessage> unanswered)
+    {
+        if (state.RatingAskedDate is not { } asked || (state.RatedDate is { } rated && rated >= asked))
+            return null;
+
+        var first = unanswered.FirstOrDefault(m => m.SentDate > asked);
+        if (first is null || first.SentDate > asked + SocialAssistantRating.AnswerWindow
+            || SocialAssistantRating.Read(setting.RatingStyle, first.Text) is not { } score)
+            return null;
+
+        state.RatingScore = score;
+        state.RatedDate = first.SentDate;
+        return unanswered.Count == 1;
+    }
+
+    private async Task<bool> ThankForRatingAsync(
+        ISocialChannel channel, SocialThread thread, SocialAssistantConversation state, DateTime lastCustomer, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await channel.SendTextAsync(thread.ConversationId, SocialAssistantRating.ThanksText, cancellationToken);
+            state.LastReplyDate = DateTime.UtcNow;
+        }
+        catch (AppException ex)
+        {
+            logger.LogWarning(ex, "Puan teşekkürü gönderilemedi. Conversation={ConversationId}", thread.ConversationId);
+        }
+        return await SkipAsync(state, lastCustomer, null, cancellationToken);
+    }
+
+    /// <summary>Müşterinin hesabı Ayarlar → Engelli Hesaplar'da mı (kullanıcı adıyla).</summary>
+    private async Task<bool> IsBlockedAsync(SocialThread thread, string channelCode, CancellationToken cancellationToken)
+        => thread.CustomerUsername is { } username
+           && await blockedRepository
+               .GetWhere(b => b.CompanyId == thread.CompanyId && b.ChannelCode == channelCode && b.Username == username, tracking: false)
+               .AnyAsync(cancellationToken);
 
     /// <summary>Konuşma temsilciye bırakılır: AI durur, firmaya bildirim gider.</summary>
     private async Task HandOverAsync(SocialThread thread, string reason, CancellationToken cancellationToken)

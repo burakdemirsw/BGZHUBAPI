@@ -97,6 +97,18 @@ public sealed class InstagramMessageService(
             cancellationToken);
     }
 
+    /// <inheritdoc />
+    public Task<string> SendAssistantQuickRepliesAsync(
+        Guid conversationId, string text, IReadOnlyList<InstagramQuickReply> options, CancellationToken cancellationToken = default)
+    {
+        var sent = options.Take(InstagramCodes.TemplateLimits.MaxQuickReplies).ToList();
+        // Yazışmada düğmelerin adları da görünür (Sohbetler düğmeyi çizmez).
+        var logged = sent.Count == 0 ? text : $"{text}\n{string.Join(" · ", sent.Select(o => o.Title))}";
+        return SendAsAssistantAsync(conversationId, logged,
+            (accessToken, conversation) => graphClient.SendQuickRepliesAsync(accessToken, conversation.AccountExternalId, conversation.CustomerExternalId, text, sent, cancellationToken),
+            cancellationToken);
+    }
+
     private async Task<string> SendAsAssistantAsync(
         Guid conversationId, string text, Func<string, InstagramConversation, Task<string>> send, CancellationToken cancellationToken)
     {

@@ -21,6 +21,8 @@ namespace Storefront.Persistance.Concretes.Services.SocialAssistant;
 internal sealed class SocialAssistantSettingService(
     IStorefrontRepository<SocialAssistantSetting> settingRepository,
     IStorefrontRepository<SocialAssistantChannel> channelRepository,
+    IStorefrontRepository<SocialAssistantBlockedAccount> blockedRepository,
+    IStorefrontRepository<SocialAssistantConversation> stateRepository,
     IStorefrontRepository<StorefrontWidget> widgetRepository,
     IStorefrontReferenceRepository referenceRepository,
     IStorefrontShortcutService shortcutService,
@@ -59,6 +61,15 @@ internal sealed class SocialAssistantSettingService(
         if (request.CompanyExtensionId is { } siteId && (await GetSitesAsync(companyId, cancellationToken)).All(s => s.CompanyExtensionId != siteId))
             throw SocialAssistantErrors.ProductSiteInvalid;
 
+        var features = request.Features;
+        string? privacyUrl = null;
+        if (features is not null)
+        {
+            if (!SocialAssistantCodes.RatingStyles.All.Contains(features.RatingStyle))
+                throw SocialAssistantErrors.RatingStyleInvalid;
+            privacyUrl = NormalizeHttpsUrl(features.PrivacyNoticeUrl);
+        }
+
         var now = DateTime.UtcNow;
         var setting = await settingRepository.GetWhere(s => s.CompanyId == companyId).FirstOrDefaultAsync(cancellationToken);
         if (setting is null)
@@ -90,6 +101,8 @@ internal sealed class SocialAssistantSettingService(
         setting.IsWorkingHoursEnabled = widget.IsWorkingHoursEnabled;
         setting.WorkingHoursJson = widget.WorkingHoursJson;
         setting.OutOfHoursMessage = widget.OutOfHoursMessage;
+        if (features is not null)
+            await ApplyFeaturesAsync(setting, features, privacyUrl, cancellationToken);
         setting.LastUpdatedUserId = userId;
         setting.UpdatedDate = now;
         await settingRepository.SaveChangesAsync();
@@ -130,9 +143,135 @@ internal sealed class SocialAssistantSettingService(
         return new SocialAssistantChannelResponse(account.CompanyExtensionId, channel.ChannelCode, account.Name, account.IsConnected, row.IsAiEnabled, row.AiEnabledDate);
     }
 
+    /// <summary>
+    /// Özellikler yazılır. Onay istenecekse aydınlatma metni gerekir: burada yazılmadıysa Web Sitesi AI Asistanı'ndaki kullanılır.
+    /// Ayrıntısı Web Sitesi AI Asistanı'nda eksik olan özellik de kaydedilir; ekran eksiği yazar, asistan o özelliği kullanmaz.
+    /// </summary>
+    private async Task ApplyFeaturesAsync(SocialAssistantSetting setting, SocialAssistantFeatures features, string? privacyUrl, CancellationToken cancellationToken)
+    {
+        if (features.IsPrivacyConsentRequired && privacyUrl is null)
+        {
+            var storefront = await SocialAssistantWidgets.FindStorefrontAsync(widgetRepository, setting, cancellationToken);
+            if (storefront?.PrivacyNoticeUrl is null)
+                throw SocialAssistantErrors.PrivacyNoticeRequired;
+        }
+
+        setting.IsDeliveryEstimateEnabled = features.IsDeliveryEstimateEnabled;
+        setting.IsProductPairingEnabled = features.IsProductPairingEnabled;
+        setting.IsLeadEnabled = features.IsLeadEnabled;
+        setting.IsCouponEnabled = features.IsCouponEnabled;
+        setting.IsStockAlertEnabled = features.IsStockAlertEnabled;
+        setting.IsPriceAlertEnabled = features.IsPriceAlertEnabled;
+        setting.IsSalesTrackingEnabled = features.IsSalesTrackingEnabled;
+        setting.IsRatingEnabled = features.IsRatingEnabled;
+        setting.RatingStyle = features.RatingStyle;
+        setting.IsOrderReturnEnabled = features.IsOrderReturnEnabled;
+        setting.IsOrderCancelEnabled = features.IsOrderCancelEnabled;
+        setting.IsPhoneAsked = features.IsPhoneAsked;
+        setting.IsPrivacyConsentRequired = features.IsPrivacyConsentRequired;
+        setting.PrivacyNoticeUrl = privacyUrl;
+        setting.IsAdvertSmsConsentAsked = features.IsAdvertSmsConsentAsked;
+    }
+
+    private static string? NormalizeHttpsUrl(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+
+        return Uri.TryCreate(value.Trim(), UriKind.Absolute, out var url) && url.Scheme == Uri.UriSchemeHttps
+               && url.AbsoluteUri.Length <= SocialAssistantCodes.MaxPrivacyNoticeUrlLength
+            ? url.AbsoluteUri
+            : throw SocialAssistantErrors.PrivacyNoticeUrlInvalid;
+    }
+
     /// <inheritdoc />
     public Task<bool> IsAiEnabledAsync(Guid companyExtensionId, CancellationToken cancellationToken = default)
         => channelRepository.GetWhere(c => c.CompanyExtensionId == companyExtensionId && c.IsAiEnabled, tracking: false).AnyAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<SocialAssistantInfoItem>> GetCustomerInfoAsync(Guid conversationId, CancellationToken cancellationToken = default)
+    {
+        var state = await stateRepository.GetWhere(s => s.Id == conversationId, tracking: false).FirstOrDefaultAsync(cancellationToken);
+        if (state is null)
+            return [];
+
+        var items = new List<SocialAssistantInfoItem>();
+        if (state.CustomerName is { } name)
+            items.Add(new SocialAssistantInfoItem("Ad Soyad", name));
+        if ((state.CustomerPhone ?? state.VerifiedPhone) is { } phone)
+            items.Add(new SocialAssistantInfoItem("Telefon", StorefrontConversationRules.VisitorPhone(phone) ?? phone));
+        if (state.VerifiedPhone is not null)
+            items.Add(new SocialAssistantInfoItem("Telefon doğrulandı", "Evet"));
+        if (state.PrivacyConsentDate is not null)
+            items.Add(new SocialAssistantInfoItem("Aydınlatma metni", "Onayladı"));
+        if (state.AdvertSmsConsentDate is not null)
+            items.Add(new SocialAssistantInfoItem("Kampanya SMS'i", "İzin verdi"));
+        if (state.RatingScore is { } score)
+            items.Add(new SocialAssistantInfoItem("Müşterinin puanı", SocialAssistantRating.Describe(score)));
+        return items;
+    }
+
+    // ────────────── Engelli hesaplar ──────────────
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<SocialAssistantBlockedAccountResponse>> GetBlockedAccountsAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var companyId = await ResolveCompanyAsync(userId, cancellationToken);
+        return await blockedRepository
+            .GetWhere(b => b.CompanyId == companyId, tracking: false)
+            .OrderByDescending(b => b.CreatedDate)
+            .Select(b => new SocialAssistantBlockedAccountResponse(b.Id, b.ChannelCode, b.Username, b.Note, b.CreatedDate))
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<SocialAssistantBlockedAccountResponse> AddBlockedAccountAsync(
+        Guid userId, AddSocialAssistantBlockedAccountRequest request, CancellationToken cancellationToken = default)
+    {
+        var companyId = await ResolveCompanyAsync(userId, cancellationToken);
+        var channelCode = string.IsNullOrWhiteSpace(request.ChannelCode) ? SocialAssistantCodes.Channels.Instagram : request.ChannelCode.Trim().ToLowerInvariant();
+        if (!SocialAssistantCodes.Channels.All.Contains(channelCode))
+            throw SocialAssistantErrors.ChannelNotFound;
+        var username = SocialAssistantUsernames.Normalize(request.Username) ?? throw SocialAssistantErrors.BlockedUsernameInvalid;
+        var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+        if (note?.Length > SocialAssistantCodes.MaxBlockedNoteLength)
+            throw SocialAssistantErrors.BlockedNoteTooLong(SocialAssistantCodes.MaxBlockedNoteLength);
+
+        var existing = await blockedRepository
+            .GetWhere(b => b.CompanyId == companyId && b.ChannelCode == channelCode && b.Username == username, tracking: false)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (existing is not null)
+            return new SocialAssistantBlockedAccountResponse(existing.Id, existing.ChannelCode, existing.Username, existing.Note, existing.CreatedDate);
+        if (await blockedRepository.GetWhere(b => b.CompanyId == companyId, tracking: false).CountAsync(cancellationToken) >= SocialAssistantCodes.MaxBlockedAccounts)
+            throw SocialAssistantErrors.BlockedLimitReached(SocialAssistantCodes.MaxBlockedAccounts);
+
+        var now = DateTime.UtcNow;
+        var row = new SocialAssistantBlockedAccount
+        {
+            Id = Guid.NewGuid(),
+            CompanyId = companyId,
+            ChannelCode = channelCode,
+            Username = username,
+            Note = note,
+            CreatedUserId = userId,
+            CreatedDate = now,
+            UpdatedDate = now,
+        };
+        await blockedRepository.AddAsync(row);
+        await blockedRepository.SaveChangesAsync();
+        return new SocialAssistantBlockedAccountResponse(row.Id, row.ChannelCode, row.Username, row.Note, row.CreatedDate);
+    }
+
+    /// <inheritdoc />
+    public async Task RemoveBlockedAccountAsync(Guid userId, Guid id, CancellationToken cancellationToken = default)
+    {
+        var companyId = await ResolveCompanyAsync(userId, cancellationToken);
+        var row = await blockedRepository.GetWhere(b => b.Id == id && b.CompanyId == companyId).FirstOrDefaultAsync(cancellationToken);
+        if (row is null)
+            return;
+        blockedRepository.Remove(row);
+        await blockedRepository.SaveChangesAsync();
+    }
 
     private async Task<SocialAssistantSettingsResponse> ToResponseAsync(Guid companyId, SocialAssistantSetting? saved, CancellationToken cancellationToken)
     {
@@ -142,6 +281,7 @@ internal sealed class SocialAssistantSettingService(
             .Select(w => w.AllowedDomains)
             .FirstOrDefaultAsync(cancellationToken);
         var widget = SocialAssistantWidgets.Build(setting, setting.SiteDomain);
+        var storefront = await SocialAssistantWidgets.FindStorefrontAsync(widgetRepository, setting, cancellationToken);
 
         return new SocialAssistantSettingsResponse(
             setting.CompanyExtensionId,
@@ -162,7 +302,24 @@ internal sealed class SocialAssistantSettingService(
             await GetChannelsAsync(companyId, cancellationToken),
             StorefrontDomainRules.Split(storefrontDomain).FirstOrDefault(),
             saved is not null,
-            setting.CompanyExtensionId is null ? null : await shortcutService.GetOrderTrackingUrlAsync(widget, cancellationToken));
+            setting.CompanyExtensionId is null ? null : await shortcutService.GetOrderTrackingUrlAsync(widget, cancellationToken),
+            new SocialAssistantFeatures(
+                setting.IsDeliveryEstimateEnabled,
+                setting.IsProductPairingEnabled,
+                setting.IsLeadEnabled,
+                setting.IsCouponEnabled,
+                setting.IsStockAlertEnabled,
+                setting.IsPriceAlertEnabled,
+                setting.IsSalesTrackingEnabled,
+                setting.IsRatingEnabled,
+                setting.RatingStyle,
+                setting.IsOrderReturnEnabled,
+                setting.IsOrderCancelEnabled,
+                setting.IsPhoneAsked,
+                setting.IsPrivacyConsentRequired,
+                setting.PrivacyNoticeUrl,
+                setting.IsAdvertSmsConsentAsked),
+            SocialAssistantWidgets.Describe(storefront));
     }
 
     /// <summary>Ürünleri okunabilen, şirkette açık siteler.</summary>

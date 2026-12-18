@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
@@ -45,4 +46,26 @@ public class SocialAssistantController(ISocialAssistantSettingService settingSer
     public async Task<ActionResult<ApiResponse<SocialAssistantChannelResponse>>> SetChannelAsync(
         [FromBody] SetSocialAssistantChannelRequest request, CancellationToken cancellationToken)
         => Ok(ApiResponse<SocialAssistantChannelResponse>.Success(await settingService.SetChannelAsync(CurrentUserId, request, cancellationToken)));
+
+    /// <summary>Asistanın cevap yazmadığı hesaplar.</summary>
+    [MenuAccessRequired(MenuUrls.SocialAssistantSettings)]
+    [HttpGet("blocked-accounts")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<SocialAssistantBlockedAccountResponse>>>> GetBlockedAccountsAsync(CancellationToken cancellationToken)
+        => Ok(ApiResponse<IReadOnlyList<SocialAssistantBlockedAccountResponse>>.Success(await settingService.GetBlockedAccountsAsync(CurrentUserId, cancellationToken)));
+
+    /// <summary>Hesabı engeller: asistan bu hesabın mesajlarına cevap yazmaz, mesajlar temsilciye kalır.</summary>
+    [MenuAccessRequired(MenuUrls.SocialAssistantSettings)]
+    [HttpPost("blocked-accounts/add")]
+    public async Task<ActionResult<ApiResponse<SocialAssistantBlockedAccountResponse>>> AddBlockedAccountAsync(
+        [FromBody] AddSocialAssistantBlockedAccountRequest request, CancellationToken cancellationToken)
+        => Ok(ApiResponse<SocialAssistantBlockedAccountResponse>.Success(await settingService.AddBlockedAccountAsync(CurrentUserId, request, cancellationToken)));
+
+    /// <summary>Hesabın engelini kaldırır.</summary>
+    [MenuAccessRequired(MenuUrls.SocialAssistantSettings)]
+    [HttpPost("blocked-accounts/delete/{id:guid}")]
+    public async Task<ActionResult<ApiResponse<bool>>> RemoveBlockedAccountAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await settingService.RemoveBlockedAccountAsync(CurrentUserId, id, cancellationToken);
+        return Ok(ApiResponse<bool>.Success(true));
+    }
 }

@@ -138,6 +138,11 @@ public sealed class InstagramDirectInboxAdapter(
             ]));
         }
 
+        // Sosyal Medya AI Asistanı'nın yazışmada öğrendikleri (ad, telefon, izinler, puan).
+        var learned = await assistantState.GetCustomerInfoAsync(sourceId, cancellationToken);
+        if (learned.Count > 0)
+            sections.Add(new InboxContextSection("AI'ın kaydettikleri", "fa-solid fa-robot", learned.Select(i => new InboxContextItem(i.Label, i.Value)).ToList()));
+
         // Kalan cevap süresini ekran konuşmanın ReplyDeadline'ından hesaplar.
         return new InboxConversationContext(
             state.CanReply,

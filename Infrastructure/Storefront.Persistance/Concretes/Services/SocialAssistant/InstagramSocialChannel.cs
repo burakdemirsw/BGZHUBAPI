@@ -88,6 +88,7 @@ internal sealed class InstagramSocialChannel(
             conversation.CompanyId,
             conversation.CompanyExtensionId,
             string.IsNullOrWhiteSpace(conversation.CustomerName) ? null : conversation.CustomerName.Trim(),
+            SocialAssistantUsernames.Normalize(conversation.CustomerUsername),
             conversation.LastCustomerMessageDate?.AddHours(InstagramCodes.ReplyWindowHours),
             messages.Select(m => new SocialThreadMessage(m.Id, RoleOf(m.RoleCode), m.Text, AttachmentOf(m), m.SentDate)).ToList());
     }
@@ -117,4 +118,9 @@ internal sealed class InstagramSocialChannel(
             conversationId,
             cards.Select(c => new InstagramCard(c.Title, c.Subtitle, c.ImageUrl, c.Url, ButtonTitle)).ToList(),
             cancellationToken);
+
+    /// <inheritdoc />
+    public Task SendQuickRepliesAsync(Guid conversationId, string text, IReadOnlyList<SocialQuickReply> options, CancellationToken cancellationToken)
+        => messageService.SendAssistantQuickRepliesAsync(
+            conversationId, text, options.Select(o => new InstagramQuickReply(o.Title, o.Payload)).ToList(), cancellationToken);
 }

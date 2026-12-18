@@ -8,7 +8,8 @@ namespace Storefront.Application.DTOs.SocialAssistant;
 /// Sosyal Medya AI Asistanı'nın Ayarlar ekranı. Sites: ürünlerin okunabileceği siteler (şirketin açık Ticimax / ikas / Shopify
 /// eklentileri); Channels: bağlı sosyal medya hesapları ve her birinde AI açık mı. StorefrontDomain: Web Sitesi AI Asistanı'nın
 /// alan adı (site adresi boşken ürün bağlantıları onunla tamamlanır). OrderTrackingUrl: seçili sitenin müşteriye açık sipariş takip
-/// sayfası (Sipariş Takip &amp; İade o sitede kullanılıyorsa); asistan "siparişim nerede" diyene bu bağlantıyı verir.
+/// sayfası (Sipariş Takip &amp; İade o sitede kullanılıyorsa); asistan "siparişim nerede" diyene bu bağlantıyı verir. Features: özelliklerin
+/// sosyal medyada açık olup olmadığı; Shared: ayrıntıları Web Sitesi AI Asistanı'ndan okunan özelliklerden hangilerinin orada hazır olduğu.
 /// </summary>
 public sealed record SocialAssistantSettingsResponse(
     Guid? CompanyExtensionId,
@@ -29,7 +30,48 @@ public sealed record SocialAssistantSettingsResponse(
     IReadOnlyList<SocialAssistantChannelResponse> Channels,
     string? StorefrontDomain,
     bool IsSaved,
-    string? OrderTrackingUrl);
+    string? OrderTrackingUrl,
+    SocialAssistantFeatures Features,
+    SocialAssistantSharedSettings Shared);
+
+/// <summary>
+/// Sosyal medyada açılan özellikler. Ayrıntıları (teslim süreleri, kupon, iptal edilebilir durumlar, SMS terminali, birlikte alınan
+/// ürünler) aynı sitenin Web Sitesi AI Asistanı ayarlarındadır. RatingStyle: <see cref="Storefront.Domain.Constants.SocialAssistantCodes.RatingStyles"/>.
+/// PrivacyNoticeUrl boşsa Web Sitesi AI Asistanı'ndaki aydınlatma metni kullanılır.
+/// </summary>
+public sealed record SocialAssistantFeatures(
+    bool IsDeliveryEstimateEnabled,
+    bool IsProductPairingEnabled,
+    bool IsLeadEnabled,
+    bool IsCouponEnabled,
+    bool IsStockAlertEnabled,
+    bool IsPriceAlertEnabled,
+    bool IsSalesTrackingEnabled,
+    bool IsRatingEnabled,
+    string RatingStyle,
+    bool IsOrderReturnEnabled,
+    bool IsOrderCancelEnabled,
+    bool IsPhoneAsked,
+    bool IsPrivacyConsentRequired,
+    string? PrivacyNoticeUrl,
+    bool IsAdvertSmsConsentAsked);
+
+/// <summary>
+/// Seçili sitenin Web Sitesi AI Asistanı'nda hazır olanlar (özellik açık olsa da bunlar yoksa çalışmaz). HasStorefront: sitenin Web
+/// Sitesi AI Asistanı kaydı var. HasDeliveryEstimate: teslim süreleri ve gönderilen il yazılmış. HasProductPairs: birlikte alınan
+/// ürünler çıkarılmış. HasCoupon: kupon kodu yazılmış. HasAlertSms / HasOrderSms: haber ve doğrulama SMS terminalleri seçili.
+/// ReturnKindName: talebin adı ("İade", "Değişim", "İade / değişim").
+/// PrivacyNoticeUrl: oradaki aydınlatma metni.
+/// </summary>
+public sealed record SocialAssistantSharedSettings(
+    bool HasStorefront,
+    bool HasDeliveryEstimate,
+    bool HasProductPairs,
+    bool HasCoupon,
+    bool HasAlertSms,
+    bool HasOrderSms,
+    string ReturnKindName,
+    string? PrivacyNoticeUrl);
 
 /// <summary>Ürünlerin okunabileceği site. CanUseCombinations: sitede tanımlı kombinler okunabiliyor.</summary>
 public sealed record SocialAssistantSiteOption(Guid CompanyExtensionId, string Code, string Name, bool CanUseCombinations);
@@ -47,7 +89,7 @@ public sealed record SocialAssistantChannelResponse(
     DateTime? AiEnabledDate);
 
 /// <summary>
-/// Ayarların kaydı. WorkingHours ve Shortcuts verilmezse kayıtlı değer korunur. CompanyExtensionId boşsa asistan ürün göstermez.
+/// Ayarların kaydı. WorkingHours, Shortcuts ve Features verilmezse kayıtlı değer korunur. CompanyExtensionId boşsa asistan ürün göstermez.
 /// </summary>
 public sealed record SaveSocialAssistantSettingsRequest(
     Guid? CompanyExtensionId,
@@ -63,7 +105,17 @@ public sealed record SaveSocialAssistantSettingsRequest(
     bool IsOperatorRequestEnabled,
     int ReplyDelaySeconds,
     StorefrontWorkingHoursSettings? WorkingHours = null,
-    IReadOnlyList<StorefrontShortcutSetting>? Shortcuts = null);
+    IReadOnlyList<StorefrontShortcutSetting>? Shortcuts = null,
+    SocialAssistantFeatures? Features = null);
 
 /// <summary>Bir hesapta AI'ı açar / kapatır.</summary>
 public sealed record SetSocialAssistantChannelRequest(Guid CompanyExtensionId, bool IsAiEnabled);
+
+/// <summary>Asistanın cevap yazmadığı hesap. Username: kanaldaki kullanıcı adı ("@" olmadan).</summary>
+public sealed record SocialAssistantBlockedAccountResponse(Guid Id, string ChannelCode, string Username, string? Note, DateTime CreatedDate);
+
+/// <summary>Hesabı engeller. Username "@" ile ya da profil bağlantısıyla da yazılabilir; ChannelCode boşsa Instagram.</summary>
+public sealed record AddSocialAssistantBlockedAccountRequest(string Username, string? Note = null, string? ChannelCode = null);
+
+/// <summary>Asistanın yazışmada öğrendiği bir bilgi: ekrandaki adı ve değeri ("Telefon", "0532 *** ** 12").</summary>
+public sealed record SocialAssistantInfoItem(string Label, string Value);

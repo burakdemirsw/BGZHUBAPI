@@ -84,5 +84,8 @@ public static class InstagramCodes
 
         /// <summary>Düğme yazısı en fazla bu kadar karakter olur.</summary>
         public const int MaxButtonTitleLength = 20;
+
+        /// <summary>Bir mesajdaki en fazla hızlı cevap düğmesi.</summary>
+        public const int MaxQuickReplies = 13;
     }
 }

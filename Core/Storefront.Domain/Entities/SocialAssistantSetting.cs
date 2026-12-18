@@ -44,5 +44,45 @@ public class SocialAssistantSetting : BaseEntity
     public string? OutOfHoursMessage { get; set; }
     /// <summary>Asistanın müşteriye bağlantısını verebileceği sayfalar (JSON, yönlendirmeler); boşsa yalnız sipariş takip.</summary>
     public string? ShortcutsJson { get; set; }
+
+    // ── Özellikler. Ayrıntıları (süreler, kupon, iptal edilebilir durumlar, SMS terminali) aynı sitenin Web Sitesi AI Asistanı
+    // ayarlarından okunur; burada yalnız sosyal medyada açık olup olmadıkları durur (SocialAssistantWidgets).
+
+    /// <summary>"Ne Zaman Gelir?": müşteri sorunca tahmini teslim günü yazılır (süreler Web Sitesi AI Asistanı'ndan).</summary>
+    public bool IsDeliveryEstimateEnabled { get; set; }
+    /// <summary>Beğenilen ürünle birlikte alınan ürünler önerilir (Web Sitesi AI Asistanı'nın çıkardığı eşleşmeler).</summary>
+    public bool IsProductPairingEnabled { get; set; }
+    /// <summary>Teklif, randevu, demo isteyenden ad, telefon ve istek sorulur; kayıt Talepler'e düşer.</summary>
+    public bool IsLeadEnabled { get; set; }
+    /// <summary>Kararsız müşteriye bir kez indirim kuponu verilir (kupon Web Sitesi AI Asistanı'nınkidir).</summary>
+    public bool IsCouponEnabled { get; set; }
+    /// <summary>Tükenen ürün gelince SMS ile haber verilir (Instagram 24 saatten sonra mesaja izin vermez).</summary>
+    public bool IsStockAlertEnabled { get; set; }
+    /// <summary>Fiyatı düşünce SMS ile haber verilir.</summary>
+    public bool IsPriceAlertEnabled { get; set; }
+    /// <summary>Ürün bağlantılarına takip kodu eklenir; Instagram'dan gelen satış raporlarda görünür.</summary>
+    public bool IsSalesTrackingEnabled { get; set; }
+    /// <summary>Konuşma bitince müşteriden puan istenir (Instagram'ın hızlı cevap düğmeleriyle).</summary>
+    public bool IsRatingEnabled { get; set; }
+    /// <summary>Puanın biçimi (<see cref="SocialAssistantCodes.RatingStyles"/>): 1-5 yıldız ya da Yeterli / Yetersiz.</summary>
+    public string RatingStyle { get; set; } = SocialAssistantCodes.RatingStyles.Stars;
+
+    // ── Sipariş işlemleri: telefon SMS koduyla doğrulanır (SMS terminali ve iptal kuralları Web Sitesi AI Asistanı'ndan).
+
+    /// <summary>İade / değişim talebi alınır; talep Sipariş Takip &amp; İade'ye düşer.</summary>
+    public bool IsOrderReturnEnabled { get; set; }
+    /// <summary>İptal edilebilir durumdaki sipariş iptal edilir.</summary>
+    public bool IsOrderCancelEnabled { get; set; }
+
+    // ── Müşteri bilgileri
+
+    /// <summary>İlk sorusu cevaplanan müşteriden bir kez telefonu istenir (vermek zorunda değildir).</summary>
+    public bool IsPhoneAsked { get; set; }
+    /// <summary>Telefon kaydedilmeden önce aydınlatma metni gösterilir ve onay istenir.</summary>
+    public bool IsPrivacyConsentRequired { get; set; }
+    /// <summary>Aydınlatma metninin adresi; boşsa Web Sitesi AI Asistanı'ndaki adres kullanılır.</summary>
+    public string? PrivacyNoticeUrl { get; set; }
+    /// <summary>Telefonunu veren müşteriye kampanya SMS'i almak isteyip istemediği sorulur.</summary>
+    public bool IsAdvertSmsConsentAsked { get; set; }
     public Guid? LastUpdatedUserId { get; set; }
 }

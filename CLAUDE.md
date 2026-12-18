@@ -2486,6 +2486,26 @@ Pazaryeri soruları ve site sohbetleri (ileride sosyal medya) tek listede. Ekran
     kalır; cevabı temsilci verecekken mesai dışında yazana mesai bilgisi bir kez gider (`OutOfHoursNoticeDate`).
   - Asistanın gönderdiği mesaj Instagram'da `MessageRoles.Assistant`'tır (yankısı temsilci sayılmaz); ürünler generic template
     kartıyla gider, gönderilemezse ad + bağlantı metinle yazılır.
+  - **Web Sitesi AI Asistanı'nın özellikleri (2026-12-18) aynı servislerle çalışır, ikinci kopya yazılmaz.** Özellik grupları
+    `ISocialAssistantTools`'tur (müşteri: talep, iletişim, puan; satış: Ne Zaman Gelir?, birlikte alınanlar; sipariş: iade /
+    değişim, iptal; haber verme; kupon); her cevapta açık olanlar talimata ve araçlara girer. Yeni özellik yeni grup olarak eklenir.
+    - Servislere kaydedilmeyen bir sohbet oturumu verilir (`SocialAssistantTurn.Session`, `Id` = yazışma); servislerin yazdığı ad,
+      telefon ve telefon doğrulaması cevaptan sonra `SocialAssistantConversations`'a alınır. Sosyal medya için DB'de widget ya da
+      oturum satırı açılmaz (listelere ve raporlara karışır).
+    - Özelliğin açık olduğu sosyal medya ayarındadır (`SocialAssistantSettings.Is…Enabled`); ayrıntısı (teslim süreleri, kupon kodu,
+      iptal edilebilir durumlar, SMS terminalleri, birlikte alınanlar) ürünlerin okunduğu sitenin Web Sitesi AI Asistanı kaydından
+      gelir (`SocialAssistantWidgets.Build`), orada yoksa özellik çalışmaz; ayar ekranı bunu `Shared` ile gösterir.
+    - Form ve düğme yoktur: bilgiler mesajla sorulur, araç kaydeder. Talep Talepler'e (`StorefrontLeads`, `SessionId` = yazışma),
+      haber isteği Haber Bekleyenler'e düşer (`StockAlerts` / `PriceAlerts`'in oturum FK'si bunun için kaldırıldı); iade talebi
+      Sipariş Takip & İade'ye gider. Kupon yazışmaya yazılır (`CouponCode`, yazışma başına bir kez), `StorefrontCouponOffers`'a girmez.
+    - Aydınlatma metni onayı istenmişse telefon onaysız kaydedilmez (`SocialAssistantConsent`). Puan konuşma sonunda Instagram hızlı
+      cevap düğmeleriyle sorulur (`SocialAssistantRating`, en çok 13 düğme, başlık 20 harf); müşterinin bastığı düğme metin olarak
+      gelir, puan yazışmaya yazılır ve AI'a gitmez. Engelli hesaplara (`SocialAssistantBlockedAccounts`, kullanıcı adıyla) cevap
+      yazılmaz. Asistanın öğrendikleri Sohbetler'de konuşmanın yanında "AI'ın kaydettikleri" bölümündedir.
+    - Satış takibi bağlantılara UTM kodu ekler (`utm_source=<kanal>&utm_medium=social_assistant`); satış sitenin kendi analiz
+      aracında görünür. Bizim raporlarımızda ciro için sitede asistan kodu ve sosyal medya eşleştirmesi gerekir (yapılmadı).
+    - Tahmini görsel sosyal medyada yoktur: görsel sitedeki sohbet oturumuna yazılıyor; Instagram'a görsel gönderme ve ayrı iş
+      gerekir (yapılmadı).
   - Script sırası: `Migrations/SocialAssistant/2026-12-17/AddSocialAssistant.sql` (gömülü, API açılırken kurulur) → API → client →
     `AddSocialAssistantMenus.sql` (menü, rol, uygulama kaydı, lisanslar, AI modeli). Menü scripti çalışmadan Instagram mesajları
     Sohbetler'de görünmez.

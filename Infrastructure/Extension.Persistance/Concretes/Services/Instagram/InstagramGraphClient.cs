@@ -158,6 +158,25 @@ public sealed class InstagramGraphClient(IHttpClientFactory httpClientFactory, I
         return ReadString(document.RootElement, "message_id") ?? throw InstagramErrors.RequestFailed("Mesaj kimliği dönmedi.");
     }
 
+    /// <summary>
+    /// Kişiye metin ve altında hızlı cevap düğmeleri gönderir; Instagram'daki mesaj kimliğini döner. Düğmeye basılınca yazısı kişinin
+    /// mesajı olarak gelir; düğmeler yalnız son mesajda görünür.
+    /// </summary>
+    public async Task<string> SendQuickRepliesAsync(
+        string accessToken, string accountId, string recipientId, string text, IReadOnlyList<InstagramQuickReply> options, CancellationToken cancellationToken)
+    {
+        var quickReplies = options
+            .Take(InstagramCodes.TemplateLimits.MaxQuickReplies)
+            .Select(o => new { content_type = "text", title = Shorten(o.Title, InstagramCodes.TemplateLimits.MaxButtonTitleLength), payload = o.Payload })
+            .ToList();
+        if (quickReplies.Count == 0)
+            return await SendTextAsync(accessToken, accountId, recipientId, text, cancellationToken);
+
+        var body = new { recipient = new { id = recipientId }, message = new { text, quick_replies = quickReplies } };
+        using var document = await SendAsync(HttpMethod.Post, $"{Uri.EscapeDataString(accountId)}/messages", accessToken, body, cancellationToken);
+        return ReadString(document.RootElement, "message_id") ?? throw InstagramErrors.RequestFailed("Mesaj kimliği dönmedi.");
+    }
+
     private static Dictionary<string, object> ToElement(InstagramCard card)
     {
         var element = new Dictionary<string, object> { ["title"] = Shorten(card.Title, InstagramCodes.TemplateLimits.MaxTitleLength) };

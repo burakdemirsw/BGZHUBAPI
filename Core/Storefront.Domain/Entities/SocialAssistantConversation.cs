@@ -26,4 +26,36 @@ public class SocialAssistantConversation : BaseEntity
     /// müşteriye bir kapalı sürede bir kez gider.
     /// </summary>
     public DateTime? OutOfHoursNoticeDate { get; set; }
+
+    // ── Asistanın yazışmada öğrendikleri (Sohbetler'de konuşmanın yanında görünür)
+
+    /// <summary>Müşterinin asistana yazdığı adı soyadı.</summary>
+    public string? CustomerName { get; set; }
+    /// <summary>Müşterinin asistana yazdığı cep telefonu (5xxxxxxxxx).</summary>
+    public string? CustomerPhone { get; set; }
+    /// <summary>Müşterinin aydınlatma metnini onayladığı an (UTC).</summary>
+    public DateTime? PrivacyConsentDate { get; set; }
+    /// <summary>Müşterinin kampanya SMS'ine izin verdiği an (UTC); izin vermediyse boş.</summary>
+    public DateTime? AdvertSmsConsentDate { get; set; }
+    /// <summary>Puanın sorulduğu an (UTC); cevap bundan sonraki ilk müşteri mesajında aranır.</summary>
+    public DateTime? RatingAskedDate { get; set; }
+    /// <summary>Müşterinin puanı: 1-5 (Yeterli 5, Yetersiz 1).</summary>
+    public byte? RatingScore { get; set; }
+    public DateTime? RatedDate { get; set; }
+
+    /// <summary>Kararsız müşteriye verilen kupon (Web Sitesi AI Asistanı'nın kupon kodu); yazışmada bir kez verilir.</summary>
+    public string? CouponCode { get; set; }
+    public DateTime? CouponOfferedDate { get; set; }
+
+    // ── Telefon doğrulama (sipariş işlemleri; Web Sitesi AI Asistanı'nın sohbet oturumundaki alanlarla aynı anlamda)
+
+    public string? VerifiedPhone { get; set; }
+    public DateTime? PhoneVerifiedDate { get; set; }
+    public string? PhoneCodeHash { get; set; }
+    public string? PhoneCodePhone { get; set; }
+    public DateTime? PhoneCodeExpireDate { get; set; }
+    public int PhoneCodeAttemptCount { get; set; }
+    public int PhoneCodeSentCount { get; set; }
+    /// <summary>Sipariş bulunamayan arama sayısı; sınır dolunca yeniden aranmaz.</summary>
+    public int OrderLookupFailCount { get; set; }
 }

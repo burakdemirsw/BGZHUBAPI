@@ -28,7 +28,8 @@ namespace Storefront.Persistance.Concretes.Services.SocialAssistant;
 
 /// <summary>
 /// Cevabın girdisi. Widget ayarlardan kurulan, kaydedilmeyen mağaza bilgisidir (ortak ürün servisleri onu okur). PhotoJpeg:
-/// müşterinin son mesajlarındaki fotoğraf; Transcripts: yazıya dökülen sesli mesajlar (mesaj kimliğiyle).
+/// müşterinin son mesajlarındaki fotoğraf; Transcripts: yazıya dökülen sesli mesajlar (mesaj kimliğiyle). State: asistanın bu
+/// yazışmadaki durumu (öğrenilen ad / telefon, doğrulama); araçlar değiştirir, çalıştıran cevaptan sonra kaydeder.
 /// </summary>
 internal sealed record SocialAssistantRequest(
     SocialAssistantSetting Setting,
@@ -36,13 +37,15 @@ internal sealed record SocialAssistantRequest(
     SocialChannelProfile Channel,
     SocialThread Thread,
     byte[]? PhotoJpeg,
-    IReadOnlyDictionary<Guid, string> Transcripts);
+    IReadOnlyDictionary<Guid, string> Transcripts,
+    SocialAssistantConversation State);
 
 /// <summary>
 /// Asistanın cevabı: metin ve ürün kartları. OperatorReason doluysa müşteri yetkili istedi ya da asistan konuyu çözemedi: konuşma
-/// temsilciye bırakılır. IsAnswered false ise cevap üretilemedi (metin gönderilmez).
+/// temsilciye bırakılır. IsAnswered false ise cevap üretilemedi (metin gönderilmez). AskRating: cevaptan sonra puan düğmeleri gönderilir.
 /// </summary>
-internal sealed record SocialAssistantReply(string? Text, IReadOnlyList<SocialProductCard> Cards, bool IsAnswered, string? OperatorReason = null);
+internal sealed record SocialAssistantReply(
+    string? Text, IReadOnlyList<SocialProductCard> Cards, bool IsAnswered, string? OperatorReason = null, bool AskRating = false);
 
 /// <summary>
 /// Sosyal Medya AI Asistanı'nın cevabı. Ürün araçları Web Sitesi AI Asistanı ile ortaktır (<see cref="StorefrontProductToolkit"/>);
@@ -59,6 +62,7 @@ internal sealed partial class SocialAssistantEngine(
     IStorefrontShortcutService shortcutService,
     IConversationComplaintRecorder complaintRecorder,
     StorefrontProductScope productScope,
+    IEnumerable<ISocialAssistantTools> toolGroups,
     IOptions<StorefrontChatOptions> options,
     ILogger<SocialAssistantEngine> logger)
 {
@@ -69,7 +73,7 @@ internal sealed partial class SocialAssistantEngine(
 
     public async Task<SocialAssistantReply> ReplyAsync(SocialAssistantRequest request, CancellationToken cancellationToken)
     {
-        var turn = new Turn(request);
+        var turn = new SocialAssistantTurn(request);
         var (widget, thread) = (request.Widget, request.Thread);
         try
         {
@@ -84,10 +88,12 @@ internal sealed partial class SocialAssistantEngine(
             turn.CanCombine = turn.HasProducts && await combinationService.IsEnabledAsync(widget, cancellationToken);
             turn.Links = await GetLinksAsync(widget, cancellationToken);
             turn.ComplaintTypes = await GetComplaintTypesAsync(widget.CompanyId, cancellationToken);
+            foreach (var group in toolGroups)
+                await group.PrepareAsync(turn, cancellationToken);
 
             var instructions = await BuildInstructionsAsync(turn, cancellationToken);
             var input = BuildHistory(turn);
-            if (request.PhotoJpeg is { } photo)
+            if (request.PhotoJpeg is { } photo && request.Setting.IsPhotoEnabled)
                 await AttachPhotoAsync(input, photo, turn, cancellationToken);
             var tools = BuildTools(turn);
             var logContext = new AiRequestLogContext(widget.CompanyId, Source: AiRequestSources.SocialAssistantReply, SourceRecordId: thread.ConversationId);
@@ -121,7 +127,7 @@ internal sealed partial class SocialAssistantEngine(
                 return new SocialAssistantReply(null, [], IsAnswered: false);
             }
 
-            return new SocialAssistantReply(text, turn.Cards, IsAnswered: true, turn.OperatorReason);
+            return new SocialAssistantReply(text, turn.Cards, IsAnswered: true, turn.OperatorReason, turn.AskRating && turn.OperatorReason is null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -132,9 +138,14 @@ internal sealed partial class SocialAssistantEngine(
             logger.LogError(ex, "Sosyal medya asistanında cevap üretilemedi. Conversation={ConversationId}", thread.ConversationId);
             return new SocialAssistantReply(null, [], IsAnswered: false);
         }
+        finally
+        {
+            // Cevap üretilemese de araçların yaptığı (gönderilen kod, doğrulama, kaydedilen telefon) kaybolmaz.
+            turn.SaveSession();
+        }
     }
 
-    private async Task<string> BuildInstructionsAsync(Turn turn, CancellationToken cancellationToken)
+    private async Task<string> BuildInstructionsAsync(SocialAssistantTurn turn, CancellationToken cancellationToken)
     {
         var (setting, widget, channel) = (turn.Request.Setting, turn.Request.Widget, turn.Request.Channel);
         var entries = await GetKnowledgeAsync(setting, cancellationToken);
@@ -154,13 +165,17 @@ internal sealed partial class SocialAssistantEngine(
         builder.AppendLine("KURALLAR");
         builder.AppendLine($"- Bu bir {channel.Name} mesajlaşmasıdır: Türkçe, kısa ve samimi yaz (çoğunlukla 1-3 cümle, en fazla {channel.MaxTextLength} karakter). Karşındakine \"siz\" diye hitap et.");
         builder.AppendLine("- Düz metin yaz: kalın yazı, başlık, tablo, madde işareti ve markdown kullanma (mesajda olduğu gibi görünür). Emojiyi ölçülü kullan. Adres paylaşırken tam adresi yaz.");
-        builder.AppendLine("- Bu kanalda form ve düğme yoktur: ad, telefon, adres, ödeme bilgisi isteme ve kaydetme; kredi kartı numarası asla isteme, yazılırsa paylaşmamasını söyle.");
-        builder.AppendLine("- Bilmediğin konuda tahmin etme, uydurma; fiyat, stok, indirim, kampanya ya da teslim tarihi sözü verme.");
+        builder.AppendLine(turn.MayAskContact
+            ? "- Bu kanalda form ve düğme yoktur. Ad ve telefonu yalnız aşağıdaki bölümlerin söylediği işler için mesajla iste; adres ve ödeme bilgisi isteme, kredi kartı numarası asla isteme, yazılırsa paylaşmamasını söyle."
+            : "- Bu kanalda form ve düğme yoktur: ad, telefon, adres, ödeme bilgisi isteme ve kaydetme; kredi kartı numarası asla isteme, yazılırsa paylaşmamasını söyle.");
+        builder.AppendLine("- Bilmediğin konuda tahmin etme, uydurma; fiyat, stok, indirim, kampanya ya da teslim tarihi sözü verme (araçların hesapladığı tahmini ve kuponu söyleyebilirsin).");
         if (turn.HasProducts)
             AppendProductRules(builder, turn);
         else
             builder.AppendLine("- Ürün, fiyat ya da stok sorulursa firma bilgilerinde yazanı söyle; yazmıyorsa bilmediğini söyle ve gerekirse yetkiliye bırak.");
 
+        foreach (var group in toolGroups)
+            group.AppendRules(builder, turn);
         AppendLinks(builder, turn);
         if (setting.IsOperatorRequestEnabled)
             AppendOperatorRules(builder);
@@ -191,7 +206,7 @@ internal sealed partial class SocialAssistantEngine(
         return entries;
     }
 
-    private void AppendProductRules(StringBuilder builder, Turn turn)
+    private void AppendProductRules(StringBuilder builder, SocialAssistantTurn turn)
     {
         const string search = StorefrontProductToolkit.SearchProductsTool;
         const string details = StorefrontProductToolkit.GetProductDetailsTool;
@@ -209,13 +224,15 @@ internal sealed partial class SocialAssistantEngine(
         if (turn.CanCombine)
             builder.AppendLine(StorefrontCombinationTool.Rule(canOrder: false, search, show));
         builder.AppendLine("- Stokta olmayan ürünün yeniden gelip gelmeyeceğini bilmezsin; söz verme, istersen benzer ürün öner.");
+        if (turn.HasOrderTools)
+            return;
         builder.AppendLine(turn.Links.ContainsKey(StorefrontCodes.ShortcutTypes.OrderTracking)
             ? $"- Sipariş, kargo, iade ya da değişim sorulursa sipariş numarası ya da telefon isteme: siparişini aşağıdaki SAYFALAR'daki sipariş takip adresinden görebileceğini söyle ve adresi yaz."
             : "- Sipariş, kargo, iade ya da değişim sorulursa siparişini göremediğini söyle; mağaza bilgilerinde yolu yazıyorsa onu söyle, yazmıyorsa yetkiliye bırak.");
     }
 
     /// <summary>Firmanın yönlendirme sayfaları; adres ayardan gelir, model adres üretmez.</summary>
-    private static void AppendLinks(StringBuilder builder, Turn turn)
+    private static void AppendLinks(StringBuilder builder, SocialAssistantTurn turn)
     {
         if (turn.Links.Count == 0)
             return;
@@ -265,7 +282,7 @@ internal sealed partial class SocialAssistantEngine(
     /// Yazışmanın son mesajları: müşteri "user", asistan ve temsilci "assistant" (temsilcininki notla). Ekin adı ve yazıya dökülen
     /// sesli mesaj metne eklenir; mesaj sonu metni asistan cevaplarından silinir (AI onu kendisi yazmaya başlamaz).
     /// </summary>
-    private static List<OpenAiInputItem> BuildHistory(Turn turn)
+    private static List<OpenAiInputItem> BuildHistory(SocialAssistantTurn turn)
     {
         var footer = StorefrontMessageFooterRules.Normalize(turn.Request.Setting.MessageFooter);
         var input = new List<OpenAiInputItem>();
@@ -300,7 +317,7 @@ internal sealed partial class SocialAssistantEngine(
     }
 
     /// <summary>Müşterinin son fotoğrafı son müşteri mesajına eklenir: mağazada benzeyen ürünlerin notu ve fotoğrafın kendisi.</summary>
-    private async Task AttachPhotoAsync(List<OpenAiInputItem> input, byte[] jpeg, Turn turn, CancellationToken cancellationToken)
+    private async Task AttachPhotoAsync(List<OpenAiInputItem> input, byte[] jpeg, SocialAssistantTurn turn, CancellationToken cancellationToken)
     {
         var message = input.LastOrDefault(i => i.Role == "user");
         if (message is null)
@@ -314,7 +331,7 @@ internal sealed partial class SocialAssistantEngine(
         };
     }
 
-    private List<OpenAiTool> BuildTools(Turn turn)
+    private List<OpenAiTool> BuildTools(SocialAssistantTurn turn)
     {
         var tools = new List<OpenAiTool>();
         if (turn.HasProducts)
@@ -330,6 +347,8 @@ internal sealed partial class SocialAssistantEngine(
         if (turn.KnowledgeOverflow.Count > 0)
             tools.Add(StorefrontKnowledgeSearchTool.Definition);
         tools.Add(StorefrontComplaintTool.Definition(turn.ComplaintTypes));
+        foreach (var group in toolGroups)
+            tools.AddRange(group.BuildTools(turn));
         return tools;
     }
 
@@ -347,12 +366,20 @@ internal sealed partial class SocialAssistantEngine(
         },
     };
 
-    private async Task<string> ExecuteToolAsync(string? name, string? arguments, Turn turn, CancellationToken cancellationToken)
+    private async Task<string> ExecuteToolAsync(string? name, string? arguments, SocialAssistantTurn turn, CancellationToken cancellationToken)
     {
         try
         {
             using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(arguments) ? "{}" : arguments);
             var args = document.RootElement;
+            if (name is not null)
+            {
+                foreach (var group in toolGroups)
+                {
+                    if (await group.TryExecuteAsync(name, args, turn, cancellationToken) is { } output)
+                        return output;
+                }
+            }
 
             return name switch
             {
@@ -380,7 +407,7 @@ internal sealed partial class SocialAssistantEngine(
     }
 
     /// <summary>Kartlar kanalın görselli kartlarıdır; fiyatı olmayan ürün gösterilmez.</summary>
-    private async Task<string> ShowProductsAsync(IReadOnlyList<string> productIds, Turn turn, CancellationToken cancellationToken)
+    private async Task<string> ShowProductsAsync(IReadOnlyList<string> productIds, SocialAssistantTurn turn, CancellationToken cancellationToken)
     {
         var max = Math.Min(SocialAssistantCodes.MaxProductCards, turn.Request.Channel.MaxCards) - turn.Cards.Count;
         var (products, notAvailable) = await productTools.PickProductsAsync(productIds, Math.Max(max, 0), turn.ShownProductIds.Contains, turn, cancellationToken);
@@ -394,25 +421,15 @@ internal sealed partial class SocialAssistantEngine(
             }
 
             turn.ShownProductIds.Add(card.ProductId);
-            turn.Cards.Add(new SocialProductCard(card.Name, PriceText(card), card.ImageUrl, card.ProductUrl));
+            turn.Cards.Add(SocialAssistantCards.From(card, turn));
             shown.Add(new { product_id = card.ProductId, name = card.Name, price = card.Price, currency = card.CurrencyCode, in_stock = card.IsInStock });
         }
 
         return StorefrontToolJson.Serialize(new { shown, not_available = notAvailable });
     }
 
-    /// <summary>"1.299,90 TL" (indirimdeyse "1.299,90 TL (1.599,90 TL yerine)"); stokta yoksa "Tükendi" eklenir.</summary>
-    private static string PriceText(StorefrontProductCard card)
-    {
-        var currency = card.CurrencyCode is "TRY" or "TL" ? "TL" : card.CurrencyCode;
-        var price = $"{card.Price.ToString("N2", Turkish)} {currency}";
-        if (card.ListPrice is { } list && list > card.Price)
-            price += $" ({list.ToString("N2", Turkish)} {currency} yerine)";
-        return card.IsInStock ? price : $"{price} · Tükendi";
-    }
-
     /// <summary>Beden kartı yoktur: boy / kilo eksikse model mesajla sorar, sonuç metinle söylenir.</summary>
-    private async Task<string> RecommendSizeAsync(JsonElement args, Turn turn, CancellationToken cancellationToken)
+    private async Task<string> RecommendSizeAsync(JsonElement args, SocialAssistantTurn turn, CancellationToken cancellationToken)
     {
         var (product, advice, error) = await productTools.AdviseSizeAsync(args, turn, cancellationToken);
         if (error is not null || product is null || advice is null)
@@ -420,7 +437,7 @@ internal sealed partial class SocialAssistantEngine(
         return StorefrontProductToolkit.DescribeSizeAdvice(product, advice);
     }
 
-    private static string NotifyOperator(string? reason, Turn turn)
+    private static string NotifyOperator(string? reason, SocialAssistantTurn turn)
     {
         var text = string.IsNullOrWhiteSpace(reason) ? "Müşteri yetkiliyle görüşmek istiyor" : reason.Trim();
         turn.OperatorReason = text.Length > SocialAssistantCodes.MaxOperatorReasonLength ? text[..SocialAssistantCodes.MaxOperatorReasonLength] : text;
@@ -432,7 +449,7 @@ internal sealed partial class SocialAssistantEngine(
     }
 
     /// <summary>Şikâyet Sohbetler'in şikâyet listesine yazılır; müşteriye gösterilmez.</summary>
-    private async Task<string> RecordComplaintAsync(string? type, string? description, Turn turn, CancellationToken cancellationToken)
+    private async Task<string> RecordComplaintAsync(string? type, string? description, SocialAssistantTurn turn, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(description))
             return StorefrontToolJson.Serialize(new { error = "description boş olamaz." });
@@ -477,7 +494,7 @@ internal sealed partial class SocialAssistantEngine(
     /// Kanala gidecek metin: markdown işaretleri silinir, mesaj sonu metni eklenir, kanalın sınırını aşan metin cümle sonundan
     /// kısaltılır. Boşsa null.
     /// </summary>
-    private static string? ToChannelText(string? response, Turn turn)
+    private static string? ToChannelText(string? response, SocialAssistantTurn turn)
     {
         var text = response?.Trim();
         if (string.IsNullOrEmpty(text))
@@ -501,20 +518,4 @@ internal sealed partial class SocialAssistantEngine(
 
     [GeneratedRegex(@"(?m)^#{1,6}\s+")]
     private static partial Regex MarkdownHeading();
-
-    /// <summary>Bir cevabın durumu: okunan ürünler, gösterilecek kartlar ve yetkiliye bırakma.</summary>
-    private sealed class Turn(SocialAssistantRequest request) : IStorefrontProductTurn
-    {
-        public SocialAssistantRequest Request { get; } = request;
-        public StorefrontWidget Widget => Request.Widget;
-        public bool HasProducts { get; set; }
-        public bool CanCombine { get; set; }
-        public IReadOnlyDictionary<string, StorefrontShortcutSetting> Links { get; set; } = new Dictionary<string, StorefrontShortcutSetting>();
-        public IReadOnlyList<string> ComplaintTypes { get; set; } = [];
-        public IReadOnlyList<KnowledgeBasePromptEntry> KnowledgeOverflow { get; set; } = [];
-        public List<SocialProductCard> Cards { get; } = [];
-        public HashSet<string> ShownProductIds { get; } = new(StringComparer.Ordinal);
-        public string? OperatorReason { get; set; }
-        public Dictionary<string, StorefrontCatalogProductModel?> Products { get; } = new(StringComparer.Ordinal);
-    }
 }

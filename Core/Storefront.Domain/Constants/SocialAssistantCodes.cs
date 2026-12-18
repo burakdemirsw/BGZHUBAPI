@@ -11,6 +11,30 @@ public static class SocialAssistantCodes
         public static readonly string[] All = [Instagram];
     }
 
+    /// <summary>Konuşma sonundaki puanın biçimi.</summary>
+    public static class RatingStyles
+    {
+        /// <summary>1-5 yıldız.</summary>
+        public const string Stars = "stars";
+        /// <summary>Yeterli / Yetersiz.</summary>
+        public const string Helpful = "helpful";
+
+        public static readonly string[] All = [Stars, Helpful];
+    }
+
+    /// <summary>Engelli hesap adının (kullanıcı adı) ve notunun en uzun hâli.</summary>
+    public const int MaxBlockedUsernameLength = 100;
+    public const int MaxBlockedNoteLength = 200;
+
+    /// <summary>Şirketin en fazla engelli hesabı.</summary>
+    public const int MaxBlockedAccounts = 500;
+
+    /// <summary>Aynı konuşmada puan yeniden sorulmadan geçmesi gereken süre (gün).</summary>
+    public const int RatingRepeatDays = 7;
+
+    /// <summary>Aydınlatma metni adresinin en uzun hâli.</summary>
+    public const int MaxPrivacyNoticeUrlLength = 500;
+
     /// <summary>Müşterinin son mesajından sonra beklenen süre (saniye): art arda yazılan mesajlar tek cevapla yanıtlanır.</summary>
     public const int DefaultReplyDelaySeconds = 5;
     public const int MaxReplyDelaySeconds = 60;

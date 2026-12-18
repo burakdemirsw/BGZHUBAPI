@@ -44,6 +44,13 @@ public interface IInstagramMessageService
     /// olarak eklenir; mesaj kimliğini döner.
     /// </summary>
     Task<string> SendAssistantCardsAsync(Guid conversationId, IReadOnlyList<InstagramCard> cards, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sosyal Medya AI Asistanı'nın hızlı cevaplı mesajı: metin ve altında düğmeler (en çok
+    /// <see cref="Extension.Domain.Entities.InstagramCodes.TemplateLimits.MaxQuickReplies"/>). Müşteri düğmeye basınca düğmenin yazısı
+    /// onun mesajı olarak gelir. Yazışmaya metin ve düğmelerin adlarıyla eklenir; mesaj kimliğini döner.
+    /// </summary>
+    Task<string> SendAssistantQuickRepliesAsync(Guid conversationId, string text, IReadOnlyList<InstagramQuickReply> options, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -51,6 +58,9 @@ public interface IInstagramMessageService
 /// Sınırı aşan metin kısaltılır.
 /// </summary>
 public sealed record InstagramCard(string Title, string? Subtitle, string? ImageUrl, string? Url, string ButtonTitle);
+
+/// <summary>Hızlı cevap düğmesi: yazısı (en çok 20 karakter, uzunsa kısaltılır) ve dönen kod.</summary>
+public sealed record InstagramQuickReply(string Title, string Payload);
 
 /// <param name="Username">Kişinin Instagram kullanıcı adı; okunamadıysa null.</param>
 public sealed record InstagramReplyState(bool CanReply, string? BlockedReason, string? Username, DateTime? WindowEndDate);

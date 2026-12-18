@@ -22,6 +22,13 @@ internal static class SocialAssistantServiceRegistration
         services.AddScoped<ISocialAssistantSettingService>(provider => provider.GetRequiredService<SocialAssistantSettingService>());
         services.AddScoped<ISocialAssistantChannelState>(provider => provider.GetRequiredService<SocialAssistantSettingService>());
 
+        // Özellik grupları: asistan her cevapta hepsine sorar; kapalı özellik talimata ve araçlara girmez.
+        services.AddScoped<ISocialAssistantTools, SocialAssistantCustomerTools>();
+        services.AddScoped<ISocialAssistantTools, SocialAssistantSalesTools>();
+        services.AddScoped<ISocialAssistantTools, SocialAssistantOrderTools>();
+        services.AddScoped<ISocialAssistantTools, SocialAssistantAlertTools>();
+        services.AddScoped<ISocialAssistantTools, SocialAssistantCouponTools>();
+
         services.AddScoped<SocialAssistantEngine>();
         services.AddScoped<SocialAssistantConversationProcessor>();
         services.AddScoped<ISocialAssistantReplyRunner, SocialAssistantReplyRunner>();

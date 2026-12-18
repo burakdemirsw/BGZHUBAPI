@@ -1,0 +1,13 @@
+Sürüm 1.0.0.169 - 18.12.2026 14:39
+
+Sosyal Medya AI Asistanı
+- Asistan Instagram'da müşterinin iline göre siparişin tahmini teslim gününü söyler, beğenilen ürünle birlikte alınan ürünleri önerir.
+- Teklif, randevu ya da geri aranma isteyen müşterinin adını ve telefonunu alıp talebini Talepler ekranına kaydeder.
+- Kararsız müşteriye Web Sitesi AI Asistanı'ndaki kuponu verebilir; stokta olmayan ürün gelince ya da fiyatı düşünce SMS ile
+  haber verilmesini kaydeder.
+- Telefonunu doğrulayan müşterinin iade / değişim talebini alır, uygun siparişi iptal eder.
+- Müşteriden telefon isteme, aydınlatma metni onayı ve kampanya SMS'i izni ayarlanabilir; istenirse konuşma sonunda müşteriye
+  puan sorulur.
+- Belirli hesaplara AI cevap yazmaz (Engelli Hesaplar); ürün bağlantılarına satış takibi kodu eklenebilir.
+Sohbetler
+- Instagram mesajının yanında asistanın müşteriden öğrendikleri (ad, telefon, izinler, puan) görünür.

@@ -1,33 +1,128 @@
 using System;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Storefront.Application.DTOs.SocialAssistant;
+using Storefront.Application.Repositories;
 using Storefront.Domain.Entities;
+using Storefront.Persistance.Concretes.Services.Delivery;
+using Storefront.Persistance.Concretes.Services.Geography;
+using Storefront.Persistance.Concretes.Services.OrderStatus;
 
 namespace Storefront.Persistance.Concretes.Services.SocialAssistant;
 
 /// <summary>
-/// Ortak ürün servisleri (arama, ayrıntı, benzer, kombin, beden, yönlendirme, mesai saatleri) mağazayı widget'tan okur. Sosyal Medya
-/// AI Asistanı'nın widget'ı yoktur: ayarlarından bellekte kurulur, kaydedilmez. Sipariş, kupon ve haber özellikleri kapalıdır.
+/// Ortak servisler (ürün araçları, teslim tahmini, birlikte alınanlar, talep, kupon, haber verme, sipariş işlemleri) mağazayı ve
+/// ayarı widget'tan okur. Sosyal Medya AI Asistanı'nın widget'ı yoktur: ayarlarından bellekte kurulur, kaydedilmez. Özelliklerin
+/// ayrıntısı (teslim süreleri, kupon, iptal edilebilir durumlar, SMS terminalleri, birlikte alınan ürünler) aynı sitenin Web Sitesi
+/// AI Asistanı kaydından alınır; özelliğin sosyal medyada açık olup olmadığı sosyal medya ayarındadır. Sohbetten sipariş kapalıdır.
 /// </summary>
 internal static class SocialAssistantWidgets
 {
-    public static StorefrontWidget Build(SocialAssistantSetting setting, string? domain) => new()
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
-        Id = setting.Id,
-        CompanyId = setting.CompanyId,
-        CompanyExtensionId = setting.CompanyExtensionId ?? Guid.Empty,
-        AssistantMode = setting.AssistantMode,
-        AllowedDomains = domain ?? string.Empty,
-        CriticalStock = setting.CriticalStock,
-        IsCombinationEnabled = setting.IsCombinationEnabled,
-        IsWorkingHoursEnabled = setting.IsWorkingHoursEnabled,
-        WorkingHoursJson = setting.WorkingHoursJson,
-        OutOfHoursMessage = setting.OutOfHoursMessage,
-        ShortcutsJson = setting.ShortcutsJson,
-        IsOperatorRequestEnabled = setting.IsOperatorRequestEnabled,
-        IsPhotoEnabled = setting.IsPhotoEnabled,
-        IsVoiceEnabled = setting.IsVoiceEnabled,
-        MessageFooter = setting.MessageFooter,
-        MaxAiCostPerChat = setting.MaxAiCostPerChat,
-        IsOrderEnabled = false,
-        IsActive = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
+
+    /// <param name="storefront">Aynı sitenin Web Sitesi AI Asistanı (<see cref="FindStorefrontAsync"/>); yoksa ayrıntısı oradan gelen özellikler kapalıdır.</param>
+    public static StorefrontWidget Build(SocialAssistantSetting setting, string? domain, StorefrontWidget? storefront = null)
+    {
+        var widget = new StorefrontWidget
+        {
+            Id = setting.Id,
+            CompanyId = setting.CompanyId,
+            CompanyExtensionId = setting.CompanyExtensionId ?? Guid.Empty,
+            AssistantMode = setting.AssistantMode,
+            AllowedDomains = domain ?? string.Empty,
+            CriticalStock = setting.CriticalStock,
+            IsCombinationEnabled = setting.IsCombinationEnabled,
+            IsWorkingHoursEnabled = setting.IsWorkingHoursEnabled,
+            WorkingHoursJson = setting.WorkingHoursJson,
+            OutOfHoursMessage = setting.OutOfHoursMessage,
+            ShortcutsJson = setting.ShortcutsJson,
+            IsOperatorRequestEnabled = setting.IsOperatorRequestEnabled,
+            IsPhotoEnabled = setting.IsPhotoEnabled,
+            IsVoiceEnabled = setting.IsVoiceEnabled,
+            MessageFooter = setting.MessageFooter,
+            MaxAiCostPerChat = setting.MaxAiCostPerChat,
+            IsLeadFormEnabled = setting.IsLeadEnabled,
+            IsPrivacyConsentRequired = setting.IsPrivacyConsentRequired,
+            PrivacyNoticeUrl = setting.PrivacyNoticeUrl ?? storefront?.PrivacyNoticeUrl,
+            IsOrderEnabled = false,
+            IsActive = true,
+        };
+        // Ayrıntısı Web Sitesi AI Asistanı'nda olan özellikler: ancak ürünler aynı siteden okunuyorsa.
+        if (storefront is null || setting.CompanyExtensionId is null || storefront.CompanyExtensionId != setting.CompanyExtensionId)
+            return widget;
+
+        if (setting.IsDeliveryEstimateEnabled)
+            widget.DeliveryEstimateJson = JsonSerializer.Serialize(StorefrontDeliveryEstimateRules.GetSettings(storefront) with { IsEnabled = true }, Json);
+        if (setting.IsProductPairingEnabled && storefront.IsProductPairingEnabled)
+        {
+            widget.IsProductPairingEnabled = true;
+            widget.ProductPairsDate = storefront.ProductPairsDate;
+            widget.ProductPairsOrderCount = storefront.ProductPairsOrderCount;
+        }
+        if (setting.IsCouponEnabled && !string.IsNullOrWhiteSpace(storefront.CouponCode))
+        {
+            widget.IsCouponEnabled = true;
+            widget.IsCouponForUndecided = true;
+            widget.CouponCode = storefront.CouponCode;
+            widget.CouponDiscountType = storefront.CouponDiscountType;
+            widget.CouponMinCartTotal = storefront.CouponMinCartTotal;
+        }
+        if ((setting.IsStockAlertEnabled || setting.IsPriceAlertEnabled) && storefront.StockAlertSmsCompanyExtensionId is { } alertSms)
+        {
+            widget.StockAlertSmsCompanyExtensionId = alertSms;
+            widget.IsStockAlertEnabled = setting.IsStockAlertEnabled;
+            widget.IsPriceAlertEnabled = setting.IsPriceAlertEnabled;
+        }
+        if ((setting.IsOrderReturnEnabled || setting.IsOrderCancelEnabled) && storefront.OrderStatusSmsCompanyExtensionId is { } orderSms)
+        {
+            widget.IsOrderStatusEnabled = true;
+            widget.IsPhoneVerificationEnabled = true;
+            widget.OrderStatusSmsCompanyExtensionId = orderSms;
+            if (setting.IsOrderReturnEnabled)
+            {
+                // Sitede ikisi de kapalıysa (asistan yalnız sosyal medyada iade alıyor) talep iadedir.
+                widget.IsOrderExchangeEnabled = storefront.IsOrderExchangeEnabled;
+                widget.IsOrderReturnEnabled = storefront.IsOrderReturnEnabled || !storefront.IsOrderExchangeEnabled;
+            }
+            if (setting.IsOrderCancelEnabled)
+            {
+                widget.IsOrderCancelEnabled = true;
+                widget.OrderCancelMode = storefront.OrderCancelMode;
+                widget.OrderCancelStatusCodes = storefront.OrderCancelStatusCodes;
+            }
+        }
+        return widget;
+    }
+
+    /// <summary>Ürünlerin okunduğu sitenin Web Sitesi AI Asistanı; site seçilmediyse ya da sitede asistan yoksa null.</summary>
+    public static Task<StorefrontWidget?> FindStorefrontAsync(
+        IStorefrontRepository<StorefrontWidget> widgetRepository, SocialAssistantSetting setting, CancellationToken cancellationToken)
+        => setting.CompanyExtensionId is { } siteId
+            ? widgetRepository.GetWhere(w => w.CompanyId == setting.CompanyId && w.CompanyExtensionId == siteId, tracking: false).FirstOrDefaultAsync(cancellationToken)
+            : Task.FromResult<StorefrontWidget?>(null);
+
+    /// <summary>Ayar ekranı: özelliklerin Web Sitesi AI Asistanı'nda hazır olan ayrıntıları.</summary>
+    public static SocialAssistantSharedSettings Describe(StorefrontWidget? storefront)
+    {
+        var returnKinds = new StorefrontWidget
+        {
+            IsOrderExchangeEnabled = storefront?.IsOrderExchangeEnabled ?? false,
+            IsOrderReturnEnabled = storefront is null || storefront.IsOrderReturnEnabled || !storefront.IsOrderExchangeEnabled,
+        };
+        return new SocialAssistantSharedSettings(
+            storefront is not null,
+            storefront is not null && StorefrontProvinces.Find(StorefrontDeliveryEstimateRules.GetSettings(storefront).OriginCity) is not null,
+            storefront is { IsProductPairingEnabled: true, ProductPairsDate: not null },
+            !string.IsNullOrWhiteSpace(storefront?.CouponCode),
+            storefront?.StockAlertSmsCompanyExtensionId is not null,
+            storefront?.OrderStatusSmsCompanyExtensionId is not null,
+            StorefrontReturnKinds.Title(returnKinds),
+            storefront?.PrivacyNoticeUrl);
+    }
 }

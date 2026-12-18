@@ -2,6 +2,7 @@
     Kenar menü: "Sosyal Medya AI Asistanı" ayrı başlık ("Web Sitesi AI Asistanı"nın hemen altı; o yoksa en sonda) ve altında
       - Sohbetler             /conversations                        (ortak ekran; bu gruptaki satır, ötekiler gibi)
       - Müşteri Şikâyetleri   /conversations/complaints             (ortak ekran)
+      - Talepler              /storefront/leads                     (ortak ekran: Web Sitesi AI Asistanı'nın Talepler'i; 2026-12-18)
       - Hazır Cevaplar        /social-assistant/canned-answers
       - Bilgi Bankası         /social-assistant/knowledge
       - Arka Plan Servisleri  /social-assistant/background-jobs
@@ -71,6 +72,15 @@ FROM (VALUES
 ) p (Name, Description, Url, Icon, OrderIndex, IsInvisible, IsShared)
 WHERE (p.IsShared = 0 AND NOT EXISTS (SELECT 1 FROM dbo.Menus m WHERE m.Url = p.Url))
    OR (p.IsShared = 1 AND NOT EXISTS (SELECT 1 FROM dbo.Menus m WHERE m.Url = p.Url AND m.ParentId = @titleId));
+
+-- Talepler (2026-12-18): asistanın Instagram'da aldığı teklif / randevu / demo talepleri Web Sitesi AI Asistanı'nın Talepler
+-- ekranına düşer; bu gruba da aynı adresle eklenir, Müşteri Şikâyetleri'nin altına.
+IF NOT EXISTS (SELECT 1 FROM dbo.Menus WHERE Url = N'/storefront/leads' AND ParentId = @titleId)
+BEGIN
+    UPDATE dbo.Menus SET OrderIndex = OrderIndex + 1, UpdatedDate = @now WHERE ParentId = @titleId AND OrderIndex >= 2;
+    INSERT INTO dbo.Menus (Id, ParentId, Name, Description, Url, Icon, OrderIndex, ColorCode, IsBlocked, IsInvisible, CreatedDate, UpdatedDate, IsTitle)
+    VALUES (NEWID(), @titleId, N'Talepler', N'Mesajlardan bırakılan teklif, randevu ve demo talepleri', N'/storefront/leads', N'fa-solid fa-clipboard-list', 2, NULL, 0, 0, @now, @now, 0);
+END;
 
 -- Yeni rol
 IF NOT EXISTS (SELECT 1 FROM dbo.Roles WHERE RoleDescription = @appName)
