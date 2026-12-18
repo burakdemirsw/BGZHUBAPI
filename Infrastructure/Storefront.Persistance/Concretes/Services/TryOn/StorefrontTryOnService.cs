@@ -132,7 +132,7 @@ public sealed class StorefrontTryOnService(
             || !await aiCreditService.HasCreditAsync(widget.CompanyId, AppCodes.StorefrontAssistant, cancellationToken)
             || await IsChatCostLimitReachedAsync(widget, session, cancellationToken))
             throw StorefrontErrors.TryOnUnavailable;
-        if (request.IsProductPage)
+        if (request.IsProductPage && widget.IsTryOnContactRequired)
             StorefrontPhoneRequestRules.EnsureContact(session);
 
         var productId = request.ProductId?.Trim();

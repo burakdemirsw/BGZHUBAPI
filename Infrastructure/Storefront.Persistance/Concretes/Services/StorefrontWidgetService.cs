@@ -316,6 +316,9 @@ public partial class StorefrontWidgetService(
         widget.IsCombinePageToolEnabled = request.IsCombinePageToolEnabled ?? widget.IsCombinePageToolEnabled;
         widget.IsStockAlertPageButtonEnabled = request.IsStockAlertPageButtonEnabled ?? widget.IsStockAlertPageButtonEnabled;
         widget.IsTryOnPageButtonEnabled = request.IsTryOnPageButtonEnabled ?? widget.IsTryOnPageButtonEnabled;
+        widget.IsStockAlertContactRequired = request.IsStockAlertContactRequired ?? widget.IsStockAlertContactRequired;
+        widget.IsCombineContactRequired = request.IsCombineContactRequired ?? widget.IsCombineContactRequired;
+        widget.IsTryOnContactRequired = request.IsTryOnContactRequired ?? widget.IsTryOnContactRequired;
         widget.IsOperatorRequestEnabled = request.IsOperatorRequestEnabled ?? widget.IsOperatorRequestEnabled;
         if (request.OperatorWait is { } operatorWait)
             StorefrontOperatorWaitRules.Apply(widget, operatorWait);
@@ -572,7 +575,10 @@ public partial class StorefrontWidgetService(
         StorefrontDeliveryEstimateRules.GetSettings(w),
         w.IsCombinePageToolEnabled,
         w.IsStockAlertPageButtonEnabled,
-        w.IsTryOnPageButtonEnabled);
+        w.IsTryOnPageButtonEnabled,
+        w.IsStockAlertContactRequired,
+        w.IsCombineContactRequired,
+        w.IsTryOnContactRequired);
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexColorRegex();

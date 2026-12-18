@@ -148,8 +148,8 @@
  *   tanımlıdır; tanınmayan sayfada düğme çıkmaz. Düğme sohbeti açar ve aracın formunu sohbete getirir (askTool: aracın işlemi,
  *   isProductPage); config.isSizeFinderInChat kapalıysa "Bedenimi Bul"un, config.isDeliveryEstimateInChat kapalıysa "Ne Zaman
  *   Gelir?"in formu ve sonucu sayfadaki küçük penceredir (PAGE_TOOLS.openWindow: size-advice / delivery-estimate), sohbete bir şey
- *   yazılmaz. Ad soyad ve telefon alınmadan form gelmez: mağazanın telefon ayarı ne olursa olsun istenir
- *   ("Bedenimi Bul"da mağaza kapatabilir: sunucu sormaz, form doğrudan gelir; pencerede oturum ilk ölçüde açılır). İstek ve sonuç
+ *   yazılmaz. Ad soyad ve telefon alınmadan form gelmez: mağazanın telefon ayarı ne olursa olsun istenir (mağaza her araçta
+ *   kapatabilir: sunucu sormaz, form doğrudan gelir; pencerede oturum ilk gönderimde açılır). İstek ve sonuç
  *   sohbette kalır; ziyaretçi sorusuna oradan devam eder. Düğme sohbet düğmesiyle birlikte görünür / gizlenir.
  * - Gelince haber ver: asistan stokta olmayan ürün için "stock_alert" kartını gösterir; ziyaretçi bedeni seçip düğmeye basınca
  *   (create_stock_alert) ürün yeniden satışa girdiğinde numarasına SMS gider. Numara sohbetin başında girildiyse kartta maskeli
@@ -5793,7 +5793,7 @@ svg { width: 18px; height: 18px; }
   }
 
   /**
-   * "Ne Zaman Gelir?" penceresi (config.isDeliveryEstimateInChat kapalı): bilinmiyorsa ad soyad ve telefon (her zaman istenir), sonra
+   * "Ne Zaman Gelir?" penceresi (config.isDeliveryEstimateInChat kapalı): mağaza istiyorsa ve bilinmiyorsa ad soyad ve telefon, sonra
    * il, yerinde tahmini teslim. Sohbet açılmaz, sohbete bir şey yazılmaz; sepete müşteri sayfanın kendi düğmesiyle ekler.
    */
   async function openDeliveryWindow(productId, opener) {

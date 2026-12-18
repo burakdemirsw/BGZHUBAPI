@@ -25,9 +25,9 @@ internal static class StorefrontPhoneRequestRules
         => session.OperatorRequestedDate is null && IsAskedAfterAnswer(widget, session);
 
     /// <summary>
-    /// Ürün sayfasındaki düğme ("Bedenimi Bul", "Gelince Haber Ver", "Üzerimde Gör"): mağazanın telefon ayarı ne olursa olsun ad soyad
-    /// ve telefon alınmadan araç kullanılmaz ("Bedenimi Bul"da mağaza kapatabilir: IsSizeFinderContactRequired). Siparişte müşteri kaydı
-    /// açıldıysa ikisi de bellidir.
+    /// Ürün sayfasındaki düğme: mağazanın telefon ayarı ne olursa olsun ad soyad ve telefon alınmadan araç kullanılmaz; mağaza her
+    /// araçta kapatabilir (IsSizeFinderContactRequired, IsStockAlertContactRequired, IsCombineContactRequired, IsTryOnContactRequired,
+    /// "Ne Zaman Gelir?"de DeliveryEstimateJson.IsContactRequired). Siparişte müşteri kaydı açıldıysa ikisi de bellidir.
     /// </summary>
     public static bool IsContactMissing(StorefrontChatSession session)
         => session.CustomerId is null && (string.IsNullOrWhiteSpace(session.VisitorName) || !HasPhone(session));

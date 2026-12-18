@@ -83,12 +83,14 @@ public class StorefrontStockAlertService(
 
     /// <summary>
     /// "Gelince Haber Ver": ziyaretçinin isteği, baktığı ürünle birlikte sohbete yazılır ve tükenen seçeneklerin kartı gösterilir.
-    /// Seçmeden giden ziyaretçi de adı, telefonu ve ürünüyle Sohbetler'de görünür.
+    /// Seçmeden giden ziyaretçi de adı, telefonu ve ürünüyle Sohbetler'de görünür. Mağaza ad ve telefon istemiyorsa
+    /// (IsStockAlertContactRequired kapalı) kart doğrudan gelir, haber SMS'i için telefonu kart sorar.
     /// </summary>
     private async Task<StorefrontActionResult> StartFromPageAsync(
         StorefrontWidget widget, StorefrontChatSession session, string productId, CancellationToken cancellationToken)
     {
-        StorefrontPhoneRequestRules.EnsureContact(session);
+        if (widget.IsStockAlertContactRequired)
+            StorefrontPhoneRequestRules.EnsureContact(session);
 
         var product = await productService.GetProductAsync(widget, productId, cancellationToken);
         if (product is not { IsActive: true })

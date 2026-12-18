@@ -106,6 +106,11 @@ public class StorefrontWidget : BaseEntity
     /// </summary>
     public bool IsStockAlertPageButtonEnabled { get; set; } = true;
     /// <summary>
+    /// Ürün sayfasındaki "Gelince Haber Ver" düğmesi bedenleri göstermeden önce ad soyad ve telefon ister (varsayılan açık). Kapalıyken
+    /// bedenler doğrudan gelir; haber SMS'i için telefonu kart sorar.
+    /// </summary>
+    public bool IsStockAlertContactRequired { get; set; } = true;
+    /// <summary>
     /// Asistanın haber SMS'lerinin gideceği terminal (şirketin NetGSM / Telsam eklentisi). "Gelince haber ver", "fiyatı düşünce
     /// haber ver", havale takibi ve sepet hatırlatmasının SMS'i ortak kullanır; biri açıkken zorunludur.
     /// </summary>
@@ -201,6 +206,8 @@ public class StorefrontWidget : BaseEntity
     /// alınanlar sohbette gösterilir.
     /// </summary>
     public bool IsCombinePageToolEnabled { get; set; }
+    /// <summary>"Kombinini Gör" ürünleri göstermeden önce ad soyad ve telefon ister (varsayılan açık); kapalıyken ürünler doğrudan gelir.</summary>
+    public bool IsCombineContactRequired { get; set; } = true;
     /// <summary>Ziyaretçi fotoğraf gönderip ürün arayabilir (varsayılan açık); sunucuda resimle arama kapalıysa etkisi yoktur.</summary>
     public bool IsPhotoEnabled { get; set; } = true;
     /// <summary>Ziyaretçi sesli mesaj gönderebilir (varsayılan açık); sunucuda yazıya dökme kapalıysa etkisi yoktur.</summary>
@@ -218,6 +225,8 @@ public class StorefrontWidget : BaseEntity
     /// Tahmini görsel sitenin ürün sayfasında "Üzerimde Gör" düğmesiyle de sunulur (varsayılan açık); kapalıyken yalnız sohbette.
     /// </summary>
     public bool IsTryOnPageButtonEnabled { get; set; } = true;
+    /// <summary>"Üzerimde Gör" düğmesi formu göstermeden önce ad soyad ve telefon ister (varsayılan açık); kapalıyken form doğrudan gelir.</summary>
+    public bool IsTryOnContactRequired { get; set; } = true;
     /// <summary>Mağazanın bir günde (Türkiye günü) oluşturulabilecek tahmini görsel sayısı; dolunca o gün yenisi oluşturulmaz.</summary>
     public int TryOnDailyLimit { get; set; } = 20;
     /// <summary>

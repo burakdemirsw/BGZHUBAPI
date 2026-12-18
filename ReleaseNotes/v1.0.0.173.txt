@@ -1,0 +1,6 @@
+Sürüm 1.0.0.173 - 18.12.2026 15:57
+
+Web Sitesi AI Asistanı
+- Ürün sayfasındaki her düğmenin (Gelince Haber Ver, Ne Zaman Gelir?, Kombinini Gör, Üzerimde Gör) müşteriden önce ad soyad ve
+  telefon isteyip istemeyeceği ayrı seçilebiliyor; istenmeyen düğmede form doğrudan geliyor. Gelince Haber Ver'de SMS için telefon
+  yine soruluyor.

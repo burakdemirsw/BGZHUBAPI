@@ -64,7 +64,8 @@ public class StorefrontDeliveryEstimateService(
     {
         if (!ShowsPageButton(widget))
             throw StorefrontErrors.DeliveryEstimateUnavailable;
-        StorefrontPhoneRequestRules.EnsureContact(session);
+        if (StorefrontDeliveryEstimateRules.IsContactRequired(widget))
+            StorefrontPhoneRequestRules.EnsureContact(session);
 
         var product = await FindPageProductAsync(widget, productId, cancellationToken) ?? throw StorefrontErrors.ProductNotFound;
         var estimate = Estimate(widget, city) ?? throw StorefrontErrors.DeliveryCityInvalid;
@@ -96,7 +97,7 @@ public class StorefrontDeliveryEstimateService(
             throw StorefrontErrors.DeliveryEstimateUnavailable;
         if (string.IsNullOrWhiteSpace(request.ProductId))
             throw StorefrontErrors.ProductNotFound;
-        if (request.IsProductPage)
+        if (request.IsProductPage && StorefrontDeliveryEstimateRules.IsContactRequired(widget))
             StorefrontPhoneRequestRules.EnsureContact(session);
 
         var product = await productService.GetProductAsync(widget, request.ProductId.Trim(), cancellationToken);

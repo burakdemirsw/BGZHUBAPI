@@ -344,12 +344,13 @@ public class StorefrontChatService(
         StorefrontDeliveryPageRequest request, StorefrontClientContext client, CancellationToken cancellationToken = default)
     {
         var widget = await ResolveWidgetAsync(request.PublicKey, client, cancellationToken);
-        // Form istenirken oturum olmayabilir; ad ve telefon alınmadıysa pencere önce onları ister (her zaman istenir).
+        // Form istenirken oturum olmayabilir; mağaza istiyorsa ve ad ya da telefon alınmadıysa pencere önce onları ister.
         var session = await FindActiveSessionAsync(widget.Id, request.SessionToken, DateTime.UtcNow, cancellationToken);
         if (string.IsNullOrWhiteSpace(request.City))
             return new StorefrontDeliveryPageResponse(
                 await deliveryEstimateService.FindPageFormAsync(widget, request.ProductId, cancellationToken),
-                IsContactMissing: session is null || StorefrontPhoneRequestRules.IsContactMissing(session));
+                IsContactMissing: StorefrontDeliveryEstimateRules.IsContactRequired(widget)
+                    && (session is null || StorefrontPhoneRequestRules.IsContactMissing(session)));
         if (session is null)
             throw StorefrontErrors.SessionNotFound;
 

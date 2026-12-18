@@ -47,6 +47,9 @@ public static class StorefrontDeliveryEstimateRules
     /// <summary>Araç açık ve gönderilen il biliniyor; sohbette sorulabilir.</summary>
     public static bool IsUsable(StorefrontWidget widget) => IsUsable(GetSettings(widget));
 
+    /// <summary>Ürün sayfasındaki düğme ili sormadan önce ad soyad ve telefon ister (kaydında yoksa açık).</summary>
+    public static bool IsContactRequired(StorefrontWidget widget) => GetSettings(widget).IsContactRequired;
+
     /// <summary>Araç kullanılabilir ve ürün sayfasındaki düğmede de dönmesi istenmiş.</summary>
     public static bool ShowsPageButton(StorefrontWidget widget)
         => GetSettings(widget) is { IsPageButtonEnabled: true } settings && IsUsable(settings);

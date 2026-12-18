@@ -40,7 +40,7 @@ public class StorefrontCombinationViewService(
             throw StorefrontErrors.CombinationUnavailable;
         if (string.IsNullOrWhiteSpace(request.ProductId))
             throw StorefrontErrors.ProductNotFound;
-        if (request.IsProductPage)
+        if (request.IsProductPage && widget.IsCombineContactRequired)
             StorefrontPhoneRequestRules.EnsureContact(session);
 
         var product = await productService.GetProductAsync(widget, request.ProductId.Trim(), cancellationToken);

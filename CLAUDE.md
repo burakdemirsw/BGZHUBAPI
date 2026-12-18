@@ -1966,8 +1966,12 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   - **Yeni araç da kendi düğmesiyle ve kendi aç / kapa ayarıyla eklenir:** `PageTools`, `StorefrontPageToolService`, `PAGE_TOOLS`,
     tıklama türü (`ClickTypes` + `CK_StorefrontClicks_ClickType`) ve panelde Özellikler kartı ile Tıklama Verileri.
   - **Ad soyad ve telefon alınmadan aracın formu gelmez** (kullanıcı kararı, 2026-12-17): mağazanın telefon ayarı ne olursa olsun
-    istenir (`StorefrontPhoneRequestRules.EnsureContact`, `STOREFRONT_129`). İstisna: "Bedenimi Bul"da mağaza kapatabilir
-    (`IsSizeFinderContactRequired`, yukarıda). İstek ürünüyle birlikte ziyaretçinin mesajı olarak
+    istenir (`StorefrontPhoneRequestRules.EnsureContact`, `STOREFRONT_129`). **Mağaza bunu her düğmede ayrı kapatabilir** (kullanıcı
+    kararı, 2026-12-18; aracın penceresinde "Önce ad soyad ve telefon iste", hepsi varsayılan açık): "Bedenimi Bul"
+    `IsSizeFinderContactRequired`, "Gelince Haber Ver" `IsStockAlertContactRequired` (kapalıyken SMS için telefonu kart sorar), "Ne
+    Zaman Gelir?" `DeliveryEstimateJson.IsContactRequired`, "Kombinini Gör" `IsCombineContactRequired`, "Üzerimde Gör"
+    `IsTryOnContactRequired` (`Migrations/Storefront/2026-12-18/AddStorefrontPageToolContact.sql`, gömülü). Yeni araç da bu ayarla
+    eklenir. Ayar yalnız düğmeden gelen isteğe (`IsProductPage`) bakar. İstek ürünüyle birlikte ziyaretçinin mesajı olarak
     yazılır (`StorefrontProductCards.CreatePageView`); formu doldurmadan giden de Sohbetler'de adı, telefonu ve ürünüyle görünür.
   - Hangi araçların düğmesi konacağını `storefront-chat/page-tools` söyler. Her sayfa açılışında çağrılır: yalnız ürün dizinine bakılır, site
     okunmaz. `size` aksesuar, ayakkabı ve tek beden üründe; `try_on` ürün tükendiyse, günlük görsel sınırı dolduysa ya da kredi yoksa
@@ -1992,7 +1996,8 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     - **Düğmenin müşteriyi sohbete aktarıp aktarmayacağını mağaza seçer** (kullanıcı isteği, 2026-12-18; "Bedenimi Bul"daki gibi):
       `DeliveryEstimateJson.IsInChat` (kaydında yoksa açık, kolon gerekmez). Kapalıyken il ve tarih ürün sayfasındaki pencerededir
       (`storefront-chat/delivery-estimate`, `FindPageFormAsync` / `EstimatePageAsync`; config `IsDeliveryEstimateInChat`): sohbete
-      bir şey yazılmaz, pencerede "Sepete ekle" yoktur (müşteri sayfanın kendi düğmesini kullanır). Ad soyad ve telefon yine istenir.
+      bir şey yazılmaz, pencerede "Sepete ekle" yoktur (müşteri sayfanın kendi düğmesini kullanır). Ad soyad ve telefon mağaza istiyorsa
+      (`IsContactRequired`) pencerede de istenir.
     - Teslim yaklaşan özel günden (Yılbaşı, Sevgililer Günü, Anneler Günü, Babalar Günü; 21 gün kala) önceyse kart ve metin
       söyler ("Yılbaşı öncesi elinizde olur."). Yeni özel gün `StorefrontDeliveryCalendar`'a eklenir.
   - **"Kombinini Gör"** (`StorefrontWidget.IsCombinePageToolEnabled`, **varsayılan kapalı**; `StorefrontCombinationViewService`):
