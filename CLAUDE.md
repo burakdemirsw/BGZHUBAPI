@@ -2513,8 +2513,14 @@ Pazaryeri soruları ve site sohbetleri (ileride sosyal medya) tek listede. Ekran
       yazılmaz. Asistanın öğrendikleri Sohbetler'de konuşmanın yanında "AI'ın kaydettikleri" bölümündedir.
     - Satış takibi bağlantılara UTM kodu ekler (`utm_source=<kanal>&utm_medium=social_assistant`); satış sitenin kendi analiz
       aracında görünür. Bizim raporlarımızda ciro için sitede asistan kodu ve sosyal medya eşleştirmesi gerekir (yapılmadı).
-    - Tahmini görsel sosyal medyada yoktur: görsel sitedeki sohbet oturumuna yazılıyor; Instagram'a görsel gönderme ve ayrı iş
-      gerekir (yapılmadı).
+    - **Tahmini görsel (2026-12-18) sitedekiyle aynı üretimi kullanır:** `StorefrontTryOnGenerator` (ürün görselleri, fotoğraf / model
+      talimatı, sağlayıcı, dosya deposu) iki asistanda ortaktır; sitedeki `StorefrontTryOnService` sohbet oturumuna, sosyal medyadaki
+      `SocialAssistantTryOnTools` (`create_try_on_image`) + `SocialAssistantTryOnWorker` yazışmaya gönderir: önce "hazır" metni, sonra
+      görsel (Instagram Send API `attachment` `image`, dosya deposunun herkese açık adresi), sonra ürün kartı. Ayar
+      `SocialAssistantSettings.IsTryOnEnabled` (varsayılan kapalı); günlük sınır ve fotoğraf zorunluluğu sitenin Web Sitesi AI Asistanı
+      kaydındandır, sınır siteyle ortak sayılır (`StorefrontTryOnImages`, `SessionId` = yazışma, `WidgetId` = sosyal medya ayarı;
+      tabloda FK yoktur). Müşterinin fotoğrafı yazışmadaki son fotoğrafıdır, yalnız bellekte tutulur. Maliyet
+      `social-try-on` kaynağıyla yazılır (`SOCIAL_ASSISTANT`). Görsel üretilemezse müşteriye özür metni gider.
   - Script sırası: `Migrations/SocialAssistant/2026-12-17/AddSocialAssistant.sql` (gömülü, API açılırken kurulur) → API → client →
     `AddSocialAssistantMenus.sql` (menü, rol, uygulama kaydı, lisanslar, AI modeli). Menü scripti çalışmadan Instagram mesajları
     Sohbetler'de görünmez.

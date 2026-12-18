@@ -123,4 +123,8 @@ internal sealed class InstagramSocialChannel(
     public Task SendQuickRepliesAsync(Guid conversationId, string text, IReadOnlyList<SocialQuickReply> options, CancellationToken cancellationToken)
         => messageService.SendAssistantQuickRepliesAsync(
             conversationId, text, options.Select(o => new InstagramQuickReply(o.Title, o.Payload)).ToList(), cancellationToken);
+
+    /// <inheritdoc />
+    public Task SendImageAsync(Guid conversationId, string imageUrl, string note, CancellationToken cancellationToken)
+        => messageService.SendAssistantImageAsync(conversationId, imageUrl, note, cancellationToken);
 }

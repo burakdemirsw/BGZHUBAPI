@@ -51,6 +51,9 @@ public static class AiRequestSources
     /// <summary>Sosyal Medya AI Asistanı: müşterinin sesli mesajını yazıya dökme (SourceRecordId: yazışma).</summary>
     public const string SocialAssistantVoice = "social-voice";
 
+    /// <summary>Sosyal Medya AI Asistanı: ürünün müşteride nasıl duracağını gösteren tahmini görsel (SourceRecordId: yazışma).</summary>
+    public const string SocialAssistantTryOn = "social-try-on";
+
     /// <summary>Sosyal Medya AI Asistanı Bilgi Bankası: başlıktan kayıt metni yazdırma ("AI ile Yaz").</summary>
     public const string SocialAssistantKnowledgeDraft = "social-kb-draft";
 
@@ -87,7 +90,7 @@ public static class AiRequestSources
             or MarketplaceQuestionKnowledgeDraft => KnowledgeBaseApps.MarketplaceQuestions,
         StorefrontChat or StorefrontKnowledge or StorefrontSiteKnowledge or StorefrontVoice or StorefrontTryOn
             or StorefrontKnowledgeDraft => KnowledgeBaseApps.StorefrontAssistant,
-        SocialAssistantReply or SocialAssistantVoice or SocialAssistantKnowledgeDraft => KnowledgeBaseApps.SocialAssistant,
+        SocialAssistantReply or SocialAssistantVoice or SocialAssistantTryOn or SocialAssistantKnowledgeDraft => KnowledgeBaseApps.SocialAssistant,
         _ => OtherAppCode,
     };
 }

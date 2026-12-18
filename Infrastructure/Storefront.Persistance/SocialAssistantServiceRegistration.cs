@@ -28,6 +28,12 @@ internal static class SocialAssistantServiceRegistration
         services.AddScoped<ISocialAssistantTools, SocialAssistantOrderTools>();
         services.AddScoped<ISocialAssistantTools, SocialAssistantAlertTools>();
         services.AddScoped<ISocialAssistantTools, SocialAssistantCouponTools>();
+        services.AddScoped<ISocialAssistantTools, SocialAssistantTryOnTools>();
+
+        // Tahmini görsel: araç işi sıraya yazar, işçi görseli Web Sitesi AI Asistanı'yla ortak üreticiyle hazırlayıp yazışmaya gönderir.
+        services.AddSingleton<SocialAssistantTryOnQueue>();
+        services.AddScoped<SocialAssistantTryOnProcessor>();
+        services.AddHostedService<SocialAssistantTryOnWorker>();
 
         services.AddScoped<SocialAssistantEngine>();
         services.AddScoped<SocialAssistantConversationProcessor>();

@@ -159,6 +159,24 @@ public sealed class InstagramGraphClient(IHttpClientFactory httpClientFactory, I
     }
 
     /// <summary>
+    /// Kişiye görsel gönderir (Instagram görseli adresinden indirir; adres herkese açık olmalıdır); Instagram'daki mesaj kimliğini döner.
+    /// Görselin altına yazı eklenemez, yazı ayrı mesajla gider.
+    /// </summary>
+    public async Task<string> SendImageAsync(string accessToken, string accountId, string recipientId, string imageUrl, CancellationToken cancellationToken)
+    {
+        if (!IsHttpUrl(imageUrl))
+            throw InstagramErrors.RequestFailed("Görselin adresi geçersiz.");
+
+        var body = new
+        {
+            recipient = new { id = recipientId },
+            message = new { attachment = new { type = "image", payload = new { url = imageUrl } } },
+        };
+        using var document = await SendAsync(HttpMethod.Post, $"{Uri.EscapeDataString(accountId)}/messages", accessToken, body, cancellationToken);
+        return ReadString(document.RootElement, "message_id") ?? throw InstagramErrors.RequestFailed("Mesaj kimliği dönmedi.");
+    }
+
+    /// <summary>
     /// Kişiye metin ve altında hızlı cevap düğmeleri gönderir; Instagram'daki mesaj kimliğini döner. Düğmeye basılınca yazısı kişinin
     /// mesajı olarak gelir; düğmeler yalnız son mesajda görünür.
     /// </summary>

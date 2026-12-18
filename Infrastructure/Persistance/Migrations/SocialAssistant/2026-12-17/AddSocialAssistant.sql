@@ -8,7 +8,8 @@
       dbo.SocialAssistantBlockedAccounts Asistanın cevap yazmadığı hesaplar (kanaldaki kullanıcı adıyla).
 
     2026-12-18: özellikler (Ne Zaman Gelir?, birlikte alınanlar, talep, kupon, haber verme, satış takibi, puan),
-    sipariş işlemleri (iade / değişim, iptal) ve müşteri bilgileri ayarları; engelli hesaplar. Haber verme kayıtlarının
+    sipariş işlemleri (iade / değişim, iptal) ve müşteri bilgileri ayarları; engelli hesaplar; tahmini görsel (kayıtları
+    Web Sitesi AI Asistanı'nınkilerle aynı tablodadır: StorefrontTryOnImages, SessionId yazışmanın kimliği). Haber verme kayıtlarının
     (StorefrontStockAlerts, StorefrontPriceAlerts) sohbet oturumu yabancı anahtarı kaldırılır: sosyal medyada SessionId yazışmanın kimliğidir.
 
     Kolon boyları Infrastructure/Storefront.Persistance/Context/Configurations/SocialAssistantConfigurations.cs ile aynıdır.
@@ -121,6 +122,8 @@ BEGIN TRY
         ALTER TABLE dbo.SocialAssistantSettings ADD IsPrivacyConsentRequired BIT NOT NULL CONSTRAINT DF_SocialAssistantSettings_IsPrivacyConsentRequired DEFAULT 0;
     IF COL_LENGTH(N'dbo.SocialAssistantSettings', N'IsAdvertSmsConsentAsked') IS NULL
         ALTER TABLE dbo.SocialAssistantSettings ADD IsAdvertSmsConsentAsked BIT NOT NULL CONSTRAINT DF_SocialAssistantSettings_IsAdvertSmsConsentAsked DEFAULT 0;
+    IF COL_LENGTH(N'dbo.SocialAssistantSettings', N'IsTryOnEnabled') IS NULL
+        ALTER TABLE dbo.SocialAssistantSettings ADD IsTryOnEnabled BIT NOT NULL CONSTRAINT DF_SocialAssistantSettings_IsTryOnEnabled DEFAULT 0;
     IF COL_LENGTH(N'dbo.SocialAssistantSettings', N'RatingStyle') IS NULL
         ALTER TABLE dbo.SocialAssistantSettings ADD RatingStyle NVARCHAR(20) NOT NULL CONSTRAINT DF_SocialAssistantSettings_RatingStyle DEFAULT N'stars';
     IF COL_LENGTH(N'dbo.SocialAssistantSettings', N'PrivacyNoticeUrl') IS NULL

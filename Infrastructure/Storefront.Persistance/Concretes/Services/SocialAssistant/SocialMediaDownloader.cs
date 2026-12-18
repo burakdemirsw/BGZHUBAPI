@@ -3,7 +3,11 @@ using System.IO;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using Domain.Exceptions;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Storefront.Application.DTOs.Chat;
+using Storefront.Application.Services;
 
 namespace Storefront.Persistance.Concretes.Services.SocialAssistant;
 
@@ -11,9 +15,31 @@ namespace Storefront.Persistance.Concretes.Services.SocialAssistant;
 /// Müşterinin gönderdiği fotoğrafı / sesli mesajı kanalın adresinden indirir. Yalnız internetteki adreslere bağlanılır; sınırı
 /// aşan ya da indirilemeyen dosyada null döner (cevap dosyasız üretilir).
 /// </summary>
-internal sealed class SocialMediaDownloader(IHttpClientFactory httpClientFactory, ILogger<SocialMediaDownloader> logger)
+internal sealed class SocialMediaDownloader(
+    IHttpClientFactory httpClientFactory,
+    IStorefrontChatPhotoService photoService,
+    IOptions<StorefrontChatOptions> options,
+    ILogger<SocialMediaDownloader> logger)
 {
     public const string HttpClientName = "social-assistant-media";
+
+    /// <summary>Müşterinin fotoğrafı JPEG olarak (Web Sitesi AI Asistanı'nın fotoğraf sınırı ve temizliğiyle); okunamazsa null.</summary>
+    public async Task<byte[]?> ReadPhotoAsync(string? url, CancellationToken cancellationToken)
+    {
+        var bytes = await DownloadAsync(url, options.Value.MaxPhotoBytes, cancellationToken);
+        if (bytes is null)
+            return null;
+
+        try
+        {
+            return photoService.Read(Convert.ToBase64String(bytes)).Jpeg;
+        }
+        catch (AppException ex)
+        {
+            logger.LogInformation(ex, "Müşterinin fotoğrafı okunamadı.");
+            return null;
+        }
+    }
 
     public async Task<byte[]?> DownloadAsync(string? url, int maxBytes, CancellationToken cancellationToken)
     {

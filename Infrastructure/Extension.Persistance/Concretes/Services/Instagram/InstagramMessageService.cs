@@ -109,8 +109,20 @@ public sealed class InstagramMessageService(
             cancellationToken);
     }
 
+    /// <inheritdoc />
+    public Task<string> SendAssistantImageAsync(Guid conversationId, string imageUrl, string note, CancellationToken cancellationToken = default)
+        => SendAsAssistantAsync(conversationId, note,
+            (accessToken, conversation) => graphClient.SendImageAsync(accessToken, conversation.AccountExternalId, conversation.CustomerExternalId, imageUrl, cancellationToken),
+            cancellationToken, new InstagramSentAttachment(ImageAttachmentType, imageUrl));
+
+    private const string ImageAttachmentType = "image";
+
+    /// <summary>Giden mesajın eki: türü ve kalıcı adresi (Instagram'ın adresleri bir süre sonra kapanır).</summary>
+    private sealed record InstagramSentAttachment(string Type, string Url);
+
     private async Task<string> SendAsAssistantAsync(
-        Guid conversationId, string text, Func<string, InstagramConversation, Task<string>> send, CancellationToken cancellationToken)
+        Guid conversationId, string text, Func<string, InstagramConversation, Task<string>> send, CancellationToken cancellationToken,
+        InstagramSentAttachment? attachment = null)
     {
         var conversation = await conversationRepository
             .GetWhere(c => c.Id == conversationId)
@@ -138,6 +150,8 @@ public sealed class InstagramMessageService(
                 ExternalMessageId = messageId,
                 RoleCode = InstagramCodes.MessageRoles.Assistant,
                 Text = text,
+                AttachmentType = attachment?.Type,
+                AttachmentUrl = attachment?.Url,
                 SentDate = now,
                 CreatedDate = now,
                 UpdatedDate = now,
@@ -146,7 +160,7 @@ public sealed class InstagramMessageService(
         }
         else
         {
-            MarkAsAssistant(echoed, text, now);
+            MarkAsAssistant(echoed, text, now, attachment);
         }
 
         if (conversation.LastMessageDate is null || now > conversation.LastMessageDate)
@@ -165,7 +179,7 @@ public sealed class InstagramMessageService(
                 .GetWhere(m => m.ConversationId == conversation.Id && m.ExternalMessageId == messageId)
                 .FirstOrDefaultAsync(cancellationToken);
             if (echo is not null)
-                MarkAsAssistant(echo, text, now);
+                MarkAsAssistant(echo, text, now, attachment);
             await conversationRepository.SaveChangesAsync();
         }
 
@@ -174,11 +188,16 @@ public sealed class InstagramMessageService(
         return messageId;
     }
 
-    private static void MarkAsAssistant(InstagramMessage message, string text, DateTime now)
+    private static void MarkAsAssistant(InstagramMessage message, string text, DateTime now, InstagramSentAttachment? attachment = null)
     {
         message.RoleCode = InstagramCodes.MessageRoles.Assistant;
         if (string.IsNullOrWhiteSpace(message.Text))
             message.Text = text;
+        if (attachment is not null)
+        {
+            message.AttachmentType = attachment.Type;
+            message.AttachmentUrl = attachment.Url;
+        }
         message.UpdatedDate = now;
     }
 

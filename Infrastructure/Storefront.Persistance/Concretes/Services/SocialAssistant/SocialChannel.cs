@@ -29,6 +29,9 @@ internal interface ISocialChannel
 
     /// <summary>Metin ve altında dokunulunca seçimi müşterinin mesajı olarak gönderen düğmeler (Instagram hızlı cevapları).</summary>
     Task SendQuickRepliesAsync(Guid conversationId, string text, IReadOnlyList<SocialQuickReply> options, CancellationToken cancellationToken);
+
+    /// <summary>Görsel (tahmini görsel); adres herkese açıktır. note yazışmanın kaydında görünür, müşteriye yalnız görsel gider.</summary>
+    Task SendImageAsync(Guid conversationId, string imageUrl, string note, CancellationToken cancellationToken);
 }
 
 /// <summary>Kanalın sınırları: mesajın en uzun hâli, bir mesajdaki en fazla ürün kartı ve cevap penceresi (saat).</summary>

@@ -171,6 +171,7 @@ internal sealed class SocialAssistantSettingService(
         setting.IsPrivacyConsentRequired = features.IsPrivacyConsentRequired;
         setting.PrivacyNoticeUrl = privacyUrl;
         setting.IsAdvertSmsConsentAsked = features.IsAdvertSmsConsentAsked;
+        setting.IsTryOnEnabled = features.IsTryOnEnabled;
     }
 
     private static string? NormalizeHttpsUrl(string? value)
@@ -318,7 +319,8 @@ internal sealed class SocialAssistantSettingService(
                 setting.IsPhoneAsked,
                 setting.IsPrivacyConsentRequired,
                 setting.PrivacyNoticeUrl,
-                setting.IsAdvertSmsConsentAsked),
+                setting.IsAdvertSmsConsentAsked,
+                setting.IsTryOnEnabled),
             SocialAssistantWidgets.Describe(storefront));
     }
 

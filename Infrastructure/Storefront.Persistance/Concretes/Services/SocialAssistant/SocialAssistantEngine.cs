@@ -310,7 +310,8 @@ internal sealed partial class SocialAssistantEngine(
         {
             SocialAttachmentKind.Audio when transcripts.TryGetValue(message.Id, out var transcript) => $"[sesli mesaj, yazıya döküldü]: {transcript}",
             SocialAttachmentKind.Audio => "[sesli mesaj gönderdi ama yazıya dökülemedi; ne dediği bilinmiyor, yazmasını rica et]",
-            SocialAttachmentKind.Image => "[fotoğraf gönderdi]",
+            SocialAttachmentKind.Image when message.Role == SocialMessageRole.Customer => "[fotoğraf gönderdi]",
+            SocialAttachmentKind.Image => "[görsel gönderildi]",
             _ => $"[{attachment.Label.ToLower(Turkish)}]",
         };
         return text.Length == 0 ? note : $"{text}\n{note}";

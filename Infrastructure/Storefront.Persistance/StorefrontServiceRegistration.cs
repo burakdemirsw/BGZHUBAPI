@@ -179,6 +179,8 @@ public static class StorefrontServiceRegistration
         // Tahmini görsel: düğme işi sıraya yazar, işçi görseli üretip sohbete yazar (ziyaretçi beklemez). Ürün görseli sitenin
         // adresinden indirildiği için yalnız internetteki adreslere bağlanan istemci kullanılır.
         services.AddScoped<IStorefrontTryOnService, StorefrontTryOnService>();
+        // Görselin üretimi Sosyal Medya AI Asistanı ile ortaktır.
+        services.AddScoped<StorefrontTryOnGenerator>();
         services.AddSingleton<StorefrontTryOnQueue>();
         services.AddSingleton<IStorefrontTryOnQueue>(provider => provider.GetRequiredService<StorefrontTryOnQueue>());
         services.AddHostedService<StorefrontTryOnWorker>();

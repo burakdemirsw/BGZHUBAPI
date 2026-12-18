@@ -1,0 +1,7 @@
+Sürüm 1.0.0.172 - 18.12.2026 15:28
+
+Sosyal Medya AI Asistanı
+- Tahmini görsel eklendi: asistan, Instagram'da ürünün müşteride nasıl duracağını gösteren görseli hazırlayıp
+  mesajla gönderiyor. Müşteri fotoğrafını göndermişse görsel onun fotoğrafında, göndermemişse boy ve kilosuna göre
+  bir model üzerinde hazırlanıyor; görselin ardından ürün kartı geliyor.
+- Günlük görsel sınırı ve fotoğraf zorunluluğu Web Sitesi AI Asistanı ayarlarından alınıyor, sınır iki asistanda ortak sayılıyor.

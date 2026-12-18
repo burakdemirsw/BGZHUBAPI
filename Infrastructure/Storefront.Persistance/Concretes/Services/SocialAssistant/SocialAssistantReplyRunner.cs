@@ -113,7 +113,6 @@ internal sealed class SocialAssistantConversationProcessor(
     IEnumerable<ISocialChannel> channels,
     SocialAssistantEngine engine,
     SocialMediaDownloader downloader,
-    IStorefrontChatPhotoService photoService,
     ISpeechToTextService speechToText,
     IConversationAiPauseState pauseState,
     IAiCreditService aiCreditService,
@@ -373,25 +372,10 @@ internal sealed class SocialAssistantConversationProcessor(
                 .FirstOrDefaultAsync(cancellationToken);
 
     /// <summary>Cevaplanmamış mesajlardaki son fotoğraf (JPEG); indirilemez ya da okunamazsa null.</summary>
-    private async Task<byte[]?> ReadPhotoAsync(IReadOnlyList<SocialThreadMessage> unanswered, CancellationToken cancellationToken)
+    private Task<byte[]?> ReadPhotoAsync(IReadOnlyList<SocialThreadMessage> unanswered, CancellationToken cancellationToken)
     {
         var url = unanswered.LastOrDefault(m => m.Attachment?.Kind == SocialAttachmentKind.Image)?.Attachment?.Url;
-        if (url is null)
-            return null;
-
-        var bytes = await downloader.DownloadAsync(url, options.Value.MaxPhotoBytes, cancellationToken);
-        if (bytes is null)
-            return null;
-
-        try
-        {
-            return photoService.Read(Convert.ToBase64String(bytes)).Jpeg;
-        }
-        catch (AppException ex)
-        {
-            logger.LogInformation(ex, "Müşterinin fotoğrafı okunamadı.");
-            return null;
-        }
+        return url is null ? Task.FromResult<byte[]?>(null) : downloader.ReadPhotoAsync(url, cancellationToken);
     }
 
     /// <summary>Cevaplanmamış sesli mesajların yazıya dökülmüş hâli; dökülemeyen mesaj listede olmaz.</summary>

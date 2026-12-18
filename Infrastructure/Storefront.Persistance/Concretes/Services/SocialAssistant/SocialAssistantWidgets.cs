@@ -14,10 +14,10 @@ using Storefront.Persistance.Concretes.Services.OrderStatus;
 namespace Storefront.Persistance.Concretes.Services.SocialAssistant;
 
 /// <summary>
-/// Ortak servisler (ürün araçları, teslim tahmini, birlikte alınanlar, talep, kupon, haber verme, sipariş işlemleri) mağazayı ve
-/// ayarı widget'tan okur. Sosyal Medya AI Asistanı'nın widget'ı yoktur: ayarlarından bellekte kurulur, kaydedilmez. Özelliklerin
+/// Ortak servisler (ürün araçları, teslim tahmini, birlikte alınanlar, talep, kupon, haber verme, sipariş işlemleri, tahmini görsel)
+/// mağazayı ve ayarı widget'tan okur. Sosyal Medya AI Asistanı'nın widget'ı yoktur: ayarlarından bellekte kurulur, kaydedilmez. Özelliklerin
 /// ayrıntısı (teslim süreleri, kupon, iptal edilebilir durumlar, SMS terminalleri, birlikte alınan ürünler) aynı sitenin Web Sitesi
-/// AI Asistanı kaydından alınır; özelliğin sosyal medyada açık olup olmadığı sosyal medya ayarındadır. Sohbetten sipariş kapalıdır.
+/// AI Asistanı kaydından alınır (tahmini görselin günlük sınırı da); özelliğin sosyal medyada açık olup olmadığı sosyal medya ayarındadır. Sohbetten sipariş kapalıdır.
 /// </summary>
 internal static class SocialAssistantWidgets
 {
@@ -79,6 +79,12 @@ internal static class SocialAssistantWidgets
             widget.IsStockAlertEnabled = setting.IsStockAlertEnabled;
             widget.IsPriceAlertEnabled = setting.IsPriceAlertEnabled;
         }
+        if (setting.IsTryOnEnabled && storefront.IsTryOnEnabled)
+        {
+            widget.IsTryOnEnabled = true;
+            widget.TryOnDailyLimit = storefront.TryOnDailyLimit;
+            widget.IsTryOnPhotoRequired = storefront.IsTryOnPhotoRequired;
+        }
         if ((setting.IsOrderReturnEnabled || setting.IsOrderCancelEnabled) && storefront.OrderStatusSmsCompanyExtensionId is { } orderSms)
         {
             widget.IsOrderStatusEnabled = true;
@@ -123,6 +129,8 @@ internal static class SocialAssistantWidgets
             storefront?.StockAlertSmsCompanyExtensionId is not null,
             storefront?.OrderStatusSmsCompanyExtensionId is not null,
             StorefrontReturnKinds.Title(returnKinds),
-            storefront?.PrivacyNoticeUrl);
+            storefront?.PrivacyNoticeUrl,
+            storefront?.IsTryOnEnabled ?? false,
+            storefront?.IsTryOnPhotoRequired ?? false);
     }
 }

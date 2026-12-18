@@ -66,6 +66,11 @@ public class SocialAssistantSetting : BaseEntity
     public bool IsRatingEnabled { get; set; }
     /// <summary>Puanın biçimi (<see cref="SocialAssistantCodes.RatingStyles"/>): 1-5 yıldız ya da Yeterli / Yetersiz.</summary>
     public string RatingStyle { get; set; } = SocialAssistantCodes.RatingStyles.Stars;
+    /// <summary>
+    /// Tahmini görsel: giysinin müşteride nasıl duracağı görselle gönderilir (müşterinin fotoğrafında ya da ölçülerine göre bir model
+    /// üzerinde). Günlük sınır ve "yalnız fotoğrafta" seçeneği Web Sitesi AI Asistanı'ndandır; AI kredisi harcar.
+    /// </summary>
+    public bool IsTryOnEnabled { get; set; }
 
     // ── Sipariş işlemleri: telefon SMS koduyla doğrulanır (SMS terminali ve iptal kuralları Web Sitesi AI Asistanı'ndan).
 

@@ -9,7 +9,11 @@ internal static class SocialAssistantCards
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 
     public static SocialProductCard From(StorefrontProductCard card, SocialAssistantTurn turn)
-        => new(card.Name, PriceText(card), card.ImageUrl, SocialAssistantSalesTracking.Tag(card.ProductUrl, turn));
+        => From(card, turn.Setting.IsSalesTrackingEnabled, turn.State.ChannelCode);
+
+    /// <summary>Cevap dışında giden kart (tahmini görselin altındaki ürün): satış takibi ayarı ve kanal ayrıca verilir.</summary>
+    public static SocialProductCard From(StorefrontProductCard card, bool isSalesTrackingEnabled, string channelCode)
+        => new(card.Name, PriceText(card), card.ImageUrl, SocialAssistantSalesTracking.Tag(card.ProductUrl, isSalesTrackingEnabled, channelCode));
 
     /// <summary>"1.299,90 TL" (indirimdeyse "1.299,90 TL (1.599,90 TL yerine)"); stokta yoksa "Tükendi" eklenir.</summary>
     private static string PriceText(StorefrontProductCard card)
@@ -31,13 +35,16 @@ internal static class SocialAssistantSalesTracking
     public const string Medium = "social_assistant";
 
     public static string? Tag(string? url, SocialAssistantTurn turn)
+        => Tag(url, turn.Setting.IsSalesTrackingEnabled, turn.State.ChannelCode);
+
+    public static string? Tag(string? url, bool isEnabled, string channelCode)
     {
-        if (!turn.Setting.IsSalesTrackingEnabled || string.IsNullOrWhiteSpace(url)
+        if (!isEnabled || string.IsNullOrWhiteSpace(url)
             || !System.Uri.TryCreate(url, System.UriKind.Absolute, out var uri) || uri.Query.Contains("utm_source=", System.StringComparison.OrdinalIgnoreCase))
             return url;
 
         var separator = string.IsNullOrEmpty(uri.Query) ? "?" : "&";
-        var source = System.Uri.EscapeDataString(turn.State.ChannelCode);
+        var source = System.Uri.EscapeDataString(channelCode);
         var fragment = uri.Fragment;
         var withoutFragment = fragment.Length == 0 ? uri.AbsoluteUri : uri.AbsoluteUri[..^fragment.Length];
         return $"{withoutFragment}{separator}utm_source={source}&utm_medium={Medium}&utm_campaign=ai_dm{fragment}";

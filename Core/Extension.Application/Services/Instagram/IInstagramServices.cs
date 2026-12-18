@@ -51,6 +51,12 @@ public interface IInstagramMessageService
     /// onun mesajı olarak gelir. Yazışmaya metin ve düğmelerin adlarıyla eklenir; mesaj kimliğini döner.
     /// </summary>
     Task<string> SendAssistantQuickRepliesAsync(Guid conversationId, string text, IReadOnlyList<InstagramQuickReply> options, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sosyal Medya AI Asistanı'nın görseli (tahmini görsel). imageUrl herkese açık, kalıcı adrestir; Instagram görseli oradan indirir.
+    /// Yazışmaya note metni ve görselin adresiyle asistan cevabı olarak eklenir (Instagram'da yalnız görsel görünür); mesaj kimliğini döner.
+    /// </summary>
+    Task<string> SendAssistantImageAsync(Guid conversationId, string imageUrl, string note, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
