@@ -82,10 +82,12 @@ public sealed class InstagramPollService(
             foreach (var thread in threads.Where(t => t.UpdatedDate > from))
             {
                 var messages = await graphClient.GetThreadMessagesAsync(accessToken, thread.Id, limits.MessagesPerThread, cancellationToken);
-                foreach (var message in messages.Where(m => m.CreatedDate > from).OrderBy(m => m.CreatedDate))
+                var reactions = await graphClient.GetThreadReactionsAsync(accessToken, thread.Id, limits.MessagesPerThread, cancellationToken);
+                // Kalınan yerden eski mesaj eklenmez (ilk okumada geçmiş alınmaz); yazılmışsa tepkisi / düzenlemesi güncellenir.
+                foreach (var message in messages.OrderBy(m => m.CreatedDate))
                 {
-                    if (ToIncoming(message, accountId) is { } incoming
-                        && await writer.ApplyAsync(target, accountId, incoming, cancellationToken) is { } conversationId)
+                    if (ToIncoming(message, accountId, reactions) is { } incoming
+                        && await writer.ApplyAsync(target, accountId, incoming, cancellationToken, allowInsert: message.CreatedDate > from) is { } conversationId)
                     {
                         changed.Add(conversationId);
                         written++;
@@ -105,24 +107,34 @@ public sealed class InstagramPollService(
         return written;
     }
 
-    /// <summary>Okunan mesaj, webhook'taki biçimiyle; kişiyle ilgisi yoksa ya da boşsa (metni, eki yok) null.</summary>
-    private static InstagramIncomingMessage? ToIncoming(InstagramThreadMessage message, string accountId)
+    /// <summary>
+    /// Okunan mesaj, webhook'taki biçimiyle; kişiyle ilgisi yoksa ya da boşsa (metni, eki yok) null. İçeriği verilmeyen mesaj
+    /// "desteklenmiyor" ekiyle yazılır. Tepki kişininkidir (hesabın kendi tepkisi sayılmaz); tepkiler okunamadıysa bilinmiyor.
+    /// </summary>
+    private static InstagramIncomingMessage? ToIncoming(
+        InstagramThreadMessage message, string accountId, IReadOnlyDictionary<string, IReadOnlyList<InstagramMessageReaction>>? reactions)
     {
         var isFromAccount = message.FromId == accountId;
         var customerId = isFromAccount ? message.ToId : message.FromId;
         if (customerId is null || customerId == accountId)
             return null;
 
-        var text = message.Text;
-        if (text.Length == 0 && message.AttachmentType is null)
+        var attachments = message.Attachments;
+        if (message.Text.Length == 0 && attachments.Count == 0)
         {
             if (!message.IsUnsupported)
                 return null;
-            text = InstagramConversationWriter.UnsupportedMessageText;
+            attachments = [new InstagramAttachment(InstagramCodes.AttachmentTypes.Unsupported)];
         }
 
-        return new InstagramIncomingMessage(
-            message.Id, customerId, isFromAccount, IsDeleted: false, text, message.AttachmentType, message.AttachmentUrl, message.CreatedDate);
+        string? reaction = null;
+        if (reactions is not null)
+            reaction = reactions.TryGetValue(message.Id, out var list) ? list.FirstOrDefault(r => r.UserId != accountId)?.Emoji ?? string.Empty : string.Empty;
+
+        return new InstagramIncomingMessage(message.Id, customerId, isFromAccount, IsDeleted: false, message.Text, attachments, message.CreatedDate)
+        {
+            Reaction = reaction,
+        };
     }
 
     private static DateTime? ParseMark(string? value)

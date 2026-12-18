@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Extension.Application.DTOs.Instagram;
 using Extension.Application.Services.Instagram;
+using Domain.Exceptions;
 using Extension.Domain.Entities;
 using Extension.Domain.Exceptions;
 using Microsoft.Extensions.Options;
@@ -24,10 +25,13 @@ public sealed record InstagramThreadSummary(string Id, DateTime UpdatedDate);
 
 /// <summary>
 /// Yazışmanın bir mesajı, Instagram'dan okunduğu hâliyle. FromId yazanın kimliğidir (firmanın hesabıysa hesap kimliği, kişiyse
-/// IGSID), ToId ilk alıcınınki.
+/// IGSID), ToId ilk alıcınınki. IsUnsupported: Instagram mesajın içeriğini vermiyor (paylaşılan Reels / gönderi, sesli mesaj…).
 /// </summary>
 public sealed record InstagramThreadMessage(
-    string Id, DateTime CreatedDate, string? FromId, string? ToId, string Text, string? AttachmentType, string? AttachmentUrl, bool IsUnsupported);
+    string Id, DateTime CreatedDate, string? FromId, string? ToId, string Text, IReadOnlyList<InstagramAttachment> Attachments, bool IsUnsupported);
+
+/// <summary>Mesaja verilen tepki (emoji) ve verenin kimliği.</summary>
+public sealed record InstagramMessageReaction(string Emoji, string? UserId);
 
 /// <summary>
 /// Instagram Graph API: hesap bilgisi, mesaj bildirimi aboneliği, kişi bilgisi ve mesaj gönderme. İki tür erişim anahtarı
@@ -237,11 +241,20 @@ public sealed class InstagramGraphClient(IHttpClientFactory httpClientFactory, I
         return threads;
     }
 
+    /// <summary>
+    /// Mesajın okunan alanları. Alt alanlar açıkça istenir (paylaşımda istenmezse bağlantı gelmez). Tepkiler (reactions) burada
+    /// istenmez: bazı yazışmalarda Instagram o alanla bütün isteği reddediyor; <see cref="GetThreadReactionsAsync"/> ayrı okur.
+    /// </summary>
+    private const string MessageFields =
+        "id,created_time,from,to,message,is_unsupported,"
+        + "attachments{mime_type,name,size,file_url,image_data,video_data,generic_template},"
+        + "shares{link,name,description,id},story";
+
     /// <summary>Yazışmanın son mesajları (en yeni önce); en çok <paramref name="limit"/> kadar.</summary>
     public async Task<IReadOnlyList<InstagramThreadMessage>> GetThreadMessagesAsync(string accessToken, string threadId, int limit, CancellationToken cancellationToken)
     {
         using var document = await SendAsync(HttpMethod.Get,
-            $"{Uri.EscapeDataString(threadId)}?fields=messages.limit({limit}){{id,created_time,from,to,message,attachments,shares,story,is_unsupported}}",
+            $"{Uri.EscapeDataString(threadId)}?fields=messages.limit({limit}){{{MessageFields}}}",
             accessToken, null, cancellationToken);
 
         var messages = new List<InstagramThreadMessage>();
@@ -255,40 +268,127 @@ public sealed class InstagramGraphClient(IHttpClientFactory httpClientFactory, I
 
             var fromId = item.TryGetProperty("from", out var from) ? ReadString(from, "id") : null;
             var toId = item.TryGetProperty("to", out var to) ? DataItems(to).Select(r => ReadString(r, "id")).FirstOrDefault(r => r is not null) : null;
-            var (attachmentType, attachmentUrl) = ReadAttachment(item);
             var isUnsupported = item.TryGetProperty("is_unsupported", out var unsupported) && unsupported.ValueKind == JsonValueKind.True;
-            messages.Add(new InstagramThreadMessage(id, created, fromId, toId, ReadString(item, "message") ?? string.Empty, attachmentType, attachmentUrl, isUnsupported));
+            messages.Add(new InstagramThreadMessage(id, created, fromId, toId, ReadString(item, "message") ?? string.Empty, ReadAttachments(item), isUnsupported));
         }
         return messages;
     }
 
     /// <summary>
-    /// Mesajın ilk eki. Okunan mesajda ek türü alan adından anlaşılır (bildirimdeki gibi "type" yazmaz); türler
-    /// <see cref="InstagramCodes.AttachmentLabel"/>'daki adlarla yazılır.
+    /// Yazışmanın son mesajlarına verilen tepkiler (mesaj kimliğine göre). Instagram bazı yazışmalarda tepki alanını okutmuyor;
+    /// o zaman null döner (tepkiler bilinmiyor, değiştirilmez).
     /// </summary>
-    private static (string? Type, string? Url) ReadAttachment(JsonElement message)
+    public async Task<IReadOnlyDictionary<string, IReadOnlyList<InstagramMessageReaction>>?> GetThreadReactionsAsync(
+        string accessToken, string threadId, int limit, CancellationToken cancellationToken)
     {
-        if (DataItems(message.TryGetProperty("attachments", out var attachments) ? attachments : default).FirstOrDefault() is { ValueKind: JsonValueKind.Object } first)
+        JsonDocument document;
+        try
         {
-            if (first.TryGetProperty("image_data", out var image))
-                return (ReadString(image, "animated_gif_url") is null ? "image" : "animated_image", ReadString(image, "url"));
-            if (first.TryGetProperty("video_data", out var video))
-                return ("video", ReadString(video, "url"));
-            if (first.TryGetProperty("audio_data", out var audio))
-                return ("audio", ReadString(audio, "url"));
-            if (ReadString(first, "file_url") is { } fileUrl)
-                return ("file", fileUrl);
-            return ("attachment", null);
+            document = await SendAsync(HttpMethod.Get, $"{Uri.EscapeDataString(threadId)}?fields=messages.limit({limit}){{id,reactions}}",
+                accessToken, null, cancellationToken);
+        }
+        catch (AppException)
+        {
+            return null;
         }
 
-        if (DataItems(message.TryGetProperty("shares", out var shares) ? shares : default).FirstOrDefault() is { ValueKind: JsonValueKind.Object } share)
-            return ("share", ReadString(share, "link"));
+        using (document)
+        {
+            var result = new Dictionary<string, IReadOnlyList<InstagramMessageReaction>>();
+            if (!document.RootElement.TryGetProperty("messages", out var container))
+                return result;
 
-        if (message.TryGetProperty("story", out var story) && story.TryGetProperty("mention", out var mention))
-            return ("story_mention", ReadString(mention, "link"));
+            foreach (var item in DataItems(container))
+            {
+                if (ReadString(item, "id") is not { } id)
+                    continue;
 
-        return (null, null);
+                var reactions = new List<InstagramMessageReaction>();
+                foreach (var reaction in DataItems(item.TryGetProperty("reactions", out var list) ? list : default))
+                {
+                    if (ReadString(reaction, "reaction") is not { } emoji)
+                        continue;
+                    var users = reaction.TryGetProperty("users", out var u) && u.ValueKind == JsonValueKind.Array ? u.EnumerateArray().ToList() : [];
+                    if (users.Count == 0)
+                        reactions.Add(new InstagramMessageReaction(emoji, null));
+                    reactions.AddRange(users.Select(user => new InstagramMessageReaction(emoji, ReadString(user, "id"))));
+                }
+                result[id] = reactions;
+            }
+            return result;
+        }
     }
+
+    /// <summary>
+    /// Okunan mesajın ekleri. Okumada ek türü alan adından anlaşılır (bildirimdeki gibi "type" yazmaz): image_data fotoğraf
+    /// (animated_gif_url varsa GIF, render_as_sticker çıkartma), video_data video, file_url türüne göre ses / video / dosya,
+    /// generic_template asistanın ürün kartları; shares paylaşılan gönderi / Reels; story hikâyeye yanıt ya da bahsetme.
+    /// </summary>
+    private static List<InstagramAttachment> ReadAttachments(JsonElement message)
+    {
+        var result = new List<InstagramAttachment>();
+        foreach (var item in DataItems(message.TryGetProperty("attachments", out var attachments) ? attachments : default))
+        {
+            if (item.TryGetProperty("image_data", out var image))
+            {
+                if (ReadString(image, "animated_gif_url") is { } gif)
+                    result.Add(new InstagramAttachment(InstagramCodes.AttachmentTypes.AnimatedImage, gif) { MediaType = "image" });
+                else
+                    result.Add(new InstagramAttachment(
+                        image.TryGetProperty("render_as_sticker", out var sticker) && sticker.ValueKind == JsonValueKind.True
+                            ? InstagramCodes.AttachmentTypes.Sticker
+                            : InstagramCodes.AttachmentTypes.Image,
+                        ReadString(image, "url")) { MediaType = "image" });
+            }
+            else if (item.TryGetProperty("video_data", out var video))
+            {
+                result.Add(new InstagramAttachment(InstagramCodes.AttachmentTypes.Video, ReadString(video, "url")) { MediaType = "video" });
+            }
+            else if (ReadString(item, "file_url") is { } fileUrl)
+            {
+                var mime = ReadString(item, "mime_type") ?? string.Empty;
+                var type = mime.StartsWith("audio/", StringComparison.OrdinalIgnoreCase) ? InstagramCodes.AttachmentTypes.Audio
+                    : mime.StartsWith("video/", StringComparison.OrdinalIgnoreCase) ? InstagramCodes.AttachmentTypes.Video
+                    : mime.StartsWith("image/", StringComparison.OrdinalIgnoreCase) ? InstagramCodes.AttachmentTypes.Image
+                    : InstagramCodes.AttachmentTypes.File;
+                result.Add(new InstagramAttachment(type, fileUrl) { Title = ReadString(item, "name") });
+            }
+            else if (item.TryGetProperty("generic_template", out var template))
+            {
+                result.Add(new InstagramAttachment(InstagramCodes.AttachmentTypes.Template) { Title = ReadString(template, "title") });
+            }
+        }
+
+        foreach (var share in DataItems(message.TryGetProperty("shares", out var shares) ? shares : default))
+        {
+            var link = ReadString(share, "link");
+            var isInstagramPage = IsInstagramPage(link);
+            var isReel = link?.Contains("/reel", StringComparison.OrdinalIgnoreCase) == true;
+            result.Add(new InstagramAttachment(isReel ? InstagramCodes.AttachmentTypes.Reel : InstagramCodes.AttachmentTypes.Post, isInstagramPage ? null : link)
+            {
+                Title = ReadString(share, "name") ?? ReadString(share, "description"),
+                Link = isInstagramPage ? link : null,
+            });
+        }
+
+        if (message.TryGetProperty("story", out var story) && story.ValueKind == JsonValueKind.Object)
+        {
+            if (story.TryGetProperty("reply_to", out var reply))
+                result.Add(new InstagramAttachment(InstagramCodes.AttachmentTypes.StoryReply, HttpUrl(ReadString(reply, "link"))));
+            else if (story.TryGetProperty("mention", out var mention))
+                result.Add(new InstagramAttachment(InstagramCodes.AttachmentTypes.StoryMention, HttpUrl(ReadString(mention, "link"))));
+        }
+
+        return result;
+    }
+
+    /// <summary>Adres http(s) değilse (Instagram süresi dolan hikâyede boş ya da başka değer yazabiliyor) null.</summary>
+    internal static string? HttpUrl(string? url) => IsHttpUrl(url) ? url : null;
+
+    /// <summary>instagram.com'daki bir sayfa (gönderi / Reels bağlantısı); içerik sunucusunun adresi değil.</summary>
+    internal static bool IsInstagramPage(string? url)
+        => Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            && (uri.Host.Equals("instagram.com", StringComparison.OrdinalIgnoreCase) || uri.Host.EndsWith(".instagram.com", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Graph listesinin "data" dizisindeki öğeler; dizi yoksa boş.</summary>
     private static IEnumerable<JsonElement> DataItems(JsonElement element)

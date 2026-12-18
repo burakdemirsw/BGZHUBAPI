@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.DTOs.Billing;
@@ -81,6 +83,8 @@ public sealed class InstagramDirectInboxAdapter(
         // Son sözü kişi söylediyse cevap bekler; Instagram cevaba 24 saat izin verir.
         var isWaiting = messages[^1].RoleCode == InstagramCodes.MessageRoles.Customer;
         var customerUsername = NullIfBlank(conversation.CustomerUsername);
+        var idsByExternal = messages.GroupBy(m => m.ExternalMessageId).ToDictionary(g => g.Key, g => g.First().Id);
+        var directLink = InstagramCodes.DirectLink(customerUsername);
 
         return new InboxConversationSnapshot(
             conversation.Id,
@@ -91,7 +95,7 @@ public sealed class InstagramDirectInboxAdapter(
             ConversationTypeCode,
             isWaiting ? InboxCodes.ConversationStatuses.Waiting : InboxCodes.ConversationStatuses.Answered,
             conversation.CreatedDate,
-            messages.Select(ToMessage).ToList())
+            messages.Select(m => ToMessage(m, idsByExternal, directLink)).ToList())
         {
             ExternalThreadId = conversation.CustomerExternalId,
             ReplyDeadline = isWaiting ? conversation.LastCustomerMessageDate?.AddHours(InstagramCodes.ReplyWindowHours) : null,
@@ -100,15 +104,61 @@ public sealed class InstagramDirectInboxAdapter(
         };
     }
 
-    private static InboxMessageSnapshot ToMessage(InstagramMessage message)
+    private static readonly JsonSerializerOptions PartJson = new(JsonSerializerDefaults.Web)
     {
-        var attachment = message.AttachmentType is { } type ? InstagramCodes.AttachmentLabel(type) : null;
-        var content = string.Join("\n", new[] { message.Text, attachment is null ? null : $"[{attachment}]" }.Where(t => !string.IsNullOrWhiteSpace(t)));
-        return new InboxMessageSnapshot(message.Id, RoleOf(message.RoleCode), content, message.SentDate)
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    /// <summary>
+    /// Mesajın metni ekranda yazı olarak, ekleri parça olarak (fotoğraf, video, hikâye…) gider; yazısı olmayan mesajın listede
+    /// görünen özeti ilk ekin adıdır. Kişinin yanıtladığı mesaj yazışmada varsa alıntılanır.
+    /// </summary>
+    private static InboxMessageSnapshot ToMessage(InstagramMessage message, IReadOnlyDictionary<string, Guid> idsByExternal, string? directLink)
+    {
+        var isFromAccount = message.RoleCode != InstagramCodes.MessageRoles.Customer;
+        var attachments = InstagramAttachment.Read(message);
+        var parts = attachments.Select(a => ToPart(a, isFromAccount, directLink)).OfType<InboxMediaPart>().ToList();
+        var firstLabel = attachments.Count > 0 ? InstagramCodes.AttachmentLabel(attachments[0].Type, isFromAccount) : null;
+
+        return new InboxMessageSnapshot(message.Id, RoleOf(message.RoleCode), message.Text, message.SentDate)
         {
             SenderUserId = message.SenderUserId,
-            Preview = string.IsNullOrWhiteSpace(message.Text) ? attachment : null,
+            CardsJson = parts.Count == 0 ? null : JsonSerializer.Serialize(parts, PartJson),
+            Preview = string.IsNullOrWhiteSpace(message.Text) ? firstLabel : null,
+            Reaction = message.Reaction,
+            IsEdited = message.IsEdited,
+            ReplyToMessageId = message.ReplyToExternalMessageId is { } replyTo && idsByExternal.TryGetValue(replyTo, out var quotedId) ? quotedId : null,
             DeliveryStatus = message.RoleCode == InstagramCodes.MessageRoles.Customer ? null : InboxCodes.DeliveryStatuses.Sent,
+        };
+    }
+
+    /// <summary>
+    /// Instagram ekinin ekrandaki parçası. Ürün kartları (asistanın) parça olmaz: adları mesajın metnindedir. İçeriği verilmeyen
+    /// mesajın açıklaması Instagram'da yazışmayı açan bağlantıyla gider.
+    /// </summary>
+    private static InboxMediaPart? ToPart(InstagramAttachment attachment, bool isFromAccount, string? directLink)
+    {
+        var label = InstagramCodes.AttachmentLabel(attachment.Type, isFromAccount);
+        return attachment.Type switch
+        {
+            InstagramCodes.AttachmentTypes.Image => new InboxMediaPart(InboxCodes.MediaKinds.Image, attachment.Url, label),
+            InstagramCodes.AttachmentTypes.AnimatedImage => new InboxMediaPart(InboxCodes.MediaKinds.Image, attachment.Url, label),
+            InstagramCodes.AttachmentTypes.Sticker => new InboxMediaPart(InboxCodes.MediaKinds.Sticker, attachment.Url, label),
+            InstagramCodes.AttachmentTypes.Video => new InboxMediaPart(InboxCodes.MediaKinds.Video, attachment.Url, label),
+            InstagramCodes.AttachmentTypes.Audio => new InboxMediaPart(InboxCodes.MediaKinds.Audio, attachment.Url, label),
+            InstagramCodes.AttachmentTypes.File => new InboxMediaPart(InboxCodes.MediaKinds.File, attachment.Url, label, attachment.Title),
+            InstagramCodes.AttachmentTypes.Post or InstagramCodes.AttachmentTypes.Reel or InstagramCodes.AttachmentTypes.Ad
+                => new InboxMediaPart(InboxCodes.MediaKinds.Share, attachment.Url, label, attachment.Title, attachment.Link, attachment.MediaType),
+            InstagramCodes.AttachmentTypes.StoryReply or InstagramCodes.AttachmentTypes.StoryMention
+                => new InboxMediaPart(InboxCodes.MediaKinds.Story, attachment.Url, label, MediaType: attachment.MediaType),
+            InstagramCodes.AttachmentTypes.Ephemeral => new InboxMediaPart(InboxCodes.MediaKinds.Notice,
+                Label: "Bir kez görüntülenebilen fotoğraf / video gönderdi. Instagram bu içeriği paylaşmıyor; görmek için Instagram'ı açın.",
+                LinkUrl: directLink),
+            InstagramCodes.AttachmentTypes.Unsupported => new InboxMediaPart(InboxCodes.MediaKinds.Notice,
+                Label: "Instagram bu mesajın içeriğini paylaşmıyor (ör. paylaşılan bir Reels, gönderi ya da profil). Görmek için Instagram'ı açın.",
+                LinkUrl: directLink),
+            InstagramCodes.AttachmentTypes.Template => null,
+            _ => attachment.Url is null ? null : new InboxMediaPart(InboxCodes.MediaKinds.File, attachment.Url, label),
         };
     }
 

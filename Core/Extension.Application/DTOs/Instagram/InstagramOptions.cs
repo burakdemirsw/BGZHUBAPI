@@ -34,4 +34,10 @@ public sealed class InstagramOptions
 
     /// <summary>Graph API sürümü (ör. v25.0).</summary>
     public string GraphApiVersion { get; set; } = "v25.0";
+
+    /// <summary>
+    /// Kişinin gönderdiği fotoğraf, video, ses ve dosya en çok bu boyda (MB) kendi sunucumuza indirilir (Instagram'ın adresleri
+    /// süreli); büyüğü Instagram'ın adresiyle kalır.
+    /// </summary>
+    public int MaxStoredMediaMegabytes { get; set; } = 25;
 }

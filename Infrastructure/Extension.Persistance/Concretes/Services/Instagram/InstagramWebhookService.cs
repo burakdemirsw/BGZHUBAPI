@@ -20,7 +20,8 @@ namespace Extension.Persistance.Concretes.Services.Instagram;
 /// <summary>
 /// Meta'nın Instagram bildirimleri. Gelen mesaj (kişinin yazdığı) ve giden mesaj (is_echo: hesabın yazdığı; Instagram
 /// uygulamasından ya da Sohbetler'den) yazışmaya eklenir, geri alınan mesaj silinir. Mesajın firması bildirimdeki hesap
-/// kimliğinden (entry.id) bulunur; bağlantı testi bu kimliği eklenti ayarına yazar. Okundu, tepki gibi olaylar atlanır.
+/// kimliğinden (entry.id) bulunur; bağlantı testi bu kimliği eklenti ayarına yazar. Kişinin tepkisi ve düzenlediği metin
+/// mesaja yazılır, düğmeye basması (postback) mesaj olur; okundu bilgisi atlanır.
 /// Yazma <see cref="InstagramConversationWriter"/>'dadır (Instagram'dan okuma da onu kullanır).
 /// </summary>
 public sealed class InstagramWebhookService(
@@ -121,9 +122,14 @@ public sealed class InstagramWebhookService(
             foreach (var connection in connections)
             foreach (var messagingEvent in events.EnumerateArray())
             {
-                if (ReadMessage(messagingEvent, accountId) is { } message
-                    && await writer.ApplyAsync(connection, accountId, message, cancellationToken) is { } conversationId)
-                    changed.Add(conversationId);
+                Guid? conversationId = null;
+                if (ReadMessage(messagingEvent, accountId) is { } message)
+                    conversationId = await writer.ApplyAsync(connection, accountId, message, cancellationToken);
+                else if (ReadChange(messagingEvent, accountId) is { } change)
+                    conversationId = await writer.ApplyChangeAsync(connection, change, cancellationToken);
+
+                if (conversationId is { } id)
+                    changed.Add(id);
             }
         }
 
@@ -134,42 +140,132 @@ public sealed class InstagramWebhookService(
     // Bildirimin okunması
     // ──────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>Mesaj olayı değilse (okundu, tepki, düzenleme) null.</summary>
+    /// <summary>
+    /// Mesaj: kişinin ya da hesabın yazdığı (is_echo), ya da kişinin bir düğmeye / buz kırıcı soruya basması (postback; düğmenin
+    /// yazısı mesaj olur). Mesaj olayı değilse (okundu, tepki, düzenleme) null.
+    /// </summary>
     private static InstagramIncomingMessage? ReadMessage(JsonElement messagingEvent, string accountId)
     {
-        if (!messagingEvent.TryGetProperty("message", out var message) || message.ValueKind != JsonValueKind.Object)
+        var isPostback = !messagingEvent.TryGetProperty("message", out var message) || message.ValueKind != JsonValueKind.Object;
+        if (isPostback && (!messagingEvent.TryGetProperty("postback", out message) || message.ValueKind != JsonValueKind.Object))
             return null;
 
         var messageId = InstagramGraphClient.ReadString(message, "mid");
-        var senderId = messagingEvent.TryGetProperty("sender", out var sender) ? InstagramGraphClient.ReadString(sender, "id") : null;
-        var recipientId = messagingEvent.TryGetProperty("recipient", out var recipient) ? InstagramGraphClient.ReadString(recipient, "id") : null;
-        var isFromAccount = IsTrue(message, "is_echo") || senderId == accountId;
-        var customerId = isFromAccount ? recipientId : senderId;
+        var (customerId, isSenderAccount) = ReadParties(messagingEvent, accountId);
+        var isFromAccount = IsTrue(message, "is_echo") || isSenderAccount;
+        if (isFromAccount)
+            customerId = messagingEvent.TryGetProperty("recipient", out var recipient) ? InstagramGraphClient.ReadString(recipient, "id") : null;
         if (messageId is null || customerId is null || customerId == accountId)
             return null;
 
-        string? attachmentType = null, attachmentUrl = null;
-        if (message.TryGetProperty("attachments", out var attachments) && attachments.ValueKind == JsonValueKind.Array)
+        // Geri alınan mesaj metinsiz gelir; yazışmadan silinir.
+        if (!isPostback && IsTrue(message, "is_deleted"))
+            return new InstagramIncomingMessage(messageId, customerId, isFromAccount, IsDeleted: true, string.Empty, [], ReadDate(messagingEvent));
+
+        var text = InstagramGraphClient.ReadString(message, isPostback ? "title" : "text") ?? string.Empty;
+        var attachments = isPostback ? new List<InstagramAttachment>() : ReadAttachments(message);
+
+        string? replyToMessageId = null;
+        if (message.TryGetProperty("reply_to", out var replyTo) && replyTo.ValueKind == JsonValueKind.Object)
         {
-            var first = attachments.EnumerateArray().FirstOrDefault();
-            if (first.ValueKind == JsonValueKind.Object)
-            {
-                attachmentType = InstagramGraphClient.ReadString(first, "type");
-                attachmentUrl = first.TryGetProperty("payload", out var payload) ? InstagramGraphClient.ReadString(payload, "url") : null;
-            }
+            if (replyTo.TryGetProperty("story", out var story))
+                attachments.Insert(0, new InstagramAttachment(InstagramCodes.AttachmentTypes.StoryReply,
+                    InstagramGraphClient.HttpUrl(InstagramGraphClient.ReadString(story, "url"))));
+            else
+                replyToMessageId = InstagramGraphClient.ReadString(replyTo, "mid");
         }
 
-        var text = InstagramGraphClient.ReadString(message, "text") ?? string.Empty;
-        if (text.Length == 0 && attachmentType is null && IsTrue(message, "is_unsupported"))
-            text = InstagramConversationWriter.UnsupportedMessageText;
+        // Reklama tıklayıp yazan kişi: reklamın başlığı ve görseli mesajın başında gösterilir.
+        if (message.TryGetProperty("referral", out var referral) && InstagramGraphClient.ReadString(referral, "source") == "ADS")
+        {
+            var ad = referral.TryGetProperty("ads_context_data", out var context) ? context : default;
+            var videoUrl = InstagramGraphClient.HttpUrl(InstagramGraphClient.ReadString(ad, "video_url"));
+            attachments.Insert(0, new InstagramAttachment(InstagramCodes.AttachmentTypes.Ad,
+                videoUrl ?? InstagramGraphClient.HttpUrl(InstagramGraphClient.ReadString(ad, "photo_url")))
+            {
+                Title = InstagramGraphClient.ReadString(ad, "ad_title"),
+                MediaType = videoUrl is null ? "image" : "video",
+            });
+        }
 
-        var sentDate = messagingEvent.TryGetProperty("timestamp", out var timestamp) && timestamp.TryGetInt64(out var milliseconds)
+        if (text.Length == 0 && attachments.Count == 0)
+        {
+            if (!IsTrue(message, "is_unsupported"))
+                return null;
+            attachments.Add(new InstagramAttachment(InstagramCodes.AttachmentTypes.Unsupported));
+        }
+
+        return new InstagramIncomingMessage(messageId, customerId, isFromAccount, IsDeleted: false, text, attachments, ReadDate(messagingEvent))
+        {
+            ReplyToMessageId = replyToMessageId,
+        };
+    }
+
+    /// <summary>Kişinin tepkisi (react / unreact) ya da düzenlediği mesaj; başka olaysa null.</summary>
+    private static InstagramMessageChange? ReadChange(JsonElement messagingEvent, string accountId)
+    {
+        var (customerId, isSenderAccount) = ReadParties(messagingEvent, accountId);
+        if (customerId is null || isSenderAccount)
+            return null;
+
+        if (messagingEvent.TryGetProperty("reaction", out var reaction) && InstagramGraphClient.ReadString(reaction, "mid") is { } reactedId)
+        {
+            var emoji = InstagramGraphClient.ReadString(reaction, "action") == "unreact" ? null : InstagramGraphClient.ReadString(reaction, "emoji");
+            return new InstagramMessageChange(reactedId, customerId, Reaction: emoji ?? string.Empty);
+        }
+
+        if (messagingEvent.TryGetProperty("message_edit", out var edit) && InstagramGraphClient.ReadString(edit, "mid") is { } editedId
+            && InstagramGraphClient.ReadString(edit, "text") is { } text)
+            return new InstagramMessageChange(editedId, customerId, EditedText: text);
+
+        return null;
+    }
+
+    /// <summary>Gönderenin kimliği ve hesabın kendisi olup olmadığı.</summary>
+    private static (string? SenderId, bool IsAccount) ReadParties(JsonElement messagingEvent, string accountId)
+    {
+        var senderId = messagingEvent.TryGetProperty("sender", out var sender) ? InstagramGraphClient.ReadString(sender, "id") : null;
+        return (senderId, senderId == accountId);
+    }
+
+    /// <summary>
+    /// Bildirimdeki ekler. Instagram eski "share" ile yeni "ig_post"u bir süre birlikte gönderdi: aynı gönderi bir kez yazılır.
+    /// Bir kez görüntülenen medya "ephemeral" gelir, adresi yoktur.
+    /// </summary>
+    private static List<InstagramAttachment> ReadAttachments(JsonElement message)
+    {
+        var result = new List<InstagramAttachment>();
+        if (!message.TryGetProperty("attachments", out var attachments) || attachments.ValueKind != JsonValueKind.Array)
+            return result;
+
+        foreach (var item in attachments.EnumerateArray())
+        {
+            if (InstagramGraphClient.ReadString(item, "type") is not { } rawType)
+                continue;
+
+            var type = InstagramAttachment.Normalize(rawType);
+            if (type == InstagramCodes.AttachmentTypes.Post && result.Any(a => a.Type == InstagramCodes.AttachmentTypes.Post))
+                continue;
+            var payload = item.TryGetProperty("payload", out var p) ? p : default;
+            result.Add(new InstagramAttachment(type, InstagramGraphClient.HttpUrl(InstagramGraphClient.ReadString(payload, "url")))
+            {
+                Title = InstagramGraphClient.ReadString(payload, "title"),
+                MediaType = type switch
+                {
+                    InstagramCodes.AttachmentTypes.Image or InstagramCodes.AttachmentTypes.Sticker or InstagramCodes.AttachmentTypes.AnimatedImage => "image",
+                    InstagramCodes.AttachmentTypes.Video or InstagramCodes.AttachmentTypes.Reel => "video",
+                    _ => null,
+                },
+            });
+        }
+
+        return result;
+    }
+
+    private static DateTime ReadDate(JsonElement messagingEvent)
+        => messagingEvent.TryGetProperty("timestamp", out var timestamp) && timestamp.TryGetInt64(out var milliseconds)
             ? DateTimeOffset.FromUnixTimeMilliseconds(milliseconds).UtcDateTime
             : DateTime.UtcNow;
-
-        return new InstagramIncomingMessage(
-            messageId, customerId, isFromAccount, IsTrue(message, "is_deleted"), text, attachmentType, attachmentUrl, sentDate);
-    }
 
     private static bool IsTrue(JsonElement element, string name)
         => element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;

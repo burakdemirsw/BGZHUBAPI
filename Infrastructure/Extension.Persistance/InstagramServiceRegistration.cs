@@ -23,6 +23,7 @@ public static class InstagramServiceRegistration
         services.AddScoped<IInstagramMessageRepository, InstagramMessageRepository>();
         services.AddScoped<IInstagramAppSettingRepository, InstagramAppSettingRepository>();
         services.AddScoped<InstagramGraphClient>();
+        services.AddScoped<InstagramMediaStore>();
         services.AddScoped<InstagramConversationWriter>();
         services.AddScoped<IInstagramAccountService, InstagramAccountService>();
         services.AddScoped<IInstagramLoginService, InstagramLoginService>();

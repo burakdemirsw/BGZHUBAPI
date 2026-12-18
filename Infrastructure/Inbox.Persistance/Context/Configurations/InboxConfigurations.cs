@@ -75,6 +75,7 @@ public class InboxMessageConfiguration : IEntityTypeConfiguration<InboxMessage>
         entity.Property(e => e.Id).ValueGeneratedNever();
         entity.Property(e => e.ExternalMessageId).HasMaxLength(200);
         entity.Property(e => e.ErrorMessage).HasMaxLength(500);
+        entity.Property(e => e.Reaction).HasMaxLength(32);
     }
 }
 

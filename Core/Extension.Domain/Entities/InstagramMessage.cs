@@ -20,11 +20,26 @@ public class InstagramMessage : BaseEntity
     /// <summary>Mesajın metni; yalnız eki olan mesajda boştur.</summary>
     public string Text { get; set; } = string.Empty;
 
-    /// <summary>İlk ekin türü (image, video, audio, file, share, story_mention, ig_reel…); eki yoksa null.</summary>
+    /// <summary>
+    /// İlk ekin türü (<see cref="InstagramCodes.AttachmentTypes"/>); eki yoksa null. Asistan buna bakar; bütün ekler
+    /// <see cref="AttachmentsJson"/>'dadır.
+    /// </summary>
     public string? AttachmentType { get; set; }
 
-    /// <summary>Ekin Instagram'daki adresi; Instagram bu adresleri bir süre sonra kapatır.</summary>
+    /// <summary>İlk ekin adresi: indirildiyse kendi sunucumuzdaki, değilse Instagram'ın süreli adresi.</summary>
     public string? AttachmentUrl { get; set; }
+
+    /// <summary>Mesajın bütün ekleri (<see cref="InstagramAttachment"/> listesi, JSON); eki yoksa null.</summary>
+    public string? AttachmentsJson { get; set; }
+
+    /// <summary>Kişi bu mesajla yazışmadaki başka bir mesajı yanıtladı (Instagram'daki kimliği).</summary>
+    public string? ReplyToExternalMessageId { get; set; }
+
+    /// <summary>Kişinin bu mesaja tepkisi (emoji); yoksa null.</summary>
+    public string? Reaction { get; set; }
+
+    /// <summary>Kişi mesajı gönderdikten sonra düzenledi; Text son hâlidir.</summary>
+    public bool IsEdited { get; set; }
 
     /// <summary>Panelden cevap yazan kullanıcı.</summary>
     public Guid? SenderUserId { get; set; }

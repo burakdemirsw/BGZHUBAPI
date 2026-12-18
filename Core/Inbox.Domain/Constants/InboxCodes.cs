@@ -72,6 +72,23 @@ public static class InboxCodes
         };
     }
 
+    /// <summary>
+    /// Doğrudan mesajın eklerinin türü (InboxMediaPart.Kind; CardsJson). Ekran yalnız buna göre çizer, kanal adına bakmaz:
+    /// image fotoğraf / GIF, sticker çıkartma, video, audio sesli mesaj, file dosya, share paylaşılan gönderi / Reels / reklam
+    /// (görseli ve başlığı), story hikâye (yanıtlanan ya da bahsedilen), notice içeriği gösterilemeyen mesajın açıklaması.
+    /// </summary>
+    public static class MediaKinds
+    {
+        public const string Image = "image";
+        public const string Sticker = "sticker";
+        public const string Video = "video";
+        public const string Audio = "audio";
+        public const string File = "file";
+        public const string Share = "share";
+        public const string Story = "story";
+        public const string Notice = "notice";
+    }
+
     /// <summary>dbo.InboxMessages.DeliveryStatus; yalnız giden mesajda doludur.</summary>
     public static class DeliveryStatuses
     {

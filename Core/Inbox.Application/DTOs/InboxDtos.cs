@@ -114,7 +114,11 @@ public sealed record InboxConversationIdRequest(Guid Id);
 /// <summary>Alıntılanan mesaj; sonradan silindiyse Role ve Text null'dır.</summary>
 public sealed record InboxMessageQuote(Guid MessageId, string? Role, string? Text);
 
-/// <summary>Konuşmanın mesajı. IsFailed: kanal mesajı reddetti, nedeni ErrorMessage'dadır.</summary>
+/// <summary>
+/// Konuşmanın mesajı. IsFailed: kanal mesajı reddetti, nedeni ErrorMessage'dadır. Cards: site sohbetinde site kartları,
+/// doğrudan mesajda ekler (<see cref="InboxMediaPart"/> listesi). Reaction: kişinin mesaja tepkisi (emoji). IsEdited: kişi
+/// mesajı gönderdikten sonra düzenledi.
+/// </summary>
 public sealed record InboxMessageResponse(
     Guid Id,
     string Role,
@@ -125,7 +129,9 @@ public sealed record InboxMessageResponse(
     bool IsFailed,
     string? ErrorMessage,
     bool? IsLiked,
-    InboxMessageQuote? ReplyTo);
+    InboxMessageQuote? ReplyTo,
+    string? Reaction = null,
+    bool IsEdited = false);
 
 /// <summary>Bekleyen AI taslağı. NeedsReview: dikkatle okunmalı, nedeni ReviewReason'dadır.</summary>
 public sealed record InboxDraftResponse(string Text, bool NeedsReview, string? ReviewReason);

@@ -27,6 +27,7 @@ public sealed class InboxConversationWriter(
     IEnumerable<IInboxChannelAdapter> adapters)
 {
     private const int ErrorMessageMaxLength = 500;
+    private const int ReactionMaxLength = 32;
 
     public async Task<InboxProjectionResult?> WriteAsync(string sourceCode, Guid sourceId, CancellationToken cancellationToken)
     {
@@ -174,6 +175,8 @@ public sealed class InboxConversationWriter(
             message.SenderUserId = source.SenderUserId;
             message.Content = source.Content;
             message.CardsJson = source.CardsJson;
+            message.Reaction = InboxText.Truncate(source.Reaction, ReactionMaxLength);
+            message.IsEdited = source.IsEdited;
             message.ReplyToMessageId = source.ReplyToMessageId;
             message.DeliveryStatus = source.DeliveryStatus;
             message.ErrorMessage = InboxText.Truncate(source.ErrorMessage, ErrorMessageMaxLength);

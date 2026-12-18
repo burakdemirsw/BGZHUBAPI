@@ -1,0 +1,10 @@
+Sürüm 1.0.0.184 - 18.12.2026 21:32
+
+Sohbetler (Instagram)
+- Instagram mesajlarının bütün içeriği okunuyor: fotoğraf, GIF, çıkartma, video, sesli mesaj, dosya, paylaşılan gönderi ve
+  Reels, hikâyeye yanıt, hikâyede bahsetme, reklamdan gelen mesaj, yanıtlanan mesaj, mesaja verilen tepki ve sonradan
+  düzenlenen metin. Bir mesajdaki birden çok ek de kaydediliyor.
+- Müşterinin gönderdiği fotoğraf, video, ses ve dosya kendi sunucumuza alınıyor; Instagram'ın adresinin süresi dolsa da
+  yazışmada ve AI asistanda açılmaya devam ediyor. Hikâyeler Instagram'ın kuralı gereği saklanmıyor.
+- Instagram'ın içeriğini vermediği mesajlar ayrı işaretleniyor; Sohbetler nedenini ve yazışmayı Instagram'da açan bağlantıyı
+  gösteriyor.

@@ -399,6 +399,8 @@ public sealed class InboxService(
             m.IsLiked,
             m.ReplyToMessageId is not { } quotedId ? null
                 : messagesById.TryGetValue(quotedId, out var quoted)
-                    ? new InboxMessageQuote(quotedId, InboxCodes.MessageRoles.NameOf(quoted.RoleCode), InboxText.Preview(quoted.Content))
-                    : new InboxMessageQuote(quotedId, null, null));
+                    ? new InboxMessageQuote(quotedId, InboxCodes.MessageRoles.NameOf(quoted.RoleCode), InboxText.Preview(quoted.Content, quoted.CardsJson))
+                    : new InboxMessageQuote(quotedId, null, null),
+            m.Reaction,
+            m.IsEdited);
 }

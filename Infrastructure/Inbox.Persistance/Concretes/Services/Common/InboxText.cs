@@ -25,6 +25,30 @@ internal static partial class InboxText
         return text.Length <= PreviewMaxLength ? text : text[..(PreviewMaxLength - 1)] + "…";
     }
 
+    /// <summary>
+    /// Mesajın tek satırlık metni; yazısı yoksa doğrudan mesajın ilk ekinin adı ("Fotoğraf", "Reels paylaştı"), o da yoksa kısa
+    /// açıklama (alıntılanan mesajda kullanılır).
+    /// </summary>
+    public static string Preview(string? content, string? cardsJson)
+    {
+        if (!string.IsNullOrWhiteSpace(content) || string.IsNullOrWhiteSpace(cardsJson))
+            return Preview(content);
+
+        try
+        {
+            using var document = JsonDocument.Parse(cardsJson);
+            if (document.RootElement is { ValueKind: JsonValueKind.Array } parts && parts.GetArrayLength() > 0
+                && parts[0].ValueKind == JsonValueKind.Object && parts[0].TryGetProperty("label", out var label)
+                && label.ValueKind == JsonValueKind.String && label.GetString() is { Length: > 0 } text)
+                return Preview(text);
+        }
+        catch (JsonException)
+        {
+            // Bozuk kart: kısa açıklama
+        }
+        return Preview(content);
+    }
+
     public static JsonElement? ParseCards(string? json)
     {
         if (string.IsNullOrWhiteSpace(json))

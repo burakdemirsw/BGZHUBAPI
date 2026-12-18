@@ -2676,6 +2676,8 @@ namespace Persistance.Context
                 entity.Property(e => e.Text).IsRequired();
                 entity.Property(e => e.AttachmentType).HasMaxLength(50);
                 entity.Property(e => e.AttachmentUrl).HasMaxLength(2000);
+                entity.Property(e => e.ReplyToExternalMessageId).HasMaxLength(200);
+                entity.Property(e => e.Reaction).HasMaxLength(32);
 
                 entity.HasOne(e => e.Conversation)
                     .WithMany(c => c.Messages)

@@ -31,7 +31,12 @@ public sealed record InboxPanelState(
 public sealed record InboxMessageSnapshot(Guid Id, byte RoleCode, string Content, DateTime SentDate)
 {
     public Guid? SenderUserId { get; init; }
+    /// <summary>Site sohbetinde site kartları; doğrudan mesajda ekler (<see cref="InboxMediaPart"/> listesi, camelCase).</summary>
     public string? CardsJson { get; init; }
+    /// <summary>Kişinin mesaja tepkisi (emoji).</summary>
+    public string? Reaction { get; init; }
+    /// <summary>Kişi mesajı gönderdikten sonra düzenledi.</summary>
+    public bool IsEdited { get; init; }
     /// <summary>Listede görünen kısa metin; boşsa Content'ten üretilir (yazısı olmayan kart / dosya mesajı için).</summary>
     public string? Preview { get; init; }
     public Guid? ReplyToMessageId { get; init; }
@@ -39,6 +44,15 @@ public sealed record InboxMessageSnapshot(Guid Id, byte RoleCode, string Content
     public string? ErrorMessage { get; init; }
     public bool? IsLiked { get; init; }
 }
+
+/// <summary>
+/// Doğrudan mesajın bir eki; ekran <see cref="Kind"/>'a (<c>InboxCodes.MediaKinds</c>) göre çizer. Url ekin kendisi (fotoğraf,
+/// video, ses, dosya, hikâye, paylaşımın görseli), Label ekranda üstte yazan ad ("Reels paylaştı", "Hikâyenize yanıt verdi") ya da
+/// notice'te açıklamanın kendisi, Title paylaşımın / dosyanın adı, LinkUrl kanalda açan adres, MediaType Url'nin türü
+/// ("image" / "video"; hikâye ve paylaşımda).
+/// </summary>
+public sealed record InboxMediaPart(
+    string Kind, string? Url = null, string? Label = null, string? Title = null, string? LinkUrl = null, string? MediaType = null);
 
 /// <summary>
 /// Kaynak kaydın Mesaj Merkezi'ndeki karşılığı. Messages boş olabilir (telefonunu bırakıp yazmayan site ziyaretçisi): konuşma

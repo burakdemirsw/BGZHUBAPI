@@ -14,8 +14,12 @@ public class InboxMessage : BaseEntity
     /// <summary>Mesajı panelden yazan kullanıcı.</summary>
     public Guid? SenderUserId { get; set; }
     public string Content { get; set; } = string.Empty;
-    /// <summary>Kartlar ve dosyalar (site sohbetinin JSON biçimi).</summary>
+    /// <summary>Kartlar ve dosyalar: site sohbetinde site kartları, doğrudan mesajda ekler (InboxMediaPart listesi).</summary>
     public string? CardsJson { get; set; }
+    /// <summary>Kişinin mesaja tepkisi (emoji); yoksa null.</summary>
+    public string? Reaction { get; set; }
+    /// <summary>Kişi mesajı gönderdikten sonra düzenledi.</summary>
+    public bool IsEdited { get; set; }
     /// <summary>Alıntılanan mesaj; sonradan silinmiş olabilir.</summary>
     public Guid? ReplyToMessageId { get; set; }
     /// <summary>Mesajın kanaldaki kimliği; kanalın kendi kaydı varsa (pazaryeri, site) null.</summary>
