@@ -1750,6 +1750,9 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     `AsksAdvertSms`; kutu işaretsiz gelir, form izinsiz de gönderilir). İzin oturumda o telefonla saklanır (`AdvertSmsPhone`,
     `AdvertSmsConsentDate`); telefon değişirse geçmez. Siteye açılan yeni üyeye de bu izin yazılır. Ziyaretçi sepet kartından geri
     alır (`stop_cart_reminders`). İYS kaydı mağazanındır.
+  - **İzni sormayı mağaza kapatabilir** (`StorefrontWidget.IsAdvertSmsConsentAsked`, varsayılan açık; kullanıcı kararı, 2026-12-18;
+    `Migrations/Storefront/2026-12-18/AddStorefrontAdvertSmsConsentAsked.sql`, gömülü; `StorefrontAdvertSmsConsent.IsAsked`). Kapalıyken
+    kutu hiçbir formda çıkmaz, yeni izin toplanmaz; hatırlatma yalnız önceden izin vermiş müşteriye gider. İzinsiz gönderme seçeneği yoktur.
   - İş `STOREFRONT_CART_REMINDER` (5 dk, ayar `StartHour` / `EndHour`, 09-21): ziyaretçi sitedeyse, sohbeti temsilci devraldıysa,
     numara engelliyse, aynı telefona 7 gün içinde hatırlatma gittiyse ya da o telefonla (sohbetten / siteden) sipariş verildiyse
     gitmez. Stok göndermeden hemen önce siteden okunur; okunamazsa kayıt açılmaz, sonraki turda denenir.

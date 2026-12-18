@@ -78,6 +78,7 @@ namespace Persistance.Concretes.Services.Settings
             "StorefrontLeads.Tables.sql",
             "StorefrontPageToolsDeliveryCombine.Fields.sql",
             "StorefrontSizeFinderContact.Fields.sql",
+            "StorefrontAdvertSmsConsentAsked.Fields.sql",
             "UserSessions.Tables.sql",
             "PayTrSimulation.Fields.sql",
             "ProductCodes.Fields.sql",

@@ -120,6 +120,11 @@ public class StorefrontWidget : BaseEntity
     public bool IsCartReminderEnabled { get; set; }
     /// <summary>Ziyaretçinin son hareketinden kaç saat sonra hatırlatılacağı.</summary>
     public int CartReminderHours { get; set; } = 3;
+    /// <summary>
+    /// Telefon istenen formlarda kampanya ve hatırlatma SMS'i izni sorulur (varsayılan açık; yalnız sepet hatırlatması açıkken).
+    /// Kapalıyken kutu hiçbir formda çıkmaz, yeni izin toplanmaz; hatırlatma yalnız daha önce izin vermiş müşteriye gider.
+    /// </summary>
+    public bool IsAdvertSmsConsentAsked { get; set; } = true;
     /// <summary>Sepete eklenen ürünün yanında, sitenin siparişlerinde birlikte alınan ürünler önerilir (varsayılan kapalı).</summary>
     public bool IsProductPairingEnabled { get; set; }
     /// <summary>Birlikte alınan ürünlerin son çıkarıldığı an (UTC); boşsa henüz çıkarılmadı.</summary>

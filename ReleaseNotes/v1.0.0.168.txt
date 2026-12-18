@@ -1,0 +1,5 @@
+Sürüm 1.0.0.168 - 18.12.2026 14:34
+
+Web Sitesi AI Asistanı
+- Yarım kalan sepet hatırlatmasının kampanya SMS'i izni artık kapatılabilir; kapalıyken asistan telefonu sorarken izin
+  kutusunu göstermez, hatırlatma yalnız daha önce izin vermiş müşterilere gider.

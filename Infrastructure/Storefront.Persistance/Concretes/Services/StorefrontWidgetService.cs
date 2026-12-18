@@ -296,6 +296,7 @@ public partial class StorefrontWidgetService(
         widget.TransferReminderHours = request.TransferReminderHours ?? widget.TransferReminderHours;
         widget.IsCartReminderEnabled = request.IsCartReminderEnabled ?? widget.IsCartReminderEnabled;
         widget.CartReminderHours = request.CartReminderHours ?? widget.CartReminderHours;
+        widget.IsAdvertSmsConsentAsked = request.IsAdvertSmsConsentAsked ?? widget.IsAdvertSmsConsentAsked;
         widget.IsProductPairingEnabled = request.IsProductPairingEnabled ?? widget.IsProductPairingEnabled;
         widget.IsCombinationEnabled = request.IsCombinationEnabled ?? widget.IsCombinationEnabled;
         widget.IsSizeFinderEnabled = request.IsSizeFinderEnabled ?? widget.IsSizeFinderEnabled;
@@ -532,6 +533,7 @@ public partial class StorefrontWidgetService(
         w.OrderSourceName,
         w.IsCartReminderEnabled,
         w.CartReminderHours,
+        w.IsAdvertSmsConsentAsked,
         w.IsProductPairingEnabled,
         w.ProductPairsDate,
         w.ProductPairsOrderCount,

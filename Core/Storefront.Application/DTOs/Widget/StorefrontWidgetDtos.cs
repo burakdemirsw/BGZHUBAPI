@@ -52,6 +52,7 @@ public record StorefrontWidgetResponse(
     string? OrderSourceName,
     bool IsCartReminderEnabled,
     int CartReminderHours,
+    bool IsAdvertSmsConsentAsked,
     bool IsProductPairingEnabled,
     DateTime? ProductPairsDate,
     int ProductPairsOrderCount,
@@ -223,6 +224,8 @@ public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name
 /// metin sitenin varsayılan kaynağına (DefaultOrderSource) döner.
 /// IsCartReminderEnabled: siparişe dönmeyen sepet için, kampanya SMS'ine izin veren ziyaretçiye son hareketinden
 /// CartReminderHours (1-72) saat sonra bir kez SMS gider; izin formlarda sorulur. Ortak SMS terminalini kullanır. Verilmeyen korunur.
+/// IsAdvertSmsConsentAsked: izin formlarda sorulur (yeni widget'ta açık); kapalıyken kutu çıkmaz, hatırlatma yalnız önceden izin
+/// vermiş müşteriye gider. Verilmezse kayıtlı değer korunur.
 /// IsProductPairingEnabled: sepete eklenen ürünün yanında birlikte alınan ürünler önerilir. Verilmezse kayıtlı değer korunur.
 /// IsCombinationEnabled: mağazanın sitesinde tanımladığı kombinler önerilir (sepete eklenen ürünün yanında ve asistanın
 /// cevaplarında); kombini olan üründe birlikte alınanların yerine geçer. Verilmezse kayıtlı değer korunur (yeni widget'ta kapalı).
@@ -293,6 +296,7 @@ public record SaveStorefrontWidgetRequest(
     string? OrderSourceName = null,
     bool? IsCartReminderEnabled = null,
     int? CartReminderHours = null,
+    bool? IsAdvertSmsConsentAsked = null,
     bool? IsProductPairingEnabled = null,
     IReadOnlyList<StorefrontPageTeaserSetting>? PageTeasers = null,
     StorefrontCouponSetting? Coupon = null,
