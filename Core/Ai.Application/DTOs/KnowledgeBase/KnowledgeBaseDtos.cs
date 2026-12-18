@@ -18,9 +18,12 @@ public static class KnowledgeBaseApps
     /// <summary>Web Sitesi AI Asistanı (site sohbeti).</summary>
     public const string StorefrontAssistant = "STOREFRONT_ASSISTANT";
 
+    /// <summary>Sosyal Medya AI Asistanı (Instagram, ileride WhatsApp mesajları).</summary>
+    public const string SocialAssistant = "SOCIAL_ASSISTANT";
+
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
-        AiChat, MarketplaceQuestions, StorefrontAssistant
+        AiChat, MarketplaceQuestions, StorefrontAssistant, SocialAssistant
     };
 }
 

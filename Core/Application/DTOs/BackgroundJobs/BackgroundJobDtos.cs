@@ -33,6 +33,9 @@ public static class BackgroundJobCodes
     /// </summary>
     public const string InstagramMessagePoll = "INSTAGRAM_MESSAGE_POLL";
 
+    /// <summary>Sosyal Medya AI Asistanı: cevap bekleyen Instagram (ileride WhatsApp) mesajlarına AI cevabı yazar.</summary>
+    public const string SocialAssistantReply = "SOCIAL_ASSISTANT_REPLY";
+
     /// <summary>
     /// İşin ait olduğu uygulamanın kodu (<see cref="BackgroundJobApps"/>). Yeni iş eklenince buraya da yazılır;
     /// yazılmazsa null döner ve Arka Plan Servisleri ekranında uygulaması boş görünür.
@@ -42,7 +45,8 @@ public static class BackgroundJobCodes
         MarketplaceQuestionSync or MarketplaceQuestionAutoAnswer or MarketplaceQuestionDeadlinePush => BackgroundJobApps.MarketplaceQuestions,
         StorefrontCatalogSync or StorefrontImageIndex
             or StorefrontPriceAlert or StorefrontTransferFollowUp or StorefrontCartReminder or StorefrontProductPairs
-            or StorefrontOperatorWait or StorefrontOrderMatch or InstagramMessagePoll => BackgroundJobApps.StorefrontAssistant,
+            or StorefrontOperatorWait or StorefrontOrderMatch => BackgroundJobApps.StorefrontAssistant,
+        InstagramMessagePoll or SocialAssistantReply => BackgroundJobApps.SocialAssistant,
         CartReminderDispatch => BackgroundJobApps.CartReminder,
         WmsOrderSync => BackgroundJobApps.Wms,
         AiReportMail => BackgroundJobApps.AiChat,
@@ -56,6 +60,7 @@ public static class BackgroundJobApps
 {
     public const string MarketplaceQuestions = "MARKETPLACE_QUESTIONS";
     public const string StorefrontAssistant = "STOREFRONT_ASSISTANT";
+    public const string SocialAssistant = "SOCIAL_ASSISTANT";
     public const string CartReminder = "CART_REMINDER";
     public const string Wms = "WMS";
     public const string AiChat = "AI_CHAT";

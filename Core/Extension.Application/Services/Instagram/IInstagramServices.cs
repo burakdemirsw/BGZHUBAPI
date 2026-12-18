@@ -31,7 +31,26 @@ public interface IInstagramMessageService
 
     /// <summary>Mesajı Instagram'a gönderir ve yazışmaya ekler.</summary>
     Task SendAsync(Guid userId, Guid conversationId, string text, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sosyal Medya AI Asistanı'nın metin cevabı: kullanıcı yetkisine bakılmaz (çağıran, yazışmayı şirketin kaydından bulur).
+    /// Mesaj yazışmaya asistan cevabı olarak eklenir; Instagram'daki mesaj kimliğini döner. 24 saat geçtiyse hata fırlatır.
+    /// </summary>
+    Task<string> SendAssistantTextAsync(Guid conversationId, string text, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sosyal Medya AI Asistanı'nın ürün kartları (Instagram'ın yana kayan görselli kartları, en çok
+    /// <see cref="Extension.Domain.Entities.InstagramCodes.TemplateLimits.MaxElements"/>). Yazışmaya kartların adlarıyla asistan cevabı
+    /// olarak eklenir; mesaj kimliğini döner.
+    /// </summary>
+    Task<string> SendAssistantCardsAsync(Guid conversationId, IReadOnlyList<InstagramCard> cards, CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// Instagram'ın görselli kartı: başlık, alt yazı (fiyat), görsel ve bağlantı düğmesi. Kartın kendisine dokunmak da bağlantıyı açar.
+/// Sınırı aşan metin kısaltılır.
+/// </summary>
+public sealed record InstagramCard(string Title, string? Subtitle, string? ImageUrl, string? Url, string ButtonTitle);
 
 /// <param name="Username">Kişinin Instagram kullanıcı adı; okunamadıysa null.</param>
 public sealed record InstagramReplyState(bool CanReply, string? BlockedReason, string? Username, DateTime? WindowEndDate);

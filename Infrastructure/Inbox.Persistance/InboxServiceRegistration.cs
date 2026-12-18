@@ -47,6 +47,9 @@ public static class InboxServiceRegistration
         services.AddScoped<IInboxComplaintService, InboxComplaintService>();
         services.AddScoped<IConversationComplaintRecorder, InboxComplaintRecorder>();
 
+        // Durumu kendisi tutmayan kanalda (Instagram) "AI durduruldu" Sohbetler'in satırındadır; asistan buradan okur / yazar.
+        services.AddScoped<IConversationAiPauseState, InboxAiPauseState>();
+
         // Aktarım: kaynaktaki değişiklik sıraya yazılır, arka planda işlenir; kaçanları ve geçmişi INBOX_SYNC işi aktarır.
         services.Configure<InboxSyncOptions>(configuration.GetSection(InboxSyncOptions.SectionName));
         services.AddScoped<InboxConversationWriter>();

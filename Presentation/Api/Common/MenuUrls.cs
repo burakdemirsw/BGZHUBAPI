@@ -75,6 +75,15 @@ public static class MenuUrls
     /// <summary>Web Sitesi AI Asistanı → Raporlar (AI / temsilci payı, yanıt süresi, mesai dışı, trafik, kazanç).</summary>
     public const string StorefrontReports = "/storefront/reports";
 
+    /// <summary>Sosyal Medya AI Asistanı → Ayarlar.</summary>
+    public const string SocialAssistantSettings = "/social-assistant/settings";
+
+    /// <summary>
+    /// Sosyal Medya AI Asistanı'nın sosyal medya mesajları (gizli menü; Instagram kanalını kimin göreceği bu menünün rol
+    /// eşleşmesinden gelir).
+    /// </summary>
+    public const string SocialAssistantConversations = "/social-assistant/conversations";
+
     /// <summary>AI Sohbet → Ayarlar.</summary>
     public const string AiChatSettings = "/ai-chat/settings";
 

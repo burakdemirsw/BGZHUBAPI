@@ -68,5 +68,21 @@ public static class InstagramCodes
 
         /// <summary>Instagram uygulamasından yazılan cevap.</summary>
         public const byte External = 3;
+
+        /// <summary>Sosyal Medya AI Asistanı'nın cevabı (metin ya da ürün kartları).</summary>
+        public const byte Assistant = 4;
+    }
+
+    /// <summary>Instagram'ın görselli kart (generic template) sınırları.</summary>
+    public static class TemplateLimits
+    {
+        /// <summary>Bir mesajdaki en fazla kart (yana kayar).</summary>
+        public const int MaxElements = 10;
+
+        /// <summary>Kartın başlığı ve alt yazısı en fazla bu kadar karakter olur.</summary>
+        public const int MaxTitleLength = 80;
+
+        /// <summary>Düğme yazısı en fazla bu kadar karakter olur.</summary>
+        public const int MaxButtonTitleLength = 20;
     }
 }

@@ -39,7 +39,8 @@ public interface IStorefrontReferenceRepository
     Task<StorefrontExtensionRef?> FindExtensionDefinitionAsync(string code, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Ürün dizini senkronlanacak eklentiler: aktif widget'ı olan şirketlerin, açık ve desteklenen eklentileri.
+    /// Ürün dizini senkronlanacak eklentiler: aktif widget'ı olan şirketlerin ve Sosyal Medya AI Asistanı'nın ürün sitesi olarak
+    /// seçilen, açık ve desteklenen eklentiler.
     /// companyId verilirse yalnız o şirket.
     /// </summary>
     Task<List<StorefrontCatalogTarget>> GetCatalogTargetsAsync(IReadOnlyCollection<string> providerCodes, Guid? companyId = null, CancellationToken cancellationToken = default);

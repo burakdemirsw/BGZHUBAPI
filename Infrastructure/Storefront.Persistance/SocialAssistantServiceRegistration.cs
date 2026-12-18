@@ -1,0 +1,39 @@
+using System;
+using Application.Services.BackgroundJobs;
+using Microsoft.Extensions.DependencyInjection;
+using Storefront.Application.Services;
+using Storefront.Persistance.Concretes.Services.Common;
+using Storefront.Persistance.Concretes.Services.SocialAssistant;
+
+namespace Storefront.Persistance;
+
+/// <summary>
+/// Sosyal Medya AI Asistanı'nın DI kayıtları. Asistan Storefront katmanındadır: ürün araçları, yönlendirmeler, mesai saatleri ve
+/// şikâyet kaydı Web Sitesi AI Asistanı ile ortaktır. <see cref="StorefrontServiceRegistration.AddStorefrontServices"/> çağırır.
+/// </summary>
+internal static class SocialAssistantServiceRegistration
+{
+    public static void AddSocialAssistantServices(this IServiceCollection services)
+    {
+        // Kanallar: yeni kanal (WhatsApp) ISocialChannel uygulamasıyla eklenir; asistan ve ayarlar kanal koduna göre dallanmaz.
+        services.AddScoped<ISocialChannel, InstagramSocialChannel>();
+
+        services.AddScoped<SocialAssistantSettingService>();
+        services.AddScoped<ISocialAssistantSettingService>(provider => provider.GetRequiredService<SocialAssistantSettingService>());
+        services.AddScoped<ISocialAssistantChannelState>(provider => provider.GetRequiredService<SocialAssistantSettingService>());
+
+        services.AddScoped<SocialAssistantEngine>();
+        services.AddScoped<SocialAssistantConversationProcessor>();
+        services.AddScoped<ISocialAssistantReplyRunner, SocialAssistantReplyRunner>();
+        services.AddScoped<IScheduledJob, SocialAssistantReplyJob>();
+        services.AddSingleton<global::Application.Services.IPushNotificationTypeProvider, SocialAssistantPushNotificationTypeProvider>();
+
+        // Müşterinin fotoğrafı / sesli mesajı kanalın adresinden indirilir; yalnız internetteki adreslere bağlanılır.
+        services.AddScoped<SocialMediaDownloader>();
+        services.AddHttpClient(SocialMediaDownloader.HttpClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(20);
+            client.MaxResponseContentBufferSize = 15 * 1024 * 1024;
+        }).ConfigurePrimaryHttpMessageHandler(StorefrontPublicHttpHandler.Create);
+    }
+}

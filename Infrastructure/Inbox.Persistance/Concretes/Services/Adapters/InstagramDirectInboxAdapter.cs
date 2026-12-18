@@ -11,29 +11,32 @@ using Inbox.Application.DTOs;
 using Inbox.Application.Services;
 using Inbox.Domain.Constants;
 using Microsoft.EntityFrameworkCore;
-using Storefront.Application.DTOs.Order;
+using Storefront.Application.DTOs.SocialAssistant;
+using Storefront.Application.Services;
 
 namespace Inbox.Persistance.Concretes.Services.Adapters;
 
 /// <summary>
 /// Instagram doğrudan mesajları (DM). Yazışma konuşma, kanal hesabı firmanın Instagram bağlantısıdır (eklenti kaydı). Okundu,
-/// atama ve arşiv Instagram'da tutulmaz, Mesaj Merkezi'nde durur. Web Sitesi AI Asistanı'nın sohbetleriyle aynı yetkiyle görünür.
+/// atama, arşiv ve "AI durduruldu" Instagram'da tutulmaz, Mesaj Merkezi'nde durur. Sosyal Medya AI Asistanı'nın uygulamasıdır: lisansı
+/// ve gizli menüsünün (/social-assistant/conversations) rol eşleşmesi olan görür; asistan açıksa cevaplarını o yazar.
 /// </summary>
 public sealed class InstagramDirectInboxAdapter(
     IInstagramConversationRepository conversationRepository,
     IInstagramMessageRepository messageRepository,
     ICompanyExtensionRepository companyExtensionRepository,
     ICompanyExtensionSettingRepository settingRepository,
-    IInstagramMessageService messageService) : IInboxChannelAdapter
+    IInstagramMessageService messageService,
+    ISocialAssistantChannelState assistantState) : IInboxChannelAdapter
 {
     public string SourceCode => InboxCodes.Sources.InstagramDirect;
-    public string AppCode => AppCodes.StorefrontAssistant;
-    public string MenuUrl => StorefrontPushTypes.ConversationsUrl;
+    public string AppCode => AppCodes.SocialAssistant;
+    public string MenuUrl => SocialAssistantPushTypes.ChannelMenuUrl;
     public string Icon => "fa-brands fa-instagram";
     public byte ConversationTypeCode => InboxCodes.ConversationTypes.Direct;
 
     /// <inheritdoc />
-    public InboxChannelCapabilities GetCapabilities(string channelCode) => new(InstagramCodes.MaxMessageLength);
+    public InboxChannelCapabilities GetCapabilities(string channelCode) => new(InstagramCodes.MaxMessageLength, CanPauseAi: true);
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<InboxSourceChange>> GetChangesAsync(DateTime? since, int take, CancellationToken cancellationToken = default)
@@ -113,6 +116,7 @@ public sealed class InstagramDirectInboxAdapter(
     {
         InstagramCodes.MessageRoles.Agent => InboxCodes.MessageRoles.Agent,
         InstagramCodes.MessageRoles.External => InboxCodes.MessageRoles.External,
+        InstagramCodes.MessageRoles.Assistant => InboxCodes.MessageRoles.Assistant,
         _ => InboxCodes.MessageRoles.Customer,
     };
 
@@ -120,6 +124,11 @@ public sealed class InstagramDirectInboxAdapter(
     public async Task<InboxConversationContext> GetContextAsync(Guid userId, Guid sourceId, CancellationToken cancellationToken = default)
     {
         var state = await messageService.GetReplyStateAsync(userId, sourceId, cancellationToken);
+        var companyExtensionId = await conversationRepository
+            .GetWhere(c => c.Id == sourceId, tracking: false)
+            .Select(c => c.CompanyExtensionId)
+            .FirstOrDefaultAsync(cancellationToken);
+        var hasAi = await assistantState.IsAiEnabledAsync(companyExtensionId, cancellationToken);
         var sections = new List<InboxContextSection>();
         if (state.Username is { } username)
         {
@@ -136,7 +145,8 @@ public sealed class InstagramDirectInboxAdapter(
             IsOnline: false,
             StatusText: null,
             SourcePath: $"/conversations?platform={InstagramCodes.ProviderCode}",
-            sections);
+            sections,
+            HasAi: hasAi);
     }
 
     /// <inheritdoc />

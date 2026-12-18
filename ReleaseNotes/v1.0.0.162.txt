@@ -1,0 +1,12 @@
+Sürüm 1.0.0.162 - 18.12.2026 12:42
+
+Sosyal Medya AI Asistanı (yeni uygulama)
+- Instagram mesajlarına yapay zekâ cevabı: ürün arama, ürün kartı, benzer ürün, kombin, beden önerisi, fotoğraf ve sesli mesaj,
+  sipariş takip bağlantısı, sayfa bağlantıları, mesai bilgisi, şikâyet kaydı ve yetkiliye bırakma.
+- Müşteri art arda yazarken ayardaki süre kadar beklenir; temsilci yazdığı yazışmada AI durur.
+- Cevabı temsilci verecekken mesai dışında yazan müşteriye ne zaman dönüleceği bir kez yazılır.
+- AI kredisi biterse ya da yazışmanın harcama sınırı dolarsa mesaj temsilciye kalır.
+
+Sohbetler
+- Instagram mesajları artık Sosyal Medya AI Asistanı uygulamasına bağlıdır; görmek için bu uygulamanın lisansı ve menü yetkisi gerekir.
+- Instagram yazışmasında AI durdurulup yeniden başlatılabilir.

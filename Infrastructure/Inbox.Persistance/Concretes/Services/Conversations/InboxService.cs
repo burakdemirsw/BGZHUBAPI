@@ -281,6 +281,10 @@ public sealed class InboxService(
             case InboxStateChangeKind.Pin:
                 row.IsPinned = change.Value;
                 break;
+            case InboxStateChangeKind.AiPause:
+                // Durumu kendisi tutmayan kanalın AI'sı (Instagram'da Sosyal Medya AI Asistanı) buradan okur.
+                row.IsAiPaused = change.Value;
+                break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(change), change.Kind, "Desteklenmeyen durum değişikliği.");
         }

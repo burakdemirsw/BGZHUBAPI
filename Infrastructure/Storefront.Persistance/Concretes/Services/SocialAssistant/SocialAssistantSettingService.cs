@@ -1,0 +1,209 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Storefront.Application.DTOs.SocialAssistant;
+using Storefront.Application.Repositories;
+using Storefront.Application.Services;
+using Storefront.Domain.Constants;
+using Storefront.Domain.Entities;
+using Storefront.Domain.Exceptions;
+using Storefront.Persistance.Concretes.Services.Common;
+
+namespace Storefront.Persistance.Concretes.Services.SocialAssistant;
+
+/// <summary>
+/// Sosyal Medya AI Asistanı'nın ayarları. Kayıt yoksa varsayılanlar döner; ilk kayıtta açılır. Yönlendirmeler ve mesai saatleri
+/// Web Sitesi AI Asistanı'nın kurallarıyla doğrulanır (aynı servisler).
+/// </summary>
+internal sealed class SocialAssistantSettingService(
+    IStorefrontRepository<SocialAssistantSetting> settingRepository,
+    IStorefrontRepository<SocialAssistantChannel> channelRepository,
+    IStorefrontRepository<StorefrontWidget> widgetRepository,
+    IStorefrontReferenceRepository referenceRepository,
+    IStorefrontShortcutService shortcutService,
+    StorefrontSourceFeatures sourceFeatures,
+    IEnumerable<ISocialChannel> channels) : ISocialAssistantSettingService, ISocialAssistantChannelState
+{
+    /// <inheritdoc />
+    public async Task<SocialAssistantSettingsResponse> GetAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var companyId = await ResolveCompanyAsync(userId, cancellationToken);
+        var setting = await settingRepository.GetWhere(s => s.CompanyId == companyId, tracking: false).FirstOrDefaultAsync(cancellationToken);
+        return await ToResponseAsync(companyId, setting, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<SocialAssistantSettingsResponse> SaveAsync(Guid userId, SaveSocialAssistantSettingsRequest request, CancellationToken cancellationToken = default)
+    {
+        var companyId = await ResolveCompanyAsync(userId, cancellationToken);
+        if (!StorefrontCodes.AssistantModes.All.Contains(request.AssistantMode))
+            throw SocialAssistantErrors.AssistantModeInvalid;
+        if (request.ReplyDelaySeconds is < 0 or > SocialAssistantCodes.MaxReplyDelaySeconds)
+            throw SocialAssistantErrors.ReplyDelayInvalid(SocialAssistantCodes.MaxReplyDelaySeconds);
+        if (request.CriticalStock < 0)
+            throw SocialAssistantErrors.CriticalStockInvalid;
+        if (request.MaxAiCostPerChat is <= 0)
+            throw SocialAssistantErrors.CostLimitInvalid;
+
+        var footer = request.MessageFooter?.Trim();
+        if (footer?.Length > SocialAssistantCodes.MaxMessageFooterLength)
+            throw SocialAssistantErrors.MessageFooterTooLong(SocialAssistantCodes.MaxMessageFooterLength);
+
+        string? domain = null;
+        if (!string.IsNullOrWhiteSpace(request.SiteDomain))
+            domain = StorefrontDomainRules.NormalizeDomain(request.SiteDomain) ?? throw SocialAssistantErrors.SiteDomainInvalid;
+
+        if (request.CompanyExtensionId is { } siteId && (await GetSitesAsync(companyId, cancellationToken)).All(s => s.CompanyExtensionId != siteId))
+            throw SocialAssistantErrors.ProductSiteInvalid;
+
+        var now = DateTime.UtcNow;
+        var setting = await settingRepository.GetWhere(s => s.CompanyId == companyId).FirstOrDefaultAsync(cancellationToken);
+        if (setting is null)
+        {
+            setting = new SocialAssistantSetting { Id = Guid.NewGuid(), CompanyId = companyId, CreatedDate = now };
+            await settingRepository.AddAsync(setting);
+        }
+
+        // Yönlendirmeler ve mesai saatleri Web Sitesi AI Asistanı'nın kurallarıyla doğrulanır (widget bellekte kurulur).
+        var widget = SocialAssistantWidgets.Build(setting, domain);
+        if (request.Shortcuts is { } shortcuts)
+            shortcutService.Apply(widget, shortcuts);
+        if (request.WorkingHours is { } workingHours)
+            StorefrontWorkingHours.Apply(widget, workingHours);
+
+        setting.CompanyExtensionId = request.CompanyExtensionId;
+        setting.SiteDomain = domain;
+        setting.AssistantMode = request.AssistantMode;
+        setting.IsStorefrontKnowledgeShared = request.IsStorefrontKnowledgeShared;
+        setting.CriticalStock = request.CriticalStock;
+        setting.MessageFooter = string.IsNullOrEmpty(footer) ? null : footer;
+        setting.MaxAiCostPerChat = request.MaxAiCostPerChat;
+        setting.IsPhotoEnabled = request.IsPhotoEnabled;
+        setting.IsVoiceEnabled = request.IsVoiceEnabled;
+        setting.IsCombinationEnabled = request.IsCombinationEnabled;
+        setting.IsOperatorRequestEnabled = request.IsOperatorRequestEnabled;
+        setting.ReplyDelaySeconds = request.ReplyDelaySeconds;
+        setting.ShortcutsJson = widget.ShortcutsJson;
+        setting.IsWorkingHoursEnabled = widget.IsWorkingHoursEnabled;
+        setting.WorkingHoursJson = widget.WorkingHoursJson;
+        setting.OutOfHoursMessage = widget.OutOfHoursMessage;
+        setting.LastUpdatedUserId = userId;
+        setting.UpdatedDate = now;
+        await settingRepository.SaveChangesAsync();
+
+        return await ToResponseAsync(companyId, setting, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<SocialAssistantChannelResponse> SetChannelAsync(Guid userId, SetSocialAssistantChannelRequest request, CancellationToken cancellationToken = default)
+    {
+        var companyId = await ResolveCompanyAsync(userId, cancellationToken);
+        var (channel, account) = await FindAccountAsync(companyId, request.CompanyExtensionId, cancellationToken)
+            ?? throw SocialAssistantErrors.ChannelNotFound;
+
+        var now = DateTime.UtcNow;
+        var row = await channelRepository.GetWhere(c => c.CompanyExtensionId == request.CompanyExtensionId).FirstOrDefaultAsync(cancellationToken);
+        if (row is null)
+        {
+            row = new SocialAssistantChannel
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = companyId,
+                CompanyExtensionId = request.CompanyExtensionId,
+                ChannelCode = channel.ChannelCode,
+                CreatedDate = now,
+            };
+            await channelRepository.AddAsync(row);
+        }
+
+        // Açıldığı andan önce gelen mesajlara cevap yazılmaz (eski yazışmalar AI açılınca cevaplanmaya başlamasın).
+        if (request.IsAiEnabled && !row.IsAiEnabled)
+            row.AiEnabledDate = now;
+        row.IsAiEnabled = request.IsAiEnabled;
+        row.LastUpdatedUserId = userId;
+        row.UpdatedDate = now;
+        await channelRepository.SaveChangesAsync();
+
+        return new SocialAssistantChannelResponse(account.CompanyExtensionId, channel.ChannelCode, account.Name, account.IsConnected, row.IsAiEnabled, row.AiEnabledDate);
+    }
+
+    /// <inheritdoc />
+    public Task<bool> IsAiEnabledAsync(Guid companyExtensionId, CancellationToken cancellationToken = default)
+        => channelRepository.GetWhere(c => c.CompanyExtensionId == companyExtensionId && c.IsAiEnabled, tracking: false).AnyAsync(cancellationToken);
+
+    private async Task<SocialAssistantSettingsResponse> ToResponseAsync(Guid companyId, SocialAssistantSetting? saved, CancellationToken cancellationToken)
+    {
+        var setting = saved ?? new SocialAssistantSetting { CompanyId = companyId };
+        var storefrontDomain = await widgetRepository
+            .GetWhere(w => w.CompanyId == companyId, tracking: false)
+            .Select(w => w.AllowedDomains)
+            .FirstOrDefaultAsync(cancellationToken);
+        var widget = SocialAssistantWidgets.Build(setting, setting.SiteDomain);
+
+        return new SocialAssistantSettingsResponse(
+            setting.CompanyExtensionId,
+            setting.SiteDomain,
+            setting.AssistantMode,
+            setting.IsStorefrontKnowledgeShared,
+            setting.CriticalStock,
+            setting.MessageFooter,
+            setting.MaxAiCostPerChat,
+            setting.IsPhotoEnabled,
+            setting.IsVoiceEnabled,
+            setting.IsCombinationEnabled,
+            setting.IsOperatorRequestEnabled,
+            setting.ReplyDelaySeconds,
+            StorefrontWorkingHours.ToSettings(widget),
+            shortcutService.GetSettings(widget),
+            await GetSitesAsync(companyId, cancellationToken),
+            await GetChannelsAsync(companyId, cancellationToken),
+            StorefrontDomainRules.Split(storefrontDomain).FirstOrDefault(),
+            saved is not null,
+            setting.CompanyExtensionId is null ? null : await shortcutService.GetOrderTrackingUrlAsync(widget, cancellationToken));
+    }
+
+    /// <summary>Ürünleri okunabilen, şirkette açık siteler.</summary>
+    private async Task<IReadOnlyList<SocialAssistantSiteOption>> GetSitesAsync(Guid companyId, CancellationToken cancellationToken)
+    {
+        var platforms = sourceFeatures.DescribePlatforms();
+        return (await referenceRepository.GetSourceExtensionsAsync(companyId, StorefrontCodes.SourceProviders.WithCatalog, cancellationToken))
+            .Where(s => s.IsEnabled)
+            .Select(s => new SocialAssistantSiteOption(
+                s.CompanyExtensionId, s.Code, s.Name,
+                platforms.Any(p => p.CanUseCombinations && string.Equals(p.Code, s.Code, StringComparison.OrdinalIgnoreCase))))
+            .ToList();
+    }
+
+    private async Task<IReadOnlyList<SocialAssistantChannelResponse>> GetChannelsAsync(Guid companyId, CancellationToken cancellationToken)
+    {
+        var rows = await channelRepository.GetWhere(c => c.CompanyId == companyId, tracking: false).ToListAsync(cancellationToken);
+        var result = new List<SocialAssistantChannelResponse>();
+        foreach (var channel in channels)
+        {
+            foreach (var account in await channel.GetAccountsAsync(companyId, cancellationToken))
+            {
+                var row = rows.FirstOrDefault(r => r.CompanyExtensionId == account.CompanyExtensionId);
+                result.Add(new SocialAssistantChannelResponse(
+                    account.CompanyExtensionId, channel.ChannelCode, account.Name, account.IsConnected, row?.IsAiEnabled ?? false, row?.AiEnabledDate));
+            }
+        }
+        return result;
+    }
+
+    private async Task<(ISocialChannel Channel, SocialChannelAccount Account)?> FindAccountAsync(Guid companyId, Guid companyExtensionId, CancellationToken cancellationToken)
+    {
+        foreach (var channel in channels)
+        {
+            var account = (await channel.GetAccountsAsync(companyId, cancellationToken)).FirstOrDefault(a => a.CompanyExtensionId == companyExtensionId);
+            if (account is not null)
+                return (channel, account);
+        }
+        return null;
+    }
+
+    private async Task<Guid> ResolveCompanyAsync(Guid userId, CancellationToken cancellationToken)
+        => await referenceRepository.GetUserCompanyIdAsync(userId, cancellationToken) ?? throw StorefrontErrors.CompanyNotResolved;
+}

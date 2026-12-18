@@ -166,6 +166,8 @@ public static class StorefrontServiceRegistration
         services.AddScoped<IStorefrontSimilarProductService, StorefrontSimilarProductService>();
         services.AddScoped<IStorefrontCartService, StorefrontCartService>();
         services.AddScoped<IStorefrontAssistantService, StorefrontAssistantService>();
+        // Ürün araçları (arama, ayrıntı, benzer, kombin, beden, fotoğraf) iki asistanda ortaktır: site ve sosyal medya.
+        services.AddScoped<StorefrontProductToolkit>();
         services.AddScoped<IStorefrontSizeAdviceService, StorefrontSizeAdviceService>();
         // Ürün sayfasındaki düğmede sırayla dönen araçlar (Bedenimi Bul, Gelince Haber Ver, Ne Zaman Gelir?, Kombinini Gör, Üzerimde Gör).
         services.AddScoped<IStorefrontPageToolService, StorefrontPageToolService>();
@@ -284,5 +286,8 @@ public static class StorefrontServiceRegistration
         // Sohbette ziyaretçinin gönderdiği fotoğraf: temizlenir, saklanır, benzeri aranır.
         services.AddScoped<IStorefrontChatPhotoService, StorefrontChatPhotoService>();
         services.AddScoped<IScheduledJob, StorefrontImageIndexJob>();
+
+        // Sosyal Medya AI Asistanı (Instagram, ileride WhatsApp): ürün araçları bu uygulamayla ortaktır.
+        services.AddSocialAssistantServices();
     }
 }

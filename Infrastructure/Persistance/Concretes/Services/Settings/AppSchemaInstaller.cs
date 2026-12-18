@@ -86,6 +86,7 @@ namespace Persistance.Concretes.Services.Settings
             "CartReminder.Tables.sql",
             // CartReminder.Tables'tan sonra: kolon tabloya eklenir.
             "CartReminderDisplayNumber.Fields.sql",
+            "SocialAssistant.Tables.sql",
         ];
 
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);

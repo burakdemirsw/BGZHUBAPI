@@ -2434,10 +2434,33 @@ Pazaryeri soruları ve site sohbetleri (ileride sosyal medya) tek listede. Ekran
   (`InstagramWebhookController`, `api/integrations/instagram/webhook`; GET doğrulama, POST `X-Hub-Signature-256` imzalı)
   ve kendi tablolarında durur (`InstagramConversations` / `InstagramMessages`); Inbox'a `InstagramDirectInboxAdapter` aktarır.
   Hesap eklentinin bağlantı testiyle bağlanır (`InstagramAccountService.LinkAsync`: hesap kimliği + `subscribed_apps`).
+  İki tür erişim anahtarı kabul edilir, `InstagramGraphClient` anahtara bakıp adresi seçer: Instagram ile giriş (`IG…`,
+  graph.instagram.com, `/me` hesabın kendisi) ve Meta'nın birleşik girişi (Unified login, iş entegrasyonu sistem kullanıcısı
+  `EAA…`, graph.facebook.com; hesap `/me/assigned_instagram_accounts`'tan okunur, birden çoksa ilki bağlanır).
   Meta uygulamasının ayarları `appsettings` → `Instagram` (`WebhookVerifyToken`, `AppSecrets`, `GraphApiVersion`); doğrulama
   anahtarı boşsa ve gizli anahtarlara ek olarak `dbo.InstagramAppSettings` (tek satır, 1 dk önbellek) okunur, ikisinde de yoksa
   webhook reddedilir. Sunucunun ayar dosyasına yayın aracı yazamadığı için değerler tabloya yazılır (gizli anahtar repoya yazılmaz). Cevap kişinin son mesajından sonra 24 saat içinde yazılır (`INSTAGRAM_003`). Script:
   `Migrations/Extension/2026-12-15/AddInstagramDirectMessages.sql`, `2026-12-16/AddInstagramAppSettings.sql` (API'den önce).
+  **Instagram kanalı Sosyal Medya AI Asistanı'na bağlıdır** (adaptör `AppCode` = `SOCIAL_ASSISTANT`, `MenuUrl` = gizli
+  `/social-assistant/conversations`); mesajı görmek bu uygulamanın lisansını ve o menünün rol eşleşmesini ister.
+- **Sosyal Medya AI Asistanı (2026-12-17, `SOCIAL_ASSISTANT`, Storefront katmanında):** Web Sitesi AI Asistanı'ndan ayrı asistan
+  (kullanıcı kararı: sosyal medyada sohbet penceresi, form ve sepet yok), ortak kod paylaşılır. Ürün araçları (arama, ayrıntı,
+  benzer, kombin, fotoğrafla arama, beden) `StorefrontProductToolkit`'tedir, iki asistan da onu kullanır; yönlendirmeler, mesai
+  saatleri, Bilgi Bankası, şikâyet, harcama sınırı ortak servislerdendir. Asistanın widget'ı yoktur: ayarlardan bellekte kurulur
+  (`SocialAssistantWidgets`, kaydedilmez, sipariş kapalı). Tablolar `SocialAssistantSettings` (şirket başına), `SocialAssistantChannels`
+  (hesap başına AI aç / kapa, `AiEnabledDate`'ten önceki mesajlara cevap yazılmaz), `SocialAssistantConversations` (yazışmada
+  nereye kadar cevap yazıldığı; `Id` = kaynak yazışma).
+  - **Yeni kanal (WhatsApp) = `ISocialChannel`** (hesaplar, cevap bekleyenler, yazışmayı oku, metin / ürün gönder) + Inbox adaptörü;
+    asistan ve ayarlar değişmez. Kanalın sınırları `SocialChannelProfile`'dadır (uzunluk, kart sayısı, cevap süresi).
+  - Cevabı `SOCIAL_ASSISTANT_REPLY` işi (10 sn) yazar: müşteri art arda yazıyorsa `ReplyDelaySeconds` beklenir; temsilci yazdıysa
+    (panelden ya da Instagram uygulamasından) AI o yazışmada durur (`IConversationAiPauseState`, Inbox satırının `IsAiPaused`'ı;
+    Sohbetler'de "AI'ya devret" açar). Kredi yoksa, harcama sınırı dolduysa ya da üç denemede cevap üretilemezse mesaj temsilciye
+    kalır; cevabı temsilci verecekken mesai dışında yazana mesai bilgisi bir kez gider (`OutOfHoursNoticeDate`).
+  - Asistanın gönderdiği mesaj Instagram'da `MessageRoles.Assistant`'tır (yankısı temsilci sayılmaz); ürünler generic template
+    kartıyla gider, gönderilemezse ad + bağlantı metinle yazılır.
+  - Script sırası: `Migrations/SocialAssistant/2026-12-17/AddSocialAssistant.sql` (gömülü, API açılırken kurulur) → API → client →
+    `AddSocialAssistantMenus.sql` (menü, rol, uygulama kaydı, lisanslar, AI modeli). Menü scripti çalışmadan Instagram mesajları
+    Sohbetler'de görünmez.
 - Script sırası: `Migrations/Inbox/2026-12-13/CreateInboxTables.sql` (API'den önce) → API → client → `AddInboxMenu.sql`. Menülerin Sohbetler'de birleşmesi: API → client → `Inbox/2026-12-15/MergeConversationMenus.sql`.
 - **Müşteri şikâyetleri (2026-12-16) Inbox'ın kendi kaydıdır, izdüşüm değildir:** `InboxComplaints` (konuşma kimliği + tip +
   açıklama, `IsAiRecorded`) ve şirketin tanımladığı `InboxComplaintTypes`; uçlar `InboxComplaintsController`

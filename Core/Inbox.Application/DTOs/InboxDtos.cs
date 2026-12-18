@@ -140,7 +140,8 @@ public sealed record InboxContextSection(string Title, string Icon, IReadOnlyLis
 
 /// <summary>
 /// Konuşmanın kanaldan okunan güncel bilgisi. CanReply false ise nedeni ReplyBlockedReason'dadır. SourcePath: aynı kaydın
-/// kanalın kendi ekranındaki adresi.
+/// kanalın kendi ekranındaki adresi. HasAi: kanalın kendi panelinde AI durumu gösterilmeyen konuşmayı (Instagram) bir AI
+/// asistanı cevaplıyor; ekran "AI cevaplıyor / AI'ya devret" çubuğunu gösterir (durdurma: <c>ai-paused</c>).
 /// </summary>
 public sealed record InboxConversationContext(
     bool CanReply,
@@ -149,7 +150,8 @@ public sealed record InboxConversationContext(
     string? StatusText,
     string SourcePath,
     IReadOnlyList<InboxContextSection> Sections,
-    InboxDraftResponse? Draft = null);
+    InboxDraftResponse? Draft = null,
+    bool HasAi = false);
 
 /// <summary>Kişinin başka konuşması.</summary>
 public sealed record InboxRelatedConversationResponse(

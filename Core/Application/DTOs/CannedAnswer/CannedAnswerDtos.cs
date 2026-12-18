@@ -16,7 +16,8 @@ public static class CannedAnswerApps
     {
         // Pazaryerlerinin kabul ettiği en kısa cevap
         [AppCodes.MarketplaceQuestions] = 10,
-        [AppCodes.StorefrontAssistant] = 1
+        [AppCodes.StorefrontAssistant] = 1,
+        [AppCodes.SocialAssistant] = 1
     };
 
     /// <summary>Uygulamada hazır cevap kullanılıyor mu.</summary>

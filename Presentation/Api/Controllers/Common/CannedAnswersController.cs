@@ -25,7 +25,7 @@ public class CannedAnswersController(ICannedAnswerService cannedAnswerService) :
             : throw new UnauthorizedAccessException("Kullanıcı kimliği bulunamadı.");
 
     /// <summary>Kullanıcının şirketinin o uygulamadaki hazır cevapları (pasifler dahil), aktifler önce.</summary>
-    [AiAction("canned_answers.list", AiAppActionKind.Read, "Bir uygulamanın hazır cevapları (başlık, kısayol, metin, aktif mi).", Guidance = "appCode: MARKETPLACE_QUESTIONS (Soru & Cevap Merkezi) ya da STOREFRONT_ASSISTANT (Web Sitesi AI Asistanı).")]
+    [AiAction("canned_answers.list", AiAppActionKind.Read, "Bir uygulamanın hazır cevapları (başlık, kısayol, metin, aktif mi).", Guidance = "appCode: MARKETPLACE_QUESTIONS (Soru & Cevap Merkezi), STOREFRONT_ASSISTANT (Web Sitesi AI Asistanı) ya da SOCIAL_ASSISTANT (Sosyal Medya AI Asistanı).")]
     [HttpPost("list")]
     public async Task<ActionResult<ApiResponse<List<CannedAnswerResponse>>>> GetListAsync([FromBody] CannedAnswerListRequest request, CancellationToken cancellationToken)
     {
@@ -34,7 +34,7 @@ public class CannedAnswersController(ICannedAnswerService cannedAnswerService) :
     }
 
     /// <summary>Hazır cevap ekler; kısayol şirketin aynı uygulamasında tekil.</summary>
-    [AiAction("canned_answers.create", AiAppActionKind.Change, "Hazır cevap ekler (başlık, kısayol, cevap metni).", Guidance = "appCode: MARKETPLACE_QUESTIONS ya da STOREFRONT_ASSISTANT. Kısayol uygulamada tekildir, yalnız harf, rakam ve tire içerir. Soru & Cevap’ta cevap en az 10 karakterdir.")]
+    [AiAction("canned_answers.create", AiAppActionKind.Change, "Hazır cevap ekler (başlık, kısayol, cevap metni).", Guidance = "appCode: MARKETPLACE_QUESTIONS, STOREFRONT_ASSISTANT ya da SOCIAL_ASSISTANT. Kısayol uygulamada tekildir, yalnız harf, rakam ve tire içerir. Soru & Cevap’ta cevap en az 10 karakterdir.")]
     [HttpPost("create")]
     public async Task<ActionResult<ApiResponse<CannedAnswerResponse>>> CreateAsync([FromBody] CreateCannedAnswerRequest request, CancellationToken cancellationToken)
     {

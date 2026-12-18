@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Extension.Application.DTOs.Instagram;
+using Extension.Application.Services.Instagram;
 using Extension.Domain.Entities;
 using Extension.Domain.Exceptions;
 using Microsoft.Extensions.Options;
@@ -128,6 +129,60 @@ public sealed class InstagramGraphClient(IHttpClientFactory httpClientFactory, I
         var body = new { recipient = new { id = recipientId }, message = new { text } };
         using var document = await SendAsync(HttpMethod.Post, $"{Uri.EscapeDataString(accountId)}/messages", accessToken, body, cancellationToken);
         return ReadString(document.RootElement, "message_id") ?? throw InstagramErrors.RequestFailed("Mesaj kimliği dönmedi.");
+    }
+
+    /// <summary>
+    /// Kişiye yana kayan görselli kartlar (generic template) gönderir; Instagram'daki mesaj kimliğini döner. Kartta başlık zorunludur,
+    /// boş alanlar isteğe yazılmaz (Instagram boş değeri reddeder). Bağlantısı olan kartın kendisine dokunmak da bağlantıyı açar.
+    /// </summary>
+    public async Task<string> SendGenericTemplateAsync(
+        string accessToken, string accountId, string recipientId, IReadOnlyList<InstagramCard> cards, CancellationToken cancellationToken)
+    {
+        var elements = cards.Take(InstagramCodes.TemplateLimits.MaxElements).Select(ToElement).ToList();
+        if (elements.Count == 0)
+            throw InstagramErrors.RequestFailed("Gönderilecek kart yok.");
+
+        var body = new
+        {
+            recipient = new { id = recipientId },
+            message = new
+            {
+                attachment = new
+                {
+                    type = "template",
+                    payload = new { template_type = "generic", elements },
+                },
+            },
+        };
+        using var document = await SendAsync(HttpMethod.Post, $"{Uri.EscapeDataString(accountId)}/messages", accessToken, body, cancellationToken);
+        return ReadString(document.RootElement, "message_id") ?? throw InstagramErrors.RequestFailed("Mesaj kimliği dönmedi.");
+    }
+
+    private static Dictionary<string, object> ToElement(InstagramCard card)
+    {
+        var element = new Dictionary<string, object> { ["title"] = Shorten(card.Title, InstagramCodes.TemplateLimits.MaxTitleLength) };
+        if (!string.IsNullOrWhiteSpace(card.Subtitle))
+            element["subtitle"] = Shorten(card.Subtitle, InstagramCodes.TemplateLimits.MaxTitleLength);
+        if (IsHttpUrl(card.ImageUrl))
+            element["image_url"] = card.ImageUrl!;
+        if (IsHttpUrl(card.Url))
+        {
+            element["default_action"] = new { type = "web_url", url = card.Url };
+            element["buttons"] = new[]
+            {
+                new { type = "web_url", url = card.Url, title = Shorten(card.ButtonTitle, InstagramCodes.TemplateLimits.MaxButtonTitleLength) },
+            };
+        }
+        return element;
+    }
+
+    private static bool IsHttpUrl(string? url)
+        => Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
+
+    private static string Shorten(string text, int max)
+    {
+        var value = text.Trim();
+        return value.Length <= max ? value : value[..(max - 1)].TrimEnd() + "…";
     }
 
     /// <summary>Hesabın son değişen yazışmaları (en yeni önce); en çok <paramref name="limit"/> kadar.</summary>

@@ -104,6 +104,17 @@ public class StorefrontReferenceRepository(StorefrontDbContext context) : IStore
             .Distinct()
             .ToListAsync(cancellationToken);
 
+        // Sosyal Medya AI Asistanı'nın ürün sitesi de taranır: sitesinde sohbet olmayan şirket de ürün gösterebilsin.
+        var socialRows = await (from s in context.Set<SocialAssistantSetting>().AsNoTracking()
+                                join ce in context.CompanyExtensions.AsNoTracking() on s.CompanyExtensionId equals (Guid?)ce.Id
+                                join d in context.ExtensionDefinitions.AsNoTracking() on ce.ExtensionId equals d.Id
+                                where ce.IsEnabled && d.IsActive && providerCodes.Contains(d.Code)
+                                      && (companyId == null || s.CompanyId == companyId)
+                                select new { s.CompanyId, CompanyExtensionId = ce.Id, d.Code })
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        rows = rows.Concat(socialRows).Distinct().ToList();
+
         return rows.Select(r => new StorefrontCatalogTarget(r.CompanyId, r.CompanyExtensionId, ExtensionCodeNormalizer.Normalize(r.Code))).ToList();
     }
 }

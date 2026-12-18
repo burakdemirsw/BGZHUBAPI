@@ -45,6 +45,15 @@ public static class AiRequestSources
     /// <summary>Web Sitesi AI Asistanı: ürünün müşteride nasıl duracağını gösteren tahmini görsel (SourceRecordId: sohbet oturumu).</summary>
     public const string StorefrontTryOn = "storefront-try-on";
 
+    /// <summary>Sosyal Medya AI Asistanı: Instagram'dan (ileride WhatsApp'tan) yazan müşteriye verilen cevap (SourceRecordId: yazışma).</summary>
+    public const string SocialAssistantReply = "social-reply";
+
+    /// <summary>Sosyal Medya AI Asistanı: müşterinin sesli mesajını yazıya dökme (SourceRecordId: yazışma).</summary>
+    public const string SocialAssistantVoice = "social-voice";
+
+    /// <summary>Sosyal Medya AI Asistanı Bilgi Bankası: başlıktan kayıt metni yazdırma ("AI ile Yaz").</summary>
+    public const string SocialAssistantKnowledgeDraft = "social-kb-draft";
+
     /// <summary>AI Sohbet Bilgi Bankası: başlıktan kayıt metni yazdırma ("AI ile Yaz").</summary>
     public const string AiChatKnowledgeDraft = "ai-chat-kb-draft";
 
@@ -60,6 +69,7 @@ public static class AiRequestSources
         KnowledgeBaseApps.AiChat => AiChatKnowledgeDraft,
         KnowledgeBaseApps.MarketplaceQuestions => MarketplaceQuestionKnowledgeDraft,
         KnowledgeBaseApps.StorefrontAssistant => StorefrontKnowledgeDraft,
+        KnowledgeBaseApps.SocialAssistant => SocialAssistantKnowledgeDraft,
         _ => throw new ArgumentOutOfRangeException(nameof(appCode), appCode, "Bilgi Bankası'nı kullanmayan uygulama."),
     };
 
@@ -77,6 +87,7 @@ public static class AiRequestSources
             or MarketplaceQuestionKnowledgeDraft => KnowledgeBaseApps.MarketplaceQuestions,
         StorefrontChat or StorefrontKnowledge or StorefrontSiteKnowledge or StorefrontVoice or StorefrontTryOn
             or StorefrontKnowledgeDraft => KnowledgeBaseApps.StorefrontAssistant,
+        SocialAssistantReply or SocialAssistantVoice or SocialAssistantKnowledgeDraft => KnowledgeBaseApps.SocialAssistant,
         _ => OtherAppCode,
     };
 }

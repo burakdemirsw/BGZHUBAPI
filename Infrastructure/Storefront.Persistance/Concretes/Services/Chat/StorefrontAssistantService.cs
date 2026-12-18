@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -51,9 +50,7 @@ public class StorefrontAssistantService(
     IStorefrontRepository<StorefrontChatMessage> messageRepository,
     IKnowledgeBaseService knowledgeBaseService,
     IStorefrontPaymentMethodService paymentMethodService,
-    IStorefrontProductService productService,
-    IStorefrontImageSearchService imageSearchService,
-    IStorefrontSimilarProductService similarProductService,
+    StorefrontProductToolkit productTools,
     IStorefrontCombinationService combinationService,
     IStorefrontCartService cartService,
     IStorefrontShortcutService shortcutService,
@@ -62,7 +59,6 @@ public class StorefrontAssistantService(
     IStorefrontOrderStatusService orderStatusService,
     IStorefrontOrderCancelService orderCancelService,
     IStorefrontReturnService returnService,
-    IStorefrontSizeAdviceService sizeAdviceService,
     IStorefrontTryOnService tryOnService,
     IStorefrontOperatorRequestService operatorRequestService,
     IStorefrontCouponService couponService,
@@ -80,15 +76,13 @@ public class StorefrontAssistantService(
     /// <summary>Sohbetten sipariş alınmayan sitede aynı durumun cevabı.</summary>
     private const string AdvisorCostLimitText = "Bu sohbette verebileceğim cevapların sınırına ulaştık. Yeni bir sohbet başlatırsanız sorularınızı yanıtlamaya devam ederim.";
     private const string CardsOnlyText = "Sizin için bulduklarım:";
-    private const int MaxVariantsInToolOutput = 50;
-    private const int LowStockThreshold = 3;
 
-    private const string SearchProductsTool = "search_products";
-    private const string GetProductDetailsTool = "get_product_details";
-    private const string ShowProductsTool = "show_products";
-    private const string FindSimilarProductsTool = "find_similar_products";
-    /// <summary>Fotoğrafla aramada bu benzerliğin (yüzde) üstündeki ürün büyük olasılıkla fotoğraftaki üründür.</summary>
-    private const int ProbableMatchPercent = 93;
+    // Ürün araçları Sosyal Medya AI Asistanı ile ortaktır (StorefrontProductToolkit).
+    private const string SearchProductsTool = StorefrontProductToolkit.SearchProductsTool;
+    private const string GetProductDetailsTool = StorefrontProductToolkit.GetProductDetailsTool;
+    private const string ShowProductsTool = StorefrontProductToolkit.ShowProductsTool;
+    private const string FindSimilarProductsTool = StorefrontProductToolkit.FindSimilarProductsTool;
+    private const int ProbableMatchPercent = StorefrontProductToolkit.ProbableMatchPercent;
     private const string ViewCartTool = "view_cart";
     private const string ShowLinkTool = "show_link";
     private const string ShowStockAlertTool = "show_stock_alert";
@@ -98,12 +92,6 @@ public class StorefrontAssistantService(
     private const int MaxModelCargoMovements = 3;
     /// <summary>Siparişi karttaki formla bulunan ziyaretçinin bekleyen sorusu için modele verilen not.</summary>
     private const string FoundFromCardNote = "Ziyaretçi bu siparişi sohbetteki karttan kendisi sorguladı; sipariş kartı cevabınla birlikte gösteriliyor. Siparişiyle ilgili son sorusunu şimdi cevapla, sorusunu yeniden sorma. Yalnız durumunu sorduysa durumu tek cümleyle söyle.";
-
-    /// <summary>Türkçe harfler \u kaçışıyla yazılmaz: uzun ürün açıklaması gereksiz token harcamasın.</summary>
-    private static readonly JsonSerializerOptions ToolJson = new(JsonSerializerDefaults.Web)
-    {
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-    };
 
     private readonly StorefrontChatOptions _options = options.Value;
 
@@ -774,7 +762,9 @@ public class StorefrontAssistantService(
     private List<OpenAiTool> BuildTools(AssistantTurn turn)
     {
         var links = turn.Links;
-        var tools = turn.HasProducts ? BuildProductTools(turn.CanOrder) : [];
+        var tools = turn.HasProducts
+            ? productTools.BuildTools($"Ürünleri ziyaretçiye '{(turn.CanOrder ? "Sepete ekle" : "Sitede aç")}' düğmeli kart olarak gösterir (en fazla {_options.MaxProductCards} ürün).")
+            : [];
         if (turn.CanOrder)
             tools.Add(ViewCartToolDefinition);
         if (turn.CanAlertStock)
@@ -882,69 +872,6 @@ public class StorefrontAssistantService(
         },
     };
 
-    private List<OpenAiTool> BuildProductTools(bool canOrder) =>
-    [
-        new()
-        {
-            Name = SearchProductsTool,
-            Description = "Sitedeki ürünleri ada, markaya, kategoriye, renk / beden adına, stok koduna, barkoda, sitedeki ürün numarasına ya da ürün linkine göre arar. Fiyat yaklaşık 'en düşük' fiyattır; kesin fiyat için kart göster ya da ayrıntı al.",
-            Parameters = new OpenAiFunctionParameters
-            {
-                Properties = new Dictionary<string, OpenAiPropertyDefinition>
-                {
-                    ["query"] = new() { Type = "string", Description = "Aranacak kelimeler (örn. \"siyah elbise\", \"deri ceket\") ya da ürün linki, ürün numarası, stok kodu, barkod." },
-                },
-                Required = ["query"],
-            },
-        },
-        new()
-        {
-            Name = GetProductDetailsTool,
-            Description = "Bir ürünün canlı fiyatını, beden / renk seçeneklerini, stok durumunu ve mağazanın yazdığı ürün açıklamasını (kumaş, kalıp, ölçü, bakım vb.) getirir.",
-            Parameters = new OpenAiFunctionParameters
-            {
-                Properties = new Dictionary<string, OpenAiPropertyDefinition>
-                {
-                    ["product_id"] = new() { Type = "string", Description = "search_products sonucundaki product_id." },
-                },
-                Required = ["product_id"],
-            },
-        },
-        new()
-        {
-            Name = ShowProductsTool,
-            Description = $"Ürünleri ziyaretçiye '{(canOrder ? "Sepete ekle" : "Sitede aç")}' düğmeli kart olarak gösterir (en fazla {_options.MaxProductCards} ürün).",
-            Parameters = new OpenAiFunctionParameters
-            {
-                Properties = new Dictionary<string, OpenAiPropertyDefinition>
-                {
-                    ["product_ids"] = new()
-                    {
-                        Type = "array",
-                        Description = "Gösterilecek ürünlerin product_id değerleri, önem sırasıyla.",
-                        Items = new OpenAiPropertyDefinition { Type = "string" },
-                    },
-                },
-                Required = ["product_ids"],
-            },
-        },
-        new()
-        {
-            Name = FindSimilarProductsTool,
-            Description = "Bir ürüne en çok benzeyen, stoktaki diğer ürünleri en uygunu önce getirir (benzer model, renk, desen). Beden verilirse yalnız o bedeni stokta olanlar gelir; in_stock_options stoktaki seçenekleridir.",
-            Parameters = new OpenAiFunctionParameters
-            {
-                Properties = new Dictionary<string, OpenAiPropertyDefinition>
-                {
-                    ["product_id"] = new() { Type = "string", Description = "Benzerleri istenen ürünün product_id değeri." },
-                    ["size"] = new() { Type = "string", Description = "Ziyaretçinin istediği beden (örn. \"S\", \"38\"). Sohbette yazmadıysa verme." },
-                    ["color"] = new() { Type = "string", Description = "Ziyaretçinin istediği renk, ek almadan (örn. \"kırmızı\"). Sohbette yazmadıysa verme." },
-                },
-                Required = ["product_id"],
-            },
-        },
-    ];
-
     private async Task<string> ExecuteToolAsync(string? name, string? arguments, AssistantTurn turn, CancellationToken cancellationToken)
     {
         try
@@ -954,15 +881,15 @@ public class StorefrontAssistantService(
 
             return name switch
             {
-                SearchProductsTool => await SearchProductsAsync(GetString(args, "query"), turn, cancellationToken),
-                GetProductDetailsTool => await GetProductDetailsAsync(GetString(args, "product_id"), turn, cancellationToken),
-                ShowProductsTool => await ShowProductsAsync(ReadStringArray(args, "product_ids"), turn, cancellationToken),
-                FindSimilarProductsTool => await FindSimilarProductsAsync(args, turn, cancellationToken),
+                SearchProductsTool => await productTools.SearchAsync(GetString(args, "query"), turn, cancellationToken),
+                GetProductDetailsTool => await productTools.GetDetailsAsync(GetString(args, "product_id"), turn, cancellationToken),
+                ShowProductsTool => await ShowProductsAsync(StorefrontToolJson.ReadStringArray(args, "product_ids"), turn, cancellationToken),
+                FindSimilarProductsTool => await productTools.FindSimilarAsync(args, turn, cancellationToken),
                 ViewCartTool when turn.CanOrder => await ViewCartAsync(turn, cancellationToken),
                 ShowLinkTool => ShowLink(GetString(args, "page"), turn),
                 StorefrontSizeAdviceTool.Name => await RecommendSizeAsync(args, turn, cancellationToken),
                 StorefrontTryOnTool.Name when turn.CanTryOn => await ShowTryOnFormAsync(args, turn, cancellationToken),
-                StorefrontCombinationTool.Name when turn.CanCombine => await GetCombinationAsync(GetString(args, "product_id"), turn, cancellationToken),
+                StorefrontCombinationTool.Name when turn.CanCombine => await productTools.GetCombinationAsync(GetString(args, "product_id"), turn, cancellationToken),
                 StorefrontOperatorRequestTool.Name when turn.CanNotifyOperator => await NotifyOperatorAsync(
                     GetString(args, "reason"), IsTrue(args, "is_confirmed"), turn, cancellationToken),
                 StorefrontLeadTool.Name when turn.CanCollectLead => ShowLeadForm(GetString(args, "topic"), turn),
@@ -988,108 +915,6 @@ public class StorefrontAssistantService(
         }
     }
 
-    private async Task<string> SearchProductsAsync(string? query, AssistantTurn turn, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(query))
-            return Serialize(new { error = "query boş olamaz." });
-
-        var hits = await productService.SearchAsync(turn.Widget, query, _options.SearchResultLimit, cancellationToken);
-        if (hits.Count == 0)
-            return Serialize(new { results = Array.Empty<object>(), note = "Sonuç yok. Daha genel ya da farklı bir kelimeyle dene." });
-
-        return Serialize(new { results = hits.Select(ToToolResult) });
-    }
-
-    private async Task<string> FindSimilarProductsAsync(JsonElement args, AssistantTurn turn, CancellationToken cancellationToken)
-    {
-        var productId = GetString(args, "product_id");
-        if (string.IsNullOrWhiteSpace(productId))
-            return Serialize(new { error = "product_id boş olamaz." });
-
-        var query = new StorefrontSimilarProductQuery(productId, GetString(args, "size"), GetString(args, "color"));
-        var items = await similarProductService.FindAsync(turn.Widget, query, cancellationToken);
-        if (items.Count == 0)
-        {
-            return Serialize(new
-            {
-                results = Array.Empty<object>(),
-                note = string.IsNullOrWhiteSpace(query.Size)
-                    ? "Benzer ürün bulunamadı."
-                    : $"{query.Size} bedeni stokta olan benzer ürün bulunamadı; ziyaretçiye bunu söyle.",
-            });
-        }
-
-        // Ürünler siteden yeni okundu; kartları gösterilirken yeniden okunmaz.
-        foreach (var item in items)
-            turn.Products[item.Product.ExternalProductId] = item.Product;
-
-        return Serialize(new
-        {
-            results = items.Select(i => new
-            {
-                product_id = i.Product.ExternalProductId,
-                name = i.Product.Name,
-                brand = i.Product.Brand,
-                category = i.Product.Category,
-                price_from = i.Variants.Min(v => v.Price),
-                currency = i.Variants[0].CurrencyCode,
-                in_stock_options = i.Variants.Take(MaxVariantsInToolOutput).Select(v => v.Label),
-                color_matches = i.MatchesColor,
-            }),
-        });
-    }
-
-    /// <summary>Mağazanın tanımladığı kombin; tanımsız ürünle parçaları tükenmiş kombin modele ayrı yazılır.</summary>
-    private async Task<string> GetCombinationAsync(string? productId, AssistantTurn turn, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(productId))
-            return Serialize(new { error = "product_id boş olamaz." });
-
-        var combination = await combinationService.FindAsync(turn.Widget, productId, cancellationToken);
-        if (combination.Products.Count == 0)
-        {
-            return Serialize(new
-            {
-                results = Array.Empty<object>(),
-                note = combination.IsDefined ? "Kombindeki ürünlerin hepsi tükenmiş." : "Mağaza bu ürün için kombin tanımlamamış.",
-            });
-        }
-
-        // Ürünler siteden yeni okundu; kartları gösterilirken yeniden okunmaz.
-        foreach (var product in combination.Products)
-            turn.Products[product.ExternalProductId] = product;
-
-        return Serialize(new
-        {
-            results = combination.Products.Select(p =>
-            {
-                var variants = p.ActiveVariants.Where(v => v.IsAvailable).ToList();
-                return new
-                {
-                    product_id = p.ExternalProductId,
-                    name = p.Name,
-                    brand = p.Brand,
-                    category = p.Category,
-                    price_from = variants.Min(v => v.Price),
-                    currency = variants[0].CurrencyCode,
-                    in_stock_options = variants.Take(MaxVariantsInToolOutput).Select(v => v.Label),
-                };
-            }),
-        });
-    }
-
-    /// <summary>Arama sonucunun modele verilen alanları.</summary>
-    private static object ToToolResult(StorefrontCatalogSearchHit hit) => new
-    {
-        product_id = hit.ProductId,
-        name = hit.Name,
-        brand = hit.Brand,
-        category = hit.Category,
-        price_from = hit.MinPrice,
-        currency = hit.CurrencyCode,
-        in_stock = hit.IsInStock,
-    };
-
     /// <summary>
     /// Ziyaretçinin bu mesajla gönderdiği fotoğrafı son ziyaretçi mesajına ekler: mağazada fotoğrafa en çok benzeyen ürünlerin
     /// notu ve fotoğrafın kendisi. Fotoğraf adresiyle değil içeriğiyle gönderilir: AI sağlayıcısının sunucumuza erişmesi gerekmez
@@ -1101,66 +926,13 @@ public class StorefrontAssistantService(
         if (message is null)
             return;
 
-        var matches = turn.HasProducts ? await DescribePhotoMatchesAsync(photo, turn, cancellationToken) : null;
+        var matches = turn.HasProducts ? await productTools.DescribePhotoMatchesAsync(photo.Jpeg, turn, cancellationToken) : null;
         var parts = new List<OpenAiContentPart>
         {
             new() { Type = "input_text", Text = (message.Content as string) + matches },
             new() { Type = "input_image", ImageUrl = $"data:image/jpeg;base64,{Convert.ToBase64String(photo.Jpeg)}", Detail = "auto" },
         };
         message.Content = parts;
-    }
-
-    /// <summary>Fotoğrafa benzeyen ürünlerin modele verilen notu. Arama hata verirse cevap yine üretilir.</summary>
-    private async Task<string> DescribePhotoMatchesAsync(StorefrontVisitorPhoto photo, AssistantTurn turn, CancellationToken cancellationToken)
-    {
-        IReadOnlyList<StorefrontImageSearchHit> hits;
-        try
-        {
-            hits = await imageSearchService.SearchByPhotoAsync(turn.Widget, photo.Jpeg, _options.SearchResultLimit, cancellationToken);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Storefront sohbetinde fotoğrafla arama başarısız. Session={SessionId}", turn.Session.Id);
-            return "\n[fotoğrafa benzeyen ürünler şu anda aranamıyor]";
-        }
-
-        if (hits.Count == 0)
-            return "\n[mağazada fotoğrafa benzeyen ürün bulunamadı]";
-
-        var matches = hits.Select(h =>
-            $"{h.Product.Name} (product_id: {h.Product.ProductId}, benzerlik: %{(int)Math.Round(h.Similarity * 100)}, {(h.Product.IsInStock ? "stokta" : "stokta yok")})");
-        return $"\n[mağazada fotoğrafa en çok benzeyen ürünler: {string.Join("; ", matches)}]";
-    }
-
-    private async Task<string> GetProductDetailsAsync(string? productId, AssistantTurn turn, CancellationToken cancellationToken)
-    {
-        var product = string.IsNullOrWhiteSpace(productId) ? null : await GetLiveProductAsync(productId, turn, cancellationToken);
-        if (product is null || !product.IsActive)
-            return Serialize(new { error = "Ürün bulunamadı ya da satışta değil." });
-
-        return Serialize(new
-        {
-            product_id = product.ExternalProductId,
-            name = product.Name,
-            brand = product.Brand,
-            category = product.Category,
-            in_stock = product.IsInStock,
-            description = StorefrontHtmlText.ToPlainText(product.DescriptionHtml, _options.MaxProductDescriptionLength),
-            variants = product.ActiveVariants.Where(v => v.Price > 0).Take(MaxVariantsInToolOutput).Select(v => new
-            {
-                variant_id = v.ExternalVariantId,
-                label = v.Label,
-                price = v.Price,
-                list_price = v.ListPrice,
-                currency = v.CurrencyCode,
-                in_stock = v.IsAvailable,
-                low_stock = v.IsAvailable && !v.SellsWithoutStock && v.StockQuantity <= LowStockThreshold,
-            }),
-        });
     }
 
     private async Task<string> ShowProductsAsync(IReadOnlyList<string> productIds, AssistantTurn turn, CancellationToken cancellationToken)
@@ -1402,20 +1174,9 @@ public class StorefrontAssistantService(
     /// <summary>Bedeni sunucu hesaplar; modele yalnız sonucu ve nedenleri verilir.</summary>
     private async Task<string> RecommendSizeAsync(JsonElement args, AssistantTurn turn, CancellationToken cancellationToken)
     {
-        var productId = GetString(args, "product_id");
-        var product = string.IsNullOrWhiteSpace(productId) ? null : await GetLiveProductAsync(productId, turn, cancellationToken);
-        if (product is not { IsActive: true })
-            return Serialize(new { error = "Ürün bulunamadı ya da satışta değil." });
-
-        StorefrontSizeAdvice advice;
-        try
-        {
-            advice = await sizeAdviceService.AdviseAsync(turn.Widget, product, StorefrontSizeAdviceTool.ReadInput(args), cancellationToken);
-        }
-        catch (AppException ex)
-        {
-            return Serialize(new { error = ex.Message });
-        }
+        var (product, advice, error) = await productTools.AdviseSizeAsync(args, turn, cancellationToken);
+        if (error is not null || product is null || advice is null)
+            return error ?? Serialize(new { error = "Ürün bulunamadı ya da satışta değil." });
 
         // Aynı ürün için yeniden hesaplanırsa yalnız son kart gösterilir.
         if (advice.Card is not null)
@@ -1425,19 +1186,7 @@ public class StorefrontAssistantService(
             turn.Cards.Add(advice.Card);
         }
 
-        var result = advice.Card as StorefrontSizeResultCard;
-        return Serialize(new
-        {
-            status = advice.Status,
-            product = product.Name,
-            summary = advice.Summary,
-            size = result?.Size,
-            confidence = result?.Confidence,
-            in_stock = result?.IsInStock,
-            reasons = result?.Reasons,
-            alternative_size = result?.AlternativeSize,
-            alternative_note = result?.AlternativeNote,
-        });
+        return StorefrontProductToolkit.DescribeSizeAdvice(product, advice);
     }
 
     /// <summary>Tahmini görselin formunu gösterir; görseli ziyaretçi formu gönderince sistem hazırlar.</summary>
@@ -1484,43 +1233,13 @@ public class StorefrontAssistantService(
             : "Fotoğraf vermek istemezse formda ölçülerine göre bir model üzerinde hazırlanmasını seçebilir. ");
     }
 
-    /// <summary>Aynı turda aynı ürün iki kez okunmaz.</summary>
-    private async Task<StorefrontCatalogProductModel?> GetLiveProductAsync(string productId, AssistantTurn turn, CancellationToken cancellationToken)
-    {
-        var key = productId.Trim();
-        if (turn.Products.TryGetValue(key, out var cached))
-            return cached;
+    private Task<StorefrontCatalogProductModel?> GetLiveProductAsync(string productId, AssistantTurn turn, CancellationToken cancellationToken)
+        => productTools.GetLiveProductAsync(productId, turn, cancellationToken);
 
-        var product = await productService.GetProductAsync(turn.Widget, key, cancellationToken);
-        turn.Products[key] = product;
-        return product;
-    }
-
-    private static IReadOnlyList<string> ReadStringArray(JsonElement element, string name)
-    {
-        if (!element.TryGetProperty(name, out var value))
-            return [];
-        if (value.ValueKind == JsonValueKind.String)
-            return string.IsNullOrWhiteSpace(value.GetString()) ? [] : [value.GetString()!.Trim()];
-        if (value.ValueKind != JsonValueKind.Array)
-            return [];
-
-        return value.EnumerateArray()
-            .Select(v => v.ValueKind switch
-            {
-                JsonValueKind.String => v.GetString(),
-                JsonValueKind.Number => v.GetRawText(),
-                _ => null,
-            })
-            .Where(v => !string.IsNullOrWhiteSpace(v))
-            .Select(v => v!.Trim())
-            .ToList();
-    }
-
-    private static string Serialize(object value) => JsonSerializer.Serialize(value, ToolJson);
+    private static string Serialize(object value) => StorefrontToolJson.Serialize(value);
 
     /// <summary>Bir cevabın durumu: gösterilecek kartlar ve bu turda okunan ürünler.</summary>
-    private sealed class AssistantTurn(StorefrontWidget widget, StorefrontChatSession session)
+    private sealed class AssistantTurn(StorefrontWidget widget, StorefrontChatSession session) : IStorefrontProductTurn
     {
         public StorefrontWidget Widget { get; } = widget;
         public StorefrontChatSession Session { get; } = session;
