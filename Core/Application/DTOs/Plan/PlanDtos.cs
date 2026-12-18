@@ -5,6 +5,7 @@ namespace Application.DTOs.Plan;
 
 /// <summary>Satılan lisans. Lisansla AI kredisi gelmez (deneme dahil), kredi ayrı satılır.</summary>
 /// <param name="Code">Ürün kodu (ör. LIS-SMS).</param>
+/// <param name="IsFree">Ücretsiz: aylık ve yıllık fiyatı 0; satın alınmaz, uygulamaları lisanssız açıktır.</param>
 public record PlanResponse(
     Guid Id,
     string Name,
@@ -23,7 +24,8 @@ public record PlanResponse(
     bool IsTrial,
     int TrialDays,
     bool IsCustomPrice,
-    string? Code);
+    string? Code,
+    bool IsFree);
 
 /// <summary>
 /// Limitlerde 0 = sınırsız. AppCodes lisansın açtığı uygulamaların kodlarıdır. Lisansla AI kredisi gelmez (deneme dahil).

@@ -63,6 +63,7 @@ public record HomePartnerResponse(string Name, string? SiteUrl, string? LogoUrl,
 /// kredi ayrı satılır.
 /// </summary>
 /// <param name="IsCustomPrice">Fiyat yerine "Teklif alın" yazılır.</param>
+/// <param name="IsFree">Fiyat yerine "Ücretsiz" yazılır: aylık ve yıllık fiyatı 0, satın alınmaz.</param>
 public record HomePlanResponse(
     string Name,
     string Description,
@@ -72,7 +73,8 @@ public record HomePlanResponse(
     int MaxUserCount,
     int MaxConnectedWebsites,
     bool IsCustomPrice,
-    IReadOnlyList<string> AppCodes);
+    IReadOnlyList<string> AppCodes,
+    bool IsFree);
 
 /// <summary>Ana sayfanın veritabanından gelen bölümleri (giriş istemez).</summary>
 public record HomeContentResponse(

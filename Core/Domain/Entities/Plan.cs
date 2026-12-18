@@ -43,6 +43,12 @@ namespace Domain.Entities
         /// <summary>Fiyat gösterilmez, kartla alınamaz: müşteri teklif ister.</summary>
         public bool IsCustomPrice { get; set; }
 
+        /// <summary>
+        /// Ücretsiz lisans: aylık ve yıllık fiyatı 0 (deneme ve "Teklif alın" değil). Satın alınmaz; aktifse uygulamaları bütün
+        /// şirketlerde lisanssız açıktır (<c>IFreeAppService</c>). Kolon değildir, fiyattan çıkar.
+        /// </summary>
+        public bool IsFree => !IsTrial && !IsCustomPrice && PriceMonthly == 0 && PriceYearly == 0;
+
         // Navigation
         public virtual ICollection<Subscription> Subscriptions { get; set; } = [];
         public virtual ICollection<PlanApp> PlanApps { get; set; } = [];

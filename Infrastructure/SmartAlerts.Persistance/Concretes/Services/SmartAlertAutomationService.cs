@@ -52,7 +52,8 @@ public sealed class SmartAlertAutomationService(
             .ToList(),
         SmartAlertTriggerCatalog.MaxAutomations,
         SmartAlertTriggerCatalog.MaxSelectedProducts,
-        SmartAlertTriggerCatalog.MaxCustomers);
+        SmartAlertTriggerCatalog.MaxCustomers,
+        SmartAlertTriggerCatalog.MaxScheduleDays);
 
     /// <inheritdoc />
     public async Task<List<SmartAlertAutomationResponse>> GetAllAsync(Guid userId, CancellationToken cancellationToken = default)
@@ -143,6 +144,9 @@ public sealed class SmartAlertAutomationService(
 
         var companyId = await referenceRepository.ResolveCompanyIdAsync(userId, cancellationToken);
         var automation = await FindAsync(companyId, request.Id);
+        // Tarih zorunlu olmadan önce kurulan otomasyon tarihsiz açılmaz (kapalıyken kapatmak, açıkken açık kalmak serbesttir).
+        if (request.IsEnabled && !automation.IsEnabled && (automation.StartDate is null || automation.EndDate is null))
+            throw SmartAlertErrors.ScheduleMissing;
         if (automation.IsEnabled != request.IsEnabled)
         {
             var now = DateTime.UtcNow;
@@ -187,12 +191,19 @@ public sealed class SmartAlertAutomationService(
         return definition.Parameters.ToDictionary(p => p.Key, p => values?.GetValueOrDefault(p.Key, p.DefaultValue) ?? p.DefaultValue);
     }
 
-    /// <summary>Bitiş başlangıçtan önce olamaz; yeni yazılan bitiş geçmiş gün olamaz (süresi dolan otomasyonun öbür bilgileri düzeltilebilir).</summary>
+    /// <summary>
+    /// Başlangıç ve bitiş zorunludur; bitiş başlangıçtan önce ve başlangıçtan <see cref="SmartAlertTriggerCatalog.MaxScheduleDays"/> günden
+    /// sonra olamaz. Yeni yazılan bitiş geçmiş gün olamaz (süresi dolan otomasyonun öbür bilgileri düzeltilebilir).
+    /// </summary>
     private static void ValidateSchedule(SaveSmartAlertAutomationRequest request, SmartAlertAutomation? automation, DateOnly today)
     {
-        if (request.EndDate < request.StartDate)
+        if (request.StartDate is not { } startDate || request.EndDate is not { } endDate)
+            throw SmartAlertErrors.ScheduleRequired;
+        if (endDate < startDate)
             throw SmartAlertErrors.EndDateBeforeStart;
-        if (request.EndDate < today && request.EndDate != automation?.EndDate)
+        if (endDate > startDate.AddDays(SmartAlertTriggerCatalog.MaxScheduleDays))
+            throw SmartAlertErrors.ScheduleTooLong(SmartAlertTriggerCatalog.MaxScheduleDays);
+        if (endDate < today && endDate != automation?.EndDate)
             throw SmartAlertErrors.EndDatePassed;
     }
 

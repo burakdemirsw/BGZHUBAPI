@@ -41,4 +41,7 @@ public static class SmartAlertErrors
     public static AppException ProductGroupEmpty => new("SMARTALERT_030", "Gruba en az bir ürün ekleyin.", (int)HttpStatusCode.BadRequest);
     public static AppException EndDateBeforeStart => new("SMARTALERT_031", "Bitiş tarihi başlangıç tarihinden önce olamaz.", (int)HttpStatusCode.BadRequest);
     public static AppException EndDatePassed => new("SMARTALERT_032", "Bitiş tarihi geçmiş bir gün olamaz.", (int)HttpStatusCode.BadRequest);
+    public static AppException ScheduleRequired => new("SMARTALERT_033", "Otomasyonun başlangıç ve bitiş tarihini seçin.", (int)HttpStatusCode.BadRequest);
+    public static AppException ScheduleTooLong(int maxDays) => new("SMARTALERT_034", $"Başlangıç ile bitiş arasında en çok {maxDays} gün olabilir; bitiş tarihi başlangıçtan en geç {maxDays} gün sonra olmalıdır.", (int)HttpStatusCode.BadRequest);
+    public static AppException ScheduleMissing => new("SMARTALERT_035", "Bu otomasyonun tarihi yok; açmadan önce düzenleyip başlangıç ve bitiş tarihini seçin.", (int)HttpStatusCode.BadRequest);
 }

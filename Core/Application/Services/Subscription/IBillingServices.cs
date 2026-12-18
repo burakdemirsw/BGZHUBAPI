@@ -23,6 +23,19 @@ namespace Application.Services
         Task<bool> CanUseAppAsync(Guid userId, string appCode, CancellationToken cancellationToken = default);
     }
 
+    /// <summary>
+    /// Ücretsiz uygulamalar: Lisanslar ekranında aylık ve yıllık fiyatı 0 yazılan aktif lisansların (<see cref="Plan.IsFree"/>)
+    /// uygulamaları. Lisans gerekmez: bütün şirketlerde açıktır, abonelik bitince de durmaz (<see cref="ISubscriptionServiceGate"/>,
+    /// <see cref="ISubscriptionOverviewService.CanUseAppAsync"/>). Liste bir dakika önbelleklenir.
+    /// </summary>
+    public interface IFreeAppService
+    {
+        Task<IReadOnlySet<string>> GetAppCodesAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>Lisans eklenince / değişince / silinince önbelleği boşaltır.</summary>
+        void Invalidate();
+    }
+
     /// <summary>Aboneliği başlatır, uzatır, değiştirir. Ödeme kontrolü çağırandadır.</summary>
     public interface ISubscriptionLifecycleService
     {

@@ -21,7 +21,7 @@ namespace Api.Controllers.SmartAlerts;
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [AppAccessRequired("SMART_ALERTS")]
-[AiActionApp("Akıllı Uyarılar")]
+[AiActionApp("Otomasyonlar")]
 [ApiController]
 [Route("api/[controller]")]
 public class SmartAlertsController(
@@ -83,7 +83,7 @@ public class SmartAlertsController(
     }
 
     /// <summary>Otomasyonu kurar ya da düzenler (kimlik varsa); düzenlemede olay değişmez.</summary>
-    [AiAction("smart_alerts.save_automation", AiAppActionKind.Change, "Otomasyon kurar (id boş) ya da düzenler (id dolu; olay değişmez). Olay kodunu ve sınırları önce smart_alerts.get_catalog ile oku; ürün seçilecekse ürün kimliklerini smart_alerts.list_products ile, ürün grubu (ör. Çok Satanlar) seçilecekse grup kimliklerini (productGroupIds) smart_alerts.list_product_groups ile bul. startDate ve endDate (yyyy-MM-dd, bitiş günü dahil) isteğe bağlıdır: boşsa hemen başlar, kapatılana kadar çalışır. Düzenlemede ürün, grup ve müşteri listesinin tamamı ve tarihler de gönderilir; gönderilmeyen tarih kalkar.", CurrentValueAction = "smart_alerts.list_automations")]
+    [AiAction("smart_alerts.save_automation", AiAppActionKind.Change, "Otomasyon kurar (id boş) ya da düzenler (id dolu; olay değişmez). Olay kodunu ve sınırları önce smart_alerts.get_catalog ile oku; ürün seçilecekse ürün kimliklerini smart_alerts.list_products ile, ürün grubu (ör. Çok Satanlar) seçilecekse grup kimliklerini (productGroupIds) smart_alerts.list_product_groups ile bul. startDate ve endDate (yyyy-MM-dd, bitiş günü dahil) zorunludur; bitiş başlangıçtan en çok 30 gün sonra olabilir (sınır smart_alerts.get_catalog'daki maxScheduleDays). Kullanıcı tarih söylemediyse sor. Düzenlemede ürün, grup ve müşteri listesinin tamamı ve tarihler de gönderilir; gönderilmeyen tarih kalkar.", CurrentValueAction = "smart_alerts.list_automations")]
     [HttpPost("automations/save")]
     [MenuAccessRequired(MenuUrls.SmartAlerts)]
     public async Task<ActionResult<ApiResponse<SmartAlertAutomationResponse>>> SaveAutomationAsync(
@@ -95,7 +95,7 @@ public class SmartAlertsController(
     }
 
     /// <summary>Otomasyonu açar / kapatır; kapanınca süren uyarıları da kapanır.</summary>
-    [AiAction("smart_alerts.set_automation_enabled", AiAppActionKind.Change, "Otomasyonu açar / kapatır; kapanan otomasyonun süren uyarıları sona erer.", CurrentValueAction = "smart_alerts.list_automations")]
+    [AiAction("smart_alerts.set_automation_enabled", AiAppActionKind.Change, "Otomasyonu açar / kapatır; kapanan otomasyonun süren uyarıları sona erer. Tarihi olmayan (eski) otomasyon açılmaz: önce smart_alerts.save_automation ile tarih verilir.", CurrentValueAction = "smart_alerts.list_automations")]
     [HttpPost("automations/set-enabled")]
     [MenuAccessRequired(MenuUrls.SmartAlerts)]
     public async Task<ActionResult<ApiResponse<SmartAlertAutomationResponse>>> SetAutomationEnabledAsync(

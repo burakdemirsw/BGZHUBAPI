@@ -74,7 +74,7 @@ namespace Persistance.Concretes.Services
                 .Select(p => new HomePlanResponse(
                     p.Name, p.Description, p.PriceMonthly, p.PriceYearly, p.CurrencyCode,
                     p.MaxUserCount, p.MaxConnectedWebsites, p.IsCustomPrice,
-                    p.PlanApps.Select(a => a.AppCode).Order().ToList()))
+                    p.PlanApps.Select(a => a.AppCode).Order().ToList(), p.IsFree))
                 .ToList();
 
             var content = new HomeContentResponse(integrations, references, plans, partners);

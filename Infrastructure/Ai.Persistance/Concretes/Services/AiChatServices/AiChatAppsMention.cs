@@ -19,7 +19,7 @@ internal static class AiChatAppsMention
     private static readonly Regex MentionRegex = new(@"(?<![\w.+-])@[a-zA-Z0-9_]+", RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     private const string SelectedInstruction =
-        "BGZHUB SEÇİLDİ: Kullanıcı bu soruda " + Mention + " ile BGZHUB'ı seçti; soru BGZHUB'daki uygulamaların (Akıllı Uyarılar, "
+        "BGZHUB SEÇİLDİ: Kullanıcı bu soruda " + Mention + " ile BGZHUB'ı seçti; soru BGZHUB'daki uygulamaların (Otomasyonlar, "
         + "E-Ticaret SMS, Sipariş Takip & İade, Soru & Cevap Merkezi, Sohbetler, Web Sitesi AI Asistanı, Hazır Cevaplar, Bilgi Bankası, "
         + "Bildirimler, Eklentiler, RAFTAKİP (WMS), abonelik, AI kullanımı) ayarları, kayıtları ya da sayıları hakkındadır. Önce "
         + AppActionChatTool.ListToolName + "'ı çağır (uygulama belliyse adıyla); veri kaynağını (pazaryeri, site, ERP) yalnız soru "

@@ -31,6 +31,11 @@ internal static class SmartAlertTriggerCatalog
     /// <summary>Bir otomasyonun müşteri listesindeki en fazla kişi.</summary>
     internal const int MaxCustomers = 1000;
 
+    /// <summary>
+    /// Bitiş tarihi başlangıçtan en çok bu kadar gün sonra olabilir; başlangıç ve bitiş zorunludur (kullanıcı kararı, 2026-12-18).
+    /// </summary>
+    internal const int MaxScheduleDays = 30;
+
     internal static readonly SmartAlertProductSelectionDefinition AllProducts = new(
         new("Bütün ürünler", "Sitenizdeki her ürün izlenir."),
         new("Ürün grubu", "Yalnız seçtiğiniz gruptaki ürünler izlenir (örn. Çok Satanlar)."),

@@ -23,7 +23,7 @@ public abstract class SmartAlertWebhookHandlerBase(
     SmartAlertWebhookQueue queue) : IExtensionWebhookHandler
 {
     /// <inheritdoc />
-    public string AppName => "Akıllı Uyarılar";
+    public string AppName => "Otomasyonlar";
 
     /// <inheritdoc />
     public abstract string ProviderCode { get; }

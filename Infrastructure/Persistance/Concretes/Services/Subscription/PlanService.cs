@@ -18,6 +18,7 @@ namespace Persistance.Concretes.Services.Subscription
     public class PlanService(
         AIMessageDbContext context,
         IHomeContentService homeContentService,
+        IFreeAppService freeApps,
         IAiCreditSettingsService creditSettings) : IPlanService
     {
         private const int MaxNameLength = 100;
@@ -77,6 +78,7 @@ namespace Persistance.Concretes.Services.Subscription
             context.Plans.Add(entity);
             await context.SaveChangesAsync();
             homeContentService.Invalidate();
+            freeApps.Invalidate();
 
             return MapToResponse(entity);
         }
@@ -97,6 +99,7 @@ namespace Persistance.Concretes.Services.Subscription
 
             await context.SaveChangesAsync();
             homeContentService.Invalidate();
+            freeApps.Invalidate();
         }
 
         public async Task DeleteAsync(Guid id)
@@ -109,6 +112,7 @@ namespace Persistance.Concretes.Services.Subscription
             context.Plans.Remove(entity);
             await context.SaveChangesAsync();
             homeContentService.Invalidate();
+            freeApps.Invalidate();
         }
 
         private static void Apply(Plan entity, CreatePlanRequest request)
@@ -186,6 +190,7 @@ namespace Persistance.Concretes.Services.Subscription
             entity.IsTrial,
             entity.TrialDays,
             entity.IsCustomPrice,
-            entity.Code);
+            entity.Code,
+            entity.IsFree);
     }
 }

@@ -18,6 +18,7 @@ namespace Persistance.Concretes.Services.Billing
     /// <inheritdoc />
     public sealed class SubscriptionServiceGate(
         AIMessageDbContext context,
+        IFreeAppService freeApps,
         IMemoryCache cache,
         IOptions<BillingOptions> billingOptions,
         ILogger<SubscriptionServiceGate> logger) : ISubscriptionServiceGate
@@ -35,13 +36,30 @@ namespace Persistance.Concretes.Services.Billing
 
         /// <inheritdoc />
         public async Task<IReadOnlySet<Guid>> GetStoppedCompanyIdsAsync(string? appCode, CancellationToken cancellationToken = default) =>
-            await GetLicencesAsync(cancellationToken) is { } licences
+            !await IsFreeAsync(appCode, cancellationToken) && await GetLicencesAsync(cancellationToken) is { } licences
                 ? licences.Known.Where(companyId => licences.IsStopped(companyId, appCode)).ToHashSet()
                 : new HashSet<Guid>();
 
         /// <inheritdoc />
         public async Task<bool> IsStoppedAsync(Guid companyId, string? appCode, CancellationToken cancellationToken = default) =>
-            await GetLicencesAsync(cancellationToken) is { } licences && licences.IsStopped(companyId, appCode);
+            !await IsFreeAsync(appCode, cancellationToken)
+            && await GetLicencesAsync(cancellationToken) is { } licences && licences.IsStopped(companyId, appCode);
+
+        /// <summary>Ücretsiz uygulamanın işleri lisanssız çalışır; liste okunamazsa iş durdurulmaz (lisanslar gibi).</summary>
+        private async Task<bool> IsFreeAsync(string? appCode, CancellationToken cancellationToken)
+        {
+            if (appCode is null)
+                return false;
+            try
+            {
+                return (await freeApps.GetAppCodesAsync(cancellationToken)).Contains(appCode);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogError(ex, "Ücretsiz uygulamalar okunamadı, işler durdurulmadı.");
+                return true;
+            }
+        }
 
         private async Task<Licences?> GetLicencesAsync(CancellationToken cancellationToken)
         {

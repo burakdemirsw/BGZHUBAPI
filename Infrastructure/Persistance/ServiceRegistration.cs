@@ -180,6 +180,7 @@ namespace Persistance
             services.AddScoped<IAiCreditLoadMailer, AiCreditLoadMailer>();
             services.AddScoped<ISubscriptionLifecycleService, SubscriptionLifecycleService>();
             services.AddScoped<ISubscriptionOverviewService, SubscriptionOverviewService>();
+            services.AddScoped<IFreeAppService, FreeAppService>();
             services.AddScoped<ISubscriptionServiceGate, SubscriptionServiceGate>();
             services.AddScoped<ISubscriptionCheckoutService, SubscriptionCheckoutService>();
 

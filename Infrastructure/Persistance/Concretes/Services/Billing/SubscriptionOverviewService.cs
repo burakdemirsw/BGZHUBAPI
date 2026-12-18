@@ -24,6 +24,7 @@ namespace Persistance.Concretes.Services.Billing
         IAiCreditSettingsService creditSettings,
         IRoleUserService roleUserService,
         IPayTrSettingsService payTrSettings,
+        IFreeAppService freeApps,
         IMemoryCache cache,
         IOptions<BillingOptions> billingOptions) : ISubscriptionOverviewService
     {
@@ -45,7 +46,7 @@ namespace Persistance.Concretes.Services.Billing
             var now = DateTime.Now;
             var subscriptions = await GetActiveAsync(companyId, cancellationToken);
             var running = subscriptions.Where(s => s.EndDate > now).ToList();
-            var appCodes = AppCodesOf(running);
+            var appCodes = WithFreeApps(AppCodesOf(running), await freeApps.GetAppCodesAsync(cancellationToken));
             var userCount = await context.Users.CountAsync(u => u.CompanyId == companyId && !u.IsBlocked, cancellationToken);
             var websiteCount = await context.CompanyExtensions
                 .CountAsync(e => e.CompanyId == companyId && e.IsEnabled && e.Extension.CategoryCode == WebsiteCategoryCode, cancellationToken);
@@ -84,7 +85,7 @@ namespace Persistance.Concretes.Services.Billing
             var subscriptions = await GetActiveAsync(companyId, cancellationToken);
             var summary = SummaryRows(subscriptions, now);
             var endDate = summary.Count == 0 ? (DateTime?)null : summary.Min(s => s.EndDate);
-            var appCodes = AppCodesOf(subscriptions.Where(s => s.EndDate > now));
+            var appCodes = WithFreeApps(AppCodesOf(subscriptions.Where(s => s.EndDate > now)), await freeApps.GetAppCodesAsync(cancellationToken));
             var credit = VisibleCredit(await creditService.GetStatusAsync(companyId, cancellationToken), appCodes);
             return new SubscriptionStateResponse(
                 StateOf(summary, now),
@@ -100,7 +101,7 @@ namespace Persistance.Concretes.Services.Billing
         /// <inheritdoc />
         public async Task<bool> CanUseAppAsync(Guid userId, string appCode, CancellationToken cancellationToken = default)
         {
-            if (!_billing.EnforceAccess)
+            if (!_billing.EnforceAccess || (await freeApps.GetAppCodesAsync(cancellationToken)).Contains(appCode))
                 return true;
 
             var allowedApps = await cache.GetOrCreateAsync($"billing:apps:{userId}", async entry =>
@@ -159,6 +160,10 @@ namespace Persistance.Concretes.Services.Billing
 
         private static List<string> AppCodesOf(IEnumerable<SubscriptionEntity> subscriptions) =>
             subscriptions.SelectMany(s => s.Plan!.PlanApps).Select(a => a.AppCode).Distinct().Order().ToList();
+
+        /// <summary>Şirketin kullanabildiği uygulamalar: lisanslarınınkiler ve lisans gerektirmeyen ücretsiz uygulamalar.</summary>
+        private static List<string> WithFreeApps(List<string> licensed, IReadOnlySet<string> free) =>
+            licensed.Union(free, StringComparer.OrdinalIgnoreCase).Order().ToList();
 
         /// <summary>AI kullanmayan müşteriye kredi gösterilmez ("krediniz bitti" yazmaz); yüklediği kredi varsa gösterilir.</summary>
         private static AiCreditStatus? VisibleCredit(AiCreditStatus? credit, List<string> appCodes) =>

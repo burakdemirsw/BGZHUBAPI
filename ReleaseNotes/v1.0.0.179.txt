@@ -1,0 +1,10 @@
+Sürüm 1.0.0.179 - 18.12.2026 20:49
+
+Otomasyonlar (eski adı Akıllı Uyarılar)
+- Uygulamanın adı Otomasyonlar oldu; bildirim ayarlarında, AI Sohbet'te ve "Otomasyon kuruldu" mailinde bu adla geçer.
+- Otomasyonun başlangıç ve bitiş tarihi zorunlu, aralık en çok 30 gün olabilir; AI Sohbet'ten kurulan otomasyonda da
+  tarih sorulur. Tarihi olmayan eski otomasyon, tarihi verilmeden yeniden açılamaz.
+
+Lisanslar
+- Aylık ve yıllık fiyatı 0 olan lisans ücretsizdir: uygulamaları bütün şirketlerde lisans almadan açık olur, abonelik
+  bitince de durmaz. Otomasyonlar ve Sepet Hatırlatma ücretsiz.

@@ -33,7 +33,7 @@ namespace Persistance.Concretes.Services
                 "OrderTracking", "VerificationCode", "CargoShipment", "CargoLog", "WmsOrderTracking", "WmsReturn",
                 "WmsAfterReturnClaim", "WmsBeforeReturnClaim", "WmsBeforeClaim"),
             new("ORDER_SMS", "E-Ticaret SMS", true, "OrderSms"),
-            new("SMART_ALERTS", "Akıllı Uyarılar", true, "SmartAlert"),
+            new("SMART_ALERTS", "Otomasyonlar", true, "SmartAlert"),
             new("CART_REMINDER", "Sepet Hatırlatma", true, "CartReminder"),
             new("STOREFRONT_ASSISTANT", "Web Sitesi AI Asistanı", true, "Storefront"),
             // WMS 100'den çok tablodur; tek diyagramda okunmadığı için konularına bölünür

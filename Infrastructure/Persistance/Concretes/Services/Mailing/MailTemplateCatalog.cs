@@ -123,12 +123,12 @@ namespace Persistance.Concretes.Services.Mailing
                 """,
                 "Uygulamaları Aç", AppsUrl, MailVariables.AppName),
 
-            Account(MailTemplateCodes.AutomationCreated, "Otomasyon kuruldu", "Akıllı Uyarılar'da yeni otomasyon kurulunca. Var olan otomasyon düzenlenince gitmez.",
+            Account(MailTemplateCodes.AutomationCreated, "Otomasyon kuruldu", "Otomasyonlar uygulamasında yeni otomasyon kurulunca. Var olan otomasyon düzenlenince gitmez.",
                 "Otomasyonunuz kuruldu: {{AutomationName}}", "Otomasyonunuz kuruldu",
                 """
                 Merhaba {{UserName}},
 
-                {{CompanyName}} için Akıllı Uyarılar'da yeni bir otomasyon kuruldu.
+                {{CompanyName}} için yeni bir otomasyon kuruldu.
 
                 | Otomasyon | {{AutomationName}}
                 | Olay | {{AutomationTrigger}}

@@ -25,7 +25,7 @@ public static class AppCodes
         MarketplaceQuestions => "Soru & Cevap Merkezi",
         OrderSms => "E-Ticaret SMS",
         OrderTracking => "Sipariş Takip & İade",
-        SmartAlerts => "Akıllı Uyarılar",
+        SmartAlerts => "Otomasyonlar",
         SocialAssistant => "Sosyal Medya AI Asistanı",
         StorefrontAssistant => "Web Sitesi AI Asistanı",
         _ => null

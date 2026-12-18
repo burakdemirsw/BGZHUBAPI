@@ -38,14 +38,14 @@ internal sealed class AppActionChatTool(IAiAppActionGateway gateway, AiChatActio
         + " şemasından al; istek almayan işte boş bırak. Şirket alanı yazma, sunucu doldurur.";
 
     private const string ListDescription =
-        "BGZHUB'daki uygulamaların (ör. Akıllı Uyarılar, E-Ticaret SMS, Sipariş Takip & İade, Soru & Cevap Merkezi, Sohbetler, "
+        "BGZHUB'daki uygulamaların (ör. Otomasyonlar, E-Ticaret SMS, Sipariş Takip & İade, Soru & Cevap Merkezi, Sohbetler, "
         + "Web Sitesi AI Asistanı, Hazır Cevaplar, Bilgi Bankası, Bildirimler, Eklentiler, RAFTAKİP (WMS), abonelik ve AI kullanımı) "
         + "bu kullanıcının sohbetten yapabileceği işlerini listeler: ayarları ve kayıtları okuma, ayar ve kayıt değiştirme, otomasyon "
         + "kurma. Kullanıcı bu uygulamaların ayarlarını, kayıtlarını, raporlarını ya da sayılarını sorduğunda ya da bir şeyi "
         + "değiştirmek istediğinde önce bunu çağır. Listede olmayan iş sohbetten yapılamaz: kullanıcıya ilgili ekranı söyle, iş uydurma.";
 
     private const string AppDescription =
-        "İsteğe bağlı: yalnız bu uygulamanın işleri açıklamalarıyla, ör. Akıllı Uyarılar. Boşsa uygulamalar yalnız iş adlarıyla listelenir.";
+        "İsteğe bağlı: yalnız bu uygulamanın işleri açıklamalarıyla, ör. Otomasyonlar. Boşsa uygulamalar yalnız iş adlarıyla listelenir.";
 
     private const string NamesOnlyHint =
         "Uygulamalar ve iş adları. Bir işin ne yaptığını görmek için app ile yeniden çağır ya da işi " + DescribeToolName + " ile aç.";

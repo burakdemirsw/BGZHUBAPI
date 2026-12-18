@@ -16,7 +16,7 @@ public sealed class SmartAlertPushNotificationTypeProvider : IPushNotificationTy
 {
     public string AppCode => AppCodes.SmartAlerts;
 
-    public string AppName => "Akıllı Uyarılar";
+    public string AppName => "Otomasyonlar";
 
     public int SortOrder => 35;
 
