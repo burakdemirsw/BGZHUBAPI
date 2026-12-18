@@ -1,5 +1,6 @@
 using System.Threading;
 using System.Threading.Tasks;
+using Storefront.Application.DTOs.Catalog;
 using Storefront.Application.DTOs.Chat;
 using Storefront.Domain.Entities;
 
@@ -7,12 +8,22 @@ namespace Storefront.Application.Services;
 
 /// <summary>
 /// "Ne Zaman Gelir?": ziyaretçinin seçtiği ile bugün sipariş verilirse ürünün en erken ve en geç teslim günü. Tarihi mağazanın
-/// yazdığı sürelerden sunucu hesaplar (iş günü, bayramlar sayılmaz); site ve kargo firması sorulmaz.
+/// yazdığı sürelerden sunucu hesaplar (iş günü, bayramlar sayılmaz); site ve kargo firması sorulmaz. Açıkken müşteri sohbette
+/// sorar (asistanın aracı); ürün sayfasındaki düğme ayrıca açılıp kapanır.
 /// </summary>
 public interface IStorefrontDeliveryEstimateService
 {
-    /// <summary>Mağaza aracı açmış ve süreleri geçerli.</summary>
+    /// <summary>Mağaza aracı açmış ve süreleri geçerli; asistan sohbette tarihi hesaplayabilir.</summary>
     bool IsEnabled(StorefrontWidget widget);
+
+    /// <summary>Araç açık ve ürün sayfasındaki düğmede de dönmesi istenmiş.</summary>
+    bool ShowsPageButton(StorefrontWidget widget);
+
+    /// <summary>Bugün verilen siparişin ile tahmini teslimi; il listede yoksa null. Kapalıysa STOREFRONT_269.</summary>
+    StorefrontDeliveryEstimate? Estimate(StorefrontWidget widget, string city);
+
+    /// <summary>Ürünün il seçme formu (sohbette il bilinmiyorsa).</summary>
+    StorefrontDeliveryFormCard CreateForm(StorefrontWidget widget, StorefrontCatalogProductModel product);
 
     /// <summary>
     /// estimate_delivery işlemi. Ürün sayfasındaki düğmeden gelen istekte (IsProductPage) ziyaretçinin isteğini ürünüyle sohbete yazar

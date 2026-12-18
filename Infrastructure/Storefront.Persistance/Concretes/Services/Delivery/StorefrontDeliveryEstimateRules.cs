@@ -44,9 +44,15 @@ public static class StorefrontDeliveryEstimateRules
         }
     }
 
-    /// <summary>Araç açık ve gönderilen il biliniyor.</summary>
-    public static bool IsUsable(StorefrontWidget widget)
-        => GetSettings(widget) is { IsEnabled: true } settings && StorefrontProvinces.Find(settings.OriginCity) is not null;
+    /// <summary>Araç açık ve gönderilen il biliniyor; sohbette sorulabilir.</summary>
+    public static bool IsUsable(StorefrontWidget widget) => IsUsable(GetSettings(widget));
+
+    /// <summary>Araç kullanılabilir ve ürün sayfasındaki düğmede de dönmesi istenmiş.</summary>
+    public static bool ShowsPageButton(StorefrontWidget widget)
+        => GetSettings(widget) is { IsPageButtonEnabled: true } settings && IsUsable(settings);
+
+    private static bool IsUsable(StorefrontDeliveryEstimateSettings settings)
+        => settings.IsEnabled && StorefrontProvinces.Find(settings.OriginCity) is not null;
 
     /// <summary>Ayarı doğrulayıp yazar; il listedeki yazımıyla saklanır. Açıkken il zorunludur.</summary>
     public static void Apply(StorefrontWidget widget, StorefrontDeliveryEstimateSettings settings)

@@ -24,6 +24,7 @@ using Storefront.Persistance.Concretes.Services.Combination;
 using Storefront.Persistance.Concretes.Services.Common;
 using Storefront.Persistance.Concretes.Services.Complaint;
 using Storefront.Persistance.Concretes.Services.Coupon;
+using Storefront.Persistance.Concretes.Services.Delivery;
 using Storefront.Persistance.Concretes.Services.Lead;
 using Storefront.Persistance.Concretes.Services.OperatorRequest;
 using Storefront.Persistance.Concretes.Services.OrderStatus;
@@ -60,6 +61,7 @@ public class StorefrontAssistantService(
     IStorefrontOrderCancelService orderCancelService,
     IStorefrontReturnService returnService,
     IStorefrontTryOnService tryOnService,
+    IStorefrontDeliveryEstimateService deliveryEstimateService,
     IStorefrontOperatorRequestService operatorRequestService,
     IStorefrontCouponService couponService,
     IConversationComplaintRecorder complaintRecorder,
@@ -212,6 +214,7 @@ public class StorefrontAssistantService(
         turn.CanReturn = returnService.IsEnabled(widget);
         turn.CanTryOn = await tryOnService.IsEnabledAsync(widget, cancellationToken);
         turn.CanCombine = await combinationService.IsEnabledAsync(widget, cancellationToken);
+        turn.CanEstimateDelivery = deliveryEstimateService.IsEnabled(widget);
         turn.Coupon = await couponService.GetStateAsync(widget, turn.Session, cancellationToken);
     }
 
@@ -318,6 +321,8 @@ public class StorefrontAssistantService(
         builder.AppendLine($"- Ziyaretçi bir ürünün benzerlerini isterse {FindSimilarProductsTool} kullan ve bulunanları {ShowProductsTool} ile göster. Sohbette istediği beden ya da renk belliyse (örn. istediği beden tükendiği için benzer soruyorsa) araca ver, yeniden sorma. İstediği bedende benzer ürün yoksa bunu açıkça söyle; başka bedendeki ürünü uygunmuş gibi gösterme.");
         if (turn.CanCombine)
             builder.AppendLine(StorefrontCombinationTool.Rule(turn.CanOrder, SearchProductsTool, ShowProductsTool));
+        if (turn.CanEstimateDelivery)
+            builder.AppendLine(StorefrontDeliveryEstimateTool.Rule);
         builder.AppendLine(turn.CanAlertStock
             ? $"- Stokta olmayan ürünün ya da bedenin yeniden gelip gelmeyeceğini bilmezsin; geleceğine dair söz verme, tarih söyleme. Ziyaretçi bunu sorarsa, gelince haber verilmesini isterse ya da istediği beden / renk stokta yoksa {ShowStockAlertTool} ile \"gelince haber ver\" kartını göster ve gelirse telefonuna SMS ile haber verileceğini söyle; isterse benzer ürün de öner. İstek yalnız karttaki düğmeyle kaydedilir: \"kaydettim\" deme, telefon numarası isteme. Geçmişteki notta haber isteği kaydedildi yazıyorsa aynı ürün için kartı yeniden gösterme."
             : "- Stokta olmayan ürünün yeniden gelip gelmeyeceğini bilmezsin; geleceğine dair söz verme, haber vereceğini söyleme.");
@@ -644,6 +649,12 @@ public class StorefrontAssistantService(
                     case StorefrontCodes.CardTypes.TryOnImage:
                         notes.Add(DescribeTryOnImage(card));
                         break;
+                    case StorefrontCodes.CardTypes.DeliveryForm:
+                        notes.Add($"teslimat ili formu gösterildi: {GetString(card, "productName")} (product_id: {GetString(card, "productId")})");
+                        break;
+                    case StorefrontCodes.CardTypes.DeliveryEstimate:
+                        notes.Add($"tahmini teslim gösterildi: {GetString(card, "productName")} (product_id: {GetString(card, "productId")}), il: {GetString(card, "city")}, {GetString(card, "rangeText")}");
+                        break;
                     case StorefrontCodes.CardTypes.OperatorRequest:
                         notes.Add(IsTrue(card, "isSent")
                             ? $"yetkiliye bildirildi: {GetString(card, "reason")}"
@@ -779,6 +790,8 @@ public class StorefrontAssistantService(
             tools.Add(StorefrontTryOnTool.Definition);
         if (turn.CanCombine)
             tools.Add(StorefrontCombinationTool.Definition);
+        if (turn.CanEstimateDelivery)
+            tools.Add(StorefrontDeliveryEstimateTool.Definition);
         if (turn.CanNotifyOperator)
             tools.Add(StorefrontOperatorRequestTool.Definition);
         if (turn.CanCollectLead)
@@ -890,6 +903,8 @@ public class StorefrontAssistantService(
                 StorefrontSizeAdviceTool.Name => await RecommendSizeAsync(args, turn, cancellationToken),
                 StorefrontTryOnTool.Name when turn.CanTryOn => await ShowTryOnFormAsync(args, turn, cancellationToken),
                 StorefrontCombinationTool.Name when turn.CanCombine => await productTools.GetCombinationAsync(GetString(args, "product_id"), turn, cancellationToken),
+                StorefrontDeliveryEstimateTool.Name when turn.CanEstimateDelivery => await EstimateDeliveryAsync(
+                    GetString(args, "product_id"), GetString(args, "city"), turn, cancellationToken),
                 StorefrontOperatorRequestTool.Name when turn.CanNotifyOperator => await NotifyOperatorAsync(
                     GetString(args, "reason"), IsTrue(args, "is_confirmed"), turn, cancellationToken),
                 StorefrontLeadTool.Name when turn.CanCollectLead => ShowLeadForm(GetString(args, "topic"), turn),
@@ -1189,6 +1204,62 @@ public class StorefrontAssistantService(
         return StorefrontProductToolkit.DescribeSizeAdvice(product, advice);
     }
 
+    /// <summary>
+    /// Tahmini teslimi sunucu hesaplar; modele tarihler verilir. Ürün verildiyse tahmin ürünün kartıyla, il yoksa il formuyla
+    /// gösterilir. Tükenen üründe tarih verilmez (ürün sayfasındaki düğme de yalnız stoktaki üründe çıkar).
+    /// </summary>
+    private async Task<string> EstimateDeliveryAsync(string? productId, string? city, AssistantTurn turn, CancellationToken cancellationToken)
+    {
+        StorefrontCatalogProductModel? product = null;
+        if (!string.IsNullOrWhiteSpace(productId))
+        {
+            product = await GetLiveProductAsync(productId, turn, cancellationToken);
+            if (product is not { IsActive: true })
+                return Serialize(new { error = "Ürün bulunamadı ya da satışta değil." });
+        }
+
+        var productCard = product is null ? null : StorefrontProductCards.Create(product, turn.Widget.AllowedDomains);
+        if (product is not null && productCard is not { IsInStock: true })
+            return Serialize(new { status = "out_of_stock", product = product.Name, note = "Ürün stokta yok: teslim tarihi verme, stokta olmayan ürün kuralına göre davran." });
+
+        if (string.IsNullOrWhiteSpace(city))
+        {
+            if (product is null)
+                return Serialize(new { status = "city_needed", note = "Ziyaretçiye siparişin hangi ile gönderileceğini sor; tarih söyleme." });
+
+            ReplaceDeliveryCard(turn, product.ExternalProductId, deliveryEstimateService.CreateForm(turn.Widget, product));
+            return Serialize(new { status = "form_shown", product = product.Name, note = "İl seçme kartı gösterildi. Ziyaretçiye ilini karttan seçmesini söyle; tarihi kart gösterecek, tarih söyleme." });
+        }
+
+        if (deliveryEstimateService.Estimate(turn.Widget, city) is not { } estimate)
+            return Serialize(new { error = $"\"{city}\" il olarak bulunamadı. Ziyaretçiye hangi ilde olduğunu sor." });
+
+        if (product is not null)
+            ReplaceDeliveryCard(turn, product.ExternalProductId, StorefrontDeliveryEstimateService.ToCard(product.ExternalProductId, product.Name, estimate, productCard));
+        return Serialize(new
+        {
+            status = "estimated",
+            city = estimate.City,
+            product = product?.Name,
+            earliest_date = estimate.EarliestDate.ToString("yyyy-MM-dd"),
+            latest_date = estimate.LatestDate.ToString("yyyy-MM-dd"),
+            range_text = estimate.RangeText,
+            occasion_note = estimate.OccasionNote,
+            card_shown = product is not null,
+            note = product is null
+                ? "Tarihi range_text'teki gibi tek cümleyle söyle, tahmini olduğunu belirt; occasion_note varsa onu da söyle."
+                : "Tarih ürünün kartıyla gösterildi; tek cümleyle söyle, tahmini olduğunu belirt.",
+        });
+    }
+
+    /// <summary>Aynı ürün için yeniden sorulursa yalnız son form ya da tahmin gösterilir.</summary>
+    private static void ReplaceDeliveryCard(AssistantTurn turn, string productId, StorefrontChatCard card)
+    {
+        turn.Cards.RemoveAll(c => c is StorefrontDeliveryFormCard form && form.ProductId == productId
+            || c is StorefrontDeliveryEstimateCard shown && shown.ProductId == productId);
+        turn.Cards.Add(card);
+    }
+
     /// <summary>Tahmini görselin formunu gösterir; görseli ziyaretçi formu gönderince sistem hazırlar.</summary>
     private async Task<string> ShowTryOnFormAsync(JsonElement args, AssistantTurn turn, CancellationToken cancellationToken)
     {
@@ -1268,6 +1339,8 @@ public class StorefrontAssistantService(
         public bool CanTryOn { get; set; }
         /// <summary>Mağaza kombin önerisini açmış ve sitesinin kombinleri okunabiliyor.</summary>
         public bool CanCombine { get; set; }
+        /// <summary>Mağaza "Ne Zaman Gelir?"i açmış; tahmini teslimi sunucu hesaplar.</summary>
+        public bool CanEstimateDelivery { get; set; }
         /// <summary>Sohbette verilen kupon ve kararsız ziyaretçiye verilip verilemeyeceği.</summary>
         public StorefrontCouponState Coupon { get; set; } = StorefrontCouponState.None;
         public List<StorefrontChatCard> Cards { get; } = [];

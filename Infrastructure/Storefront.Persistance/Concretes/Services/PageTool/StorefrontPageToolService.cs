@@ -21,7 +21,7 @@ public sealed class StorefrontPageToolService(
 {
     /// <inheritdoc />
     public async Task<bool> HasAnyAsync(StorefrontWidget widget, CancellationToken cancellationToken = default)
-        => widget.IsSizeFinderEnabled || stockAlertService.IsEnabled(widget) || deliveryEstimateService.IsEnabled(widget)
+        => widget.IsSizeFinderEnabled || stockAlertService.IsEnabled(widget) || deliveryEstimateService.ShowsPageButton(widget)
            || combinationViewService.IsEnabled(widget) || await tryOnService.IsEnabledAsync(widget, cancellationToken);
 
     /// <inheritdoc />
@@ -43,8 +43,8 @@ public sealed class StorefrontPageToolService(
             tools.Add(StorefrontCodes.PageTools.Size);
         if (stockAlertService.IsEnabled(widget))
             tools.Add(StorefrontCodes.PageTools.StockAlert);
-        // Teslim tarihi ve kombin, hemen alınabilecek ürünü sepete götürmek içindir.
-        if (product.TotalStock > 0 && deliveryEstimateService.IsEnabled(widget))
+        // Teslim tarihi ve kombin, hemen alınabilecek ürünü sepete götürmek içindir. Teslim tarihi düğmesiz de sohbette sorulur.
+        if (product.TotalStock > 0 && deliveryEstimateService.ShowsPageButton(widget))
             tools.Add(StorefrontCodes.PageTools.Delivery);
         if (product.TotalStock > 0 && await combinationViewService.CanOfferAsync(widget, id, cancellationToken))
             tools.Add(StorefrontCodes.PageTools.Combine);

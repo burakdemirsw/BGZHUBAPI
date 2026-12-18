@@ -7,6 +7,13 @@ namespace Storefront.Application.DTOs.Chat;
 public sealed record StorefrontDeliveryFormCard(string ProductId, string ProductName, string? ImageUrl) : StorefrontChatCard;
 
 /// <summary>
+/// Bugün verilen siparişin bir ile tahmini teslimi; tarihleri sunucu hesaplar. City il listesindeki yazımıdır, tarihler Türkiye
+/// günüdür. RangeText ekrandaki yazıdır ("21-23 Aralık, Pazartesi-Çarşamba"); OccasionNote yaklaşan özel güne yetişiyorsa
+/// ("Yılbaşı öncesi elinizde olur."), yoksa null.
+/// </summary>
+public sealed record StorefrontDeliveryEstimate(string City, DateOnly EarliestDate, DateOnly LatestDate, string RangeText, string? OccasionNote);
+
+/// <summary>
 /// Seçilen ile tahmini teslim. Tarihleri sunucu hesaplar, AI üretmez: bugün sipariş verilirse en erken / en geç teslim günü
 /// (Türkiye günü). RangeText ekrandaki yazıdır ("21-23 Aralık, Pazartesi-Çarşamba"). OccasionNote: yaklaşan özel güne yetişiyorsa
 /// ("Yılbaşı öncesi elinizde olur."), yoksa null. Product: ürünün "Sepete ekle" seçenekleri; ürün okunamadıysa null.

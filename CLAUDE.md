@@ -1970,6 +1970,10 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     (`StorefrontDeliveryEstimateRules`). İş günü hafta içidir; resmî tatiller ve dinî bayramlar (Ümmü'l-Kura takvimiyle,
     `StorefrontDeliveryCalendar`) sayılmaz. Seçilen il ziyaretçinin mesajı olarak yazılır ("Teslimat ilim: Ankara."), asistan
     sonraki soruda bilir.
+    - **Sohbette sormak ile ürün sayfasındaki düğme ayrıdır** (kullanıcı kararı, 2026-12-18): açıkken müşteri sohbette sorar
+      ("İzmir'e ne zaman gelir?"), asistan `estimate_delivery_date` aracıyla aynı hesabı yapar (`StorefrontDeliveryEstimateTool`;
+      ürün belliyse kartıyla, il bilinmiyorsa il formuyla; tükenen üründe tarih yok). Düğme ayardaki `IsPageButtonEnabled`'dır
+      (kaydında yoksa açık sayılır); kapalıyken yalnız sohbette çalışır.
     - Teslim yaklaşan özel günden (Yılbaşı, Sevgililer Günü, Anneler Günü, Babalar Günü; 21 gün kala) önceyse kart ve metin
       söyler ("Yılbaşı öncesi elinizde olur."). Yeni özel gün `StorefrontDeliveryCalendar`'a eklenir.
   - **"Kombinini Gör"** (`StorefrontWidget.IsCombinePageToolEnabled`, **varsayılan kapalı**; `StorefrontCombinationViewService`):

@@ -29,6 +29,27 @@ public class StorefrontDeliveryEstimateService(
     public bool IsEnabled(StorefrontWidget widget) => StorefrontDeliveryEstimateRules.IsUsable(widget);
 
     /// <inheritdoc />
+    public bool ShowsPageButton(StorefrontWidget widget) => StorefrontDeliveryEstimateRules.ShowsPageButton(widget);
+
+    /// <inheritdoc />
+    public StorefrontDeliveryEstimate? Estimate(StorefrontWidget widget, string city)
+    {
+        if (!IsEnabled(widget))
+            throw StorefrontErrors.DeliveryEstimateUnavailable;
+        if (StorefrontProvinces.Find(city)?.Name is not { } name)
+            return null;
+
+        var today = DateOnly.FromDateTime(StorefrontWorkingHours.ToTurkeyTime(DateTime.UtcNow));
+        var (earliest, latest) = StorefrontDeliveryEstimateRules.Estimate(StorefrontDeliveryEstimateRules.GetSettings(widget), name, today);
+        return new StorefrontDeliveryEstimate(name, earliest, latest,
+            StorefrontDeliveryCalendar.RangeText(earliest, latest), StorefrontDeliveryCalendar.OccasionNote(today, latest));
+    }
+
+    /// <inheritdoc />
+    public StorefrontDeliveryFormCard CreateForm(StorefrontWidget widget, StorefrontCatalogProductModel product)
+        => new(product.ExternalProductId, product.Name, StorefrontDomainRules.ResolveSiteUrl(product.ImageUrl, widget.AllowedDomains));
+
+    /// <inheritdoc />
     public async Task<StorefrontActionResult> HandleAsync(
         StorefrontWidget widget, StorefrontChatSession session, StorefrontChatActionRequest request, CancellationToken cancellationToken = default)
     {
@@ -48,29 +69,26 @@ public class StorefrontDeliveryEstimateService(
             // Formu doldurmadan giden ziyaretçi de adı, telefonu ve ürünüyle Sohbetler'de görünür.
             var pageRequest = await messageWriter.AddVisitorAsync(session, PageRequestText,
                 [StorefrontProductCards.CreatePageView(product.ExternalProductId, product.Name, product.ImageUrl, product.ProductUrl, widget.AllowedDomains)]);
-            return new StorefrontActionResult(FormText, ToForm(widget, product), pageRequest);
+            return new StorefrontActionResult(FormText, CreateForm(widget, product), pageRequest);
         }
 
         if (string.IsNullOrWhiteSpace(request.City))
-            return new StorefrontActionResult(FormText, ToForm(widget, product));
+            return new StorefrontActionResult(FormText, CreateForm(widget, product));
 
-        var city = StorefrontProvinces.Find(request.City)?.Name ?? throw StorefrontErrors.DeliveryCityInvalid;
-        var today = DateOnly.FromDateTime(StorefrontWorkingHours.ToTurkeyTime(DateTime.UtcNow));
-        var (earliest, latest) = StorefrontDeliveryEstimateRules.Estimate(StorefrontDeliveryEstimateRules.GetSettings(widget), city, today);
-        var range = StorefrontDeliveryCalendar.RangeText(earliest, latest);
-        var note = StorefrontDeliveryCalendar.OccasionNote(today, latest);
+        var estimate = Estimate(widget, request.City) ?? throw StorefrontErrors.DeliveryCityInvalid;
         var productCard = StorefrontProductCards.Create(product, widget.AllowedDomains);
         var canAdd = productCard is { IsInStock: true } && await gatewayResolver.FindForOrderingAsync(widget, cancellationToken) is not null;
 
         // Seçilen il ziyaretçinin ağzından yazılır: asistan sonraki soruda ili bilir, temsilci görür.
-        var choice = await messageWriter.AddVisitorAsync(session, $"Teslimat ilim: {city}.", []);
-        string?[] sentences = [$"{city} için tahmini teslim: {range}.", note, canAdd ? AddToCartText : null];
+        var choice = await messageWriter.AddVisitorAsync(session, $"Teslimat ilim: {estimate.City}.", []);
+        string?[] sentences = [$"{estimate.City} için tahmini teslim: {estimate.RangeText}.", estimate.OccasionNote, canAdd ? AddToCartText : null];
         return new StorefrontActionResult(
             string.Join(' ', sentences.Where(s => s is not null)),
-            new StorefrontDeliveryEstimateCard(product.ExternalProductId, product.Name, city, earliest, latest, range, note, productCard),
+            ToCard(product.ExternalProductId, product.Name, estimate, productCard),
             choice);
     }
 
-    private static StorefrontDeliveryFormCard ToForm(StorefrontWidget widget, StorefrontCatalogProductModel product)
-        => new(product.ExternalProductId, product.Name, StorefrontDomainRules.ResolveSiteUrl(product.ImageUrl, widget.AllowedDomains));
+    /// <summary>Tahmini teslim kartı; ürünün "Sepete ekle" seçenekleriyle (asistanın aracı da kullanır).</summary>
+    internal static StorefrontDeliveryEstimateCard ToCard(string productId, string productName, StorefrontDeliveryEstimate estimate, StorefrontProductCard? product)
+        => new(productId, productName, estimate.City, estimate.EarliestDate, estimate.LatestDate, estimate.RangeText, estimate.OccasionNote, product);
 }

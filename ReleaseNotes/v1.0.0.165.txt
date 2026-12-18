@@ -1,0 +1,6 @@
+Sürüm 1.0.0.165 - 18.12.2026 13:59
+
+Web Sitesi AI Asistanı
+- "Ne Zaman Gelir?" açıkken müşteri sohbette "İzmir'e ne zaman gelir?" diye sorduğunda asistan tahmini teslim tarihini sizin
+  yazdığınız sürelere göre hesaplayıp söyler; ürün belliyse tarihi ürünün Sepete ekle kartıyla gösterir.
+- Ürün sayfasındaki "Ne Zaman Gelir?" düğmesi ayrı bir ayarla kapatılabilir; kapalıyken özellik yalnız sohbette çalışır.
