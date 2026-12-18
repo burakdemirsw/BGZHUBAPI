@@ -1228,7 +1228,8 @@ Sistem Yöneticisi'ne atanır (menü script'i `Wms/2026-12-14/MergeOrderTracking
   - Adımlar, tablo bilgisi ve sipariş / satış tanımları koda değil Bilgi Bankası'na yazılır (ilk kayıtları `nebim-sql/kayit`).
     Hazırlık araçlarının sonucu ekrana çizilmez ve Excel'e aktarılmaz; bu araçlarda model 100 satır görür (diğerlerinde 10).
     Özel sorgunun sonucunu da model 100 satıra kadar görür (24 saat, 31 gün eksiksiz); **tek sayfaya sığmayan listede** (toplam >
-    sayfadaki satır) yalnız ilk 30 satır ve `previewNote` gider: liste ekranda ve Excel'dedir, model özet yazar.
+    sayfadaki satır) yalnız ilk 30 satır ve `previewNote` gider: liste ekranda ve Excel'dedir; model istenmeden ek sorgu
+    yazmaz, özeti devam sorusu olarak önerir ("gerekiyorsa ayrı sorgu yaz" denince istenmeyen özet sorgusu yazıyordu).
   - **Sıralama birden çok kolonla yapılır** (`OrderBy`: `IptalTarihi DESC, SiparisNo`); kolonlar `ai_run_query`'de denetlenir,
     yanlış ad sorgunun kolonlarıyla birlikte hata olarak döner. Kayıtlı sorgunun `OrderBy`'ı da aynı biçimdedir.
   - **Kayıt yalnız kullanıcı "bunu kaydet" deyince yapılır** (`save_custom_query`, `INebimCustomQueryService.SaveAsync`,

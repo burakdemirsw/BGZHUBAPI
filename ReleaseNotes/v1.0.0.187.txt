@@ -1,0 +1,5 @@
+Sürüm 1.0.0.187 - 18.12.2026 22:08
+
+AI Sohbet
+- Nebim'den gelen uzun listelerde istenmeyen ek özet hesaplanmıyor; cevap bir adım kısa sürüyor ve daha az kredi
+  harcıyor. Özet, cevabın altındaki önerilerden istenebiliyor.

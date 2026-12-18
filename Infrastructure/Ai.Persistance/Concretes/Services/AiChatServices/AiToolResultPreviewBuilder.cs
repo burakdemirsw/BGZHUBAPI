@@ -37,8 +37,11 @@ internal static class AiToolResultPreviewBuilder
     // 100 satır sorunun kalan her isteğinde yeniden okunuyordu (384 satırlık iptal listesinde ~11 bin token, cevap iki cümle).
     private static readonly PreviewLimits PartialListLimits = new(MaxRows: 30, MaxStringLength: 300);
 
+    // "Toplam ya da dağılım gerekiyorsa ayrı sorgu yaz" denince model istenmeyen özet için ayrı sorgu yazıyordu (2026-12-18,
+    // "bu haftaki iptaller" sorusunda günlük dağılım: bir tur fazla). Soru toplam isterse ayrı sorguyu talimat zaten söyler.
     private const string PartialListNote = "Liste tek sayfaya sığmıyor; tamamı kullanıcının ekranındaki tabloda ve Excel'de. Sana yalnız ilk "
-        + "satırlar verildi; toplam ya da dağılım gerekiyorsa GROUP BY ile ayrı sorgu yaz.";
+        + "satırlar verildi. Bu satırlardan toplam ya da dağılım hesaplama; kullanıcı istemediyse ek sorgu da yazma. Kaç kayıt "
+        + "olduğunu (totalCount) söyle, özeti devam sorusu olarak öner.";
 
     private const string ExcelDownloadHint = "Cevabının altında Excel indir düğmesi çıkar; dosyada listenin tamamı bulunur.";
 
