@@ -159,7 +159,7 @@ public class StorefrontOrderPlacementService(
         }
 
         // Ziyaretçi bağlantıyı kesse de gönderim yarıda bırakılmaz: buradan sonrası iptal belirteci almaz.
-        return await SendAsync(widget, cart, order, customer, mobile, address, payment);
+        return await SendAsync(widget, cart, order, customer, mobile, address, payment, session.ChannelCode);
     }
 
     /// <summary>Oluşturulamamış sipariş yeniden onaylanabilir; eskiden sohbette alınan kart ödemesinde yarım kalan da öyle.</summary>
@@ -174,7 +174,8 @@ public class StorefrontOrderPlacementService(
         StorefrontCustomer customer,
         string mobile,
         StorefrontCustomerAddress address,
-        StorefrontPaymentMethodOption payment)
+        StorefrontPaymentMethodOption payment,
+        string? channelCode)
     {
         IStorefrontOrderGateway gateway;
         string? externalCustomerId;
@@ -189,7 +190,7 @@ public class StorefrontOrderPlacementService(
         {
             // Üye / adres yazılamadıysa sipariş gönderilmemiştir; ziyaretçi tekrar deneyebilir.
             logger.LogError(ex, "Storefront siparişi için üye / adres yazılamadı: OrderId={OrderId}", order.Id);
-            return await FailAsync(order, customer, mobile, payment, "Üye / adres yazılamadı: " + ex.Message);
+            return await FailAsync(order, customer, mobile, payment, "Üye / adres yazılamadı: " + ex.Message, channelCode);
         }
 
         var gatewayOrder = new StorefrontGatewayOrder(
@@ -227,14 +228,14 @@ public class StorefrontOrderPlacementService(
             CloseCart(cart, now);
             await orderRepository.SaveChangesAsync();
             // Müşteriye mağazanın döneceği söylenir; mağaza bunu telefonundan öğrenir.
-            await pushNotifier.NotifyOrderUncertainAsync(ToPush(order, customer, mobile, payment), CancellationToken.None);
+            await pushNotifier.NotifyOrderUncertainAsync(ToPush(order, customer, mobile, payment, channelCode), CancellationToken.None);
             return PendingResult(widget, order, payment.Name, uncertain: true);
         }
 
         if (!result.Succeeded)
         {
             logger.LogWarning("Storefront siparişi dış sistemde reddedildi: OrderId={OrderId}, Error={Error}", order.Id, result.ErrorMessage);
-            return await FailAsync(order, customer, mobile, payment, result.ErrorMessage ?? "Sipariş oluşturulamadı.");
+            return await FailAsync(order, customer, mobile, payment, result.ErrorMessage ?? "Sipariş oluşturulamadı.", channelCode);
         }
 
         var sentDate = DateTime.UtcNow;
@@ -253,7 +254,7 @@ public class StorefrontOrderPlacementService(
         // Sitede farkı olan siparişi mağaza önce düzeltir; bu arada müşteriye ödeme mesajı gitmez.
         if (result.Warning is null)
             await transferFollowUpService.StartAsync(widget, order);
-        await pushNotifier.NotifyOrderSentAsync(ToPush(order, customer, mobile, payment), CancellationToken.None);
+        await pushNotifier.NotifyOrderSentAsync(ToPush(order, customer, mobile, payment, channelCode), CancellationToken.None);
 
         return SentResult(widget, order, payment.Name, payment.Code);
     }
@@ -272,7 +273,8 @@ public class StorefrontOrderPlacementService(
     }
 
     /// <summary>Telefon bildiriminin konusu: sipariş, müşteri (ad, telefon) ve ödeme.</summary>
-    private static StorefrontOrderPush ToPush(StorefrontOrder order, StorefrontCustomer customer, string mobile, StorefrontPaymentMethodOption payment) =>
+    /// <param name="channelCode">Sipariş sosyal medyadan verildiyse kanal (bildirim o konuşmayı açar).</param>
+    private static StorefrontOrderPush ToPush(StorefrontOrder order, StorefrontCustomer customer, string mobile, StorefrontPaymentMethodOption payment, string? channelCode) =>
         new(order.CompanyId,
             order.Id,
             order.SessionId,
@@ -283,7 +285,8 @@ public class StorefrontOrderPlacementService(
             payment.Code == StorefrontCodes.PaymentMethods.BankTransfer,
             $"{customer.FirstName} {customer.LastName}".Trim(),
             mobile,
-            order.ErrorMessage);
+            order.ErrorMessage,
+            channelCode);
 
     /// <summary>Yeni sipariş kaydı açar ya da başarısız olmuş kaydı (sepet başına tek kayıt) yeniden kullanır.</summary>
     private async Task<StorefrontOrder> PrepareOrderAsync(
@@ -369,14 +372,15 @@ public class StorefrontOrderPlacementService(
         StorefrontCustomer customer,
         string mobile,
         StorefrontPaymentMethodOption payment,
-        string error)
+        string error,
+        string? channelCode)
     {
         var now = DateTime.UtcNow;
         order.StatusCode = StorefrontCodes.OrderStatuses.Failed;
         order.ErrorMessage = Truncate(error, MaxErrorLength);
         order.UpdatedDate = now;
         await orderRepository.SaveChangesAsync();
-        await pushNotifier.NotifyOrderFailedAsync(ToPush(order, customer, mobile, payment), CancellationToken.None);
+        await pushNotifier.NotifyOrderFailedAsync(ToPush(order, customer, mobile, payment, channelCode), CancellationToken.None);
 
         return new StorefrontActionResult(
             "Siparişiniz şu anda oluşturulamadı.",

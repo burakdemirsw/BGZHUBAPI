@@ -37,7 +37,8 @@ public record StorefrontOrderListRequest(
 /// ödemesinin sohbette alındığı dönemde kartla ödendiyse ve sitede kartla ödenen siparişte doludur: paid / test
 /// (<see cref="StorefrontCardPaymentStatuses"/>). CancelStatus müşteri siparişi sohbetten iptal ettiyse doludur: cancelled /
 /// requested (<see cref="StorefrontOrderCancellationStatuses"/>). Status site_paid ise Id sitedeki siparişin eşleşme kaydıdır,
-/// ayrıntısı aynı uçtan okunur.
+/// ayrıntısı aynı uçtan okunur. ChannelCode sipariş sosyal medyadan (Sosyal Medya AI Asistanı) verildiyse kanaldır ("instagram");
+/// o zaman SessionId Sohbetler'deki mesajın kimliğidir.
 /// </summary>
 public record StorefrontOrderListItemResponse(
     Guid Id,
@@ -52,7 +53,8 @@ public record StorefrontOrderListItemResponse(
     string? PaymentMethodName,
     DateTime CreatedDate,
     string? CardPaymentStatus = null,
-    string? CancelStatus = null);
+    string? CancelStatus = null,
+    string? ChannelCode = null);
 
 /// <summary>Siparişler ekranındaki durum adları; ilk üçü sohbetten verilen siparişin siteye iletilme sonucudur.</summary>
 public static class StorefrontPlacedOrderStatuses
@@ -101,7 +103,10 @@ public record StorefrontOrderListResponse(
 
 public record StorefrontOrderIdRequest(Guid Id);
 
-/// <summary>Sipariş ayrıntısı. T.C. kimlik numarası dönmez. PaymentFee kapıda ödeme ücretidir, GrandTotal'e dahildir; DiscountTotal CouponCode kuponunun indirimidir, düşülmüştür.</summary>
+/// <summary>
+/// Sipariş ayrıntısı. T.C. kimlik numarası dönmez. PaymentFee kapıda ödeme ücretidir, GrandTotal'e dahildir; DiscountTotal CouponCode
+/// kuponunun indirimidir, düşülmüştür. ChannelCode: sipariş sosyal medyadan verildiyse kanalı (listedeki gibi).
+/// </summary>
 public record StorefrontOrderDetailResponse(
     Guid Id,
     Guid SessionId,
@@ -124,7 +129,8 @@ public record StorefrontOrderDetailResponse(
     IReadOnlyList<StorefrontOrderPanelLineResponse> Lines,
     IReadOnlyList<StorefrontOrderPaymentResponse> Payments,
     decimal DiscountTotal,
-    string? CouponCode);
+    string? CouponCode,
+    string? ChannelCode = null);
 
 // ══════════════════════════════════════════════════════════════════════════════
 // Taslak siparişler
@@ -158,7 +164,8 @@ public record StorefrontDraftOrderListRequest(
 /// <summary>
 /// Listedeki taslak. Müşteri bilgisi girilmediyse CustomerName boştur, telefon sohbet başında girilendir. Total sepetteki
 /// son okunan fiyatlarla hesaplanır. IsOnline: ziyaretçi şu an sitede, alışverişi sürüyor olabilir. Reminder: sepetin
-/// hatırlatma SMS'i; sırası gelmediyse ya da müşteri izin vermediyse null.
+/// hatırlatma SMS'i; sırası gelmediyse ya da müşteri izin vermediyse null. ChannelCode: sepet sosyal medya mesajlaşmasında açıldıysa
+/// kanalı (SessionId o zaman Sohbetler'deki mesajın kimliğidir).
 /// </summary>
 public record StorefrontDraftOrderListItemResponse(
     Guid Id,
@@ -173,7 +180,8 @@ public record StorefrontDraftOrderListItemResponse(
     string CurrencyCode,
     DateTime CreatedDate,
     DateTime UpdatedDate,
-    StorefrontCartReminderResponse? Reminder = null);
+    StorefrontCartReminderResponse? Reminder = null,
+    string? ChannelCode = null);
 
 /// <summary>
 /// Yarım kalan sepetin hatırlatma SMS'i. Status: sending / sent / failed / skipped. OpenedDate: müşteri SMS'teki bağlantıyla
@@ -204,4 +212,5 @@ public record StorefrontDraftOrderDetailResponse(
     DateTime CreatedDate,
     DateTime UpdatedDate,
     IReadOnlyList<StorefrontOrderPanelLineResponse> Lines,
-    StorefrontCartReminderResponse? Reminder = null);
+    StorefrontCartReminderResponse? Reminder = null,
+    string? ChannelCode = null);

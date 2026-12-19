@@ -148,6 +148,7 @@ namespace Ai.Persistance
             services.AddScoped<IKnowledgeBaseTypeRepository, KnowledgeBaseTypeRepository>();
             services.AddScoped<IKnowledgeBaseEntryRepository, KnowledgeBaseEntryRepository>();
             services.AddScoped<IKnowledgeBaseService, KnowledgeBaseService>();
+            services.AddScoped<IKnowledgeBaseCopyService, KnowledgeBaseCopyService>();
             services.AddScoped<IKnowledgeBaseDraftService, KnowledgeBaseDraftService>();
             services.AddScoped<IAiMemoryService, AiMemoryService>();
             services.AddScoped<IKnowledgeBaseTypeService, KnowledgeBaseTypeService>();

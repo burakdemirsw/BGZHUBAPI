@@ -177,7 +177,8 @@ internal sealed class SocialAssistantConversationProcessor(
             ? await TranscribeAsync(setting.CompanyId, thread.ConversationId, thread.Messages.Where(m => m.SentDate > from).ToList(), cancellationToken)
             : new Dictionary<Guid, string>();
 
-        var reply = await engine.ReplyAsync(new SocialAssistantRequest(setting, widget, channel.Profile, thread, photo, transcripts, state), cancellationToken);
+        var reply = await engine.ReplyAsync(
+            new SocialAssistantRequest(setting, widget, channel.Profile, thread, photo, transcripts, state, storefront?.Id), cancellationToken);
         if (!reply.IsAnswered)
         {
             state.FailedAttempts++;
@@ -203,11 +204,35 @@ internal sealed class SocialAssistantConversationProcessor(
         return true;
     }
 
-    /// <summary>Metin önce, kartlar sonra gider. Kartlar gönderilemezse ürünlerin adı ve bağlantısı metinle yazılır.</summary>
+    /// <summary>
+    /// Metin önce, kartlar sonra, sunucunun yazdığı mesaj (sipariş özeti, siparişin sonucu) en son gider. Kartlar gönderilemezse ürünlerin
+    /// adı ve bağlantısı metinle yazılır; düğmeler gönderilemezse mesaj düğmesiz gider.
+    /// </summary>
     private async Task SendAsync(ISocialChannel channel, Guid conversationId, SocialAssistantReply reply, CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(reply.Text))
             await channel.SendTextAsync(conversationId, reply.Text, cancellationToken);
+        await SendCardsAsync(channel, conversationId, reply, cancellationToken);
+        if (reply.FollowUp is not { } followUp)
+            return;
+
+        if (followUp.Options.Count > 0)
+        {
+            try
+            {
+                await channel.SendQuickRepliesAsync(conversationId, followUp.Text, followUp.Options, cancellationToken);
+                return;
+            }
+            catch (AppException ex)
+            {
+                logger.LogWarning(ex, "Hızlı cevap düğmeleri gönderilemedi, mesaj düğmesiz gidiyor. Conversation={ConversationId}", conversationId);
+            }
+        }
+        await channel.SendTextAsync(conversationId, followUp.Text, cancellationToken);
+    }
+
+    private async Task SendCardsAsync(ISocialChannel channel, Guid conversationId, SocialAssistantReply reply, CancellationToken cancellationToken)
+    {
         if (reply.Cards.Count == 0)
             return;
 
@@ -291,7 +316,7 @@ internal sealed class SocialAssistantConversationProcessor(
                 SocialAssistantPushTypes.OperatorRequested,
                 "Müşteri yetkili bekliyor",
                 string.Join(" · ", new[] { thread.CustomerName, reason }.Where(p => !string.IsNullOrWhiteSpace(p))),
-                $"{SocialAssistantPushTypes.ConversationsUrl}?id={thread.ConversationId}",
+                $"{SocialAssistantPushTypes.ConversationsUrl}?direct={thread.ConversationId}",
                 $"social-operator-{thread.ConversationId:N}",
                 [thread.ConversationId.ToString()]), cancellationToken);
         }

@@ -83,6 +83,12 @@ public class SocialAssistantSetting : BaseEntity
     public bool IsOrderReturnEnabled { get; set; }
     /// <summary>İptal edilebilir durumdaki sipariş iptal edilir.</summary>
     public bool IsOrderCancelEnabled { get; set; }
+    /// <summary>
+    /// Sohbetten sipariş: asistan ürünü sepete ekler; havale ve kapıda ödemede siparişi mesajlaşarak alıp siteye yazar (telefon SMS
+    /// koduyla doğrulanır, özet onaylanmadan sipariş verilmez), kartla ödemede sitenin ödeme sayfasına bağlantı gönderir. Ödeme
+    /// yöntemleri, kargo ve havale bilgisi Web Sitesi AI Asistanı'nın sohbetten sipariş ayarlarıdır; orada kapalıysa çalışmaz.
+    /// </summary>
+    public bool IsOrderEnabled { get; set; }
 
     // ── Müşteri bilgileri
 

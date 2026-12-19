@@ -81,7 +81,7 @@ SELECT NEWID(), r.Id, m.Id, 0, @now, @now
 FROM dbo.Roles r
 CROSS JOIN dbo.Menus m
 WHERE r.RoleDescription = @appName
-  AND (m.Url IN (N'/apps', N'/dashboard', N'/users/profile', N'/release-notes')
+  AND (m.Url IN (N'/apps', N'/overview', N'/dashboard', N'/users/profile', N'/release-notes')
        OR (m.Name = N'Genel' AND m.IsTitle = 1 AND m.ParentId IS NULL))
   AND NOT EXISTS (SELECT 1 FROM dbo.RoleMenus x WHERE x.RoleId = r.Id AND x.MenuId = m.Id);
 

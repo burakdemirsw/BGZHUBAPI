@@ -23,6 +23,7 @@ internal sealed class StorefrontChatSessionConfiguration : IEntityTypeConfigurat
         entity.Property(e => e.RatingComment).HasMaxLength(500);
         entity.Property(e => e.OperatorRequestReason).HasMaxLength(300);
         entity.Property(e => e.AdvertSmsPhone).HasMaxLength(20);
+        entity.Property(e => e.ChannelCode).HasMaxLength(30);
         entity.HasIndex(e => e.TokenHash).IsUnique();
 
         entity.HasOne(e => e.Widget).WithMany().HasForeignKey(e => e.WidgetId).OnDelete(DeleteBehavior.Restrict);

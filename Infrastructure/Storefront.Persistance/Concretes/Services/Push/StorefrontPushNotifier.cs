@@ -169,7 +169,8 @@ public sealed class StorefrontPushNotifier(
                 typeCode,
                 title,
                 body,
-                $"{StorefrontPushTypes.ConversationsUrl}?id={order.SessionId}",
+                // Sosyal medyadan verilen siparişin oturumu konuşmanın kimliğindedir; Sohbetler'de mesaj olarak açılır.
+                $"{StorefrontPushTypes.ConversationsUrl}?{(order.ChannelCode is null ? "id" : "direct")}={order.SessionId}",
                 $"sf-order-{order.OrderId:N}",
                 [order.OrderId.ToString()]), cancellationToken);
         }

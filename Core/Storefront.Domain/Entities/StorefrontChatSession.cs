@@ -14,8 +14,17 @@ public class StorefrontChatSession : BaseEntity
     /// <summary>
     /// Panelde listelenen oturum: yazışması olan ya da telefonunu bırakıp hiç yazmayan (mağaza arayabilsin). Pencereyi açıp
     /// hiçbir şey bırakmadan kapatan ziyaretçi listelenmez. Sohbetler'in iki listesi de (oturumlar ve Inbox) bu kuralı kullanır.
+    /// Sosyal medya konuşmasının sepet kaydı (<see cref="ChannelCode"/>) hiç listelenmez: yazışması kanalın kendi kaydındadır.
     /// </summary>
-    public static readonly Expression<Func<StorefrontChatSession, bool>> IsListed = s => s.LastMessageDate != null || s.VisitorPhone != null;
+    public static readonly Expression<Func<StorefrontChatSession, bool>> IsListed
+        = s => s.ChannelCode == null && (s.LastMessageDate != null || s.VisitorPhone != null);
+
+    /// <summary>
+    /// Doluysa oturum sitedeki sohbet değil, sosyal medya konuşmasının (Sosyal Medya AI Asistanı, SocialAssistantCodes.Channels)
+    /// sepet ve sipariş kaydıdır: kimliği konuşmanın kimliğidir (dbo.SocialAssistantConversations.Id), mesajı yoktur ve Sohbetler'de
+    /// site sohbeti olarak görünmez. Sepet ve sipariş Web Sitesi AI Asistanı'nınkilerle aynı kayıtlardır.
+    /// </summary>
+    public string? ChannelCode { get; set; }
 
     public Guid CompanyId { get; set; }
     public Guid WidgetId { get; set; }

@@ -35,11 +35,13 @@ public sealed class MarketplaceQuestionKnowledgeSourceService(
     IRoleUserService roleUserService,
     IMarketplaceQuestionAiModelResolver modelResolver,
     IOpenAiClientService openAiClientService,
-    IAiCreditService aiCreditService) : IMarketplaceQuestionKnowledgeSourceService
+    IAiCreditService aiCreditService,
+    IKnowledgeBaseCopyService copyService,
+    IKnowledgeBaseCacheSignal cacheSignal) : IMarketplaceQuestionKnowledgeSourceService
 {
     private const string KnowledgeAppCode = KnowledgeBaseApps.MarketplaceQuestions;
     private const int TitleMaxLength = 200;
-    private const int ContentMaxLength = 2000;
+    private const int ContentMaxLength = KnowledgeBaseApps.MarketplaceQuestionsContentMaxLength;
     private const int ProductCodeMaxLength = 100;
     // Yeni talimat bölümü en sona eklenir; varsayılan bölümler 10'ar arayla sıralanır (araya bölüm eklenebilsin).
     private const int SortOrderStep = 10;
@@ -109,7 +111,11 @@ public sealed class MarketplaceQuestionKnowledgeSourceService(
             UpdatedDate = now
         };
         await knowledgeRepository.AddAsync(entity);
+        // "Diğer uygulamalara da ekle": kopyalar aynı kayıtta yazılır; öteki uygulamaların AI önbelleği yenilenir.
+        var copiedApps = await copyService.AddCopiesAsync(userId, entity, type, request.CopyToAppCodes, cancellationToken);
         await knowledgeRepository.SaveChangesAsync();
+        if (copiedApps.Count > 0)
+            cacheSignal.Changed();
         return ToResponse(entity, type);
     }
 

@@ -58,4 +58,12 @@ public class SocialAssistantConversation : BaseEntity
     public int PhoneCodeSentCount { get; set; }
     /// <summary>Sipariş bulunamayan arama sayısı; sınır dolunca yeniden aranmaz.</summary>
     public int OrderLookupFailCount { get; set; }
+
+    // ── Sohbetten sipariş: sepet, müşteri ve sipariş Web Sitesi AI Asistanı'nın kayıtlarıdır, dbo.StorefrontChatSessions'taki bu
+    // kimlikli oturuma bağlıdır (ChannelCode dolu).
+
+    /// <summary>Müşteriye gönderilen son sipariş özetinin anahtarı; sipariş yalnız bu özet onaylanınca verilir.</summary>
+    public string? OrderSummaryKey { get; set; }
+    /// <summary>Özetin gönderildiği an (UTC); onay bundan sonraki müşteri mesajında aranır.</summary>
+    public DateTime? OrderSummaryDate { get; set; }
 }

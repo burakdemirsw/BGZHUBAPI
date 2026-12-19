@@ -1,0 +1,16 @@
+Sürüm 1.0.0.199 - 19.12.2026 04:23
+
+Sosyal Medya AI Asistanı
+- Bilgi Bankası'na sosyal medya mesajlarına özel platform politikaları eklendi: yapay zekâ olduğunu saklamama, kişisel
+  veriler, yanıltıcı satış, söz ve sorumluluk, hukuki ve hassas durumlar, rakipler ve uygunsuz içerik, gizli bilgiler.
+- Web Sitesi AI Asistanı'nın Bilgi Bankası paylaşılırken sitenin bilgi ve talimatları alınıyor, sitedeki sohbete özel
+  platform kuralları alınmıyor. Böylece asistan sipariş doğrulaması, haber verme ve talep için telefonu mesajla isteyebiliyor;
+  sosyal medyada uyulacak kurallar bu uygulamanın Bilgi Bankası'ndaki politikalardır.
+- Sohbetten sipariş: Ayarlar → Sipariş İşlemleri'nden açılınca asistan Instagram mesajlaşmasında ürünü sepete ekler, siparişi
+  alır. Havale / EFT ve kapıda ödemede ad, telefon (SMS koduyla doğrulanır), e-posta ve adresi mesajla sorar; özeti
+  "Onaylıyorum / Düzelt" düğmeleriyle gönderir, müşteri onaylayınca sipariş sitenize yazılır ve sipariş numarası (havalede
+  banka bilgisi) mesajla iletilir. Kartla ödemek isteyene Shopify'da ürünleri sepette hazır ödeme bağlantısı, öteki sitelerde
+  ürünlerin bağlantıları gönderilir. Ödeme yöntemleri, kargo ve havale bilgisi Web Sitesi AI Asistanı'nın ayarlarındandır.
+- Instagram'dan verilen siparişler Siparişler ve Taslak Siparişler'de görünür; havale takibinin "ödemeniz alındı" ve
+  hatırlatma mesajları müşteriye Instagram'dan gider.
+- Müşteri yetkili istediğinde gelen bildirime dokununca Sohbetler'de doğru Instagram mesajı açılıyor.

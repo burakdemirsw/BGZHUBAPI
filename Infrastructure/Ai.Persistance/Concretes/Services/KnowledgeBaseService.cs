@@ -32,10 +32,11 @@ namespace Ai.Persistance.Concretes.Services
         IUserRepository userRepository,
         IRoleUserService roleUserService,
         IKnowledgeBaseCacheSignal cacheSignal,
+        IKnowledgeBaseCopyService copyService,
         IEnumerable<IKnowledgeBaseCapacityCalculator> capacityCalculators) : IKnowledgeBaseService
     {
         private const int TitleMaxLength = 200;
-        private const int ContentMaxLength = 4000;
+        private const int ContentMaxLength = KnowledgeBaseApps.ContentMaxLength;
         // Yeni kayıt en sona eklenir; 10'ar arayla sıralanır (araya kayıt eklenebilsin).
         private const int SortOrderStep = 10;
         private const int MaxSortOrder = 99999;
@@ -150,6 +151,8 @@ namespace Ai.Persistance.Concretes.Services
                 UpdatedDate = now
             };
             await entryRepository.AddAsync(entity);
+            // "Diğer uygulamalara da ekle": kopyalar aynı kayıtta yazılır, biri geçersizse hiçbiri yazılmaz.
+            await copyService.AddCopiesAsync(userId, entity, type, request.CopyToAppCodes, cancellationToken);
             await entryRepository.SaveChangesAsync();
             cacheSignal.Changed();
 

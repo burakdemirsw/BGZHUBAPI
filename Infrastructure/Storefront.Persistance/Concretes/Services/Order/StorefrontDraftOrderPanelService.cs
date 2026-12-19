@@ -74,7 +74,7 @@ public class StorefrontDraftOrderPanelService(
                 c.UpdatedDate,
                 Session = sessions
                     .Where(s => s.Id == c.SessionId)
-                    .Select(s => new { s.CustomerId, s.VisitorPhone, s.VisitorName, s.LastSeenDate })
+                    .Select(s => new { s.CustomerId, s.VisitorPhone, s.VisitorName, s.LastSeenDate, s.ChannelCode })
                     .FirstOrDefault(),
                 Lines = c.Lines
                     .OrderBy(l => l.CreatedDate)
@@ -102,7 +102,8 @@ public class StorefrontDraftOrderPanelService(
                     r.CurrencyCode,
                     r.CreatedDate,
                     r.UpdatedDate,
-                    reminders.GetValueOrDefault(r.Id));
+                    reminders.GetValueOrDefault(r.Id),
+                    r.Session?.ChannelCode);
             })
             .ToList();
 
@@ -120,7 +121,7 @@ public class StorefrontDraftOrderPanelService(
             ?? throw StorefrontErrors.DraftOrderNotFound;
         var session = await sessionRepository
             .GetWhere(s => s.Id == cart.SessionId, tracking: false)
-            .Select(s => new { s.CustomerId, s.VisitorPhone, s.VisitorName, s.LastSeenDate })
+            .Select(s => new { s.CustomerId, s.VisitorPhone, s.VisitorName, s.LastSeenDate, s.ChannelCode })
             .FirstOrDefaultAsync(cancellationToken);
 
         var contact = (cart.CustomerId ?? session?.CustomerId) is { } customerId
@@ -150,7 +151,8 @@ public class StorefrontDraftOrderPanelService(
             cart.CreatedDate,
             cart.UpdatedDate,
             lines,
-            (await GetRemindersAsync([cart.Id], cancellationToken)).GetValueOrDefault(cart.Id));
+            (await GetRemindersAsync([cart.Id], cancellationToken)).GetValueOrDefault(cart.Id),
+            session?.ChannelCode);
     }
 
     /// <summary>Sepetlerin hatırlatma SMS'i (sepet başına en çok bir tane).</summary>

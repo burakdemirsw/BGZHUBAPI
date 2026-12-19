@@ -101,6 +101,8 @@ namespace Persistance.Concretes.Services.Settings
             "SocialAssistant.Tables.sql",
             // SocialAssistant.Tables'tan sonra: kolon tabloya eklenir.
             "SocialAssistantComplaintRecord.Fields.sql",
+            // SocialAssistant.Tables'tan sonra: kolonlar tablolara eklenir (StorefrontChatSessions çok önceden vardır).
+            "SocialAssistantOrdering.Fields.sql",
         ];
 
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);

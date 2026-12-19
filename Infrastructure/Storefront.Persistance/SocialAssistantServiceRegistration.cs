@@ -29,6 +29,12 @@ internal static class SocialAssistantServiceRegistration
         services.AddScoped<ISocialAssistantTools, SocialAssistantAlertTools>();
         services.AddScoped<ISocialAssistantTools, SocialAssistantCouponTools>();
         services.AddScoped<ISocialAssistantTools, SocialAssistantTryOnTools>();
+        services.AddScoped<ISocialAssistantTools, SocialAssistantCheckoutTools>();
+
+        // Sohbetten sipariş: sepet ve sipariş Web Sitesi AI Asistanı'nın kayıtlarıdır, konuşmanın kimliğiyle açılan oturuma bağlıdır;
+        // havale takibinin mesajları konuşmaya kanaldan gider.
+        services.AddScoped<SocialAssistantOrderSessions>();
+        services.AddScoped<ISocialOrderMessenger, SocialAssistantOrderMessenger>();
 
         // Tahmini görsel: araç işi sıraya yazar, işçi görseli Web Sitesi AI Asistanı'yla ortak üreticiyle hazırlayıp yazışmaya gönderir.
         services.AddSingleton<SocialAssistantTryOnQueue>();

@@ -23,8 +23,25 @@ public class StorefrontOrderPanelReader(
     IStorefrontRepository<StorefrontCustomerAddress> addressRepository,
     IStorefrontRepository<StorefrontPaymentMethod> paymentMethodRepository,
     IStorefrontRepository<StorefrontPayment> paymentRepository,
-    IStorefrontRepository<StorefrontOrderCancellation> cancellationRepository)
+    IStorefrontRepository<StorefrontOrderCancellation> cancellationRepository,
+    IStorefrontRepository<StorefrontChatSession> sessionRepository)
 {
+    /// <summary>
+    /// Sosyal medya mesajlaşmasında verilen siparişlerin / açılan sepetlerin kanalı (oturum → "instagram"); site sohbetleri sözlükte
+    /// yer almaz.
+    /// </summary>
+    public async Task<Dictionary<Guid, string>> GetChannelCodesAsync(IEnumerable<Guid> sessionIds, CancellationToken cancellationToken)
+    {
+        var ids = sessionIds.Distinct().ToList();
+        if (ids.Count == 0)
+            return [];
+
+        return await sessionRepository
+            .GetWhere(s => ids.Contains(s.Id) && s.ChannelCode != null, tracking: false)
+            .Select(s => new { s.Id, s.ChannelCode })
+            .ToDictionaryAsync(s => s.Id, s => s.ChannelCode!, cancellationToken);
+    }
+
     /// <summary>Müşterilerin iletişim bilgileri; bulunamayan müşteri sözlükte yer almaz.</summary>
     public async Task<Dictionary<Guid, StorefrontPanelContact>> GetContactsAsync(IEnumerable<Guid> customerIds, CancellationToken cancellationToken)
     {

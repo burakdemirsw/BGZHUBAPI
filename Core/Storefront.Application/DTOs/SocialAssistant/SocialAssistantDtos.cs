@@ -38,7 +38,9 @@ public sealed record SocialAssistantSettingsResponse(
 /// Sosyal medyada açılan özellikler. Ayrıntıları (teslim süreleri, kupon, iptal edilebilir durumlar, SMS terminali, birlikte alınan
 /// ürünler) aynı sitenin Web Sitesi AI Asistanı ayarlarındadır. RatingStyle: <see cref="Storefront.Domain.Constants.SocialAssistantCodes.RatingStyles"/>.
 /// PrivacyNoticeUrl boşsa Web Sitesi AI Asistanı'ndaki aydınlatma metni kullanılır. IsComplaintRecordEnabled: müşterinin şikâyeti
-/// Müşteri Şikâyetleri'ne kendiliğinden kaydedilir (verilmezse açık).
+/// Müşteri Şikâyetleri'ne kendiliğinden kaydedilir (verilmezse açık). IsOrderEnabled: sipariş mesajlaşmadan alınır (havale /
+/// kapıda ödeme; kartla ödemede doldurulmuş sepet ya da ürün bağlantısı); ödeme, kargo ve banka bilgileri sitedeki asistanın
+/// "Sohbetten sipariş" ayarındadır.
 /// </summary>
 public sealed record SocialAssistantFeatures(
     bool IsDeliveryEstimateEnabled,
@@ -57,7 +59,8 @@ public sealed record SocialAssistantFeatures(
     string? PrivacyNoticeUrl,
     bool IsAdvertSmsConsentAsked,
     bool IsTryOnEnabled = false,
-    bool IsComplaintRecordEnabled = true);
+    bool IsComplaintRecordEnabled = true,
+    bool IsOrderEnabled = false);
 
 /// <summary>
 /// Seçili sitenin Web Sitesi AI Asistanı'nda hazır olanlar (özellik açık olsa da bunlar yoksa çalışmaz). HasStorefront: sitenin Web
@@ -65,7 +68,7 @@ public sealed record SocialAssistantFeatures(
 /// ürünler çıkarılmış. HasCoupon: kupon kodu yazılmış. HasAlertSms / HasOrderSms: haber ve doğrulama SMS terminalleri seçili.
 /// ReturnKindName: talebin adı ("İade", "Değişim", "İade / değişim").
 /// PrivacyNoticeUrl: oradaki aydınlatma metni. HasTryOn: orada tahmini görsel açık; TryOnPhotoRequired: görsel yalnız müşterinin
-/// fotoğrafında hazırlanır (ölçülere göre model yok).
+/// fotoğrafında hazırlanır (ölçülere göre model yok). HasOrdering: orada sohbetten sipariş açık (satış çalışma şekli).
 /// </summary>
 public sealed record SocialAssistantSharedSettings(
     bool HasStorefront,
@@ -77,7 +80,8 @@ public sealed record SocialAssistantSharedSettings(
     string ReturnKindName,
     string? PrivacyNoticeUrl,
     bool HasTryOn = false,
-    bool TryOnPhotoRequired = false);
+    bool TryOnPhotoRequired = false,
+    bool HasOrdering = false);
 
 /// <summary>Ürünlerin okunabileceği site. CanUseCombinations: sitede tanımlı kombinler okunabiliyor.</summary>
 public sealed record SocialAssistantSiteOption(Guid CompanyExtensionId, string Code, string Name, bool CanUseCombinations);

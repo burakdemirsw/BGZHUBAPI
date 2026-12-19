@@ -1,4 +1,8 @@
 /*
+    ⚠️ YENİDEN ÇALIŞTIRILMAZ: iki uygulama 2026-12-19'da yeniden ücretli oldu (kullanıcı kararı; fiyatlar Lisanslar
+    ekranından verildi). Bu script fiyatları 0'a çeker. Bilgi Bankası metinleri 2026-12-19/SiteKnowledgeLicences.sql ile
+    geri alındı.
+
     Otomasyonlar (SMART_ALERTS) ve Sepet Hatırlatma (CART_REMINDER) ücretsiz oldu (kullanıcı isteği, 2026-12-18).
 
     Ücretsiz lisans ayrı bir alan değildir: deneme ve "Teklif alın" olmayan, aylık ve yıllık fiyatı 0 olan aktif lisans

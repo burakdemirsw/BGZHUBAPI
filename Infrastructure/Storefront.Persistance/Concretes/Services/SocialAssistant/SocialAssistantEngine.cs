@@ -29,7 +29,8 @@ namespace Storefront.Persistance.Concretes.Services.SocialAssistant;
 /// <summary>
 /// Cevabın girdisi. Widget ayarlardan kurulan, kaydedilmeyen mağaza bilgisidir (ortak ürün servisleri onu okur). PhotoJpeg:
 /// müşterinin son mesajlarındaki fotoğraf; Transcripts: yazıya dökülen sesli mesajlar (mesaj kimliğiyle). State: asistanın bu
-/// yazışmadaki durumu (öğrenilen ad / telefon, doğrulama); araçlar değiştirir, çalıştıran cevaptan sonra kaydeder.
+/// yazışmadaki durumu (öğrenilen ad / telefon, doğrulama); araçlar değiştirir, çalıştıran cevaptan sonra kaydeder. StorefrontWidgetId:
+/// ürünlerin okunduğu sitenin Web Sitesi AI Asistanı (sohbetten siparişin oturumu ona bağlanır); yoksa null.
 /// </summary>
 internal sealed record SocialAssistantRequest(
     SocialAssistantSetting Setting,
@@ -38,19 +39,24 @@ internal sealed record SocialAssistantRequest(
     SocialThread Thread,
     byte[]? PhotoJpeg,
     IReadOnlyDictionary<Guid, string> Transcripts,
-    SocialAssistantConversation State);
+    SocialAssistantConversation State,
+    Guid? StorefrontWidgetId = null);
 
 /// <summary>
 /// Asistanın cevabı: metin ve ürün kartları. OperatorReason doluysa müşteri yetkili istedi ya da asistan konuyu çözemedi: konuşma
 /// temsilciye bırakılır. IsAnswered false ise cevap üretilemedi (metin gönderilmez). AskRating: cevaptan sonra puan düğmeleri gönderilir.
+/// FollowUp: metin ve kartlardan sonra giden, sunucunun yazdığı mesaj (sipariş özeti ve onay düğmeleri, siparişin sonucu).
 /// </summary>
 internal sealed record SocialAssistantReply(
-    string? Text, IReadOnlyList<SocialProductCard> Cards, bool IsAnswered, string? OperatorReason = null, bool AskRating = false);
+    string? Text, IReadOnlyList<SocialProductCard> Cards, bool IsAnswered, string? OperatorReason = null, bool AskRating = false,
+    SocialFollowUp? FollowUp = null);
 
 /// <summary>
 /// Sosyal Medya AI Asistanı'nın cevabı. Ürün araçları Web Sitesi AI Asistanı ile ortaktır (<see cref="StorefrontProductToolkit"/>);
 /// fark kanaldadır: mesaj kısa ve düz metindir, form ve düğmeli kart yoktur. Ürünler kanalın görselli kartlarıyla gösterilir
-/// ("Sitede aç"), sipariş sohbetten alınmaz. Beden için boy / kilo mesajla sorulur. Asistan çözemediği konuyu temsilciye bırakır.
+/// ("Sitede aç"). Sohbetten sipariş açıksa sepet ve sipariş Web Sitesi AI Asistanı'nın servisleriyle mesajlaşarak alınır
+/// (<see cref="SocialAssistantCheckoutTools"/>); kapalıysa müşteri siparişi sitede verir. Beden için boy / kilo mesajla sorulur.
+/// Asistan çözemediği konuyu temsilciye bırakır.
 /// Talimatlar Bilgi Bankası'ndan (SOCIAL_ASSISTANT; ayarlıysa Web Sitesi AI Asistanı'nınki de) okunur.
 /// </summary>
 internal sealed partial class SocialAssistantEngine(
@@ -122,13 +128,14 @@ internal sealed partial class SocialAssistantEngine(
             }
 
             var text = result.Success && result.ToolCalls is not { Count: > 0 } ? ToChannelText(result.Response, turn) : null;
-            if (text is null && turn.Cards.Count == 0 && turn.OperatorReason is null)
+            if (text is null && turn.Cards.Count == 0 && turn.OperatorReason is null && turn.FollowUp is null)
             {
                 logger.LogWarning("Sosyal medya asistanında cevap alınamadı. Conversation={ConversationId}, Error={Error}", thread.ConversationId, result.Error);
                 return new SocialAssistantReply(null, [], IsAnswered: false);
             }
 
-            return new SocialAssistantReply(text, turn.Cards, IsAnswered: true, turn.OperatorReason, turn.AskRating && turn.OperatorReason is null);
+            return new SocialAssistantReply(
+                text, turn.Cards, IsAnswered: true, turn.OperatorReason, turn.AskRating && turn.OperatorReason is null, turn.FollowUp);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -166,9 +173,11 @@ internal sealed partial class SocialAssistantEngine(
         builder.AppendLine("KURALLAR");
         builder.AppendLine($"- Bu bir {channel.Name} mesajlaşmasıdır: Türkçe, kısa ve samimi yaz (çoğunlukla 1-3 cümle, en fazla {channel.MaxTextLength} karakter). Karşındakine \"siz\" diye hitap et.");
         builder.AppendLine("- Düz metin yaz: kalın yazı, başlık, tablo, madde işareti ve markdown kullanma (mesajda olduğu gibi görünür). Emojiyi ölçülü kullan. Adres paylaşırken tam adresi yaz.");
-        builder.AppendLine(turn.MayAskContact
-            ? "- Bu kanalda form ve düğme yoktur. Ad ve telefonu yalnız aşağıdaki bölümlerin söylediği işler için mesajla iste; adres ve ödeme bilgisi isteme, kredi kartı numarası asla isteme, yazılırsa paylaşmamasını söyle."
-            : "- Bu kanalda form ve düğme yoktur: ad, telefon, adres, ödeme bilgisi isteme ve kaydetme; kredi kartı numarası asla isteme, yazılırsa paylaşmamasını söyle.");
+        builder.AppendLine(turn.HasCheckout
+            ? "- Bu kanalda form ve düğme yoktur. Ad, telefon, e-posta ve teslimat adresini yalnız aşağıdaki bölümlerin söylediği işler için (sipariş dahil) mesajla iste. Kredi kartı numarası asla isteme, yazılırsa paylaşmamasını söyle; kartla ödeme sitede yapılır."
+            : turn.MayAskContact
+                ? "- Bu kanalda form ve düğme yoktur. Ad ve telefonu yalnız aşağıdaki bölümlerin söylediği işler için mesajla iste; adres ve ödeme bilgisi isteme, kredi kartı numarası asla isteme, yazılırsa paylaşmamasını söyle."
+                : "- Bu kanalda form ve düğme yoktur: ad, telefon, adres, ödeme bilgisi isteme ve kaydetme; kredi kartı numarası asla isteme, yazılırsa paylaşmamasını söyle.");
         builder.AppendLine("- Bilmediğin konuda tahmin etme, uydurma; fiyat, stok, indirim, kampanya ya da teslim tarihi sözü verme (araçların hesapladığı tahmini ve kuponu söyleyebilirsin).");
         if (turn.HasProducts)
             AppendProductRules(builder, turn);
@@ -198,13 +207,18 @@ internal sealed partial class SocialAssistantEngine(
     }
 
     /// <summary>
-    /// Sosyal Medya AI Asistanı'nın Bilgi Bankası; ayarlıysa ardından Web Sitesi AI Asistanı'nınki (aynı bilgiler iki kez yazılmasın).
+    /// Sosyal Medya AI Asistanı'nın Bilgi Bankası; ayarlıysa ardından Web Sitesi AI Asistanı'nın bilgi ve talimatları (aynı bilgiler
+    /// iki kez yazılmasın). Sitenin politikaları alınmaz: form ve kart üzerine kuruludur (örn. "telefon sohbette istenmez"), sosyal
+    /// asistanın kendi politikaları geçerlidir.
     /// </summary>
     private async Task<IReadOnlyList<KnowledgeBasePromptEntry>> GetKnowledgeAsync(SocialAssistantSetting setting, CancellationToken cancellationToken)
     {
         var entries = (await knowledgeBaseService.GetPromptEntriesAsync(setting.CompanyId, KnowledgeBaseApps.SocialAssistant, null, cancellationToken)).ToList();
         if (setting.IsStorefrontKnowledgeShared)
-            entries.AddRange(await knowledgeBaseService.GetPromptEntriesAsync(setting.CompanyId, KnowledgeBaseApps.StorefrontAssistant, null, cancellationToken));
+        {
+            var storefront = await knowledgeBaseService.GetPromptEntriesAsync(setting.CompanyId, KnowledgeBaseApps.StorefrontAssistant, null, cancellationToken);
+            entries.AddRange(storefront.Where(e => e.Usage != KnowledgeBaseUsages.Policy));
+        }
         return entries;
     }
 
@@ -218,7 +232,9 @@ internal sealed partial class SocialAssistantEngine(
         builder.AppendLine($"- Ürün aramak için {search} kullan. Aramada kök kelime kullan (\"elbiseler\" yerine \"elbise\"); sonuç yoksa eş anlamlı ya da daha genel bir kelimeyle bir kez daha dene. Müşteri ürün linki, ürün numarası, stok kodu ya da barkod yazarsa onu değiştirmeden ara.");
         builder.AppendLine($"- Ürün önerirken {show} ile göster (en fazla {SocialAssistantCodes.MaxProductCards}): müşteriye görselli kart olarak gider, kartta ürünün adı, fiyatı ve \"Sitede aç\" bağlantısı vardır. Kartta görünenleri metinde tekrar sıralama, kısa bir cümleyle tanıt. Ürünün linkini kendin yazma.");
         builder.AppendLine($"- Beden, renk ya da stok sorulursa {details} ile canlı bilgiyi al. Kumaş, kalıp, ölçü, bakım sorulursa description alanından yalnız sorulanı kısaca söyle; yazmıyorsa belirtilmediğini söyle.");
-        builder.AppendLine($"- Sipariş bu mesajlaşmadan alınmaz: müşteri almak isterse ürünün kartını {show} ile gösterip siparişini \"Sitede aç\" bağlantısından sitede verebileceğini söyle. Sepete eklediğini ya da sipariş aldığını söyleme.");
+        builder.AppendLine(turn.HasCheckout
+            ? "- Müşteri ürünü almak isterse aşağıdaki SİPARİŞ bölümündeki gibi sepete ekle ve siparişini bu mesajlaşmadan al; isterse ürünün kartındaki \"Sitede aç\" bağlantısından sitede de verebilir."
+            : $"- Sipariş bu mesajlaşmadan alınmaz: müşteri almak isterse ürünün kartını {show} ile gösterip siparişini \"Sitede aç\" bağlantısından sitede verebileceğini söyle. Sepete eklediğini ya da sipariş aldığını söyleme.");
         builder.AppendLine($"- Müşteri kendisine hangi bedenin olacağını sorarsa {StorefrontSizeAdviceTool.Name} kullan; bedeni kendin hesaplama. Ürün belli değilse önce hangi ürün olduğunu sor. Boy ya da kilo bilinmiyorsa araç status \"needs_input\" döner: summary'deki gibi boyunu ve kilosunu mesajla sor, yazınca aracı yeniden kullan. Sonuçta önerilen bedeni ve kısa nedenini söyle; güven düzeyi düşükse kesin konuşma.");
         builder.AppendLine($"- Müşteri fotoğraf gönderirse mesajının sonundaki notta mağazada fotoğrafa en çok benzeyen ürünler benzerlik yüzdesiyle yazar; fotoğrafı sen de görebilirsin. Fotoğraftakiyle aynı ya da en yakın olanları {show} ile göster: benzerlik %{StorefrontProductToolkit.ProbableMatchPercent} ve üzerindeyse \"fotoğraftaki ürün bu olabilir\" de, daha düşükse \"benzer ürünler\" olarak sun. Notta ürün yoksa fotoğrafta gördüğün ürünü {search} ile ara. Fotoğraftaki kişiler hakkında yorum yapma.");
         builder.AppendLine($"- Müşteri bir ürünün benzerlerini isterse {similar} kullan ve bulunanları {show} ile göster; istediği beden ya da renk belliyse araca ver.");

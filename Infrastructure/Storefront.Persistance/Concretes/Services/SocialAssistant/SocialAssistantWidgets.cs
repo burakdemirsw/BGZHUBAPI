@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Storefront.Application.DTOs.SocialAssistant;
 using Storefront.Application.Repositories;
+using Storefront.Domain.Constants;
 using Storefront.Domain.Entities;
 using Storefront.Persistance.Concretes.Services.Delivery;
 using Storefront.Persistance.Concretes.Services.Geography;
@@ -17,7 +18,9 @@ namespace Storefront.Persistance.Concretes.Services.SocialAssistant;
 /// Ortak servisler (ürün araçları, teslim tahmini, birlikte alınanlar, talep, kupon, haber verme, sipariş işlemleri, tahmini görsel)
 /// mağazayı ve ayarı widget'tan okur. Sosyal Medya AI Asistanı'nın widget'ı yoktur: ayarlarından bellekte kurulur, kaydedilmez. Özelliklerin
 /// ayrıntısı (teslim süreleri, kupon, iptal edilebilir durumlar, SMS terminalleri, birlikte alınan ürünler) aynı sitenin Web Sitesi
-/// AI Asistanı kaydından alınır (tahmini görselin günlük sınırı da); özelliğin sosyal medyada açık olup olmadığı sosyal medya ayarındadır. Sohbetten sipariş kapalıdır.
+/// AI Asistanı kaydından alınır (tahmini görselin günlük sınırı da); özelliğin sosyal medyada açık olup olmadığı sosyal medya ayarındadır.
+/// Sohbetten sipariş ancak sitede de açıksa açılır; ödeme yöntemleri, kargo, havale bilgisi ve havale takibi sitedeki asistanınkidir.
+/// Siparişte telefon her zaman SMS koduyla doğrulanır (mesajlaşmada başkasının numarası kolayca yazılabilir).
 /// </summary>
 internal static class SocialAssistantWidgets
 {
@@ -85,6 +88,22 @@ internal static class SocialAssistantWidgets
             widget.TryOnDailyLimit = storefront.TryOnDailyLimit;
             widget.IsTryOnPhotoRequired = storefront.IsTryOnPhotoRequired;
         }
+        if (setting.IsOrderEnabled && HasOrdering(storefront))
+        {
+            widget.IsOrderEnabled = true;
+            widget.IsPhoneVerificationEnabled = true;
+            widget.Title = storefront.Title;
+            widget.BankTransferInfo = storefront.BankTransferInfo;
+            widget.ShippingCompanyExternalId = storefront.ShippingCompanyExternalId;
+            widget.ShippingFee = storefront.ShippingFee;
+            widget.FreeShippingMinTotal = storefront.FreeShippingMinTotal;
+            widget.OrderSourceName = storefront.OrderSourceName;
+            widget.IsTransferFollowUpEnabled = storefront.IsTransferFollowUpEnabled;
+            widget.IsTransferSmsEnabled = storefront.IsTransferSmsEnabled;
+            widget.TransferReminderHours = storefront.TransferReminderHours;
+            // Kampanya SMS'i izni sitedeki sepet hatırlatmasınındır; sosyal medyada sepet hatırlatması yoktur.
+            widget.IsAdvertSmsConsentAsked = false;
+        }
         if ((setting.IsOrderReturnEnabled || setting.IsOrderCancelEnabled) && storefront.OrderStatusSmsCompanyExtensionId is { } orderSms)
         {
             widget.IsOrderStatusEnabled = true;
@@ -105,6 +124,10 @@ internal static class SocialAssistantWidgets
         }
         return widget;
     }
+
+    /// <summary>Sitedeki asistan sohbetten sipariş alıyor (satış çalışma şekli); ödeme yöntemleri ve kargo onun ayarındadır.</summary>
+    private static bool HasOrdering(StorefrontWidget? storefront)
+        => storefront is { IsOrderEnabled: true, AssistantMode: StorefrontCodes.AssistantModes.Sales };
 
     /// <summary>Ürünlerin okunduğu sitenin Web Sitesi AI Asistanı; site seçilmediyse ya da sitede asistan yoksa null.</summary>
     public static Task<StorefrontWidget?> FindStorefrontAsync(
@@ -131,6 +154,7 @@ internal static class SocialAssistantWidgets
             StorefrontReturnKinds.Title(returnKinds),
             storefront?.PrivacyNoticeUrl,
             storefront?.IsTryOnEnabled ?? false,
-            storefront?.IsTryOnPhotoRequired ?? false);
+            storefront?.IsTryOnPhotoRequired ?? false,
+            HasOrdering(storefront));
     }
 }

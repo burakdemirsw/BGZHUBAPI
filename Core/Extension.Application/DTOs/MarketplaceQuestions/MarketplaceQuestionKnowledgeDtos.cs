@@ -91,6 +91,7 @@ public sealed record MarketplaceQuestionKnowledgeSourceResponse(
 /// <param name="IsActive">Aktif mi.</param>
 /// <param name="TypeId">Aktif tip (ortak bilgi bankası tipleri); boşsa "Bilgi". Talimat kullanımlı tip yalnız Sistem Yöneticisi (konu ve ürün kodu yok sayılır).</param>
 /// <param name="SortOrder">Talimat bölümünün sırası; boşsa en sona.</param>
+/// <param name="CopyToAppCodes">Bilgi bu uygulamaların Bilgi Bankası'na da ayrı kayıt olarak eklenir (yalnız ürüne bağlı olmayan bilgi).</param>
 public sealed record CreateMarketplaceQuestionKnowledgeSourceRequest(
     string? Title,
     string? Content,
@@ -98,7 +99,8 @@ public sealed record CreateMarketplaceQuestionKnowledgeSourceRequest(
     string? ProductCode,
     bool IsActive,
     Guid? TypeId = null,
-    int? SortOrder = null);
+    int? SortOrder = null,
+    IReadOnlyList<string>? CopyToAppCodes = null);
 
 /// <summary>Bilgi kaynağı güncelleme isteği.</summary>
 /// <param name="Id">Güncellenecek kaynak.</param>

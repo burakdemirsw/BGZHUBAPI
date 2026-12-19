@@ -44,9 +44,22 @@ internal sealed class SocialAssistantTurn(SocialAssistantRequest request) : ISto
     /// <summary>Cevaptan sonra müşteriye puan düğmeleri gönderilecek.</summary>
     public bool AskRating { get; set; }
 
+    /// <summary>Sohbetten sipariş bu cevapta açık: asistan sepete ekler, siparişi mesajlaşarak alır.</summary>
+    public bool HasCheckout { get; set; }
+
     /// <summary>
-    /// Web Sitesi AI Asistanı'nın servislerine verilen, kaydedilmeyen sohbet oturumu (kimliği yazışmanın kimliğidir). Servislerin
-    /// yazdığı ad, telefon ve doğrulama <see cref="SaveSession"/> ile <see cref="State"/>'e geri alınır.
+    /// Cevaptan (metin ve kartlar) sonra gidecek mesaj: sipariş özeti ve onay düğmeleri ya da siparişin sonucu. Metni sunucu yazar
+    /// (tutar ve adres modelden geçmez).
+    /// </summary>
+    public SocialFollowUp? FollowUp { get; set; }
+
+    /// <summary>Oturum veritabanındaki kayıttır (sepet ve sipariş ona bağlıdır); <see cref="UseStoredSession"/>.</summary>
+    public bool HasStoredSession { get; private set; }
+
+    /// <summary>
+    /// Web Sitesi AI Asistanı'nın servislerine verilen sohbet oturumu (kimliği yazışmanın kimliğidir). Sohbetten sipariş yoksa
+    /// kaydedilmez; varsa veritabanındaki kayıttır (<see cref="UseStoredSession"/>). Servislerin yazdığı ad, telefon ve doğrulama
+    /// <see cref="SaveSession"/> ile <see cref="State"/>'e geri alınır.
     /// </summary>
     public StorefrontChatSession Session => _session ??= new StorefrontChatSession
     {
@@ -67,6 +80,27 @@ internal sealed class SocialAssistantTurn(SocialAssistantRequest request) : ISto
         UpdatedDate = DateTime.UtcNow,
     };
 
+    /// <summary>
+    /// Oturum veritabanındaki kayıt olur (sepet, müşteri ve sipariş ona bağlıdır; müşteri kayıtta kalır). Ad, telefon ve doğrulama
+    /// yazışmanın durumundadır, kayda oradan (bu cevapta değiştiyse oturumdan) yazılır.
+    /// </summary>
+    public void UseStoredSession(StorefrontChatSession stored)
+    {
+        var current = Session;
+        stored.VisitorName = current.VisitorName;
+        stored.VisitorPhone = current.VisitorPhone;
+        stored.VerifiedPhone = current.VerifiedPhone;
+        stored.PhoneVerifiedDate = current.PhoneVerifiedDate;
+        stored.PhoneCodeHash = current.PhoneCodeHash;
+        stored.PhoneCodePhone = current.PhoneCodePhone;
+        stored.PhoneCodeExpireDate = current.PhoneCodeExpireDate;
+        stored.PhoneCodeAttemptCount = current.PhoneCodeAttemptCount;
+        stored.PhoneCodeSentCount = current.PhoneCodeSentCount;
+        stored.OrderLookupFailCount = current.OrderLookupFailCount;
+        _session = stored;
+        HasStoredSession = true;
+    }
+
     /// <summary>Servislerin oturuma yazdıkları yazışmanın durumuna alınır (oturum hiç kullanılmadıysa bir şey yapmaz).</summary>
     public void SaveSession()
     {
@@ -86,6 +120,9 @@ internal sealed class SocialAssistantTurn(SocialAssistantRequest request) : ISto
         State.OrderLookupFailCount = session.OrderLookupFailCount;
     }
 }
+
+/// <summary>Cevaptan sonra giden mesaj; Options doluysa altında hızlı cevap düğmeleri durur (gönderilemezse yalnız metin gider).</summary>
+internal sealed record SocialFollowUp(string Text, IReadOnlyList<SocialQuickReply> Options);
 
 /// <summary>
 /// Asistanın bir özellik grubunun araçları (müşteri bilgileri, satış araçları, sipariş işlemleri). Her cevapta önce

@@ -14,8 +14,9 @@ namespace Storefront.Persistance.Concretes.Services.SocialAssistant;
 
 /// <summary>
 /// Kararsız müşteriye kupon: Web Sitesi AI Asistanı'nın kupon kodu ve indirim türüyle, siteden okunarak (açık mı, süresi, kullanım
-/// hakkı) verilir. Sosyal medyada sepet ve sohbetten sipariş olmadığından müşteri kodu sitede ödeme adımında girer; kupon
-/// yazışmanın durumuna yazılır (yazışma başına bir kez), Web Sitesi AI Asistanı'nın kupon kayıtlarına girmez.
+/// hakkı) verilir. Kupon yazışmanın durumuna yazılır (yazışma başına bir kez): müşteri sitede alırsa kodu ödeme adımında girer;
+/// sohbetten sipariş açıksa sipariş oturumunun kupon kaydına da yazılır ve indirim özette kendiliğinden düşer
+/// (<see cref="SocialAssistantOrderSessions.SyncCouponAsync"/>).
 /// </summary>
 internal sealed class SocialAssistantCouponTools(
     StorefrontCouponSource couponSource,
@@ -40,11 +41,15 @@ internal sealed class SocialAssistantCouponTools(
         builder.AppendLine("KUPON");
         if (canOffer)
         {
-            builder.AppendLine($"- Beğendiği ürünü almaya karar veremeyen müşteriye (\"pahalı geldi\", \"emin olamadım\", \"düşüneyim\", \"sonra bakarım\") {OfferCouponTool} ile mağazanın kuponunu verebilirsin; önce sorusunu cevapla, sonra aracı çağır. Araç kodu ve indirimi döner: kodu, indirimi, varsa alt sınırı ve son günü söyle; kodun sitede ödeme adımında girildiğini ekle.");
+            builder.AppendLine($"- Beğendiği ürünü almaya karar veremeyen müşteriye (\"pahalı geldi\", \"emin olamadım\", \"düşüneyim\", \"sonra bakarım\") {OfferCouponTool} ile mağazanın kuponunu verebilirsin; önce sorusunu cevapla, sonra aracı çağır. Araç kodu ve indirimi döner: kodu, indirimi, varsa alt sınırı ve son günü söyle; " + (turn.HasCheckout
+                ? "siparişi buradan verirse indirimin özete kendiliğinden düşeceğini, sitede alırsa kodu ödeme adımında gireceğini ekle."
+                : "kodun sitede ödeme adımında girildiğini ekle."));
             builder.AppendLine("- Yalnız \"kupon / indirim var mı\" diye sorana, henüz bir ürüne bakmamış olana ya da almaya karar vermiş olana kupon verme ve verebileceğinden söz etme; indirim sözü veremeyeceğini söyle. Aynı cevapta \"fiyatı düşünce haber ver\" önerme.");
         }
         if (offered is not null)
-            builder.AppendLine($"- Bu müşteriye {offered} kuponu verildi. Sorarsa kodu yeniden söyleyebilirsin: sitede ödeme adımında girer. İndirimin tutarını hesaplama; geçerliliğine site karar verir.");
+            builder.AppendLine($"- Bu müşteriye {offered} kuponu verildi. Sorarsa kodu yeniden söyleyebilirsin: " + (turn.HasCheckout
+                ? "buradan verilen siparişte özete kendiliğinden düşer, sitede ödeme adımında girilir."
+                : "sitede ödeme adımında girer.") + " İndirimin tutarını hesaplama; geçerliliğine site karar verir.");
     }
 
     /// <inheritdoc />
@@ -88,7 +93,9 @@ internal sealed class SocialAssistantCouponTools(
                 discount = value.Text,
                 min_order = coupon.MinOrderAmount > 0 ? $"{StorefrontCouponRules.NumberText(coupon.MinOrderAmount)} TL ve üzeri siparişte" : null,
                 end_date = coupon.EndDate?.ToString("yyyy-MM-dd"),
-                note = "Kod sitede ödeme adımında girilir.",
+                note = turn.HasCheckout
+                    ? "Buradan verilen siparişte indirim özete kendiliğinden düşer; sitede alışverişte kod ödeme adımında girilir."
+                    : "Kod sitede ödeme adımında girilir.",
             });
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)

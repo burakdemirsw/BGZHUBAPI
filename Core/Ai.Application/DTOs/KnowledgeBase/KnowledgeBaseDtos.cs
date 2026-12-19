@@ -21,11 +21,30 @@ public static class KnowledgeBaseApps
     /// <summary>Sosyal Medya AI Asistanı (Instagram, ileride WhatsApp mesajları).</summary>
     public const string SocialAssistant = "SOCIAL_ASSISTANT";
 
-    public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
-    {
-        AiChat, MarketplaceQuestions, StorefrontAssistant, SocialAssistant
-    };
+    /// <summary>Kayıt metninin en uzun hâli.</summary>
+    public const int ContentMaxLength = 4000;
+
+    /// <summary>Soru &amp; Cevap Merkezi'nde kayıt metninin en uzun hâli (pazaryeri cevabının talimatına girer).</summary>
+    public const int MarketplaceQuestionsContentMaxLength = 2000;
+
+    /// <summary>
+    /// Uygulamanın ekrandaki adı, Bilgi Bankası ekranının menü adresi (dbo.Menus.Url) ve kayıt metninin sınırı. Bilgi başka
+    /// uygulamaya da eklenirken kullanıcının o uygulamanın Bilgi Bankası'nı açabildiğine bu adresle bakılır.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, KnowledgeBaseAppInfo> Info =
+        new Dictionary<string, KnowledgeBaseAppInfo>(StringComparer.Ordinal)
+        {
+            [AiChat] = new("AI Sohbet", "/ai-chat/knowledge", ContentMaxLength),
+            [MarketplaceQuestions] = new("Soru & Cevap Merkezi", "/marketplace-questions/knowledge-sources", MarketplaceQuestionsContentMaxLength),
+            [StorefrontAssistant] = new("Web Sitesi AI Asistanı", "/storefront/knowledge", ContentMaxLength),
+            [SocialAssistant] = new("Sosyal Medya AI Asistanı", "/social-assistant/knowledge", ContentMaxLength),
+        };
+
+    public static readonly IReadOnlySet<string> All = new HashSet<string>(Info.Keys, StringComparer.Ordinal);
 }
+
+/// <summary>Bilgi Bankası'nı kullanan uygulama: ekrandaki adı, Bilgi Bankası'nın menü adresi, kayıt metninin sınırı.</summary>
+public sealed record KnowledgeBaseAppInfo(string Name, string KnowledgeMenuUrl, int ContentMaxLength);
 
 /// <summary>Tipin kullanımı: kaydın AI'da nasıl kullanılacağı.</summary>
 public static class KnowledgeBaseUsages
@@ -73,6 +92,8 @@ public sealed record KnowledgeBaseEntryIdRequest(Guid Id);
 /// <summary>
 /// Yeni kayıt. Şirket istekten alınmaz, istek yapan kullanıcının şirketidir; <paramref name="IsGeneral"/> true ise
 /// kayıt bütün şirketlerde geçer (yalnız Sistem Yöneticisi). Tip boşsa sistem "Bilgi" tipi kullanılır.
+/// <paramref name="CopyToAppCodes"/>: bilgi bu uygulamaların Bilgi Bankası'na da ayrı kayıt olarak eklenir
+/// (<see cref="Ai.Application.Services.IKnowledgeBaseCopyService"/>).
 /// </summary>
 public sealed record CreateKnowledgeBaseEntryRequest(
     string AppCode,
@@ -83,7 +104,8 @@ public sealed record CreateKnowledgeBaseEntryRequest(
     string? Content,
     string? Condition,
     int? SortOrder,
-    bool IsActive = true);
+    bool IsActive = true,
+    IReadOnlyList<string>? CopyToAppCodes = null);
 
 /// <summary>
 /// Kaydın metnini başlıktan AI'a yazdırma isteği ("AI ile Yaz"); hiçbir şey kaydetmez. Tip boşsa kayıt bilgi sayılır.

@@ -9,6 +9,13 @@ public static class SocialAssistantCodes
         public const string Instagram = "instagram";
 
         public static readonly string[] All = [Instagram];
+
+        /// <summary>Kanalın müşteriye yazılan adı ("Instagram").</summary>
+        public static string NameOf(string code) => code switch
+        {
+            Instagram => "Instagram",
+            _ => code,
+        };
     }
 
     /// <summary>Konuşma sonundaki puanın biçimi.</summary>

@@ -49,6 +49,7 @@ internal sealed class SocialAssistantConversationConfiguration : IEntityTypeConf
         entity.Property(e => e.PhoneCodeHash).HasMaxLength(64).IsFixedLength().IsUnicode(false);
         entity.Property(e => e.PhoneCodePhone).HasMaxLength(20);
         entity.Property(e => e.CouponCode).HasMaxLength(50);
+        entity.Property(e => e.OrderSummaryKey).HasMaxLength(64).IsUnicode(false);
         entity.HasIndex(e => e.CompanyId);
     }
 }
