@@ -7,6 +7,7 @@ namespace Application.DTOs.SubscriptionPayment;
 public record SubscriptionPaymentLineResponse(string? ProductCode, string? ProductName, decimal? NetAmount);
 
 /// <param name="Lines">Alınan ürünler; satır kaydı olmayan ödemede boş liste.</param>
+/// <param name="AwaitsApproval">Müşterinin bildirdiği havale; Sistem Yöneticisi onaylayınca ya da reddedince sonuçlanır.</param>
 public record SubscriptionPaymentResponse(
     Guid Id,
     Guid CompanyId,
@@ -24,7 +25,8 @@ public record SubscriptionPaymentResponse(
     string? Description,
     decimal? NetAmount,
     decimal? VatRate,
-    List<SubscriptionPaymentLineResponse> Lines);
+    List<SubscriptionPaymentLineResponse> Lines,
+    bool AwaitsApproval = false);
 
 public record CreateSubscriptionPaymentRequest(
     Guid CompanyId,

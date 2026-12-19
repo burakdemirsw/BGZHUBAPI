@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Threading.Tasks;
 using Api.Common;
 using Api.Common.Models;
+using Application.DTOs.Billing;
 using Application.DTOs.Common;
 using Application.DTOs.SubscriptionPayment;
 using Application.Services;
@@ -57,6 +58,27 @@ namespace Api.Controllers.Subscription
             var data = await _service.CreateAsync(request);
             var response = ApiResponse<SubscriptionPaymentResponse>.Created(data);
             return CreatedAtAction(nameof(GetById), new { id = data.Id }, response);
+        }
+
+        /// <summary>Müşterinin bildirdiği havaleyi onaylar: lisans / kredi tanımlanır, ödeme maili gider.</summary>
+        [SystemAdminRequired]
+        [HttpPost("approve/{id:guid}")]
+        public async Task<ActionResult<ApiResponse<object>>> Approve(
+            Guid id, [FromServices] ISubscriptionCheckoutService checkoutService, CancellationToken cancellationToken)
+        {
+            await checkoutService.ApproveBankTransferAsync(id, cancellationToken);
+            return Ok(ApiResponse<object>.NoContent("Havale onaylandı."));
+        }
+
+        /// <summary>Müşterinin bildirdiği havaleyi reddeder; nedeniyle mail gider.</summary>
+        [SystemAdminRequired]
+        [HttpPost("reject/{id:guid}")]
+        public async Task<ActionResult<ApiResponse<object>>> Reject(
+            Guid id, [FromBody] RejectBankTransferRequest request, [FromServices] ISubscriptionCheckoutService checkoutService,
+            CancellationToken cancellationToken)
+        {
+            await checkoutService.RejectBankTransferAsync(id, request.Reason, cancellationToken);
+            return Ok(ApiResponse<object>.NoContent("Havale bildirimi reddedildi."));
         }
 
         [SystemAdminRequired]

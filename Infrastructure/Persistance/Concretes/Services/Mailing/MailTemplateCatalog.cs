@@ -281,6 +281,22 @@ namespace Persistance.Concretes.Services.Mailing
                 "Yeniden Dene", SubscriptionUrl,
                 MailVariables.PaymentDescription, MailVariables.PaymentAmount, MailVariables.FailureReason),
 
+            Account(MailTemplateCodes.BankTransferRejected, "Havale onaylanmadı", "Sistem Yöneticisi müşterinin havale bildirimini reddedince.",
+                "Havale bildiriminiz onaylanmadı", "Havale bildiriminiz onaylanmadı",
+                """
+                Merhaba {{UserName}},
+
+                {{CompanyName}} için bildirdiğiniz havale onaylanmadı. Bu ödemeyle alınacak lisans ya da kredi hesabınıza tanımlanmadı.
+
+                | Ödeme | {{PaymentDescription}}
+                | Tutar (KDV dahil) | {{PaymentAmount}}
+                | Neden | {{FailureReason}}
+
+                Havaleyi gönderdiyseniz dekontunuzla birlikte bizimle iletişime geçin; kontrol edip ödemenizi tanımlayalım.
+                """,
+                "Abonelik ve Kredi", SubscriptionUrl,
+                MailVariables.PaymentDescription, MailVariables.PaymentAmount, MailVariables.FailureReason),
+
             Account(MailTemplateCodes.AiCreditLoaded, "AI kredisi yüklendi", "Kredi satın alınınca ya da Sistem Yöneticisi kredi ekleyince.",
                 "{{LoadedCredits}} AI kredisi hesabınıza yüklendi", "AI krediniz yüklendi",
                 """

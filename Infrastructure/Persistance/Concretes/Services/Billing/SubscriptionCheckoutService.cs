@@ -22,7 +22,8 @@ namespace Persistance.Concretes.Services.Billing
     /// <summary>
     /// Kartla ödeme: sepetteki lisanslar ve AI kredisi tek ödemeyle alınır. Tutarı her zaman sunucu hesaplar; abonelik müşterinin dönüş sayfasında değil, yalnız PayTR'nin imzalı
     /// bildirimi gelince başlar. Deneme ortamındaki kullanıcıda PayTR'ye gidilmez, sonucu kullanıcı seçer (SimulateResultAsync);
-    /// lisans ve kredi yine aynı yoldan (CompleteAsync) tanımlanır.
+    /// lisans ve kredi yine aynı yoldan (CompleteAsync) tanımlanır. Havaleyle ödemede müşteri havaleyi bildirir
+    /// (ReportBankTransferAsync), ödeme Sistem Yöneticisi onaylayınca aynı yoldan tamamlanır.
     /// </summary>
     public sealed class SubscriptionCheckoutService(
         AIMessageDbContext context,
@@ -35,6 +36,7 @@ namespace Persistance.Concretes.Services.Billing
         IRoleUserService roleUserService,
         IPayTrClient payTrClient,
         IPayTrSettingsService payTrSettings,
+        ISubscriptionBankAccountService bankAccounts,
         IClientAppUrlResolver clientAppUrlResolver,
         IOptions<BillingOptions> billingOptions,
         ILogger<SubscriptionCheckoutService> logger) : ISubscriptionCheckoutService
@@ -45,6 +47,7 @@ namespace Persistance.Concretes.Services.Billing
         /// <summary>Deneme ortamında açılan ödemenin yöntemi; sonucu yalnız bu ödemelere verilebilir.</summary>
         private const string SimulatedPaymentMethod = "Deneme ödemesi (para alınmadı)";
         private const string SimulatedFailureReason = "Kart reddedildi (deneme ödemesi).";
+        private const string BankTransferRejectedReason = "Havale hesabımıza ulaşmadı.";
         private const int MinPhoneDigits = 10;
         private const int MinAddressLength = 10;
         private const int MaxErrorLength = 500;
@@ -55,6 +58,9 @@ namespace Persistance.Concretes.Services.Billing
 
         /// <summary>Sepetteki AI kredisi.</summary>
         private sealed record CartCredit(AiCreditQuote Quote, string ProductCode);
+
+        /// <summary>Açılan ödeme kaydı; telefon ve adres PayTR formuna da gider.</summary>
+        private sealed record OpenedPayment(SubscriptionPayment Payment, CheckoutQuoteResponse Quote, string Phone, string Address);
 
         /// <param name="Currency">Lisansların para birimi; yalnız kredi varsa dolar.</param>
         /// <param name="ExchangeRate">Currency'nin TL karşılığı.</param>
@@ -79,52 +85,8 @@ namespace Persistance.Concretes.Services.Billing
             if (!isSimulation && !payTr.IsOpenFor(isSystemAdmin))
                 throw AppErrors.CardPaymentNotConfigured;
 
-            var phone = (request.Phone ?? string.Empty).Trim();
-            var address = (request.Address ?? string.Empty).Trim();
-            if (phone.Count(char.IsDigit) < MinPhoneDigits || address.Length < MinAddressLength)
-                throw AppErrors.BillingContactRequired;
-
-            if (user.CompanyId is not { } companyId || companyId == Guid.Empty)
-                throw AppErrors.CompanyNotFound;
-            if (!isSystemAdmin && !await roleUserService.IsInRoleAsync(userId, RoleNames.CompanyAdmin, cancellationToken))
-                throw AppErrors.SubscriptionPurchaseDenied;
-
-            var cart = await ResolveCartAsync(
-                companyId, new CheckoutItemRequest(request.PlanIds, request.BillingPeriod, request.CreditAmountUsd), cancellationToken);
-            var now = DateTime.Now;
-            var quote = BuildQuote(cart);
-            await FillCompanyContactAsync(companyId, phone, address, cancellationToken);
-
-            var payment = new SubscriptionPayment
-            {
-                Id = Guid.NewGuid(),
-                CompanyId = companyId,
-                UserId = userId,
-                PlanId = cart.Licences.Count == 1 ? cart.Licences[0].Plan.Id : null,
-                BillingPeriod = cart.BillingPeriod,
-                AiCreditUsd = cart.Credit?.Quote.CreditUsd,
-                AiCreditMarginPercent = cart.Credit?.Quote.MarginPercent,
-                AiCreditUsdRate = cart.Credit?.Quote.UsdRate,
-                Description = quote.Description,
-                ListPrice = quote.ListPrice,
-                ListCurrency = quote.ListCurrency,
-                ExchangeRate = quote.ExchangeRate,
-                VatRate = quote.VatRate,
-                NetAmount = quote.NetAmount,
-                Amount = quote.TotalAmount,
-                Currency = LocalCurrency,
-                PaymentMethod = isSimulation ? SimulatedPaymentMethod : PaymentMethod,
-                PaymentDate = now,
-                Status = SubscriptionPaymentStatuses.Pending,
-                CreatedDate = now,
-                UpdatedDate = now
-            };
-            context.SubscriptionPayments.Add(payment);
-            context.SubscriptionPaymentItems.AddRange(
-                cart.Licences.Select(l => SubscriptionPaymentItems.ForPlan(payment, l.Plan, cart.BillingPeriod!, l.NetAmount)));
-            if (cart.Credit is { } credit)
-                context.SubscriptionPaymentItems.Add(SubscriptionPaymentItems.ForCredit(payment, credit.Quote, credit.ProductCode));
-            await context.SaveChangesAsync(cancellationToken);
+            var (payment, quote, phone, address) = await OpenPaymentAsync(
+                userId, user.CompanyId, isSystemAdmin, request, isSimulation ? SimulatedPaymentMethod : PaymentMethod, cancellationToken);
             if (isSimulation)
                 return new StartCheckoutResponse(payment.Id, string.Empty, quote, IsSimulation: true);
 
@@ -154,6 +116,117 @@ namespace Persistance.Concretes.Services.Billing
         }
 
         /// <inheritdoc />
+        public async Task<BankTransferReportResponse> ReportBankTransferAsync(
+            Guid userId, StartCheckoutRequest request, CancellationToken cancellationToken = default)
+        {
+            if ((await bankAccounts.GetActiveAsync(cancellationToken)).Count == 0)
+                throw AppErrors.BankTransferNotAvailable;
+            var user = await context.Users.AsNoTracking()
+                .Where(u => u.Id == userId)
+                .Select(u => new { u.CompanyId })
+                .FirstOrDefaultAsync(cancellationToken)
+                ?? throw AppErrors.UserNotFound;
+            var isSystemAdmin = await roleUserService.IsInRoleAsync(userId, RoleNames.SystemAdmin, cancellationToken);
+
+            var opened = await OpenPaymentAsync(
+                userId, user.CompanyId, isSystemAdmin, request, SubscriptionPaymentMethods.BankTransfer, cancellationToken);
+            logger.LogInformation("Havale bildirimi alındı, onay bekliyor: {PaymentId}", opened.Payment.Id);
+            return new BankTransferReportResponse(opened.Payment.Id, opened.Quote);
+        }
+
+        /// <inheritdoc />
+        public async Task ApproveBankTransferAsync(Guid paymentId, CancellationToken cancellationToken = default)
+        {
+            var payment = await context.SubscriptionPayments.AsNoTracking().FirstOrDefaultAsync(p => p.Id == paymentId, cancellationToken)
+                ?? throw AppErrors.SubscriptionPaymentNotFound;
+            // Aynı anda reddedilen ya da onaylanan havale ikinci kez tamamlanmaz: satır yalnız PENDING'ken alınır
+            if (!SubscriptionPaymentMethods.AwaitsApproval(payment.Status, payment.PaymentMethod)
+                || !await CompleteAsync(payment, cancellationToken, onlyPending: true))
+                throw AppErrors.PaymentNotAwaitingApproval;
+        }
+
+        /// <inheritdoc />
+        public async Task RejectBankTransferAsync(Guid paymentId, string? reason, CancellationToken cancellationToken = default)
+        {
+            var text = string.IsNullOrWhiteSpace(reason) ? BankTransferRejectedReason : reason.Trim();
+            if (text.Length > MaxErrorLength)
+                text = text[..MaxErrorLength];
+
+            var rejected = await context.SubscriptionPayments
+                .Where(p => p.Id == paymentId
+                    && p.Status == SubscriptionPaymentStatuses.Pending
+                    && p.PaymentMethod == SubscriptionPaymentMethods.BankTransfer)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(p => p.Status, SubscriptionPaymentStatuses.Failed)
+                    .SetProperty(p => p.ErrorMessage, text)
+                    .SetProperty(p => p.UpdatedDate, DateTime.Now), cancellationToken);
+            if (rejected == 0)
+            {
+                throw await context.SubscriptionPayments.AnyAsync(p => p.Id == paymentId, cancellationToken)
+                    ? AppErrors.PaymentNotAwaitingApproval
+                    : AppErrors.SubscriptionPaymentNotFound;
+            }
+            await mailer.BankTransferRejectedAsync(paymentId, cancellationToken);
+        }
+
+        /// <summary>
+        /// Ödeme kaydını (PENDING) sepetin satırlarıyla açar: iletişim bilgisi, şirket, satın alma yetkisi ve sepet denetlenir;
+        /// şirketin boş telefon / adresi doldurulur.
+        /// </summary>
+        private async Task<OpenedPayment> OpenPaymentAsync(
+            Guid userId, Guid? userCompanyId, bool isSystemAdmin, StartCheckoutRequest request, string paymentMethod,
+            CancellationToken cancellationToken)
+        {
+            var phone = (request.Phone ?? string.Empty).Trim();
+            var address = (request.Address ?? string.Empty).Trim();
+            if (phone.Count(char.IsDigit) < MinPhoneDigits || address.Length < MinAddressLength)
+                throw AppErrors.BillingContactRequired;
+
+            if (userCompanyId is not { } companyId || companyId == Guid.Empty)
+                throw AppErrors.CompanyNotFound;
+            if (!isSystemAdmin && !await roleUserService.IsInRoleAsync(userId, RoleNames.CompanyAdmin, cancellationToken))
+                throw AppErrors.SubscriptionPurchaseDenied;
+
+            var cart = await ResolveCartAsync(
+                companyId, new CheckoutItemRequest(request.PlanIds, request.BillingPeriod, request.CreditAmountUsd), cancellationToken);
+            var now = DateTime.Now;
+            var quote = BuildQuote(cart);
+            await FillCompanyContactAsync(companyId, phone, address, cancellationToken);
+
+            var payment = new SubscriptionPayment
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = companyId,
+                UserId = userId,
+                PlanId = cart.Licences.Count == 1 ? cart.Licences[0].Plan.Id : null,
+                BillingPeriod = cart.BillingPeriod,
+                AiCreditUsd = cart.Credit?.Quote.CreditUsd,
+                AiCreditMarginPercent = cart.Credit?.Quote.MarginPercent,
+                AiCreditUsdRate = cart.Credit?.Quote.UsdRate,
+                Description = quote.Description,
+                ListPrice = quote.ListPrice,
+                ListCurrency = quote.ListCurrency,
+                ExchangeRate = quote.ExchangeRate,
+                VatRate = quote.VatRate,
+                NetAmount = quote.NetAmount,
+                Amount = quote.TotalAmount,
+                Currency = LocalCurrency,
+                PaymentMethod = paymentMethod,
+                PaymentDate = now,
+                Status = SubscriptionPaymentStatuses.Pending,
+                CreatedDate = now,
+                UpdatedDate = now
+            };
+            context.SubscriptionPayments.Add(payment);
+            context.SubscriptionPaymentItems.AddRange(
+                cart.Licences.Select(l => SubscriptionPaymentItems.ForPlan(payment, l.Plan, cart.BillingPeriod!, l.NetAmount)));
+            if (cart.Credit is { } credit)
+                context.SubscriptionPaymentItems.Add(SubscriptionPaymentItems.ForCredit(payment, credit.Quote, credit.ProductCode));
+            await context.SaveChangesAsync(cancellationToken);
+            return new OpenedPayment(payment, quote, phone, address);
+        }
+
+        /// <inheritdoc />
         public async Task<CheckoutStatusResponse> GetStatusAsync(Guid userId, Guid paymentId, CancellationToken cancellationToken = default)
         {
             var companyId = await CompanyIdOfAsync(userId, cancellationToken);
@@ -167,11 +240,12 @@ namespace Persistance.Concretes.Services.Billing
         public async Task<List<SubscriptionPaymentResponse>> GetMyPaymentsAsync(Guid userId, CancellationToken cancellationToken = default)
         {
             var companyId = await CompanyIdOfAsync(userId, cancellationToken);
-            // Formu açıp vazgeçilen denemeler müşteriye gösterilmez
+            // Formu açıp vazgeçilen denemeler müşteriye gösterilmez; onay bekleyen havale bildirimi gösterilir
             var payments = await context.SubscriptionPayments.AsNoTracking()
                 .Include(p => p.Company)
                 .Include(p => p.Items)
-                .Where(p => p.CompanyId == companyId && p.Status != SubscriptionPaymentStatuses.Pending)
+                .Where(p => p.CompanyId == companyId
+                    && (p.Status != SubscriptionPaymentStatuses.Pending || p.PaymentMethod == SubscriptionPaymentMethods.BankTransfer))
                 .OrderByDescending(p => p.PaymentDate)
                 .Take(MyPaymentsLimit)
                 .ToListAsync(cancellationToken);
@@ -256,7 +330,11 @@ namespace Persistance.Concretes.Services.Billing
             return text.Length > MaxErrorLength ? text[..MaxErrorLength] : text;
         }
 
-        private async Task CompleteAsync(SubscriptionPayment payment, CancellationToken cancellationToken)
+        /// <summary>
+        /// Lisansları ve krediyi tanımlar, mailleri yazar; ödemeyi bu çağrı tamamladıysa true. PayTR reddedilen kartta yeniden
+        /// denemeye izin verdiği için başarısız ödeme de tamamlanabilir; onlyPending yalnız bekleyen ödemeyi alır (havale onayı).
+        /// </summary>
+        private async Task<bool> CompleteAsync(SubscriptionPayment payment, CancellationToken cancellationToken, bool onlyPending = false)
         {
             var isCompleted = false;
             var startedSubscriptionIds = new List<Guid>();
@@ -268,8 +346,11 @@ namespace Persistance.Concretes.Services.Billing
 
                 // Aynı bildirim birden çok kez gelebilir: satırı PAID yapan ilk istek lisansları / krediyi verir, diğerleri bir şey yapmaz
                 var now = DateTime.Now;
-                var claimed = await context.SubscriptionPayments
-                    .Where(p => p.Id == payment.Id && p.Status != SubscriptionPaymentStatuses.Paid)
+                var claim = context.SubscriptionPayments.Where(p => p.Id == payment.Id);
+                claim = onlyPending
+                    ? claim.Where(p => p.Status == SubscriptionPaymentStatuses.Pending)
+                    : claim.Where(p => p.Status != SubscriptionPaymentStatuses.Paid);
+                var claimed = await claim
                     .ExecuteUpdateAsync(s => s
                         .SetProperty(p => p.Status, SubscriptionPaymentStatuses.Paid)
                         .SetProperty(p => p.IsSuccess, true)
@@ -310,12 +391,13 @@ namespace Persistance.Concretes.Services.Billing
             });
 
             if (!isCompleted)
-                return;
+                return false;
             await mailer.PaymentReceivedAsync(payment.Id, cancellationToken);
             if (startedSubscriptionIds.Count > 0)
                 await mailer.PlansAppliedAsync(startedSubscriptionIds, cancellationToken);
             if (payment.AiCreditUsd is { } loadedUsd)
                 await creditLoadMailer.LoadedAsync(payment.CompanyId, loadedUsd, cancellationToken);
+            return true;
         }
 
         private async Task RejectAsync(Guid paymentId, string reason, CancellationToken cancellationToken)
@@ -495,6 +577,7 @@ namespace Persistance.Concretes.Services.Billing
             p.Items
                 .OrderBy(i => i.PlanId is null).ThenBy(i => i.ProductName)
                 .Select(i => new SubscriptionPaymentLineResponse(i.ProductCode, i.ProductName, i.NetAmount))
-                .ToList());
+                .ToList(),
+            SubscriptionPaymentMethods.AwaitsApproval(StatusOf(p), p.PaymentMethod));
     }
 }

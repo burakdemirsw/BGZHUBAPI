@@ -110,6 +110,10 @@ namespace Application.Services
 
         /// <summary>Kartla ödeme tamamlanamadı; arka arkaya denemelerde günde bir kez yazılır.</summary>
         Task PaymentFailedAsync(Guid paymentId, CancellationToken cancellationToken = default);
+
+        /// <summary>Sistem Yöneticisi müşterinin havale bildirimini reddetti; neden ödemenin ErrorMessage'ındadır.</summary>
+        Task BankTransferRejectedAsync(Guid paymentId, CancellationToken cancellationToken = default);
+
         Task AiCreditAlertAsync(Guid companyId, byte alertLevel, AiCreditStatus status, CancellationToken cancellationToken = default);
 
         /// <summary>Yeni başlayan deneme, yaklaşan bitiş ve dolan süre; her haber bir kez gider. Yazılan mail sayısı döner.</summary>

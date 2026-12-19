@@ -24,6 +24,7 @@ namespace Persistance.Concretes.Services.Billing
         IAiCreditSettingsService creditSettings,
         IRoleUserService roleUserService,
         IPayTrSettingsService payTrSettings,
+        ISubscriptionBankAccountService bankAccounts,
         IFreeAppService freeApps,
         IMemoryCache cache,
         IOptions<BillingOptions> billingOptions) : ISubscriptionOverviewService
@@ -74,7 +75,8 @@ namespace Persistance.Concretes.Services.Billing
                 _billing.VatRate,
                 company.Phone,
                 company.Address,
-                isSimulation);
+                isSimulation,
+                await bankAccounts.GetActiveAsync(cancellationToken));
         }
 
         /// <inheritdoc />

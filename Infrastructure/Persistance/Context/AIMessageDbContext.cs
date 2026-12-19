@@ -126,6 +126,7 @@ namespace Persistance.Context
         public DbSet<Plan> Plans { get; set; }
         public DbSet<PlanApp> PlanApps { get; set; }
         public DbSet<PayTrSetting> PayTrSettings { get; set; }
+        public DbSet<SubscriptionBankAccount> SubscriptionBankAccounts { get; set; }
         public DbSet<AiCreditSetting> AiCreditSettings { get; set; }
         public DbSet<AiCreditWallet> AiCreditWallets { get; set; }
         public DbSet<AiCreditTransaction> AiCreditTransactions { get; set; }
@@ -2879,6 +2880,16 @@ namespace Persistance.Context
                 entity.Property(e => e.MerchantSalt).IsRequired().HasMaxLength(100);
                 entity.Property(e => e.SimulationEmails).HasMaxLength(1000);
                 entity.Ignore(e => e.SimulationEmailList);
+            });
+
+            modelBuilder.Entity<SubscriptionBankAccount>(entity =>
+            {
+                entity.ToTable("SubscriptionBankAccounts");
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.BankName).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.AccountName).IsRequired().HasMaxLength(200);
+                entity.Property(e => e.Iban).IsRequired().HasMaxLength(34);
+                entity.Property(e => e.IsActive).HasDefaultValue(true);
             });
 
             modelBuilder.Entity<AiCreditSetting>(entity =>

@@ -1,0 +1,10 @@
+Sürüm 1.0.0.201 - 19.12.2026 13:13
+
+Abonelik ve Kredi
+- Lisans ve AI kredisi havale / EFT ile de ödenebiliyor: müşterinin bildirdiği havale onay bekler; Sistem Yöneticisi
+  onaylayınca lisans ve kredi tanımlanır ve ödeme maili gider, reddederse müşteriye nedeniyle "Havale bildiriminiz
+  onaylanmadı" maili gider.
+- Havalenin gönderileceği banka hesapları panelden yönetiliyor (Lisanslar → Havale / EFT); IBAN kaydedilirken denetlenir.
+
+Müşteri Mailleri
+- "Havale onaylanmadı" şablonu eklendi; müşterinin havale bildirimi reddedilince gider.

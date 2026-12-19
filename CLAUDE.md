@@ -2732,6 +2732,12 @@ Pazaryeri soruları ve site sohbetleri (ileride sosyal medya) tek listede. Ekran
   - Kartla ödeme (`IsActive`) yalnız PayTR bilgileri kabul ederse açılır (kaydederken deneme formu açtırılır); kapalıyken
     bilgiler denenmeden kaydedilir. Deneme modunda yalnız Sistem Yöneticisi ödeyebilir, yoksa müşteri lisansı bedava alır.
   - `Migrations/2026-12-13/AddPayTrSettings.sql` API'den önce çalıştırılır.
+- **Havaleyle ödeme (kullanıcı isteği, 2026-12-19):** banka hesapları `dbo.SubscriptionBankAccounts`'tadır, panelden yönetilir
+  (Lisanslar → Havale / EFT, `SubscriptionBankAccountsController`, yalnız Sistem Yöneticisi); aktif hesap yoksa havale açılmaz.
+  Müşteri havaleyi bildirince (`SubscriptionCheckout/bank-transfer`) sepet kartla ödemedeki gibi denetlenip PENDING ödeme açılır
+  (yöntem `SubscriptionPaymentMethods.BankTransfer`, yanıtta `AwaitsApproval`). Sistem Yöneticisi `SubscriptionPayments/approve`
+  ile onaylar (lisans / kredi kartla ödemedeki `CompleteAsync`'ten, yalnız PENDING satır alınır) ya da `reject` ile reddeder
+  (`BANK_TRANSFER_REJECTED` maili). `Migrations/2026-12-19/AddSubscriptionBankAccounts.sql` API'den önce (BgzHub'da çalıştı).
 
 ### Müşteri Mailleri (2026-12-13)
 

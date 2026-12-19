@@ -23,6 +23,20 @@ public static class SubscriptionPaymentStatuses
     public const string Failed = "FAILED";
 }
 
+/// <summary>dbo.SubscriptionPayments.PaymentMethod'un koda bakılan değerleri (ekranda da bu metin görünür).</summary>
+public static class SubscriptionPaymentMethods
+{
+    /// <summary>
+    /// Müşterinin bildirdiği havale: ödeme Sistem Yöneticisi onaylayana kadar PENDING kalır. Sistem Yöneticisi'nin elle girdiği
+    /// havale de bu metni taşır ama hemen PAID yazılır.
+    /// </summary>
+    public const string BankTransfer = "Havale / EFT";
+
+    /// <summary>Sistem Yöneticisi'nin onayını bekleyen ödeme mi (müşterinin bildirdiği, henüz sonuçlanmamış havale).</summary>
+    public static bool AwaitsApproval(string? status, string? paymentMethod) =>
+        status == SubscriptionPaymentStatuses.Pending && paymentMethod == BankTransfer;
+}
+
 /// <summary>Şirketin abonelik durumu (hesaplanır, saklanmaz).</summary>
 public static class SubscriptionStates
 {
@@ -55,6 +69,7 @@ public record SubscriptionLicenceResponse(
 /// satılır.
 /// </param>
 /// <param name="IsPaymentSimulation">Kullanıcı deneme ortamında: ödemeler PayTR'ye gitmez, kredi harcama araçları görünür.</param>
+/// <param name="BankAccounts">Havaleyle ödemenin aktif banka hesapları; boşsa havaleyle ödenemez.</param>
 public record SubscriptionOverviewResponse(
     string State,
     string? CompanyName,
@@ -71,7 +86,8 @@ public record SubscriptionOverviewResponse(
     decimal VatRate,
     string? BillingPhone,
     string? BillingAddress,
-    bool IsPaymentSimulation = false);
+    bool IsPaymentSimulation = false,
+    IReadOnlyList<SubscriptionBankAccountResponse>? BankAccounts = null);
 
 /// <summary>Yan menüdeki lisans / kalan kredi ve Uygulamalar ekranı için kısa durum.</summary>
 /// <param name="PlanName">Tek lisansta adı, birden çoğunda "3 lisans".</param>
@@ -118,6 +134,21 @@ public record StartCheckoutRequest(List<Guid>? PlanIds, string? BillingPeriod, d
 
 /// <param name="IsSimulation">Deneme ortamı: form açılmaz (IframeUrl boş), sonuç SubscriptionCheckout/simulate ile verilir.</param>
 public record StartCheckoutResponse(Guid PaymentId, string IframeUrl, CheckoutQuoteResponse Quote, bool IsSimulation = false);
+
+/// <summary>Müşterinin havale bildirimi: ödeme kaydı açıldı, Sistem Yöneticisi onaylayınca lisans / kredi tanımlanır.</summary>
+public record BankTransferReportResponse(Guid PaymentId, CheckoutQuoteResponse Quote);
+
+/// <summary>Havale bildiriminin reddi; Reason müşteriye giden mailde yazılır, boşsa varsayılan metin.</summary>
+public record RejectBankTransferRequest(string? Reason);
+
+/// <summary>Havaleyle ödemenin alındığı banka hesabı; Iban boşluksuz.</summary>
+public record SubscriptionBankAccountResponse(Guid Id, string BankName, string AccountName, string Iban, bool IsActive);
+
+/// <summary>Kayıtlı hesabın Id'si verilir, yeni hesapta boş.</summary>
+public record SubscriptionBankAccountInput(Guid? Id, string? BankName, string? AccountName, string? Iban, bool IsActive);
+
+/// <summary>Banka hesaplarının tamamı; listede olmayan kayıtlı hesap silinir, sıra listedeki sıradır.</summary>
+public record SaveSubscriptionBankAccountsRequest(List<SubscriptionBankAccountInput>? Accounts);
 
 /// <summary>Deneme ortamında ödemenin sonucu; FailureReason reddedilen ödemede müşteriye gösterilen neden.</summary>
 public record SimulatePaymentRequest(bool IsSuccess, string? FailureReason);

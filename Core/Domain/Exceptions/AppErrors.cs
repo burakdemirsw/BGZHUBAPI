@@ -466,6 +466,9 @@ namespace Domain.Exceptions
         public static AppException PaymentSimulationLevelInvalid => new("BILLING_015", "Kredi harcama seçeneği LOW ya da ALL olmalıdır.", (int)HttpStatusCode.BadRequest);
 
         public static AppException CartEmpty => new("BILLING_016", "Sepetiniz boş; en az bir lisans ya da AI kredisi ekleyin.", (int)HttpStatusCode.BadRequest);
+        public static AppException BankTransferNotAvailable => new("BILLING_017", "Havaleyle ödeme henüz açık değil; bizimle iletişime geçin.", (int)HttpStatusCode.BadRequest);
+        public static AppException PaymentNotAwaitingApproval => new("BILLING_018", "Bu ödeme onay beklemiyor; sayfayı yenileyip yeniden bakın.", (int)HttpStatusCode.Conflict);
+        public static AppException BankAccountInvalid(string message) => new("BILLING_019", message, (int)HttpStatusCode.BadRequest);
 
         // ── Subscription ──
         public static AppException SubscriptionNotFound => new("SUBSCRIPTION_001", "Abonelik bulunamadı.", (int)HttpStatusCode.NotFound);

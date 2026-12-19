@@ -30,6 +30,12 @@ public class SubscriptionCheckoutController(ISubscriptionCheckoutService service
         return Ok(ApiResponse<StartCheckoutResponse>.Success(await service.StartAsync(CurrentUserId, request, userIp, cancellationToken)));
     }
 
+    /// <summary>Havale bildirimi: ödeme kaydı açılır, Sistem Yöneticisi onaylayınca lisans / kredi tanımlanır.</summary>
+    [HttpPost("bank-transfer")]
+    public async Task<ActionResult<ApiResponse<BankTransferReportResponse>>> ReportBankTransfer(
+        [FromBody] StartCheckoutRequest request, CancellationToken cancellationToken) =>
+        Ok(ApiResponse<BankTransferReportResponse>.Success(await service.ReportBankTransferAsync(CurrentUserId, request, cancellationToken)));
+
     /// <summary>Ödemenin sonucu; müşteri PayTR'den dönünce ekran bunu sorar.</summary>
     [HttpGet("status/{paymentId:guid}")]
     public async Task<ActionResult<ApiResponse<CheckoutStatusResponse>>> GetStatus(Guid paymentId, CancellationToken cancellationToken) =>

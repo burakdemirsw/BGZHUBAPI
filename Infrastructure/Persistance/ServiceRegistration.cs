@@ -179,6 +179,7 @@ namespace Persistance
             services.AddHttpClient(PayTrClient.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(30));
             services.AddSingleton<IPayTrClient, PayTrClient>();
             services.AddScoped<IPayTrSettingsService, PayTrSettingsService>();
+            services.AddScoped<ISubscriptionBankAccountService, SubscriptionBankAccountService>();
             services.AddScoped<IAiCreditSettingsService, AiCreditSettingsService>();
             services.AddScoped<IAiCreditService, AiCreditService>();
             services.AddScoped<IAiCreditAdminService, AiCreditAdminService>();

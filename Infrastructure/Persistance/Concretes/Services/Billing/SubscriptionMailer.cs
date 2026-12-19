@@ -99,6 +99,20 @@ namespace Persistance.Concretes.Services.Billing
         });
 
         /// <inheritdoc />
+        public Task BankTransferRejectedAsync(Guid paymentId, CancellationToken cancellationToken = default) => GuardAsync(async () =>
+        {
+            var payment = await context.SubscriptionPayments.AsNoTracking().FirstOrDefaultAsync(p => p.Id == paymentId, cancellationToken);
+            if (payment is null)
+                return;
+            await outbox.EnqueueAsync(new AccountMail(payment.CompanyId, MailTemplateCodes.BankTransferRejected, new Dictionary<string, string>
+            {
+                [MailVariables.PaymentDescription] = DescriptionOf(payment),
+                [MailVariables.PaymentAmount] = AmountText(payment),
+                [MailVariables.FailureReason] = payment.ErrorMessage ?? string.Empty
+            }, $"BANK_TRANSFER_REJECTED:{payment.Id:N}"), cancellationToken);
+        });
+
+        /// <inheritdoc />
         public Task AiCreditAlertAsync(Guid companyId, byte alertLevel, AiCreditStatus status, CancellationToken cancellationToken = default) =>
             GuardAsync(() => outbox.EnqueueAsync(new AccountMail(
                 companyId,

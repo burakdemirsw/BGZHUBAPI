@@ -65,6 +65,18 @@ namespace Application.Services
         Task<CheckoutQuoteResponse> GetQuoteAsync(Guid userId, CheckoutItemRequest request, CancellationToken cancellationToken = default);
         Task<StartCheckoutResponse> StartAsync(Guid userId, StartCheckoutRequest request, string userIp, CancellationToken cancellationToken = default);
         Task<CheckoutStatusResponse> GetStatusAsync(Guid userId, Guid paymentId, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Müşterinin havale bildirimi: sepet kartla ödemedeki gibi denetlenir, ödeme kaydı onay bekler (PENDING, yöntem
+        /// <c>SubscriptionPaymentMethods.BankTransfer</c>). Aktif banka hesabı yoksa açılmaz.
+        /// </summary>
+        Task<BankTransferReportResponse> ReportBankTransferAsync(Guid userId, StartCheckoutRequest request, CancellationToken cancellationToken = default);
+
+        /// <summary>Sistem Yöneticisi havaleyi onaylar: lisans / kredi kartla ödemedeki gibi tanımlanır, mailler gider.</summary>
+        Task ApproveBankTransferAsync(Guid paymentId, CancellationToken cancellationToken = default);
+
+        /// <summary>Sistem Yöneticisi havale bildirimini reddeder; ödeme başarısız olur, müşteriye nedeniyle mail gider.</summary>
+        Task RejectBankTransferAsync(Guid paymentId, string? reason, CancellationToken cancellationToken = default);
         Task<List<SubscriptionPaymentResponse>> GetMyPaymentsAsync(Guid userId, CancellationToken cancellationToken = default);
 
         /// <summary>İmzası doğruysa bildirimi işler ve true döner; imza yanlışsa false. Aynı bildirim ikinci kez işlenmez.</summary>

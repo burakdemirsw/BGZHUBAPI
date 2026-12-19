@@ -70,6 +70,7 @@ public static class MailTemplateCodes
     public const string SubscriptionCancelled = "SUBSCRIPTION_CANCELLED";
     public const string PaymentReceived = "PAYMENT_RECEIVED";
     public const string PaymentFailed = "PAYMENT_FAILED";
+    public const string BankTransferRejected = "BANK_TRANSFER_REJECTED";
     public const string AiCreditLoaded = "AI_CREDIT_LOADED";
     public const string AiCreditLow = "AI_CREDIT_LOW";
     public const string AiCreditExhausted = "AI_CREDIT_EXHAUSTED";
