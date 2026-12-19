@@ -1354,6 +1354,12 @@ Sistem Yöneticisi'ne atanır (menü script'i `Wms/2026-12-14/MergeOrderTracking
   seçilenler, seçilmediyse önceki sorunun kaynakları açılır; model gerekeni `open_data_source` ile açar (en çok 5; kaynak listesi
   soru boyunca aynıdır, açık kaynak da listededir). Modele yalnız açık kaynakların araçları sunulur, bütün eklentilerin araçları
   birden sunulmaz.
+  - **Sohbetin sürdüğü kaynak kapalı başlamaz (2026-12-19, Void'in Nebim sohbeti):** geçmişte yalnız son sorunun araç çağrıları
+    bulunur; o soru araç kullanmadıysa ve `@` seçimi de 10 soruluk geçmişten çıktıysa kaynak, sohbetin son 20 araç çağrısından
+    bulunur (`IChatHistoryService.GetRecentToolCallsAsync`). Model önceki sorudaki aracı kaynağı açmadan çağırırsa "araç yok"
+    dönmez: kaynak açılır, yeniden çağırması istenir (`AiChatExtensionLoader.FindClosedOwnerAsync`; ERP aracının adı ERP'nin
+    araçlarında aranır, uydurulmuş ad bir şey açmaz). Kaynağa ait olmayan sohbet aracı `SharedToolNames`'e eklenir; eklenmezse
+    ERP'nin sayılır ve o sohbette ERP'yi açtırır.
 - **Araç kataloğu** (`AiChatToolCatalog`, 2026-12-16): araç tanımları istemin dörtte üçünü tutuyordu. 8'den çok aracı olan kaynakta
   (`AiChatExtensionLoader.MaxToolsLoadedAtOnce`; ERP'nin sorgu kaydetme araçları dahil) ve seyrek kullanılan uzun sohbet
   araçlarında (`create_report`, `send_report_mail`, `send_mail`) tanım gönderilmez; araç adı ve ilk cümlesiyle listelenir

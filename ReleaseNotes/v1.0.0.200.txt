@@ -1,0 +1,5 @@
+Sürüm 1.0.0.200 - 19.12.2026 12:58
+
+AI Sohbet
+- Uzun sohbetlerde AI'ın "sorgu aracı bu oturumda kullanılamıyor" deyip cevap vermemesi düzeltildi. Sohbet uzayıp ilk
+  sorudaki seçim eskide kalsa da AI, sohbette kullandığı veri kaynağıyla (örneğin Nebim) devam eder.

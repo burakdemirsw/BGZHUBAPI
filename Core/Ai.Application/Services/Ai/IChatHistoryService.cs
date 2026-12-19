@@ -19,6 +19,12 @@ public interface IChatHistoryService
     /// <param name="maxQuestions">Cevabıyla birlikte tutulacak en fazla soru sayısı</param>
     /// <returns>Notlar, ardından soru → araç çağrıları → cevap sırasıyla geçmiş</returns>
     Task<List<ChatHistoryItem>> GetChatHistoryAsync(Guid conversationId, int maxQuestions = 10);
+
+    /// <summary>
+    /// Konuşmanın son araç çağrıları (eskiden yeniye), soru sınırı olmadan; yalnız adı okunur, argümanı yalnız kaynak açan
+    /// çağrıda. Son soru araç kullanmadıysa geçmişte çağrı bulunmaz, sohbetin hangi kaynakla sürdüğü buradan anlaşılır.
+    /// </summary>
+    Task<List<ChatHistoryItem>> GetRecentToolCallsAsync(Guid conversationId, int maxCalls);
 }
 
 /// <summary>

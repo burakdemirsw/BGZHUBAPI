@@ -64,6 +64,26 @@ public class ChatHistoryService : IChatHistoryService
         return [.. notes, .. AiToolCallPairer.Pair(ChatHistoryComposer.Merge(messages, toolRecords))];
     }
 
+    /// <inheritdoc />
+    public async Task<List<ChatHistoryItem>> GetRecentToolCallsAsync(Guid conversationId, int maxCalls)
+    {
+        var fcSource = nameof(AiMessageSource.function_call);
+        var openToolName = AiChatDataSourceTool.ToolName;
+
+        // Sorgu metni gibi büyük argümanlar okunmaz: kaynağı yalnız açma çağrısının argümanı söyler
+        var calls = await _aiMessageRepository
+            .GetWhere(m => m.ConversationId == conversationId && m.Source == fcSource && m.ToolName != null, tracking: false)
+            .OrderByDescending(m => m.CreatedDate)
+            .Take(maxCalls)
+            .Select(m => new { m.Id, m.CreatedDate, m.ToolName, ToolArgs = m.ToolName == openToolName ? m.ToolArgs : null })
+            .ToListAsync();
+
+        return calls
+            .OrderBy(c => c.CreatedDate)
+            .Select(c => new ChatHistoryItem(c.Id, c.CreatedDate, ChatHistoryItemType.FunctionCall, fcSource, null, null, c.ToolName, c.ToolArgs))
+            .ToList();
+    }
+
     /// <summary>
     /// Son mesajlar (eskiden yeniye). Kart içeriği (RenderPayloadJson) modele gitmediği için okunmaz; internetten araştırılan
     /// cevabın kaynakları eklenir, yoksa model önceki cevabındaki [1] işaretinin hangi sayfa olduğunu bilmez.

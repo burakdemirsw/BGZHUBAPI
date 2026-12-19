@@ -164,6 +164,16 @@ internal sealed class AiChatAnswerLoop(
             changes.Load(unloaded);
             execution = AiChatToolCatalog.BuildCalledBeforeLoad(unloaded.Name);
         }
+        else if (toolName is not null
+            && !toolset.OfferedTools.ContainsKey(toolName)
+            && await extensionLoader.FindClosedOwnerAsync(
+                context.Setup.CompanyId, context.Setup.UsableExtensions, changes.Apply(toolset.OpenExtensions), toolName, run.Token) is { } closedOwner)
+        {
+            // Önceki sorulardan bildiği aracı kaynağı açmadan çağırdı: "araç yok" demesin, kaynak açılır ve araç yeniden çağrılır.
+            // Adımın notu araç içindir, açılış adımına yazılmaz.
+            var opened = await OpenExtensionAsync(context, toolset, changes, closedOwner, note: null, [toolName]);
+            execution = opened.Success ? AiChatDataSourceTool.BuildOpenedForTool(toolName, closedOwner) : opened;
+        }
         else
         {
             var owner = toolset.FindOwner(toolName);
@@ -204,12 +214,25 @@ internal sealed class AiChatAnswerLoop(
     private async Task<NebimToolExecutionResponse> OpenSourceAsync(
         AiChatAnswerContext context, AiChatToolset toolset, AiChatToolsetChanges changes, string? arguments, string? note)
     {
-        var (setup, run) = (context.Setup, context.Run);
+        var setup = context.Setup;
         var extension = AiChatDataSourceTool.Find(setup.UsableExtensions, AiChatDataSourceTool.ReadSource(arguments));
         if (extension is null)
             return AiChatDataSourceTool.BuildFailure(
                 $"Bu kodda bağlı kaynak yok. Kaynaklar: {string.Join(", ", setup.UsableExtensions.Select(usable => usable.Code))}");
 
+        return await OpenExtensionAsync(context, toolset, changes, extension, note, []);
+    }
+
+    /// <param name="toolNamesToLoad">Çok araçlı kaynakta önceki sorunun araçlarına ek olarak yüklenecekler.</param>
+    private async Task<NebimToolExecutionResponse> OpenExtensionAsync(
+        AiChatAnswerContext context,
+        AiChatToolset toolset,
+        AiChatToolsetChanges changes,
+        AiChatExtensionInfo extension,
+        string? note,
+        IReadOnlyList<string> toolNamesToLoad)
+    {
+        var (setup, run) = (context.Setup, context.Run);
         var openExtensions = changes.Apply(toolset.OpenExtensions);
         if (openExtensions.Find(open => open.Info.ExtensionId == extension.ExtensionId) is { } alreadyOpen)
             return AiChatDataSourceTool.BuildOpened(alreadyOpen, toolsetBuilder.GetCatalog(setup, alreadyOpen));
@@ -218,7 +241,8 @@ internal sealed class AiChatAnswerLoop(
 
         var info = AiChatStepDescriber.DescribeOpening(extension);
         var stepId = run.Start(info.Kind, info.Title, note ?? info.FallbackDetail);
-        var (opened, error) = await LoadSourceAsync(setup, extension, AiChatExtensionLoader.GetCalledToolNames(context.FileContext.History), run.Token);
+        var (opened, error) = await LoadSourceAsync(
+            setup, extension, [.. AiChatExtensionLoader.GetCalledToolNames(context.FileContext.History), .. toolNamesToLoad], run.Token);
         run.Finish(stepId, opened is not null, opened is null ? "Açılamadı" : null, opened is null ? null : AiChatStepDescriber.SourceOpenedDetail);
         if (opened is null)
             return AiChatDataSourceTool.BuildFailure(error ?? "Kaynak şu an açılamadı.");

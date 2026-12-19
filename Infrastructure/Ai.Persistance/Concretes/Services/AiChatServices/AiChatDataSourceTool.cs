@@ -67,6 +67,7 @@ internal static class AiChatDataSourceTool
         lines.AddRange(usableExtensions.Select(extension =>
             $"- {extension.Code}: {Describe(extension)}{(openIds.Contains(extension.ExtensionId) ? " (açık)" : string.Empty)}"));
 
+        lines.Add("Kaynaklar ve araçlar her soruda yeniden kurulur: önceki cevabında bir aracın ya da kaynağın kullanılamadığını söylemiş olsan da bu soruda yukarıdaki listeye ve sana sunulan araçlara bak.");
         if (selectedExtensions.Count > 0)
             lines.Add($"Kullanıcı bu soruda şu kaynakları seçti: {string.Join(", ", selectedExtensions.Select(extension => extension.Name))}. Soru başka bir kaynağı açıkça gerektirmedikçe yalnız bunları kullan.");
         if (usableExtensions.Count == openExtensions.Count)
@@ -125,6 +126,12 @@ internal static class AiChatDataSourceTool
                 },
                 ModelJsonOptions)
         };
+
+    /// <summary>Model kapalı kaynağın aracını çağırdı, kaynak onun için açıldı: araç çalışmadı, tanımı sıradaki adımda gelir.</summary>
+    internal static NebimToolExecutionResponse BuildOpenedForTool(string toolName, AiChatExtensionInfo extension)
+        => new(false, toolName, toolName, RouteType, string.Empty, null, null,
+            $"'{toolName}' aracı {extension.Name} kaynağında ve kaynak kapalıydı; kaynak şimdi açıldı, araç çalışmadı. "
+            + "Tanımı sıradaki adımda gelecek: argümanları ona göre yazıp yeniden çağır. Kullanıcıya aracın kullanılamadığını söyleme.");
 
     internal static NebimToolExecutionResponse BuildFailure(string message)
         => new(false, ToolName, ToolName, RouteType, string.Empty, null, null, message);

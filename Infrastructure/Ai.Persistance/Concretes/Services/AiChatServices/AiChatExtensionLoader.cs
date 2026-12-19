@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Ai.Application.Services;
 using Ai.Persistance.Concretes.Services.AiChatServices.FileEditing;
 using Ai.Persistance.Concretes.Services.AiChatServices.Files;
+using Ai.Persistance.Concretes.Services.AiChatServices.Mail;
 using Ai.Persistance.Concretes.Services.Reports;
 using Domain.Enums;
 using Extension.Application.DTOs.Company;
@@ -77,11 +78,15 @@ internal sealed class AiChatExtensionLoader(
     /// </summary>
     private static readonly string[] ErpInitialToolNames = [NebimCustomQueryTools.DescribeTables, NebimCustomQueryTools.RunOnce, NebimCustomQueryTools.Run];
 
-    /// <summary>Bir kaynağa ait olmayan sohbet araçları.</summary>
+    /// <summary>
+    /// Bir kaynağa ait olmayan sohbet araçları. Burada olmayan ad ERP'nin sayılır: eksik kalan ad, yalnız onu kullanan
+    /// sohbette ERP'yi açtırır.
+    /// </summary>
     private static readonly HashSet<string> SharedToolNames = new(StringComparer.OrdinalIgnoreCase)
     {
-        AiReportChatTool.ToolName, AiSavedReportChatTool.ToolName, AiReportMailChatTool.ToolName,
-        AiMemoryChatTool.SaveToolName, AiMemoryChatTool.ForgetToolName, AiChatFileTool.ToolName, AiChatFileEditTool.ToolName, AiChatToolCatalog.ToolName
+        AiReportChatTool.ToolName, AiSavedReportChatTool.ToolName, AiReportMailChatTool.ToolName, AiChatMailChatTool.ToolName,
+        AiMemoryChatTool.SaveToolName, AiMemoryChatTool.ForgetToolName, AiChatFileTool.ToolName, AiChatFileEditTool.ToolName, AiChatToolCatalog.ToolName,
+        AppActionChatTool.ListToolName, AppActionChatTool.DescribeToolName, AppActionChatTool.ReadToolName, AppActionChatTool.ChangeToolName
     };
 
     /// <summary>Geçmişte çağrılan araçların adları: devam sorusunda aynı araçlar baştan yüklenir.</summary>
@@ -108,7 +113,8 @@ internal sealed class AiChatExtensionLoader(
 
     /// <summary>
     /// Soru başlarken açılacak kaynaklar: seçilenler; seçilmediyse tek kaynak, yoksa önceki sorunun kullandıkları ("peki dün?"
-    /// gibi devam sorusunda kaynak yeniden açılmasın). Hiçbiri yoksa boştur, gerekeni model açar.
+    /// gibi devam sorusunda kaynak yeniden açılmasın), yoksa geçmişte "@" ile anılan. Hiçbiri yoksa boştur: sohbetin daha
+    /// eski sorularında kullanılan kaynağa <see cref="FindUsedExtensions"/> ile bakılır, o da yoksa gerekeni model açar.
     /// </summary>
     public IReadOnlyList<AiChatExtensionInfo> PickInitial(
         IReadOnlyList<AiChatExtensionInfo> usable, IReadOnlyList<AiChatExtensionInfo> selected, IReadOnlyList<ChatHistoryItem> history)
@@ -118,7 +124,14 @@ internal sealed class AiChatExtensionLoader(
         if (usable.Count == 1)
             return usable;
 
-        var previous = history
+        var previous = FindUsedExtensions(usable, history);
+        return previous.Count > 0 ? previous : FindLastMentioned(usable, history);
+    }
+
+    /// <summary>Araç çağrılarının kaynakları, en son kullanılan başta.</summary>
+    /// <param name="items">Eskiden yeniye geçmiş; araç çağrısı olmayan öğeler atlanır.</param>
+    public IReadOnlyList<AiChatExtensionInfo> FindUsedExtensions(IReadOnlyList<AiChatExtensionInfo> usable, IReadOnlyList<ChatHistoryItem> items)
+        => items
             .Where(item => item.ItemType == ChatHistoryItemType.FunctionCall)
             .Select(item => FindUsedExtension(usable, item))
             .OfType<AiChatExtensionInfo>()
@@ -126,7 +139,45 @@ internal sealed class AiChatExtensionLoader(
             .DistinctBy(extension => extension.ExtensionId)
             .Take(MaxInitialSources)
             .ToList();
-        return previous.Count > 0 ? previous : FindLastMentioned(usable, history);
+
+    /// <summary>
+    /// Bu istekte sunulmayan aracın kapalı kaynağı: model önceki sorularda kullandığı aracı kaynağı açmadan çağırdı. Aracın
+    /// sahibi bilinmiyorsa (uydurulmuş ad, sohbet aracı) ya da kaynağı zaten açıksa null.
+    /// </summary>
+    public async Task<AiChatExtensionInfo?> FindClosedOwnerAsync(
+        Guid companyId,
+        IReadOnlyList<AiChatExtensionInfo> usable,
+        IReadOnlyList<AiChatOpenExtension> openExtensions,
+        string toolName,
+        CancellationToken cancellationToken)
+    {
+        if (SharedToolNames.Contains(toolName) || AiChatDataSourceTool.IsOpenTool(toolName))
+            return null;
+
+        var owner = FindByCodeTool(usable, toolName);
+        // ERP'nin araç adları koda yazılı değil: ad, ERP'nin bu şirketteki araçlarında aranır
+        if (owner is null
+            && usable.FirstOrDefault(IsErp) is { } erp
+            && openExtensions.All(open => open.Info.ExtensionId != erp.ExtensionId)
+            && await IsErpToolAsync(companyId, toolName, cancellationToken))
+            owner = erp;
+
+        return owner is not null && openExtensions.All(open => open.Info.ExtensionId != owner.ExtensionId) ? owner : null;
+    }
+
+    private async Task<bool> IsErpToolAsync(Guid companyId, string toolName, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return (await nebimToolRouter.SelectToolsAsync(companyId, cancellationToken)).Tools
+                .Any(tool => tool.Name.Equals(toolName, StringComparison.OrdinalIgnoreCase));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Okunamazsa araç sunulmamış sayılır, model hatayı görür
+            logger.LogError(ex, "ERP araçları okunamadı. CompanyId={CompanyId}, Tool={ToolName}", companyId, toolName);
+            return false;
+        }
     }
 
     private AiChatExtensionInfo? FindUsedExtension(IReadOnlyList<AiChatExtensionInfo> usable, ChatHistoryItem toolCall)

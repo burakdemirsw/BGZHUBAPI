@@ -60,6 +60,9 @@ internal sealed class AiChatService(
     ILogger<AiChatService> logger) : IAiChatService
 {
     private const int MaxHistoryQuestions = 10;
+
+    /// <summary>Soru başında açılacak kaynak geçmişten bulunamazsa sohbetin bakılan son araç çağrısı sayısı.</summary>
+    private const int MaxEarlierToolCalls = 20;
     private const string StoppedAnswer = "Cevap durduruldu.";
 
     // ══════════════════════════════════════════════════════════════════════════════
@@ -311,7 +314,15 @@ internal sealed class AiChatService(
         var openExtensions = new List<AiChatOpenExtension>();
         // Çok araçlı kaynakta önceki sorunun kullandığı araçlar baştan yüklenir; diğerlerini model gerekirse yükler
         var calledToolNames = AiChatExtensionLoader.GetCalledToolNames(history);
-        foreach (var extension in extensionLoader.PickInitial(usableExtensions, selectedExtensions, history))
+        var initial = extensionLoader.PickInitial(usableExtensions, selectedExtensions, history);
+        // Geçmişte yalnız son sorunun araç çağrıları bulunur. O soru araç kullanmadıysa ("1 Eylül'ü baz al") ve "@" ile seçim
+        // de geçmişten çıktıysa sohbetin sürdüğü kaynak kapalı başlıyordu; model de aracı kaynağı açmadan çağırıp "araç yok"
+        // diyordu (2026-12-19, Void: Nebim sohbetinin 11. sorusundan sonra).
+        if (initial.Count == 0 && usableExtensions.Count > 0)
+            initial = extensionLoader.FindUsedExtensions(
+                usableExtensions, await chatHistoryService.GetRecentToolCallsAsync(request.ConversationId, MaxEarlierToolCalls));
+
+        foreach (var extension in initial)
         {
             var (opened, error) = await extensionLoader.LoadAsync(request.CompanyId, extension, isReadOnly, calledToolNames, cancellationToken);
             if (opened is not null)
