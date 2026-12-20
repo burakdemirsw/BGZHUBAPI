@@ -4163,6 +4163,10 @@ BEGIN
         LastRunStatus       TINYINT          NULL,      -- 1 Başarılı, 2 Hata
         LastErrorMessage    NVARCHAR(MAX)    NULL,
         IsEnabled           BIT              NOT NULL DEFAULT 1,
+        -- Açıkken aktarımın tek yolu (WmsSyncSource): 1 Arka plan servisi, 2 Webhook, 3 Manuel. Biri seçilince ötekiler çalışmaz.
+        TransferModeCode    TINYINT          NOT NULL CONSTRAINT DF_WmsSyncStates_TransferModeCode DEFAULT 1,
+        -- "Şimdi aktar" ya da webhook'ta ilk aktarım istendi; Webhook / Manuel mağazayı arka plan işi yalnız bu doluyken tarar, iş bitince boşalır.
+        RunRequestedDate    DATETIME2        NULL,
         CreatedUserId       UNIQUEIDENTIFIER NOT NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
         LastUpdatedUserId   UNIQUEIDENTIFIER NOT NULL,
@@ -4172,6 +4176,79 @@ BEGIN
         CONSTRAINT FK_WmsSyncStates_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
         CONSTRAINT FK_WmsSyncStates_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
+END
+GO
+
+/*
+    Ürün aktarımının sonucu (RAFTAKİP → Ürünler → Ürün Aktarımları): siteden gelen her ürün kartının son aktarımı. Satır başına bir ürün
+    (sağlayıcı + sitedeki ürün anahtarı); ürün yeniden aktarıldıkça aynı satır güncellenir, tablo katalog kadar büyür. Aktarım servisi ve
+    elle aktarım yazar (WmsItemTransferRecorder); yazılamazsa aktarım durmaz.
+*/
+IF OBJECT_ID(N'dbo.WmsItemTransfers', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsItemTransfers
+    (
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemTransfers PRIMARY KEY DEFAULT NEWID(),
+        CompanyId           UNIQUEIDENTIFIER NOT NULL,
+        SourceProvider      NVARCHAR(30)     NOT NULL,  -- ticimax, ikas, shopify
+        ExternalProductId   NVARCHAR(100)    NOT NULL,  -- sitedeki ürün anahtarı
+        ItemCode            NVARCHAR(100)    NULL,      -- WMS'teki ürün kodu; aktarılamayan üründe sitenin verdiği kod
+        ProductName         NVARCHAR(200)    NULL,
+        StatusCode          TINYINT          NOT NULL,  -- 1 Aktarıldı, 2 Uyarıyla aktarıldı, 3 Aktarılamadı
+        Message             NVARCHAR(1000)   NULL,      -- hata ya da uyarılar
+        IsCreated           BIT              NOT NULL DEFAULT 0,  -- son aktarım ürünü WMS'te yeni açtı
+        VariantCount        INT              NOT NULL DEFAULT 0,
+        CreatedVariantCount INT              NOT NULL DEFAULT 0,
+        CreatedBarcodeCount INT              NOT NULL DEFAULT 0,
+        AttemptCount        INT              NOT NULL DEFAULT 1,
+        FailCount           INT              NOT NULL DEFAULT 0,  -- art arda aktarılamadığı deneme
+        LastAttemptDate     DATETIME2        NOT NULL DEFAULT SYSUTCDATETIME(),
+        LastSuccessDate     DATETIME2        NULL,
+        CreatedUserId       UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsItemTransfers UNIQUE (CompanyId, SourceProvider, ExternalProductId),
+        CONSTRAINT FK_WmsItemTransfers_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsItemTransfers_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsItemTransfers_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+    CREATE INDEX IX_WmsItemTransfers_Date ON dbo.WmsItemTransfers (CompanyId, LastAttemptDate DESC);
+    CREATE INDEX IX_WmsItemTransfers_Status ON dbo.WmsItemTransfers (CompanyId, StatusCode, LastAttemptDate DESC);
+END
+GO
+
+/*
+    Ürün aktarım servisinin mağaza başına her çalışması: kaç ürün okundu, kaçı yeni açıldı / güncellendi / aktarılamadı. Ürün okunmayan
+    tarama yazılmaz; 90 günden eski satırlar yeni satır yazılırken silinir.
+*/
+IF OBJECT_ID(N'dbo.WmsItemTransferRuns', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsItemTransferRuns
+    (
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemTransferRuns PRIMARY KEY DEFAULT NEWID(),
+        CompanyId           UNIQUEIDENTIFIER NOT NULL,
+        CompanyExtensionId  UNIQUEIDENTIFIER NOT NULL,
+        SourceProvider      NVARCHAR(30)     NOT NULL,
+        RunTypeCode         TINYINT          NOT NULL,  -- 1 İlk aktarım (bütün ürünler), 2 Yeni ve değişen ürünler
+        StartedDate         DATETIME2        NOT NULL,
+        FinishedDate        DATETIME2        NOT NULL,
+        FetchedCount        INT              NOT NULL DEFAULT 0,
+        CreatedCount        INT              NOT NULL DEFAULT 0,
+        UpdatedCount        INT              NOT NULL DEFAULT 0,
+        WarningCount        INT              NOT NULL DEFAULT 0,
+        FailedCount         INT              NOT NULL DEFAULT 0,
+        StatusCode          TINYINT          NOT NULL,  -- 1 Başarılı, 2 Bazı ürünler aktarılamadı, 3 Başarısız (mağazadan okunamadı)
+        ErrorMessage        NVARCHAR(1000)   NULL,
+        CreatedUserId       UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT FK_WmsItemTransferRuns_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsItemTransferRuns_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsItemTransferRuns_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+    CREATE INDEX IX_WmsItemTransferRuns_Date ON dbo.WmsItemTransferRuns (CompanyId, StartedDate DESC);
 END
 GO
 
@@ -6663,7 +6740,6 @@ USING (VALUES
     (N'INVOICE', N'Invoice.AutoCreateOnShipment',  N'Sevkiyatta fatura oluştur',       N'Sipariş kargoya verildiğinde fatura belgesi otomatik açılır.',          N'bool',    N'switch', N'false', NULL, NULL, 10),
     (N'INTEGRATION', N'ItemImport.ColorVariantKeywords', N'Renk varyant tipi anahtar kelimeleri', N'Ürün aktarımında adı bu kelimelerden birini içeren varyant tipi (virgüllü) renk sayılır.',  N'string', N'text', N'renk,color,colour',        NULL, NULL, 10),
     (N'INTEGRATION', N'ItemImport.SizeVariantKeywords',  N'Beden varyant tipi anahtar kelimeleri', N'Ürün aktarımında adı bu kelimelerden birini içeren varyant tipi (virgüllü) beden sayılır.', N'string', N'text', N'beden,size,numara,olcu',   NULL, NULL, 20),
-    (N'INTEGRATION', N'OrderSync.WebhookEnabled',        N'Siparişleri sitenin bildirimiyle al', N'Açıkken sitede sipariş oluşunca ya da değişince sipariş hemen aktarılır. Kapalıyken sipariş yalnız zamanlanmış taramayla gelir.', N'bool', N'switch', N'false', NULL, NULL, 30),
     (N'STOCK',       N'Stock.ReturnWarehouseCode',       N'İade deposu',                         N'İade kabul edilen ürünün girdiği depo.',                                                     N'string', N'text', NULL, NULL, NULL, 20),
     (N'STOCK',       N'Stock.DefectWarehouseCode',       N'Defolu deposu',                       N'Defolu çıkan ürünün ayrıldığı depo.',                                                        N'string', N'text', NULL, NULL, NULL, 30)
 ) AS source (CategoryCode, SettingKey, DisplayName, Description, DataType, InputType, DefaultValue, MinValue, MaxValue, SortOrder)

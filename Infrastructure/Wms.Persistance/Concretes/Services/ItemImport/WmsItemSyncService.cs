@@ -56,6 +56,23 @@ namespace Wms.Persistance.Concretes.Services.ItemImport
         }
 
         /// <inheritdoc />
+        public async Task<WmsItemImportBatchResult> ImportByProductIdAsync(WmsImportItemByProductIdRequest request, Guid? userId, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            var adapter = ResolveAdapter(request.ProviderCode);
+            var productId = WmsImportText.Trim(request.ProductId)
+                ?? throw WmsErrors.ItemImportInvalidRequest("ProductId zorunludur.");
+
+            var items = await adapter.FetchByProductIdAsync(request.CompanyId, productId, cancellationToken);
+            if (items.Count == 0)
+                return BuildBatchResult(adapter.ProviderCode, 0, [], hasMore: false);
+
+            var ownerId = await _systemUserProvider.ResolveAsync(userId, cancellationToken);
+            var results = await ImportRangeAsync(request.CompanyId, items, request.IsUpdateExisting, ownerId, cancellationToken);
+            return BuildBatchResult(adapter.ProviderCode, items.Count, results, hasMore: false);
+        }
+
+        /// <inheritdoc />
         public async Task<WmsItemImportBatchResult> ImportByBarcodeAsync(WmsImportItemByBarcodeRequest request, Guid? userId, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(request);

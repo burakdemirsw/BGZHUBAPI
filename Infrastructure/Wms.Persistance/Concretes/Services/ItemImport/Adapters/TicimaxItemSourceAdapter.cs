@@ -44,6 +44,15 @@ namespace Wms.Persistance.Concretes.Services.ItemImport.Adapters
             return await MapAsync(companyId, products, cancellationToken);
         }
 
+        /// <summary>Ticimax'in ürün bildirimindeki ürün kartı numarası (<c>UrunKartiID</c>).</summary>
+        public async Task<IReadOnlyList<WmsItemImportRequest>> FetchByProductIdAsync(Guid companyId, string productId, CancellationToken cancellationToken = default)
+        {
+            if (!int.TryParse(productId, NumberStyles.None, CultureInfo.InvariantCulture, out var cardId) || cardId <= 0)
+                return [];
+            var products = await _ticimaxService.GetProductsAsync(companyId, new TicimaxProductQuery(ProductCardId: cardId), cancellationToken);
+            return await MapAsync(companyId, products, cancellationToken);
+        }
+
         public async Task<IReadOnlyList<WmsItemImportRequest>> FetchByBarcodeAsync(Guid companyId, string barcode, CancellationToken cancellationToken = default)
         {
             var products = await _ticimaxService.GetProductsByBarcodeAsync(companyId, barcode, cancellationToken);

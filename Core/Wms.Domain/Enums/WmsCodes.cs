@@ -18,6 +18,7 @@
     }
 
     /// <summary>WmsOrders.SyncSource / WmsIntegrationInbox.SyncSource.</summary>
+    /// <remarks>WmsSyncStates.TransferModeCode da budur: mağazanın aktarımının tek yolu (RAFTAKİP → Ayarlar).</remarks>
     public enum WmsSyncSource : byte
     {
         Service = 1,
@@ -48,6 +49,36 @@
     {
         Success = 1,
         Error = 2
+    }
+
+    /// <summary>WmsItemTransfers.StatusCode: ürün kartının son aktarımının sonucu.</summary>
+    public enum WmsItemTransferStatus : byte
+    {
+        Succeeded = 1,
+        Warning = 2,
+        Failed = 3
+    }
+
+    /// <summary>WmsItemTransferRuns.RunTypeCode.</summary>
+    public enum WmsItemTransferRunType : byte
+    {
+        /// <summary>Mağazanın bütün ürünlerinin ilk aktarımı.</summary>
+        FirstTransfer = 1,
+
+        /// <summary>İlk aktarımdan sonra yeni ve değişen ürünler.</summary>
+        Changes = 2
+    }
+
+    /// <summary>WmsItemTransferRuns.StatusCode.</summary>
+    public enum WmsItemTransferRunStatus : byte
+    {
+        Succeeded = 1,
+
+        /// <summary>Mağazadan okundu, bazı ürünler aktarılamadı.</summary>
+        PartlyFailed = 2,
+
+        /// <summary>Mağazadan okunamadı ya da çalışma yarıda kesildi.</summary>
+        Failed = 3
     }
 
     /// <summary>WmsCurrAccPostalAddresses / WmsOrderPostalAddresses.AddressTypeCode.</summary>
@@ -150,9 +181,6 @@
     /// </summary>
     public static class WmsSettingKeys
     {
-        /// <summary>Sitenin sipariş bildirimiyle (webhook) siparişi WMS'e almak; varsayılan kapalı.</summary>
-        public const string OrderWebhookEnabled = "OrderSync.WebhookEnabled";
-
         /// <summary>İade kabul edilen ürünün gireceği depo.</summary>
         public const string ReturnWarehouseCode = "Stock.ReturnWarehouseCode";
 

@@ -38,6 +38,13 @@ namespace Wms.Persistance.Concretes.Services.ItemImport.Adapters
             return await MapAsync(companyId, products, cancellationToken);
         }
 
+        /// <summary>ikas'ın ürün bildirimindeki ürün kimliği.</summary>
+        public async Task<IReadOnlyList<WmsItemImportRequest>> FetchByProductIdAsync(Guid companyId, string productId, CancellationToken cancellationToken = default)
+        {
+            var products = await _ikasService.GetProductsAsync(companyId, new IkasProductQuery(ProductId: productId.Trim(), Limit: 1), cancellationToken);
+            return await MapAsync(companyId, products, cancellationToken);
+        }
+
         public async Task<IReadOnlyList<WmsItemImportRequest>> FetchByBarcodeAsync(Guid companyId, string barcode, CancellationToken cancellationToken = default)
         {
             var products = await _ikasService.GetProductsByBarcodesAsync(companyId, [barcode], cancellationToken);

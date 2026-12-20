@@ -88,6 +88,13 @@ namespace Wms.Application.DTOs.ItemImport
         string ProductCode,
         bool IsUpdateExisting = true);
 
+    /// <summary>Sağlayıcıdan sitedeki ürün numarasına göre (Ticimax ürün kartı, ikas ürün kimliği) ürün çekip aktarma isteği.</summary>
+    public sealed record WmsImportItemByProductIdRequest(
+        Guid CompanyId,
+        string ProviderCode,
+        string ProductId,
+        bool IsUpdateExisting = true);
+
     /// <summary>Sağlayıcıdan barkoda göre ürün çekip aktarma isteği.</summary>
     public sealed record WmsImportItemByBarcodeRequest(
         Guid CompanyId,

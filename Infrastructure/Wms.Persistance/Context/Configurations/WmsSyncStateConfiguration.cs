@@ -20,6 +20,7 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.EntityType).IsRequired();
             builder.Property(e => e.SyncCursor).HasMaxLength(500);
             builder.Property(e => e.IsEnabled).IsRequired();
+            builder.Property(e => e.TransferModeCode).IsRequired();
             builder.Property(e => e.CreatedUserId).IsRequired();
             builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.CompanyExtensionId, e.EntityType }).IsUnique();

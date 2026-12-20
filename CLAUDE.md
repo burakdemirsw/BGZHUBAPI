@@ -483,7 +483,7 @@ ayrı üç projede yaşar. Yeni bir sağlayıcı eklemek çekirdek Domain/Applic
   `Migrations/Extension/2026-12-13/AddExtensionWebhookRejectedStatus.sql`, API'den önce; adres anahtarı bilinmeyen istek
   şirketi bulunamadığı için kaydedilmez; 30 günden eskiler en fazla saatte bir silinir) ve o sağlayıcı + türü
   işleyen `IExtensionWebhookHandler`'lara verilir: uygulama kendi katmanında uygular ve DI'a ekler (E-Ticaret SMS:
-  `TicimaxOrderSmsWebhookHandler`; Web Sitesi AI Asistanı ürün: `TicimaxStorefrontProductWebhookHandler`, ödeme / havale: `TicimaxStorefrontPaymentWebhookHandler`; WMS sipariş: `TicimaxWmsOrderWebhookHandler` / `IkasWmsOrderWebhookHandler`, yalnız firma veritabanı olan, WMS ayarı `OrderSync.WebhookEnabled` ve o mağazanın sipariş aktarımı açık şirkette; ikisini de şirket RAFTAKİP → Ayarlar'dan açar). Bir uygulama hata verirse diğerleri yine alır; yanıt 200 (işleyen yoksa da),
+  `TicimaxOrderSmsWebhookHandler`; Web Sitesi AI Asistanı ürün: `TicimaxStorefrontProductWebhookHandler`, ödeme / havale: `TicimaxStorefrontPaymentWebhookHandler`; WMS sipariş: `TicimaxWmsOrderWebhookHandler` / `IkasWmsOrderWebhookHandler`, WMS ürün: `TicimaxWmsItemWebhookHandler` / `IkasWmsItemWebhookHandler`; yalnız firma veritabanı olan ve o mağazanın aktarımı açık, yöntemi Webhook olan şirkette (`WmsTransferWebhookGate`); yöntemi şirket RAFTAKİP → Ayarlar'dan seçer). Bir uygulama hata verirse diğerleri yine alır; yanıt 200 (işleyen yoksa da),
   bilinmeyen adres 404 (`EXTENSION_033`), anahtar / kullanıcı adı / şifre hatası 401 (`EXTENSION_034`). Panel:
   `GET api/CompanyExtensions/{id}/webhook` (anahtar, kullanıcı adı, son bildirim, bugünkü sayı; bildirim gönderemeyen
   eklentide `isSupported` false) ve `POST …/{id}/webhook/generate` (anahtar ve kullanıcı adı ilk seferde oluşur ve kalır,
@@ -644,8 +644,20 @@ e-ticaret sitesi sağlayıcıları, iade talepleri, iade kuralları, takip ekran
     sonra yeni ve değişen kartlar gelir; sınıra takılan pencere yarıya bölünür, ürün atlanmaz. Durum satırı `ExecuteUpdate` ile
     yazılır: kart aktarımı bağlamın izlediği kayıtları temizler.
   - Açılan mağazanın siparişleri son `InitialLookbackDays` günden başlar; uzun süre kapalı kalan mağazada da öyledir.
-  - Bildirimle hemen sipariş alma (`OrderSync.WebhookEnabled`) aynı ekrandadır, yalnız sipariş aktarımı açık mağazada işler; ikas'ın
-    adresleri açılınca kaydedilir (`IExtensionWebhookService.SubscribeAsync`).
+  - **Aktarım yöntemi mağaza ve tür başına tektir (kullanıcı isteği, 2026-12-21): `WmsSyncStates.TransferModeCode` (`WmsSyncSource`:
+    1 Arka plan servisi, 2 Webhook, 3 Manuel; varsayılan 1).** Tek değer olduğundan iki yöntem aynı anda açık olamaz; ayrı aç / kapa
+    ayarı yazılmaz (eski `OrderSync.WebhookEnabled` kalktı, tanımı pasif). Arka plan işi Webhook / Manuel mağazayı yalnız
+    `RunRequestedDate` doluyken tarar ("Şimdi Aktar" ya da Webhook'a geçişte ilk aktarım); aktarım bitince boşaltılır. Webhook
+    bildirimini yalnız yöntemi Webhook olan açık mağaza işler (`WmsTransferWebhookGate`). Webhook'u olmayan site (Shopify) Webhook
+    seçemez (`ExtensionWebhookCodes.SupportedResources`); ikas'ın adresleri Webhook seçilince kaydedilir
+    (`IExtensionWebhookService.SubscribeAsync`).
+  - Ürün bildirimi kuyruğa alınır (`WmsItemWebhookQueue` → `WmsItemWebhookWorker`), ürün site numarasıyla yeniden okunur
+    (`IWmsItemSourceAdapter.FetchByProductIdAsync`, `IWmsItemSyncService.ImportByProductIdAsync`). API yeniden başlarken kuyrukta
+    kalan bildirim kaybolur; "Şimdi Aktar" toplar.
+  - **Ürün aktarımının sonucu kaydedilir: Ürünler → Ürün Aktarımları (`/wms/item-transfers`, `api/wms/item-transfers`, yetki
+    `MenuUrls.WmsItemTransfers`).** Ürün başına son sonuç `WmsItemTransfers` (aktarıldı / uyarıyla / aktarılamadı + neden,
+    `WmsItemTransferRecorder`; webhook dahil her yol yazar), servisin mağaza başına çalışmaları `WmsItemTransferRuns` (yalnız ürün
+    okunan tur, 90 gün). Yeni ürün aktarım yolu sonucu recorder'la yazar.
   - Ticimax tarihleri Türkiye saatiyle tutar: tarih aralığı `WmsTime.UtcToTurkey` ile sorulur.
 - **RAFTAKİP ürün kartı (kullanıcı isteği, 2026-12-20): liste ürün kodu başınadır, detayın sekmeleri varyant bazındadır.** Kart uçları
   `api/wms/items/{id}/…` (`WmsItemCardController`, `[WmsRecordAccessRequired(typeof(WmsItem))]`, menü `MenuUrls.WmsItems`), şirket

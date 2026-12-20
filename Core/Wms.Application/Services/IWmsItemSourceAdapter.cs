@@ -29,6 +29,13 @@ namespace Wms.Application.Services
         /// <summary>Ürün (stok) koduna uyan ürün kartlarını getirir.</summary>
         Task<IReadOnlyList<WmsItemImportRequest>> FetchByProductCodeAsync(Guid companyId, string productCode, CancellationToken cancellationToken = default);
 
+        /// <summary>
+        /// Sitedeki ürün numarasına (Ticimax ürün kartı, ikas ürün kimliği) uyan ürün kartını getirir; sitenin ürün bildirimi (webhook)
+        /// bu numarayı taşır. Numarayla okunamayan sitede boş döner.
+        /// </summary>
+        Task<IReadOnlyList<WmsItemImportRequest>> FetchByProductIdAsync(Guid companyId, string productId, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<WmsItemImportRequest>>([]);
+
         /// <summary>Barkoda uyan ürün kartını getirir.</summary>
         Task<IReadOnlyList<WmsItemImportRequest>> FetchByBarcodeAsync(Guid companyId, string barcode, CancellationToken cancellationToken = default);
 

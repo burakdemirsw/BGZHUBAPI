@@ -25,6 +25,7 @@ namespace Wms.Persistance.Concretes.Services.ItemImport
     /// Eşleştirme: barkod katalogda (WmsItemBarcodes) varsa o varyant esas alınır, taşınmaz; barkodu olmayan
     /// varyantlar kartın ürün koduna açılır. Görseller WmsItemImages'a yazılır. Sitenin fiyatı varyant bazında SATIS (ödenen)
     /// ve LISTE (indirimsiz) fiyat tiplerine yazılır; yalnız değiştiğinde bugünün tarihiyle satır açılır. Stok yazılmaz.
+    /// Kartın sonucu (aktarıldı / uyarıyla / aktarılamadı) <see cref="WmsItemTransferRecorder"/> ile Ürün Aktarımları'na yazılır.
     /// </summary>
     public sealed class WmsItemImportService : IWmsItemImportService
     {
@@ -35,6 +36,7 @@ namespace Wms.Persistance.Concretes.Services.ItemImport
         private readonly WmsDbContext _context;
         private readonly IWmsSystemUserProvider _systemUserProvider;
         private readonly IWmsOperationLogService _logService;
+        private readonly WmsItemTransferRecorder _transferRecorder;
         private readonly ILogger<WmsItemImportService> _logger;
 
         // Sadeleştirilmiş sağlayıcı kodu → dbo.ExtensionDefinitions'taki kod (günlük tablosunun FK hedefi).
@@ -47,11 +49,13 @@ namespace Wms.Persistance.Concretes.Services.ItemImport
             WmsDbContext context,
             IWmsSystemUserProvider systemUserProvider,
             IWmsOperationLogService logService,
+            WmsItemTransferRecorder transferRecorder,
             ILogger<WmsItemImportService> logger)
         {
             _context = context;
             _systemUserProvider = systemUserProvider;
             _logService = logService;
+            _transferRecorder = transferRecorder;
             _logger = logger;
         }
 
@@ -97,6 +101,8 @@ namespace Wms.Persistance.Concretes.Services.ItemImport
                         ownerId, cancellationToken);
                 }
 
+                // Ürün Aktarımları ekranı: ürünün son aktarımı (yazılamazsa aktarım etkilenmez).
+                await _transferRecorder.RecordSuccessAsync(companyId, ownerId, provider, request, result, cancellationToken);
                 return result;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -108,6 +114,7 @@ namespace Wms.Persistance.Concretes.Services.ItemImport
                 await _logService.WriteAsync(
                     BuildLogEntry(companyId, extensionCode, externalId, WmsLogSeverityCode.Error, ex.Message, WmsLogCodes.ImportFailed) with { Detail = ex.ToString() },
                     ownerId, cancellationToken);
+                await _transferRecorder.RecordFailureAsync(companyId, ownerId, provider, request, ex.Message, cancellationToken);
                 throw;
             }
         }

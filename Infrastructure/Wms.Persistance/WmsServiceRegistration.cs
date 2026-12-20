@@ -106,12 +106,16 @@ namespace Wms.Persistance
             // Zamanlanmış iş: çalışma/aralık dbo.BackgroundJobs (WMS_ORDER_SYNC) satırından yönetilir.
             services.AddScoped<IScheduledJob, WmsOrderSyncJob>();
 
-            // Sitenin sipariş bildirimi (webhook) → WMS. Şirket ayarıyla (OrderSync.WebhookEnabled) açılır, varsayılanı kapalı.
-            services.AddScoped<WmsOrderWebhookGate>();
+            // Sitenin bildirimi (webhook) → WMS. Yalnız aktarım yöntemi Webhook seçilen mağazanınki alınır (RAFTAKİP → Ayarlar).
+            services.AddScoped<Concretes.Services.Transfers.WmsTransferWebhookGate>();
             services.AddSingleton<WmsOrderWebhookQueue>();
             services.AddHostedService<WmsOrderWebhookWorker>();
             services.AddScoped<IExtensionWebhookHandler, TicimaxWmsOrderWebhookHandler>();
             services.AddScoped<IExtensionWebhookHandler, IkasWmsOrderWebhookHandler>();
+            services.AddSingleton<Concretes.Services.ItemImport.Webhook.WmsItemWebhookQueue>();
+            services.AddHostedService<Concretes.Services.ItemImport.Webhook.WmsItemWebhookWorker>();
+            services.AddScoped<IExtensionWebhookHandler, Concretes.Services.ItemImport.Webhook.TicimaxWmsItemWebhookHandler>();
+            services.AddScoped<IExtensionWebhookHandler, Concretes.Services.ItemImport.Webhook.IkasWmsItemWebhookHandler>();
 
             // Veri çekilebilecek mağazalar ve şirketin aktarımı mağaza bazında açıp kapatması (RAFTAKİP → Ayarlar).
             services.AddScoped<Concretes.Services.Transfers.WmsSourceStoreReader>();
@@ -129,6 +133,9 @@ namespace Wms.Persistance
 
             // Ürün aktarımı: website/pazaryeri ürün kartları → WMS katalog tabloları (fiyat SATIS / LISTE tiplerine yazılır, stok aktarılmaz).
             services.AddScoped<IWmsItemImportService, Concretes.Services.ItemImport.WmsItemImportService>();
+            // Ürün Aktarımları: kartın sonucunu yazan sınıf (aktarım servisi kullanır) ve ekranın okuma servisi
+            services.AddScoped<Concretes.Services.ItemImport.WmsItemTransferRecorder>();
+            services.AddScoped<IWmsItemTransferService, Concretes.Services.ItemImport.WmsItemTransferService>();
             services.AddScoped<IWmsItemSyncService, Concretes.Services.ItemImport.WmsItemSyncService>();
             // Zamanlanmış ürün senkronu (WMS_ITEM_SYNC): ürün aktarımını açan mağazaların ürün kartları kataloğa.
             services.Configure<WmsItemSyncOptions>(configuration.GetSection(WmsItemSyncOptions.SectionName));

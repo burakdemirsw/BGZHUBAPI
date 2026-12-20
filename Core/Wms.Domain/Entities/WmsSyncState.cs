@@ -20,5 +20,7 @@ namespace Wms.Domain.Entities
         public byte? LastRunStatus { get; set; }
         public string? LastErrorMessage { get; set; }
         public bool IsEnabled { get; set; }
+        public byte TransferModeCode { get; set; }
+        public DateTime? RunRequestedDate { get; set; }
     }
 }

@@ -16,7 +16,6 @@ using Wms.Application.Services;
 using Wms.Domain.Entities;
 using Wms.Domain.Enums;
 using Wms.Domain.Exceptions;
-using Wms.Persistance.Concretes.Services.OrderImport.Webhook;
 using Wms.Persistance.Concretes.Services.Transfers;
 using Wms.Persistance.Context;
 
@@ -26,7 +25,8 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
     /// Şirketin aktif pazaryeri / website mağazalarını (CompanyExtensions) adaptörlerle tarar, gelen siparişleri
     /// <see cref="IWmsOrderImportService"/> ile aktarır ve kaldığı yeri WmsSyncStates'te tutar.
     /// Arka plan taraması yalnız şirketin RAFTAKİP → Ayarlar'da sipariş aktarımını açtığı mağazalara bakar (satırı olmayan mağaza
-    /// kapalıdır); mağaza listesi ana veritabanından yalnızca okunur (<see cref="WmsSourceStoreReader"/>).
+    /// kapalıdır); mağaza listesi ana veritabanından yalnızca okunur (<see cref="WmsSourceStoreReader"/>). Yöntemi Webhook ya da Manuel
+    /// olan mağaza yalnız aktarım istendiyse (<c>RunRequestedDate</c>: "Şimdi aktar", webhook'ta ilk aktarım) taranır.
     /// </summary>
     public sealed class WmsOrderSyncService : IWmsOrderSyncService
     {
@@ -40,7 +40,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
         private readonly ISubscriptionServiceGate _serviceGate;
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly ICompanyDatabaseDirectory _companyDatabases;
-        private readonly WmsOrderWebhookGate _webhookGate;
+        private readonly WmsTransferWebhookGate _webhookGate;
         private readonly ILogger<WmsOrderSyncService> _logger;
 
         public WmsOrderSyncService(
@@ -54,7 +54,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             ISubscriptionServiceGate serviceGate,
             IServiceScopeFactory scopeFactory,
             ICompanyDatabaseDirectory companyDatabases,
-            WmsOrderWebhookGate webhookGate,
+            WmsTransferWebhookGate webhookGate,
             ILogger<WmsOrderSyncService> logger)
         {
             _context = context;
@@ -271,7 +271,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                 throw WmsErrors.OrderImportProviderNotSupported(providerCode);
 
             // Bildirim sıradayken ayar kapatılmış ya da şirketin işleri durdurulmuş olabilir.
-            if (await _webhookGate.GetClosedReasonAsync(request.CompanyId, request.CompanyExtensionId, cancellationToken) is not null
+            if (await _webhookGate.GetClosedReasonAsync(request.CompanyId, request.CompanyExtensionId, WmsIntegrationEntityType.Order, cancellationToken) is not null
                 || await _serviceGate.IsStoppedAsync(request.CompanyId, null, cancellationToken))
                 return [];
 
@@ -353,11 +353,19 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                 return new WmsOrderSyncResult(target.CompanyId, target.ProviderCode, target.CompanyExtensionId, now, now, 0, 0, 0, 0, 0, [], ["Senkron bu mağaza için kapalı."]);
             }
 
+            // Webhook / Manuel seçili mağazaya arka plan taraması yalnız aktarım istendiyse bakar; yöntemler birbirini dışlar.
+            var isRequested = state.RunRequestedDate is not null;
+            if (!isManual && !isRequested && state.TransferModeCode != (byte)WmsSyncSource.Service)
+            {
+                return new WmsOrderSyncResult(target.CompanyId, target.ProviderCode, target.CompanyExtensionId, now, now, 0, 0, 0, 0, 0, [],
+                    ["Mağazanın aktarım yöntemi arka plan servisi değil; bu turda atlandı."]);
+            }
+
             // Pencere ve sınırlar mağaza ayarından gelir (WmsOrderImportSettings); satır yoksa appsettings.
             var settings = await _settingService.ResolveAsync(target.CompanyId, target.ProviderCode, cancellationToken);
 
             // Mağaza bazlı tarama sıklığı: arka plan turu erken geldiyse bu mağaza atlanır.
-            if (!isManual && state.LastRunDate is { } lastRunDate && settings.SyncIntervalMinutes > 0
+            if (!isManual && !isRequested && state.LastRunDate is { } lastRunDate && settings.SyncIntervalMinutes > 0
                 && lastRunDate.AddMinutes(settings.SyncIntervalMinutes) > now)
             {
                 return new WmsOrderSyncResult(target.CompanyId, target.ProviderCode, target.CompanyExtensionId, now, now, 0, 0, 0, 0, 0, [],
@@ -375,6 +383,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             var limit = maxOrders ?? settings.MaxOrdersPerRun;
             int fetched = 0, created = 0, updated = 0, skipped = 0, failed = 0;
             var fetchFailed = false;
+            var limitReached = false;
 
             try
             {
@@ -430,6 +439,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                         // Yarım kalan parça bir sonraki taramada baştan alınır (aktarım idempotent olduğu için güvenli).
                         warnings.Add($"Mağaza başına sipariş sınırına ({limit}) ulaşıldı; kalanlar bir sonraki taramada çekilir.");
                         windowEnd = chunkStart;
+                        limitReached = true;
                         break;
                     }
                 }
@@ -461,6 +471,9 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             state.LastErrorMessage = errors.Count == 0 ? null : string.Join(Environment.NewLine, errors);
             if (!fetchFailed && (startDate is null || windowEnd > (state.LastSyncedDate ?? DateTime.MinValue)))
                 state.LastSyncedDate = windowEnd;
+            // İstenen aktarım bitti (sınıra takıldıysa kalanı sonraki turda sürer); hata verdiyse yeniden istenene kadar denenmez.
+            if (!isManual && isRequested && !limitReached)
+                state.RunRequestedDate = null;
             state.LastUpdatedUserId = userId;
             state.UpdatedDate = DateTime.UtcNow;
             await _context.SaveChangesAsync(cancellationToken);

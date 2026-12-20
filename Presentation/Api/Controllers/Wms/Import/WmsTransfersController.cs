@@ -7,8 +7,8 @@ using Wms.Application.Services;
 namespace Api.Controllers.Wms.Import;
 
 /// <summary>
-/// RAFTAKİP → Ayarlar: şirket ürün ve sipariş aktarımını mağaza bazında açar, kapatır ve hemen çalıştırır. Bütün uçlar ekranın
-/// güncel durumunu döner.
+/// RAFTAKİP → Ayarlar: şirket ürün ve sipariş aktarımını mağaza bazında açar, kapatır, yöntemini seçer (arka plan servisi / webhook /
+/// manuel) ve hemen çalıştırır. Bütün uçlar ekranın güncel durumunu döner.
 /// </summary>
 [CompanyAccessRequired]
 [MenuAccessRequired(MenuUrls.WmsSettings)]
@@ -27,15 +27,10 @@ public class WmsTransfersController : WmsControllerBase
     public async Task<ActionResult<ApiResponse<WmsTransferOverview>>> GetOverviewAsync([FromBody] WmsTransferOverviewRequest request, CancellationToken cancellationToken)
         => Result(await _service.GetOverviewAsync(request.CompanyId, cancellationToken));
 
-    /// <summary>Mağazanın ürün ya da sipariş aktarımını açar / kapatır; açılınca ilk aktarım hemen sıraya girer.</summary>
+    /// <summary>Mağazanın ürün ya da sipariş aktarımını açar / kapatır ve yöntemini değiştirir.</summary>
     [HttpPost("store")]
     public async Task<ActionResult<ApiResponse<WmsTransferOverview>>> SetStoreAsync([FromBody] UpdateWmsStoreTransferRequest request, CancellationToken cancellationToken)
         => Result(await _service.SetStoreAsync(request, RequiredUserId, cancellationToken));
-
-    /// <summary>Siparişi sitenin bildirimi gelince hemen almayı açar / kapatır.</summary>
-    [HttpPost("order-notice")]
-    public async Task<ActionResult<ApiResponse<WmsTransferOverview>>> SetOrderNoticeAsync([FromBody] UpdateWmsOrderNoticeRequest request, CancellationToken cancellationToken)
-        => Result(await _service.SetOrderNoticeAsync(request, RequiredUserId, cancellationToken));
 
     /// <summary>Açık aktarımı beklemeden çalıştırır.</summary>
     [HttpPost("run")]

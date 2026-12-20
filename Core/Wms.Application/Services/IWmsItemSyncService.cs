@@ -13,6 +13,9 @@ namespace Wms.Application.Services
     {
         Task<WmsItemImportBatchResult> ImportByProductCodeAsync(WmsImportItemByProductCodeRequest request, Guid? userId, CancellationToken cancellationToken = default);
 
+        /// <summary>Sitedeki ürün numarasıyla okunan kartı aktarır (sitenin ürün bildirimi); sitede yoksa boş sonuç döner, hata vermez.</summary>
+        Task<WmsItemImportBatchResult> ImportByProductIdAsync(WmsImportItemByProductIdRequest request, Guid? userId, CancellationToken cancellationToken = default);
+
         Task<WmsItemImportBatchResult> ImportByBarcodeAsync(WmsImportItemByBarcodeRequest request, Guid? userId, CancellationToken cancellationToken = default);
 
         Task<WmsItemImportBatchResult> ImportByDateRangeAsync(WmsImportItemsByDateRangeRequest request, Guid? userId, CancellationToken cancellationToken = default);

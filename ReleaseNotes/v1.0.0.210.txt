@@ -1,0 +1,13 @@
+Sürüm 1.0.0.210 - 21.12.2026 01:58
+
+RAFTAKİP (WMS) - Ürün Aktarımları
+- Web sitesinden gelen her ürünün aktarım sonucu (aktarıldı, uyarıyla aktarıldı, aktarılamadı) nedeniyle birlikte kaydedilir.
+- Ürün aktarım servisinin her çalışması mağaza bazında kaydedilir (okunan, yeni, güncellenen, aktarılamayan ürün sayısı);
+  90 günden eski kayıtlar kendiliğinden silinir.
+
+RAFTAKİP (WMS) - Ayarlar
+- Ürün ve sipariş aktarımında her mağaza için tek yöntem seçilir: Arka Plan Servisi, Webhook ya da Manuel. Bir yöntem seçilince
+  öteki ikisi kapanır.
+- Webhook seçilen mağazada ürünler de sitenin bildirimiyle aktarılır (Ticimax, ikas). İlk seçimde bütün ürünler bir kez aktarılır,
+  sonra yalnız değişen ürün gelir.
+- Manuel seçilen mağaza yalnız "Şimdi Aktar" ile aktarılır.

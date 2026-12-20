@@ -8,12 +8,14 @@ using Extension.Application.Services.Webhook;
 using Extension.Domain.Entities;
 using Microsoft.Extensions.DependencyInjection;
 using Wms.Application.Services;
+using Wms.Domain.Enums;
+using Wms.Persistance.Concretes.Services.Transfers;
 
 namespace Wms.Persistance.Concretes.Services.OrderImport.Webhook
 {
     /// <summary>
     /// Sitenin sipariş bildirimlerini WMS'e veren işleyicilerin ortak kısmı. Bildirim eklenti katmanında doğrulanmış ve
-    /// kaydedilmiştir; burada WMS'in bu şirkette kurulu ve webhook ile sipariş almanın açık olduğuna bakılır, gövdeden yalnız
+    /// kaydedilmiştir; burada WMS'in bu şirkette kurulu ve mağazanın sipariş aktarım yönteminin Webhook olduğuna bakılır, gövdeden yalnız
     /// hangi siparişin değiştiği okunur (<see cref="ReadOrderKey"/>) ve sıraya alınır. Sipariş siteden okunur.
     /// </summary>
     public abstract class WmsOrderWebhookHandlerBase(
@@ -42,8 +44,8 @@ namespace Wms.Persistance.Concretes.Services.OrderImport.Webhook
             await using (var scope = scopeFactory.CreateAsyncScope())
             {
                 scope.ServiceProvider.GetRequiredService<IWmsTenantScope>().Use(context.CompanyId);
-                var closedReason = await scope.ServiceProvider.GetRequiredService<WmsOrderWebhookGate>()
-                    .GetClosedReasonAsync(context.CompanyId, context.CompanyExtensionId, cancellationToken);
+                var closedReason = await scope.ServiceProvider.GetRequiredService<WmsTransferWebhookGate>()
+                    .GetClosedReasonAsync(context.CompanyId, context.CompanyExtensionId, WmsIntegrationEntityType.Order, cancellationToken);
                 if (closedReason is not null)
                     return ExtensionWebhookHandleResult.NotHandled(closedReason);
             }
