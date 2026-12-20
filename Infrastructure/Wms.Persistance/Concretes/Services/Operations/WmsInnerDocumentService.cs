@@ -23,8 +23,9 @@ namespace Wms.Persistance.Concretes.Services.Operations
     /// <para>Fiş taslak tutulmaz: kaydedilince tamamlanır. Numara (<c>1-{işlem tipi}-{sıra}</c>, sıra işlem tipi başına), başlık,
     /// satırlar ve stok hareketleri tek veritabanı işlemindedir; stok yetmeyen satır olursa fiş de numara da geri alınır.</para>
     /// <para>Stok hareketinin türü transferde TRF, girişte / çıkışta INN'dir; fişin işlem tipi (CI, CO, SCRAP…) hareketin
-    /// <c>InnerProcessCode</c>'unda kalır. Raf, fiş satırında değil raf hareketindedir (Nebim'deki gibi fiş depo seviyesindedir):
-    /// raf hareketi fişe <c>ReferenceId = InnerHeaderId</c> ile bağlıdır.</para>
+    /// <c>InnerProcessCode</c>'unda kalır. Fiş yalnız depo stoğunu değiştirir (kullanıcı isteği, 2026-12-21): raf seçilmez, raflar
+    /// değişmez; stok motoruna <see cref="WmsStockPostRequest.WarehouseOnly"/> ile yazılır, raflı depoda çıkış depo stoğunun
+    /// tamamına bakar. Raf stoğu Raf Takip işlemleriyle düzeltilir.</para>
     /// <para>Seçilebilen işlem tipleri tablodan gelir (WmsInnerProcess: türü tutan, stoğu değiştiren, aktif). Set birleştirme /
     /// çözme ürünün kendisini değiştirdiği için bu fişle yapılmaz.</para>
     /// </remarks>
@@ -66,13 +67,13 @@ namespace Wms.Persistance.Concretes.Services.Operations
             var warehouses = await _context.Set<WmsWarehouse>().AsNoTracking()
                 .Where(w => w.CompanyId == request.CompanyId && w.IsActive)
                 .OrderByDescending(w => w.IsDefault).ThenBy(w => w.WarehouseCode)
-                .Select(w => new { w.WarehouseCode, w.UseShelf, w.IsDefault })
+                .Select(w => new { w.WarehouseCode, w.IsDefault })
                 .ToListAsync(cancellationToken);
             // Depo adı ortak haritadan (adın durduğu yer orada değişir)
             var names = await _context.GetWarehouseDescriptionsAsync(request.CompanyId,
                 warehouses.Select(w => w.WarehouseCode).ToList(), cancellationToken);
             return warehouses
-                .Select(w => new WmsInnerWarehouseOption(w.WarehouseCode, names.Describe(w.WarehouseCode) ?? w.WarehouseCode, w.UseShelf, w.IsDefault))
+                .Select(w => new WmsInnerWarehouseOption(w.WarehouseCode, names.Describe(w.WarehouseCode) ?? w.WarehouseCode, w.IsDefault))
                 .ToList();
         }
 
@@ -174,7 +175,7 @@ namespace Wms.Persistance.Concretes.Services.Operations
                 .ToList();
         }
 
-        /// <summary>Varyantların depodaki stoğu ve rafa konmamış kısmı.</summary>
+        /// <summary>Varyantların depo stoğu (rafsız ve raftaki birlikte).</summary>
         private async Task<List<WmsInnerVariantStock>> GetStocksAsync(Guid companyId, WmsWarehouse warehouse, IReadOnlyList<WmsItemKey> keys,
             CancellationToken ct)
         {
@@ -184,17 +185,11 @@ namespace Wms.Persistance.Concretes.Services.Operations
                 .GroupBy(s => new { s.ItemCode, s.ColorCode, s.ItemDim1Code })
                 .Select(g => new { g.Key.ItemCode, g.Key.ColorCode, g.Key.ItemDim1Code, Quantity = g.Sum(s => s.In_Quantity - s.Out_Quantity) })
                 .ToListAsync(ct);
-            var shelved = warehouse.UseShelf
-                ? await _lookup.GetShelfStockAsync(companyId, warehouse.WarehouseCode, itemCodes, null, ct)
-                : [];
             var items = await _lookup.DescribeAsync(companyId, keys, ct);
 
-            return keys.Select(key =>
-            {
-                var quantity = balances.Where(b => SameKey(key, b.ItemCode, b.ColorCode, b.ItemDim1Code)).Sum(b => b.Quantity);
-                var onShelves = shelved.Where(s => SameKey(key, s.Key.ItemCode, s.Key.ColorCode, s.Key.ItemDim1Code)).Sum(s => s.Quantity);
-                return new WmsInnerVariantStock(items[key], quantity, warehouse.UseShelf ? Math.Max(quantity - onShelves, 0) : quantity);
-            }).ToList();
+            return keys.Select(key => new WmsInnerVariantStock(items[key],
+                    balances.Where(b => SameKey(key, b.ItemCode, b.ColorCode, b.ItemDim1Code)).Sum(b => b.Quantity)))
+                .ToList();
         }
 
         // ══════════════════════════════════════════════════════════════════════════════
@@ -232,22 +227,14 @@ namespace Wms.Persistance.Concretes.Services.Operations
                 .Where(l => l.InnerHeaderId == header.Id && l.CompanyId == request.CompanyId)
                 .OrderBy(l => l.SortOrder)
                 .ToListAsync(cancellationToken);
-            var moves = await _context.Set<WmsShelfTransaction>().AsNoTracking()
-                .Where(t => t.CompanyId == request.CompanyId && t.ReferenceId == header.Id)
-                .OrderBy(t => t.MovementDate)
-                .ToListAsync(cancellationToken);
-
-            var keys = lines.Select(l => new WmsItemKey(l.ItemCode, l.ColorCode, l.ItemDim1Code))
-                .Concat(moves.Select(m => new WmsItemKey(m.ItemCode, m.ColorCode, m.ItemDim1Code)));
+            var keys = lines.Select(l => new WmsItemKey(l.ItemCode, l.ColorCode, l.ItemDim1Code));
             var items = await _lookup.DescribeAsync(request.CompanyId, keys, cancellationToken);
             var summary = (await SummarizeAsync(request.CompanyId, [header], cancellationToken))[0];
 
             return new WmsInnerDocumentDetail(
                 summary,
                 lines.Select(l => new WmsInnerDocumentLineView(l.SortOrder, items[new WmsItemKey(l.ItemCode, l.ColorCode, l.ItemDim1Code)],
-                    l.Quantity, l.UsedBarcode, l.LineDescription)).ToList(),
-                moves.Select(m => new WmsInnerShelfMovement(items[new WmsItemKey(m.ItemCode, m.ColorCode, m.ItemDim1Code)], m.WarehouseCode,
-                    m.FromShelfCode, m.ToShelfCode, m.Quantity)).ToList());
+                    l.Quantity, l.UsedBarcode, l.LineDescription)).ToList());
         }
 
         private async Task<List<WmsInnerDocumentSummary>> SummarizeAsync(Guid companyId, IReadOnlyList<WmsInnerHeader> headers, CancellationToken ct)
@@ -323,7 +310,7 @@ namespace Wms.Persistance.Concretes.Services.Operations
                 throw WmsErrors.InnerDocumentInvalidRequest("Fiş tarihi ileri bir gün olamaz.");
             var description = WmsOperationLookup.Clean(request.Description, 500);
 
-            var lines = await NormalizeLinesAsync(request, warehouse, toWarehouse, cancellationToken);
+            var lines = NormalizeLines(request);
             var itemTypes = await ValidateItemsAsync(request.CompanyId, lines, cancellationToken);
 
             var headerId = await _lookup.InTransactionAsync(async ct =>
@@ -396,7 +383,7 @@ namespace Wms.Persistance.Concretes.Services.Operations
                         DocumentNumber = header.InnerNumber,
                         DocumentDate = documentDate.ToDateTime(TimeOnly.FromDateTime(operation)),
                         InnerProcessCode = processCode,
-                        ShelfReferenceType = WmsShelfReferenceType.Manual
+                        WarehouseOnly = true
                     },
                     userId, ct);
 
@@ -407,8 +394,7 @@ namespace Wms.Persistance.Concretes.Services.Operations
         }
 
         /// <summary>
-        /// Giriş: depoya giriş (raf verilmişse rafa). Çıkış: depodan çıkış (raf verilmişse raftan, verilmemişse rafa konmamış stoktan).
-        /// Transfer: çıkış deposundan çıkış + giriş deposuna çıkış depolu giriş.
+        /// Giriş: depoya giriş. Çıkış: depodan çıkış. Transfer: çıkış deposundan çıkış + giriş deposuna çıkış depolu giriş. Raf yoktur.
         /// </summary>
         private static List<WmsStockPostLine> BuildStockLines(WmsInnerTransType transType, WmsWarehouse warehouse, WmsWarehouse? toWarehouse,
             IReadOnlyList<DocumentLine> lines)
@@ -419,15 +405,15 @@ namespace Wms.Persistance.Concretes.Services.Operations
                 switch (transType)
                 {
                     case WmsInnerTransType.In:
-                        result.Add(StockLine(WmsStockTransType.In, warehouse.WarehouseCode, line, line.ShelfCode, fromWarehouseCode: null));
+                        result.Add(StockLine(WmsStockTransType.In, warehouse.WarehouseCode, line, fromWarehouseCode: null));
                         break;
                     case WmsInnerTransType.Out:
-                        result.Add(StockLine(WmsStockTransType.Out, warehouse.WarehouseCode, line, line.ShelfCode, fromWarehouseCode: null));
+                        result.Add(StockLine(WmsStockTransType.Out, warehouse.WarehouseCode, line, fromWarehouseCode: null));
                         break;
                     default:
                         var target = toWarehouse ?? throw WmsErrors.InnerDocumentInvalidRequest("Giriş deposu seçilmelidir.");
-                        result.Add(StockLine(WmsStockTransType.Out, warehouse.WarehouseCode, line, line.ShelfCode, fromWarehouseCode: null));
-                        result.Add(StockLine(WmsStockTransType.In, target.WarehouseCode, line, line.ToShelfCode, warehouse.WarehouseCode));
+                        result.Add(StockLine(WmsStockTransType.Out, warehouse.WarehouseCode, line, fromWarehouseCode: null));
+                        result.Add(StockLine(WmsStockTransType.In, target.WarehouseCode, line, warehouse.WarehouseCode));
                         break;
                 }
             }
@@ -435,22 +421,19 @@ namespace Wms.Persistance.Concretes.Services.Operations
             return result;
         }
 
-        private static WmsStockPostLine StockLine(WmsStockTransType direction, string warehouseCode, DocumentLine line, string? shelfCode,
+        private static WmsStockPostLine StockLine(WmsStockTransType direction, string warehouseCode, DocumentLine line,
             string? fromWarehouseCode) => new(direction, warehouseCode, line.Key.ItemCode, line.Quantity)
         {
             ColorCode = line.Key.ColorCode,
             ItemDim1Code = line.Key.ItemDim1Code,
-            ShelfCode = shelfCode,
             Barcode = line.Barcode,
             FromWarehouseCode = fromWarehouseCode,
             LineDescription = line.LineDescription
         };
 
-        /// <summary>Satırları doğrular; raf kodu ya da barkodu deponun raf koduna çevrilir.</summary>
-        private async Task<List<DocumentLine>> NormalizeLinesAsync(WmsInnerDocumentCreateRequest request, WmsWarehouse warehouse,
-            WmsWarehouse? toWarehouse, CancellationToken ct)
+        /// <summary>Satırları doğrular (adet, ürün kodu).</summary>
+        private static List<DocumentLine> NormalizeLines(WmsInnerDocumentCreateRequest request)
         {
-            var shelves = new Dictionary<(string Warehouse, string Shelf), string>();
             var result = new List<DocumentLine>(request.Lines.Count);
             for (var i = 0; i < request.Lines.Count; i++)
             {
@@ -462,38 +445,14 @@ namespace Wms.Persistance.Concretes.Services.Operations
                 if (itemCode is null || itemCode.Length > 100)
                     throw WmsErrors.InnerDocumentInvalidRequest($"{label}: ürün seçilmelidir.");
 
-                var shelf = await ResolveShelfAsync(request.CompanyId, warehouse, line.ShelfCode, label, shelves, ct);
-                var toShelf = toWarehouse is null ? null : await ResolveShelfAsync(request.CompanyId, toWarehouse, line.ToShelfCode, label, shelves, ct);
-
                 result.Add(new DocumentLine(
                     new WmsItemKey(itemCode, WmsOperationLookup.Clean(line.ColorCode, 30), WmsOperationLookup.Clean(line.ItemDim1Code, 30)),
                     line.Quantity,
                     WmsOperationLookup.Clean(line.Barcode, 100),
-                    shelf,
-                    toShelf,
                     WmsOperationLookup.Clean(line.LineDescription, 500)));
             }
 
             return result;
-        }
-
-        private async Task<string?> ResolveShelfAsync(Guid companyId, WmsWarehouse warehouse, string? value, string label,
-            Dictionary<(string Warehouse, string Shelf), string> cache, CancellationToken ct)
-        {
-            var text = value?.Trim();
-            if (string.IsNullOrEmpty(text))
-                return null;
-            if (!warehouse.UseShelf)
-                throw WmsErrors.InnerDocumentInvalidRequest($"{label}: {warehouse.WarehouseCode} deposunda raf kullanılmıyor; raf boş bırakılmalıdır.");
-
-            var cacheKey = (warehouse.WarehouseCode, text.ToUpperInvariant());
-            if (!cache.TryGetValue(cacheKey, out var shelfCode))
-            {
-                shelfCode = (await _lookup.GetShelfAsync(companyId, warehouse.WarehouseCode, text, ct)).ShelfCode;
-                cache[cacheKey] = shelfCode;
-            }
-
-            return shelfCode;
         }
 
         /// <summary>
@@ -581,6 +540,6 @@ namespace Wms.Persistance.Concretes.Services.Operations
             && WmsDescriptionLookups.SameCode(key.ColorCode, colorCode)
             && WmsDescriptionLookups.SameCode(key.ItemDim1Code, itemDim1Code);
 
-        private sealed record DocumentLine(WmsItemKey Key, int Quantity, string? Barcode, string? ShelfCode, string? ToShelfCode, string? LineDescription);
+        private sealed record DocumentLine(WmsItemKey Key, int Quantity, string? Barcode, string? LineDescription);
     }
 }

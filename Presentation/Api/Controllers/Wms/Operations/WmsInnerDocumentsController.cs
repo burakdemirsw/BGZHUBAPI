@@ -23,7 +23,7 @@ public class WmsInnerDocumentsController : WmsControllerBase
 
     // ── Ortak: depolar, işlem tipleri ve ürün arama ──
 
-    /// <summary>Fişte seçilebilecek aktif depolar (raf kullanıp kullanmadığıyla).</summary>
+    /// <summary>Fişte seçilebilecek aktif depolar.</summary>
     [HttpPost("warehouses")]
     [MenuAccessRequired(MenuUrls.WmsStockIn, MenuUrls.WmsStockOut, MenuUrls.WmsWarehouseTransfers)]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<WmsInnerWarehouseOption>>>> GetWarehousesAsync([FromBody] WmsInnerWarehousesRequest request,

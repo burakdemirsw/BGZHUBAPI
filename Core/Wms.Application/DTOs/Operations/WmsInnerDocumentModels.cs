@@ -27,10 +27,10 @@ namespace Wms.Application.DTOs.Operations
         Cancelled = 9
     }
 
-    /// <summary>Fişte seçilebilecek aktif depolar; <c>UseShelf</c> açıksa satırda raf verilebilir.</summary>
+    /// <summary>Fişte seçilebilecek aktif depolar.</summary>
     public sealed record WmsInnerWarehousesRequest(Guid CompanyId);
 
-    public sealed record WmsInnerWarehouseOption(string WarehouseCode, string WarehouseDescription, bool UseShelf, bool IsDefault);
+    public sealed record WmsInnerWarehouseOption(string WarehouseCode, string WarehouseDescription, bool IsDefault);
 
     /// <summary>Fişte seçilebilecek işlem tipleri (stoğu değiştiren, aktif; set birleştirme / çözme hariç).</summary>
     public sealed record WmsInnerProcessesRequest(Guid CompanyId, WmsInnerTransType TransType);
@@ -56,11 +56,8 @@ namespace Wms.Application.DTOs.Operations
         Search = 3
     }
 
-    /// <summary>
-    /// Varyant ve depodaki stoğu: <c>WarehouseQuantity</c> depo stoğu, <c>UnshelvedQuantity</c> raflı depoda rafa konmamış kısmı
-    /// (raf vermeden yapılan çıkış buradan düşer).
-    /// </summary>
-    public sealed record WmsInnerVariantStock(WmsOperationItem Item, int WarehouseQuantity, int UnshelvedQuantity);
+    /// <summary>Varyant ve depo stoğu (rafsız ve raftaki birlikte; fiş raflara bakmaz).</summary>
+    public sealed record WmsInnerVariantStock(WmsOperationItem Item, int WarehouseQuantity);
 
     public sealed record WmsInnerItemOption(string ItemCode, string? ItemDescription, string? ImageUrl);
 
@@ -73,7 +70,8 @@ namespace Wms.Application.DTOs.Operations
     /// <summary>
     /// Yeni fiş. Kaydedilince tamamlanmış olur ve stoğa hemen yazılır (stok motoru, aynı işlemde): girişte depoya eklenir,
     /// çıkışta düşülür, transferde çıkış deposundan düşülüp giriş deposuna eklenir. Stok yetmeyen satır olursa hiçbiri yazılmaz.
-    /// <c>TransType</c>'ı uç belirler (her türün kendi menü yetkisi vardır).
+    /// Yalnız depo stoğu değişir, raf seçilmez ve raflar değişmez (kullanıcı isteği, 2026-12-21); raflı depoda çıkış depo stoğunun
+    /// tamamına bakar. <c>TransType</c>'ı uç belirler (her türün kendi menü yetkisi vardır).
     /// </summary>
     public sealed record WmsInnerDocumentCreateRequest(
         Guid CompanyId,
@@ -91,11 +89,7 @@ namespace Wms.Application.DTOs.Operations
         public string? Description { get; init; }
     }
 
-    /// <summary>
-    /// Fiş satırı: ürün + renk + beden ve adet (koli barkodunda çarpılmış adet). <c>ShelfCode</c> raflı depoda isteğe bağlıdır:
-    /// girişte ürünün konduğu, çıkışta ve transferde alındığı raf; verilmezse rafa konmamış stoğa eklenir / ondan düşülür.
-    /// <c>ToShelfCode</c> yalnız transferde, giriş deposundaki raftır. Raf kodu ya da raf barkodu yazılabilir.
-    /// </summary>
+    /// <summary>Fiş satırı: ürün + renk + beden ve adet (koli barkodunda çarpılmış adet).</summary>
     public sealed record WmsInnerDocumentLineRequest(string ItemCode, int Quantity)
     {
         public string? ColorCode { get; init; }
@@ -103,10 +97,6 @@ namespace Wms.Application.DTOs.Operations
         public string? ItemDim1Code { get; init; }
 
         public string? Barcode { get; init; }
-
-        public string? ShelfCode { get; init; }
-
-        public string? ToShelfCode { get; init; }
 
         public string? LineDescription { get; init; }
     }
@@ -145,11 +135,5 @@ namespace Wms.Application.DTOs.Operations
 
     public sealed record WmsInnerDocumentLineView(int SortOrder, WmsOperationItem Item, int Quantity, string? UsedBarcode, string? LineDescription);
 
-    /// <summary>Fişin raf hareketi: <c>FromShelfCode</c> ürünün alındığı, <c>ToShelfCode</c> konduğu raf.</summary>
-    public sealed record WmsInnerShelfMovement(WmsOperationItem Item, string WarehouseCode, string? FromShelfCode, string? ToShelfCode, int Quantity);
-
-    public sealed record WmsInnerDocumentDetail(
-        WmsInnerDocumentSummary Document,
-        IReadOnlyList<WmsInnerDocumentLineView> Lines,
-        IReadOnlyList<WmsInnerShelfMovement> ShelfMovements);
+    public sealed record WmsInnerDocumentDetail(WmsInnerDocumentSummary Document, IReadOnlyList<WmsInnerDocumentLineView> Lines);
 }

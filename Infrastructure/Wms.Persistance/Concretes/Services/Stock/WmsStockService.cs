@@ -25,6 +25,8 @@ namespace Wms.Persistance.Concretes.Services.Stock
     /// Stok üç yerde durur ve birlikte değişir: hareket kaydı (WmsStock, WmsShelfTransactions), depo stoğu (WmsWarehouseStock) ve
     /// raf stoğu (WmsShelfStock). Raflı depoda rafa konmamış mal da depo stoğundadır: rafsız stok = depo stoğu − rafların toplamı.
     /// Raf belirtmeden depodan çıkış ve rafa yerleştirme rafsız stoktan düşer; böylece raftaki ürün toplanmadan sevk edilemez.
+    /// İstisna Depo İşlemleri fişleridir (<see cref="WmsStockPostRequest.WarehouseOnly"/>): yalnız depo stoğu değişir, çıkış depo
+    /// stoğunun tamamına bakar, raflar değişmez.
     /// </remarks>
     public sealed class WmsStockService : IWmsStockService
     {
@@ -57,6 +59,8 @@ namespace Wms.Persistance.Concretes.Services.Stock
                 throw WmsErrors.StockInvalidRequest("en az bir satır gerekir.");
 
             var lines = request.Lines.Select(NormalizeLine).ToList();
+            if (request.WarehouseOnly && lines.Any(l => l.ShelfCode is not null))
+                throw WmsErrors.StockInvalidRequest("yalnız depo stoğunu değiştiren harekette raf verilemez.");
             var isCount = processCode == WmsStockProcessCodes.Count;
             var ownerId = await _systemUserProvider.ResolveAsync(userId, cancellationToken);
 
@@ -88,10 +92,11 @@ namespace Wms.Persistance.Concretes.Services.Stock
                     var isIn = line.Direction == WmsStockTransType.In;
                     var check = !isIn && !warehouse.PermitNegativeStock;
 
-                    // Raf verilmeyen çıkış rafsız stoktan düşer (raftaki ürün önce raftan alınmalı).
+                    // Raf verilmeyen çıkış rafsız stoktan düşer (raftaki ürün önce raftan alınmalı); yalnız depo stoğunu
+                    // değiştiren hareket (WarehouseOnly) depo stoğunun tamamına bakar.
+                    var unshelvedOnly = check && line.ShelfCode is null && warehouse.UseShelf && !request.WarehouseOnly;
                     var available = await ChangeWarehouseStockAsync(request.CompanyId, warehouse, line.Key, itemTypes[line.Key.ItemCode],
-                        isIn ? line.Quantity : 0, isIn ? 0 : line.Quantity, check, unshelvedOnly: check && line.ShelfCode is null && warehouse.UseShelf,
-                        ownerId, now, ct);
+                        isIn ? line.Quantity : 0, isIn ? 0 : line.Quantity, check, unshelvedOnly, ownerId, now, ct);
                     if (available is { } warehouseAvailable)
                         throw WmsErrors.StockInsufficient(line.Key.Label, $"{warehouse.WarehouseCode} deposunda", warehouseAvailable, line.Quantity);
 

@@ -1,0 +1,5 @@
+Sürüm 1.0.0.213 - 21.12.2026 02:46
+
+RAFTAKİP (WMS) - Depo İşlemleri
+- Stok Ekle, Stok Çıkart ve Depolar Arası Transfer fişleri yalnız depo stoğunu değiştirir; raf seçilmez, raflar değişmez.
+  Raflı depoda stok çıkarırken depodaki toplam stoğa bakılır.

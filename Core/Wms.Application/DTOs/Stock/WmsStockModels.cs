@@ -39,6 +39,12 @@ namespace Wms.Application.DTOs.Stock
 
         /// <summary>Raf hareketinin kaynağı (sipariş, iade, sayım, elle); raflı satır yoksa kullanılmaz.</summary>
         public WmsShelfReferenceType? ShelfReferenceType { get; init; }
+
+        /// <summary>
+        /// Yalnız depo stoğu değişir, raflara bakılmaz (Depo İşlemleri fişleri): satırda raf verilemez, raflı depoda çıkış rafsız
+        /// stoğa değil depo stoğunun tamamına bakar. Raf stoğu Raf Takip işlemleriyle düzeltilir.
+        /// </summary>
+        public bool WarehouseOnly { get; init; }
     }
 
     /// <summary>Hareketin bir satırı: <c>Direction</c> depoya giriş ya da depodan çıkış, <c>Quantity</c> sıfırdan büyük adettir.</summary>

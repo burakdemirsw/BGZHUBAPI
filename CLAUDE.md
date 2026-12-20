@@ -643,8 +643,9 @@ e-ticaret sitesi sağlayıcıları, iade talepleri, iade kuralları, takip ekran
   kaydedilir, tamamlanmış açılır ve aynı işlemde stok motoruna yazılır (giriş / çıkış `INN`, transfer `TRF`: çıkış + giriş
   satırı); bir satır yetmezse hiçbiri yazılmaz. İşlem tipleri `InnerProcess`'ten gelir (stoğu etkileyen, aktif; `LINK` /
   `ULINK` açılmaz). Uçlar türe göre ayrıdır (`stock-in` / `stock-out` / `transfers`), yetki menüdendir (`MenuUrls.WmsStockIn` /
-  `WmsStockOut` / `WmsWarehouseTransfers`). Fişin raf hareketi `ShelfTransactions.ReferenceId` = fiş kimliğidir. Kaydedilen fiş
-  değişmez; iptal / ters kayıt henüz yoktur.
+  `WmsStockOut` / `WmsWarehouseTransfers`). **Fiş yalnız depo stoğunu değiştirir, raf seçilmez (kullanıcı isteği, 2026-12-21):**
+  stok motoruna `WmsStockPostRequest.WarehouseOnly` ile yazılır, raflı depoda çıkış depo stoğunun tamamına bakar (rafsız stoğa
+  değil), raflar değişmez; raf stoğu Raf Takip işlemleriyle düzeltilir. Kaydedilen fiş değişmez; iptal / ters kayıt henüz yoktur.
 - **Ürün ve sipariş aktarımını şirket kendisi açar / kapatır (kullanıcı isteği, 2026-12-20): RAFTAKİP → Ayarlar (`/wms/settings`,
   `api/wms/transfers`, `IWmsTransferService`, yetki `MenuUrls.WmsSettings`).** Seçim mağaza başına `WmsSyncStates.IsEnabled`'dır
   (EntityType: sipariş 1, ürün 3); **satırı olmayan mağaza kapalıdır**. `WMS_ITEM_SYNC` / `WMS_ORDER_SYNC` işleri platformda açık durur,
