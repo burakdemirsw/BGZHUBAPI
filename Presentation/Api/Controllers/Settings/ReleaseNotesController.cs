@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Ai.Application.Services;
 using Api.Common;
 using Api.Common.Models;
 using Application.DTOs.ReleaseNote;
@@ -14,6 +15,7 @@ namespace Api.Controllers;
 /// (DeployController); ekleme / düzeltme / silme yalnız Sistem Yöneticisi'ne açıktır.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
+[AiActionApp("Sürüm Notları")]
 [ApiController]
 [Route("api/[controller]")]
 public class ReleaseNotesController : ControllerBase
@@ -41,6 +43,7 @@ public class ReleaseNotesController : ControllerBase
     /// <summary>
     /// Notları yeniden eskiye döner; Target boşsa client ve API notları birlikte.
     /// </summary>
+    [AiAction("release_notes.list", AiAppActionKind.Read, "Panelin sürüm notları, yeniden eskiye: her sürümde hangi ekranda ne değişti, ne zaman yayınlandı.", MenuUrl = MenuUrls.ReleaseNotes, Guidance = "target: Client (panel ekranları) ya da Api (arka plandaki işler); boşsa ikisi de. Kullanıcı \"son güncellemede ne değişti\" derse en yeni sürümlerden özetle; sürüm numarasını ve tarihini de yaz.")]
     [HttpPost("list")]
     public async Task<ActionResult<ApiResponse<List<ReleaseNoteResponse>>>> GetListAsync([FromBody] ReleaseNoteListRequest request)
     {

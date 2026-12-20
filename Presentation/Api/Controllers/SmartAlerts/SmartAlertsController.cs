@@ -83,7 +83,7 @@ public class SmartAlertsController(
     }
 
     /// <summary>Otomasyonu kurar ya da düzenler (kimlik varsa); düzenlemede olay değişmez.</summary>
-    [AiAction("smart_alerts.save_automation", AiAppActionKind.Change, "Otomasyon kurar (id boş) ya da düzenler (id dolu; olay değişmez). Olay kodunu ve sınırları önce smart_alerts.get_catalog ile oku; ürün seçilecekse ürün kimliklerini smart_alerts.list_products ile, ürün grubu (ör. Çok Satanlar) seçilecekse grup kimliklerini (productGroupIds) smart_alerts.list_product_groups ile bul. startDate ve endDate (yyyy-MM-dd, bitiş günü dahil) zorunludur; bitiş başlangıçtan en çok 30 gün sonra olabilir (sınır smart_alerts.get_catalog'daki maxScheduleDays). Kullanıcı tarih söylemediyse sor. Düzenlemede ürün, grup ve müşteri listesinin tamamı ve tarihler de gönderilir; gönderilmeyen tarih kalkar.", CurrentValueAction = "smart_alerts.list_automations")]
+    [AiAction("smart_alerts.save_automation", AiAppActionKind.Change, "Otomasyon kurar (id boş) ya da düzenler (id dolu; olay değişmez). Olay kodunu ve sınırları önce smart_alerts.get_catalog ile oku; ürün seçilecekse ürün kimliklerini smart_alerts.list_products ile, ürün grubu (ör. Çok Satanlar) seçilecekse grup kimliklerini (productGroupIds) smart_alerts.list_product_groups ile bul. Ürünün bütün varyasyonları için ürün kimliği productIds'e, yalnız bazı bedenleri / renkleri için varyasyon kimlikleri (smart_alerts.list_products → variants) variantIds'e yazılır. startDate ve endDate (yyyy-MM-dd, bitiş günü dahil) zorunludur; bitiş başlangıçtan en çok 30 gün sonra olabilir (sınır smart_alerts.get_catalog'daki maxScheduleDays). Kullanıcı tarih söylemediyse sor. Düzenlemede ürün, varyasyon (list_automations → products'ta variantId dolu olanlar), grup ve müşteri listesinin tamamı ve tarihler de gönderilir; gönderilmeyen ürün, varyasyon ve tarih kalkar.", CurrentValueAction = "smart_alerts.list_automations")]
     [HttpPost("automations/save")]
     [MenuAccessRequired(MenuUrls.SmartAlerts)]
     public async Task<ActionResult<ApiResponse<SmartAlertAutomationResponse>>> SaveAutomationAsync(
@@ -121,7 +121,7 @@ public class SmartAlertsController(
     /// İzlenen sitelerin ürünleri; otomasyonda ve ürün grubunda elle seçilir (Otomasyonlar ya da Ürün Grupları menüsü). Ürünler
     /// sitenin ilk okumasından sonra gelir.
     /// </summary>
-    [AiAction("smart_alerts.list_products", AiAppActionKind.Read, "İzlenen sitelerin ürünleri, ada / stok koduna göre aranır (searchTerm); otomasyonda elle seçilecek ürünün kimliği buradan alınır.")]
+    [AiAction("smart_alerts.list_products", AiAppActionKind.Read, "İzlenen sitelerin ürünleri ve varyasyonları (beden / renk), ada / stok koduna / barkoda göre aranır (searchTerm); otomasyonda ve ürün grubunda seçilecek ürünün ya da varyasyonun kimliği buradan alınır.")]
     [HttpPost("products/paged")]
     [MenuAccessRequired(MenuUrls.SmartAlerts, MenuUrls.SmartAlertProductGroups)]
     public async Task<ActionResult<ApiResponse<PagedResult<SmartAlertPickerProductResponse>>>> GetProductsAsync(
@@ -151,7 +151,7 @@ public class SmartAlertsController(
     }
 
     /// <summary>Ürün grubunu kurar ya da düzenler (kimlik varsa); grubu kullanan otomasyonlar değişikliği hemen görür.</summary>
-    [AiAction("smart_alerts.save_product_group", AiAppActionKind.Change, "Ürün grubu kurar (id boş) ya da düzenler (id dolu): ad şirkette tekil, productIds gruptaki ürünlerin tamamı (en az 1). Ürün kimliklerini smart_alerts.list_products ile bul. Grubu kullanan otomasyonlar değişikliği hemen görür.", CurrentValueAction = "smart_alerts.list_product_groups")]
+    [AiAction("smart_alerts.save_product_group", AiAppActionKind.Change, "Ürün grubu kurar (id boş) ya da düzenler (id dolu): ad şirkette tekil, productIds bütün varyasyonlarıyla gruptaki ürünlerin, variantIds yalnız bazı bedenleri / renkleri seçilen ürünlerin varyasyonlarının tamamı (ikisinden en az 1; düzenlemede smart_alerts.get_product_group'taki variantId dolu olanlar da gönderilir, gönderilmeyen çıkar). Kimlikleri smart_alerts.list_products ile bul. Grubu kullanan otomasyonlar değişikliği hemen görür.", CurrentValueAction = "smart_alerts.list_product_groups")]
     [HttpPost("product-groups/save")]
     [MenuAccessRequired(MenuUrls.SmartAlertProductGroups)]
     public async Task<ActionResult<ApiResponse<SmartAlertProductGroupSummaryResponse>>> SaveProductGroupAsync(

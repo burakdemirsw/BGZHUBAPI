@@ -1414,7 +1414,9 @@ Sistem Yöneticisi'ne atanır (menü script'i `Wms/2026-12-14/MergeOrderTracking
     (liste, ayrıntı, atama, okundu / arşiv / sabitleme, AI'yı durdurma, cevap taslağı), Web Sitesi AI Asistanı (siparişler,
     taslaklar, iptaller, haber bekleyenler, müşteriler, ürünler, ayarlar, ödeme yöntemleri, engelli numaralar, sohbet etiketleri),
     Hazır Cevaplar, Bilgi Bankası, Yapay Zekâ Ayarları (AI Sohbet'in cevap kuralları ve sesli sohbet ayarları), Bildirimler, Abonelik ve Kredi, AI Kullanımı,
-    Eklentiler (liste, bağlantı testi), RAFTAKİP (WMS) (müşteri, ürün, sipariş, depo okuma).
+    Eklentiler (liste, bağlantı testi), RAFTAKİP (WMS) (müşteri, ürün, sipariş, depo okuma), Sepet Hatırlatma (ayarlar, kurallar,
+    SMS metinleri, hediye çeki, durum, hatırlatma kayıtları, ödemesiz siparişler; SMS gönderme ve deneme SMS'i açılmaz), Sosyal
+    Medya AI Asistanı (ayarlar, hesap başına AI aç / kapa, engelli hesaplar), Sürüm Notları (okuma).
 - **Canlı adımlar ve durdurma** (`IAiChatRunTracker`, singleton, sunucunun belleğinde): her adım SignalR `AiChatStep` olayıyla
   soran kullanıcıya gider; `messages` yanıtında süren cevabın adımları `progress`, biten cevabınki `summary`'dedir (cevapla
   saklanır). Adımın metni `AiChatStepDescriber`'dadır, araç adı / ham hata yazılmaz; modelin araç çağrısına yazdığı kısa not

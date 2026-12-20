@@ -1,0 +1,11 @@
+Sürüm 1.0.0.202 - 20.12.2026 03:13
+
+AI Sohbet
+- Sepet Hatırlatma artık AI Sohbet'ten yönetilebiliyor: uygulamayı açıp kapatma, site ve SMS terminali seçimi, bekleme
+  süresi ve gönderim saatleri, SMS metinleri, hediye çeki ayarları; durumu, hatırlatma kayıtlarını ve ödemesi bekleyen
+  siparişleri sorabilirsiniz. Değişiklikler yine onayınızla yapılır, sohbetten müşteriye SMS gönderilmez.
+- Sosyal Medya AI Asistanı'nın ayarları da AI Sohbet'ten değiştirilebiliyor: hesap başına asistanı açıp kapatma, engelli
+  hesap ekleme / çıkarma ve asistanın diğer ayarları.
+- "Son güncellemede ne değişti?" diye sorduğunuzda AI Sohbet sürüm notlarından özetliyor.
+- Otomasyonlar ve ürün gruplarında beden / renk (varyasyon) seçimi AI Sohbet'ten de yapılabiliyor; sohbetten düzenlenen
+  otomasyonda seçili bedenler artık korunuyor.

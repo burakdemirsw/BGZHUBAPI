@@ -114,6 +114,9 @@ public static class MenuUrls
     /// <summary>AI Kullanımı.</summary>
     public const string AiUsage = "/ai-usage";
 
+    /// <summary>Sürüm Notları (uygulamanın ve API'nin değişiklikleri).</summary>
+    public const string ReleaseNotes = "/release-notes";
+
     /// <summary>RAFTAKİP (WMS) → Cari Hesaplar (müşteri, tedarikçi, mağaza...).</summary>
     public const string WmsCurrAcc = "/wms/curr-acc";
 
