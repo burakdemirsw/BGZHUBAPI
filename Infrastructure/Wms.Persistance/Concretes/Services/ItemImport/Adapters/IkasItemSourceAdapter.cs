@@ -95,14 +95,21 @@ namespace Wms.Persistance.Concretes.Services.ItemImport.Adapters
 
         private WmsItemImportRequest Map(IkasProductDetailResponse product, string[] colorKeywords, string[] sizeKeywords)
         {
-            var variants = product.Variants.Select(v => new WmsImportItemVariant(
-                ExternalVariantId: v.Id,
-                Barcodes: v.Barcodes.Where(b => !string.IsNullOrWhiteSpace(b)).Select(b => b.Trim()).ToList(),
-                ColorName: FindVariantValue(v.VariantValues, colorKeywords),
-                SizeName: FindVariantValue(v.VariantValues, sizeKeywords),
-                IsActive: v.IsActive)
+            var variants = product.Variants.Select(v =>
             {
-                StockCode = WmsImportText.Trim(v.Sku)
+                var (salePrice, listPrice) = WmsItemSourceMapping.ResolvePrices(v.SellPrice, v.DiscountPrice);
+                return new WmsImportItemVariant(
+                    ExternalVariantId: v.Id,
+                    Barcodes: v.Barcodes.Where(b => !string.IsNullOrWhiteSpace(b)).Select(b => b.Trim()).ToList(),
+                    ColorName: FindVariantValue(v.VariantValues, colorKeywords),
+                    SizeName: FindVariantValue(v.VariantValues, sizeKeywords),
+                    IsActive: v.IsActive)
+                {
+                    StockCode = WmsImportText.Trim(v.Sku),
+                    SalePrice = salePrice,
+                    ListPrice = listPrice,
+                    CurrencyCode = WmsImportText.Trim(v.Currency)
+                };
             }).ToList();
 
             return new WmsItemImportRequest(

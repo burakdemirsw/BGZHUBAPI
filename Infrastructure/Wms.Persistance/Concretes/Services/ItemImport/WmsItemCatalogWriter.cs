@@ -166,13 +166,14 @@ namespace Wms.Persistance.Concretes.Services.ItemImport
         }
 
         /// <summary>
-        /// Ürün + renk + beden kombinasyonunun (partisiz) görsellerini sağlayıcı sırasıyla yazar; ilk görsel kapaktır.
-        /// <paramref name="isReplace"/> false ise yalnızca görseli olmayan kombinasyona eklenir. Liste boşsa dokunulmaz:
-        /// sağlayıcının görsel göndermemesi elle eklenen görselleri silmez.
+        /// Ürün + renk + beden kombinasyonunun (partisiz) siteden gelen görsellerini sağlayıcı sırasıyla yazar. Elle eklenen görsel
+        /// (SourceProvider boş) silinmez, sırası ve kapaklığı değişmez; site görselleri boş sıra numaralarına yazılır ve elle seçilmiş kapak
+        /// yoksa ilk site görseli kapaktır. <paramref name="isReplace"/> false ise yalnızca hiç görseli olmayan kombinasyona eklenir. Liste
+        /// boşsa dokunulmaz: sağlayıcının görsel göndermemesi var olan görselleri silmez.
         /// </summary>
         /// <returns>Görseller eklendi veya değiştiyse true.</returns>
         public static async Task<bool> SyncImagesAsync(WmsDbContext context, WmsCatalogStamp stamp, string itemCode, string? colorCode, string? dim1Code,
-            IEnumerable<string?> imageUrls, bool isReplace, CancellationToken ct)
+            IEnumerable<string?> imageUrls, bool isReplace, string sourceProvider, CancellationToken ct)
         {
             var urls = NormalizeImageUrls(imageUrls);
             if (urls.Count == 0)
@@ -183,33 +184,49 @@ namespace Wms.Persistance.Concretes.Services.ItemImport
                 .Where(x => x.CompanyId == stamp.CompanyId && x.ItemCode == itemCode && x.ColorCode == colorCode && x.ItemDim1Code == dim1Code && x.BatchCode == null)
                 .OrderBy(x => x.SortOrder)
                 .ToListAsync(ct);
+            var siteImages = existing.Where(x => x.SourceProvider is not null).ToList();
+            var manualImages = existing.Where(x => x.SourceProvider is null).ToList();
 
-            if (existing.Count > 0 && (!isReplace || existing.Select(x => x.ImageUrl).SequenceEqual(urls, StringComparer.Ordinal)))
+            if (existing.Count > 0 && !isReplace)
+                return false;
+            if (siteImages.Count > 0 && siteImages.Select(x => x.ImageUrl).SequenceEqual(urls, StringComparer.Ordinal))
                 return false;
 
-            // Sıra UNIQUE kısıtındadır; yerinde güncelleme sıra çakıştırabileceği için eski liste önce silinir.
-            if (existing.Count > 0)
+            // Sıra UNIQUE kısıtındadır; yerinde güncelleme sıra çakıştırabileceği için eski site listesi önce silinir.
+            if (siteImages.Count > 0)
             {
-                images.RemoveRange(existing);
+                images.RemoveRange(siteImages);
                 await context.SaveChangesAsync(ct);
             }
 
-            images.AddRange(urls.Select((url, index) => new WmsItemImage
+            var usedOrders = manualImages.Select(x => x.SortOrder).ToHashSet();
+            var manualUrls = manualImages.Select(x => x.ImageUrl).ToHashSet(StringComparer.Ordinal);
+            var hasCover = manualImages.Any(x => x.IsDefault);
+            var sortOrder = 0;
+            var isFirst = true;
+            foreach (var url in urls.Where(u => !manualUrls.Contains(u)))
             {
-                Id = Guid.NewGuid(),
-                CompanyId = stamp.CompanyId,
-                ItemCode = itemCode,
-                ColorCode = colorCode,
-                ItemDim1Code = dim1Code,
-                SortOrder = index + 1,
-                ImageUrl = url,
-                IsDefault = index == 0,
-                IsActive = true,
-                CreatedUserId = stamp.UserId,
-                LastUpdatedUserId = stamp.UserId,
-                CreatedDate = stamp.Now,
-                UpdatedDate = stamp.Now
-            }));
+                do { sortOrder++; } while (usedOrders.Contains(sortOrder));
+                images.Add(new WmsItemImage
+                {
+                    Id = Guid.NewGuid(),
+                    CompanyId = stamp.CompanyId,
+                    ItemCode = itemCode,
+                    ColorCode = colorCode,
+                    ItemDim1Code = dim1Code,
+                    SortOrder = sortOrder,
+                    ImageUrl = url,
+                    IsDefault = isFirst && !hasCover,
+                    IsActive = true,
+                    SourceProvider = sourceProvider,
+                    CreatedUserId = stamp.UserId,
+                    LastUpdatedUserId = stamp.UserId,
+                    CreatedDate = stamp.Now,
+                    UpdatedDate = stamp.Now
+                });
+                isFirst = false;
+            }
+
             await context.SaveChangesAsync(ct);
             return true;
         }
@@ -219,7 +236,7 @@ namespace Wms.Persistance.Concretes.Services.ItemImport
         /// Sipariş satırı katalog kaynağı sayılmadığı için mevcut görseli değiştirmez.
         /// </summary>
         public static async Task EnsureImageAsync(WmsDbContext context, WmsCatalogStamp stamp, string itemCode, string? colorCode, string? dim1Code,
-            string? imageUrl, CancellationToken ct)
+            string? imageUrl, string sourceProvider, CancellationToken ct)
         {
             if (NormalizeImageUrls([imageUrl]).Count == 0)
                 return;
@@ -229,7 +246,7 @@ namespace Wms.Persistance.Concretes.Services.ItemImport
                 && (x.ColorCode == null || x.ColorCode == colorCode)
                 && (x.ItemDim1Code == null || x.ItemDim1Code == dim1Code), ct);
             if (!isCovered)
-                await SyncImagesAsync(context, stamp, itemCode, colorCode, null, [imageUrl], isReplace: false, ct);
+                await SyncImagesAsync(context, stamp, itemCode, colorCode, null, [imageUrl], isReplace: false, sourceProvider, ct);
         }
 
         private static List<string> NormalizeImageUrls(IEnumerable<string?>? imageUrls) =>

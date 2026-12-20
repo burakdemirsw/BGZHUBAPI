@@ -1016,6 +1016,59 @@ BEGIN
 END
 GO
 
+-- Ürün benzerlik tipleri (Benzer Ürün, Alternatif, Kombin ...): şirket tanımlar, benzer ürün bağı bir tipe bağlanır.
+IF OBJECT_ID(N'dbo.WmsItemSimilarityType', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsItemSimilarityType
+    (
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemSimilarityType PRIMARY KEY DEFAULT NEWID(),
+        CompanyId                   UNIQUEIDENTIFIER NOT NULL,
+        SimilarityTypeCode          NVARCHAR(30)     NOT NULL,
+        SimilarityTypeDescription   NVARCHAR(100)    NOT NULL,
+        SortOrder                   INT              NOT NULL DEFAULT 0,
+        IsActive                    BIT              NOT NULL DEFAULT 1,
+        CreatedUserId               UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsItemSimilarityType UNIQUE (CompanyId, SimilarityTypeCode),
+        CONSTRAINT FK_WmsItemSimilarityType_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsItemSimilarityType_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsItemSimilarityType_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+END
+GO
+
+/*
+    Benzer ürünler (ara tablo): ürün kodu bazındadır, varyanta inmez. Bağ yönlüdür (ürün → benzer ürün); karşılıklı eklenen bağ iki satır
+    yazar. Benzer ürüne FK verilmez: ürün silinince kendi satırları cascade ile gider, başka ürünün listesindeki satırı servis temizler.
+*/
+IF OBJECT_ID(N'dbo.WmsItemSimilarities', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsItemSimilarities
+    (
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemSimilarities PRIMARY KEY DEFAULT NEWID(),
+        CompanyId           UNIQUEIDENTIFIER NOT NULL,
+        ItemCode            NVARCHAR(100)    NOT NULL,
+        SimilarItemCode     NVARCHAR(100)    NOT NULL,
+        SimilarityTypeCode  NVARCHAR(30)     NOT NULL,
+        SortOrder           INT              NOT NULL DEFAULT 0,
+        CreatedUserId       UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsItemSimilarities UNIQUE (CompanyId, ItemCode, SimilarItemCode, SimilarityTypeCode),
+        CONSTRAINT CK_WmsItemSimilarities_NotSelf CHECK (ItemCode <> SimilarItemCode),
+        CONSTRAINT FK_WmsItemSimilarities_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WmsItems (CompanyId, ItemCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsItemSimilarities_SimilarityType FOREIGN KEY (CompanyId, SimilarityTypeCode) REFERENCES dbo.WmsItemSimilarityType (CompanyId, SimilarityTypeCode),
+        CONSTRAINT FK_WmsItemSimilarities_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsItemSimilarities_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsItemSimilarities_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+    CREATE INDEX IX_WmsItemSimilarities_Similar ON dbo.WmsItemSimilarities (CompanyId, SimilarItemCode);
+END
+GO
+
 -- Ürün test tipleri (Nebim cdItemTestType): kalite / iade kontrolü tanımları.
 IF OBJECT_ID(N'dbo.WmsItemTestType', N'U') IS NULL
 BEGIN
@@ -1136,6 +1189,7 @@ BEGIN
         ImageUrl            NVARCHAR(1000)   NOT NULL,
         IsDefault           BIT              NOT NULL DEFAULT 0,  -- listelerde gösterilecek kapak görseli
         IsActive            BIT              NOT NULL DEFAULT 1,
+        SourceProvider      NVARCHAR(30)     NULL,  -- siteden aktarılan görselin mağaza kodu (TICIMAX, IKAS ...); boşsa elle eklendi, aktarım dokunmaz
         CreatedUserId       UNIQUEIDENTIFIER NOT NULL,
         CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
         LastUpdatedUserId   UNIQUEIDENTIFIER NOT NULL,

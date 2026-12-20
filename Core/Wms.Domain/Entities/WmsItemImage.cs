@@ -19,5 +19,6 @@ namespace Wms.Domain.Entities
         public string ImageUrl { get; set; } = string.Empty;
         public bool IsDefault { get; set; }
         public bool IsActive { get; set; }
+        public string? SourceProvider { get; set; }
     }
 }

@@ -23,6 +23,7 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.ImageUrl).HasMaxLength(1000).IsRequired();
             builder.Property(e => e.IsDefault).IsRequired();
             builder.Property(e => e.IsActive).IsRequired();
+            builder.Property(e => e.SourceProvider).HasMaxLength(30);
             builder.Property(e => e.CreatedUserId).IsRequired();
             builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.CompanyId, e.ItemCode, e.ColorCode, e.ItemDim1Code, e.BatchCode, e.SortOrder }).IsUnique();

@@ -18,6 +18,7 @@ namespace Wms.Application.DTOs.Generated
         string ImageUrl,
         bool IsDefault,
         bool IsActive,
+        string? SourceProvider,
         Guid CreatedUserId,
         DateTime CreatedDate,
         Guid LastUpdatedUserId,
@@ -32,7 +33,8 @@ namespace Wms.Application.DTOs.Generated
         int SortOrder,
         string ImageUrl,
         bool IsDefault,
-        bool IsActive);
+        bool IsActive,
+        string? SourceProvider);
 
     public record UpdateItemImageRequest(
         string ItemCode,
@@ -42,5 +44,6 @@ namespace Wms.Application.DTOs.Generated
         int SortOrder,
         string ImageUrl,
         bool IsDefault,
-        bool IsActive);
+        bool IsActive,
+        string? SourceProvider);
 }

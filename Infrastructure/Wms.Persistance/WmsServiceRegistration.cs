@@ -80,6 +80,12 @@ namespace Wms.Persistance
             services.AddScoped<IWmsOrderService, WmsOrderService>();
             services.AddScoped<IWmsCurrAccService, WmsCurrAccService>();
             services.AddScoped<IWmsItemService, WmsItemService>();
+            // Ürün kartı ve tanımları (RAFTAKİP → Ürünler): yeni ürün, sekmeler (varyant, barkod, fiyat, fotoğraf ...), fiyat tipi, hiyerarşi.
+            services.AddScoped<IWmsItemCardService, Concretes.Services.Items.WmsItemCardService>();
+            services.AddScoped<IWmsItemVariantService, Concretes.Services.Items.WmsItemVariantService>();
+            services.AddScoped<IWmsItemGalleryService, Concretes.Services.Items.WmsItemGalleryService>();
+            services.AddScoped<IWmsItemSimilarityService, Concretes.Services.Items.WmsItemSimilarityService>();
+            services.AddScoped<IWmsItemDefinitionService, Concretes.Services.Items.WmsItemDefinitionService>();
             // Sipariş Takip & İade'nin iade talepleri ve ayarları WMS tablolarını kullanır ama servisleri OrderTracking.Persistance'tadır
             // (AddOrderTrackingServices).
 
@@ -119,7 +125,7 @@ namespace Wms.Persistance
             services.AddScoped<IWmsPickingOperationService, Concretes.Services.Operations.WmsPickingOperationService>();
             services.AddScoped<IWmsPackingService, Concretes.Services.Operations.WmsPackingService>();
 
-            // Ürün aktarımı: website/pazaryeri ürün kartları → WMS katalog tabloları (stok/fiyat aktarılmaz).
+            // Ürün aktarımı: website/pazaryeri ürün kartları → WMS katalog tabloları (fiyat SATIS / LISTE tiplerine yazılır, stok aktarılmaz).
             services.AddScoped<IWmsItemImportService, Concretes.Services.ItemImport.WmsItemImportService>();
             services.AddScoped<IWmsItemSyncService, Concretes.Services.ItemImport.WmsItemSyncService>();
             // Zamanlanmış ürün senkronu (WMS_ITEM_SYNC): ürün aktarımını açan mağazaların ürün kartları kataloğa.

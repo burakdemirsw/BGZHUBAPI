@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Wms.Application.DTOs.Order;
 
 namespace Wms.Application.DTOs.Item
 {
@@ -44,12 +43,11 @@ namespace Wms.Application.DTOs.Item
         List<WmsItemVariantDetail> Variants,
         List<WmsItemBarcodeDetail> Barcodes,
         List<WmsItemPriceDetail> Prices,
+        List<WmsItemImageDetail> Images,
         List<WmsItemAttributeDetail> Attributes,
         List<WmsItemNoteDetail> Notes,
-        List<WmsItemStockDetail> Stocks,
-        List<WmsItemShelfStockDetail> ShelfStocks,
-        WmsItemOrderStats OrderStats,
-        List<WmsOrderListItem> RecentOrders);
+        List<WmsItemHierarchyStep> Hierarchy,
+        List<WmsItemSimilarDetail> SimilarItems);
 
     public record WmsItemCardDetail(
         Guid Id,
@@ -62,6 +60,18 @@ namespace Wms.Application.DTOs.Item
         string? ImageUrl,
         int StockQuantity,
         bool IsActive,
+        byte? ItemDimTypeCode,
+        string? ItemDimTypeDescription,
+        string? UnitOfMeasureCode1,
+        string? ItemTaxGrCode,
+        string? ItemTaxGrDescription,
+        bool UsePOS,
+        bool UseStore,
+        bool UseInternet,
+        bool UseSerialNumber,
+        bool UseBatch,
+        int? ProductHierarchyId,
+        List<WmsItemCurrentPrice> CurrentPrices,
         Guid CreatedUserId,
         string? CreatedUserName,
         Guid LastUpdatedUserId,
@@ -84,8 +94,11 @@ namespace Wms.Application.DTOs.Item
         string? ImageUrl,
         bool UseInternet,
         bool IsActive,
+        bool IsSalesOrderClosed,
+        bool IsPurchaseOrderClosed,
         int StockQuantity,
-        List<string> Barcodes);
+        List<string> Barcodes,
+        List<WmsItemCurrentPrice> CurrentPrices);
 
     public record WmsItemBarcodeDetail(
         Guid Id,
@@ -116,35 +129,40 @@ namespace Wms.Application.DTOs.Item
         string AttributeCode,
         string? AttributeDescription);
 
-    public record WmsItemNoteDetail(int LineNumber, string Note);
+    public record WmsItemNoteDetail(Guid Id, int LineNumber, string Note);
 
-    /// <summary>Depo + varyant bazında stok (WmsStock hareketlerinin giriş − çıkış toplamı).</summary>
-    public record WmsItemStockDetail(
-        string OfficeCode,
-        string WarehouseCode,
-        string? WarehouseDescription,
+    /// <summary>Varyantın (ya da ürünün) bugün geçerli fiyatı: en yeni tarihli kayıt. IsInherited: varyanta özel fiyat yok, ürünün genel fiyatı.</summary>
+    public record WmsItemCurrentPrice(
+        string BasePriceCode,
+        string? BasePriceDescription,
+        decimal Price,
+        string CurrencyCode,
+        DateOnly PriceDate,
+        bool IsInherited);
+
+    /// <summary>Ürün görseli. Renk / beden boşsa genel görseldir; SourceProvider doluysa siteden gelmiştir (site değişince yenilenir).</summary>
+    public record WmsItemImageDetail(
+        Guid Id,
         string? ColorCode,
+        string? ColorDescription,
         string? ItemDim1Code,
-        int InQuantity,
-        int OutQuantity,
-        int Quantity);
+        string? ItemDim1Description,
+        int SortOrder,
+        string ImageUrl,
+        bool IsDefault,
+        string? SourceProvider);
 
-    /// <summary>Raf bazında stok; yalnızca bakiyesi sıfır olmayan raflar döner.</summary>
-    public record WmsItemShelfStockDetail(
-        string WarehouseCode,
-        string ShelfCode,
-        string? ColorCode,
-        string? ItemDim1Code,
-        string? BatchCode,
-        int Quantity,
-        DateTime? LastMovementDate,
-        DateTime? LastCountDate);
+    /// <summary>Ürünün hiyerarşi dalındaki bir seviye (1 Kadın > 2 Üst Giyim > 3 Triko).</summary>
+    public record WmsItemHierarchyStep(int LevelNumber, string LevelName, int Code, string? Description);
 
-    /// <summary>Ürünün geçtiği sipariş satırlarının özeti (iptal siparişler dahil adetler ayrı gösterilir).</summary>
-    public record WmsItemOrderStats(
-        int OrderCount,
-        int OrderedQuantity,
-        int CancelledQuantity,
-        int ReturnedQuantity,
-        DateOnly? LastOrderDate);
+    /// <summary>Benzer ürün. ItemId boşsa benzer ürünün kartı silinmiştir. IsMutual: öbür üründe de bu ürün aynı tiple kayıtlı.</summary>
+    public record WmsItemSimilarDetail(
+        Guid Id,
+        Guid? ItemId,
+        string SimilarItemCode,
+        string? ItemDescription,
+        string? ImageUrl,
+        string SimilarityTypeCode,
+        string? SimilarityTypeDescription,
+        bool IsMutual);
 }

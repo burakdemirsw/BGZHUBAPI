@@ -74,6 +74,18 @@ namespace Wms.Persistance.Concretes.Services.ItemImport.Adapters
             return products.Select(p => Map(p, keywords.Color, keywords.Size)).ToList();
         }
 
+        /// <summary>Ticimax fiyatı KDV hariç tutulabilir; WMS'in satış / liste fiyat tipleri KDV dahildir.</summary>
+        private static decimal? WithVat(TicimaxVariantResponse variant, double price)
+        {
+            if (!double.IsFinite(price) || price <= 0 || price > 1_000_000_000)
+                return null;
+
+            var value = (decimal)price;
+            if (!variant.IsVatIncluded && double.IsFinite(variant.VatRate) && variant.VatRate is > 0 and < 100)
+                value *= 1 + (decimal)variant.VatRate / 100;
+            return value;
+        }
+
         private static WmsItemImportRequest Map(TicimaxProductResponse product, string[] colorKeywords, string[] sizeKeywords)
         {
             var externalId = product.Id.ToString(CultureInfo.InvariantCulture);
@@ -81,15 +93,22 @@ namespace Wms.Persistance.Concretes.Services.ItemImport.Adapters
             var cardImages = product.Images.Select(WmsImportText.Trim).OfType<string>().ToList();
 
             // Varyantın kendi görseli varsa o esastır; yoksa kartın görselleri kullanılır.
-            var variants = product.Variants.Select(v => new WmsImportItemVariant(
-                ExternalVariantId: v.Id.ToString(CultureInfo.InvariantCulture),
-                Barcodes: v.Barcodes,
-                ColorName: FindAttribute(v.Attributes, "Renk", colorKeywords),
-                SizeName: FindAttribute(v.Attributes, "Beden", sizeKeywords),
-                IsActive: v.IsActive)
+            var variants = product.Variants.Select(v =>
             {
-                StockCode = WmsImportText.Trim(v.StockCode),
-                ImageUrls = WmsImportText.Trim(v.ImageUrl) is { } variantImage ? [variantImage] : cardImages
+                var (salePrice, listPrice) = WmsItemSourceMapping.ResolvePrices(WithVat(v, v.SalePrice), WithVat(v, v.DiscountedPrice));
+                return new WmsImportItemVariant(
+                    ExternalVariantId: v.Id.ToString(CultureInfo.InvariantCulture),
+                    Barcodes: v.Barcodes,
+                    ColorName: FindAttribute(v.Attributes, "Renk", colorKeywords),
+                    SizeName: FindAttribute(v.Attributes, "Beden", sizeKeywords),
+                    IsActive: v.IsActive)
+                {
+                    StockCode = WmsImportText.Trim(v.StockCode),
+                    ImageUrls = WmsImportText.Trim(v.ImageUrl) is { } variantImage ? [variantImage] : cardImages,
+                    SalePrice = salePrice,
+                    ListPrice = listPrice,
+                    CurrencyCode = WmsImportText.Trim(v.Currency)
+                };
             }).ToList();
 
             return new WmsItemImportRequest(Provider, externalId, itemCode, WmsImportText.Trim(product.Name) ?? itemCode, product.IsActive, variants);

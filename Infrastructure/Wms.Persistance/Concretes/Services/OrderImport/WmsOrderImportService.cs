@@ -1786,7 +1786,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
 
                 var item = await ResolveItemAsync(ctx, line, ct);
                 if (item.ItemCode is not null && !line.IsServiceLine)
-                    await WmsItemCatalogWriter.EnsureImageAsync(_context, ctx.Stamp, item.ItemCode, item.ColorCode, item.ItemDim1Code, line.ImageUrl, ct);
+                    await WmsItemCatalogWriter.EnsureImageAsync(_context, ctx.Stamp, item.ItemCode, item.ColorCode, item.ItemDim1Code, line.ImageUrl, ctx.Provider, ct);
                 var lineStatus = await ResolveStatusAsync(ctx, line.SourceStatus, ct);
                 var status = lineStatus?.StatusCode ?? headerStatus;
                 var isCancelled = status == (byte)WmsOrderStatusCode.Cancelled;

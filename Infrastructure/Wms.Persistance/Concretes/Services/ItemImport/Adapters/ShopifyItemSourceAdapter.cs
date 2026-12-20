@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -100,6 +101,9 @@ namespace Wms.Persistance.Concretes.Services.ItemImport.Adapters
                 .ToList();
         }
 
+        private static decimal? ParsePrice(string? value) =>
+            decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var price) ? price : null;
+
         private static WmsItemImportRequest Map(ShopifyProduct product, string[] colorKeywords, string[] sizeKeywords)
         {
             var productId = ExtractNumericId(product.Id) ?? product.Id!;
@@ -110,6 +114,10 @@ namespace Wms.Persistance.Concretes.Services.ItemImport.Adapters
             var variants = variantNodes.Select(v =>
             {
                 var (colorName, sizeName) = ResolveOptions(v.SelectedOptions, colorKeywords, sizeKeywords);
+                // Shopify'da price ödenen fiyattır; compareAtPrice daha yüksekse indirimsiz (üstü çizili) fiyattır.
+                var price = ParsePrice(v.Price);
+                var compareAtPrice = ParsePrice(v.CompareAtPrice);
+                var (salePrice, listPrice) = WmsItemSourceMapping.ResolvePrices(compareAtPrice > price ? compareAtPrice : price, price);
                 return new WmsImportItemVariant(
                     ExternalVariantId: ExtractNumericId(v.Id) ?? v.Id,
                     Barcodes: WmsImportText.Trim(v.Barcode) is { } barcode ? [barcode] : [],
@@ -118,7 +126,9 @@ namespace Wms.Persistance.Concretes.Services.ItemImport.Adapters
                     IsActive: isActive)
                 {
                     StockCode = WmsImportText.Trim(v.Sku),
-                    ImageUrls = imageUrl is not null ? [imageUrl] : []
+                    ImageUrls = imageUrl is not null ? [imageUrl] : [],
+                    SalePrice = salePrice,
+                    ListPrice = listPrice
                 };
             }).ToList();
 

@@ -29,7 +29,9 @@ MANUAL = {'WmsWarehouse', 'WmsOrderImportSetting', 'WmsOperationLog', 'WmsCompan
           'WmsReturnClaimOrderStatusSetting', 'WmsReturnClaimPolicy', 'WmsReturnClaimAutoApprovalRule',
           'WmsReturnClaimPhoto', 'WmsOrderTrackingPromotion', 'WmsOrderShipment', 'WmsReturnClaimExcludedProduct',
           # Iade talebi numarasinin sayaci: yalniz WmsReturnClaimService ilerletir, ucu yoktur.
-          'WmsReturnClaimSequence'}
+          'WmsReturnClaimSequence',
+          # Benzer urunler ve tipleri: urun kartinin uclarindan (WmsItemCardController / WmsItemDefinitionsController) yazilir.
+          'WmsItemSimilarity', 'WmsItemSimilarityType'}
 
 # CompanyId'si olmayan belge alt satirlari -> (ust belgeye baglandigi kolon, ust belge). Sirketi ust belgeden bulunur;
 # API'de ayni eslesme WmsRecordCompanyResolver.ParentReferences'tadir, ikisi birlikte degisir.

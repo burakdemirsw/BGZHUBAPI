@@ -11,6 +11,7 @@ using Wms.Application.Services;
 using Wms.Domain.Entities;
 using Wms.Domain.Enums;
 using Wms.Domain.Exceptions;
+using Wms.Persistance.Concretes.Services.Items;
 using Wms.Persistance.Concretes.Services.OrderImport;
 using Wms.Persistance.Context;
 
@@ -22,7 +23,8 @@ namespace Wms.Persistance.Concretes.Services.ItemImport
     /// repository yerine doğrudan <see cref="WmsDbContext"/> kullanır (sipariş aktarımıyla aynı gerekçe).
     ///
     /// Eşleştirme: barkod katalogda (WmsItemBarcodes) varsa o varyant esas alınır, taşınmaz; barkodu olmayan
-    /// varyantlar kartın ürün koduna açılır. Görseller WmsItemImages'a yazılır. Stok ve fiyat yazılmaz.
+    /// varyantlar kartın ürün koduna açılır. Görseller WmsItemImages'a yazılır. Sitenin fiyatı varyant bazında SATIS (ödenen)
+    /// ve LISTE (indirimsiz) fiyat tiplerine yazılır; yalnız değiştiğinde bugünün tarihiyle satır açılır. Stok yazılmaz.
     /// </summary>
     public sealed class WmsItemImportService : IWmsItemImportService
     {
@@ -37,6 +39,9 @@ namespace Wms.Persistance.Concretes.Services.ItemImport
 
         // Sadeleştirilmiş sağlayıcı kodu → dbo.ExtensionDefinitions'taki kod (günlük tablosunun FK hedefi).
         private Dictionary<string, string>? _extensionCodes;
+
+        // Sitenin fiyatının yazıldığı fiyat tipleri (kod → para birimi; yalnız aktifler) ve tanımlı para birimleri; ilk fiyatlı kartta okunur.
+        private SitePriceSetup? _sitePriceSetup;
 
         public WmsItemImportService(
             WmsDbContext context,
@@ -60,6 +65,9 @@ namespace Wms.Persistance.Concretes.Services.ItemImport
             var provider = WmsImportText.NormalizeProvider(request.SourceProvider);
             var externalId = request.ExternalProductId.Trim();
             var extensionCode = await ResolveExtensionCodeAsync(provider, cancellationToken);
+            var priceSetup = request.Variants.Any(v => v.SalePrice is not null || v.ListPrice is not null)
+                ? await LoadSitePriceSetupAsync(companyId, ownerId, cancellationToken)
+                : null;
 
             // EnableRetryOnFailure açık olduğu için kullanıcı transaction'ı execution strategy içinde açılmalıdır.
             var strategy = _context.Database.CreateExecutionStrategy();
@@ -71,7 +79,7 @@ namespace Wms.Persistance.Concretes.Services.ItemImport
                     await using var transaction = await _context.Database.BeginTransactionAsync(ct);
 
                     var ctx = new ItemImportContext(new WmsCatalogStamp(companyId, ownerId, DateTime.UtcNow), provider, externalId, request);
-                    var imported = await ImportCardAsync(ctx, ct);
+                    var imported = await ImportCardAsync(ctx, priceSetup, ct);
 
                     await _context.SaveChangesAsync(ct);
                     await transaction.CommitAsync(ct);
@@ -108,7 +116,7 @@ namespace Wms.Persistance.Concretes.Services.ItemImport
         // KART
         // ══════════════════════════════════════════════════════════════════════════════
 
-        private async Task<WmsItemImportResult> ImportCardAsync(ItemImportContext ctx, CancellationToken ct)
+        private async Task<WmsItemImportResult> ImportCardAsync(ItemImportContext ctx, SitePriceSetup? priceSetup, CancellationToken ct)
         {
             var request = ctx.Request;
             var mappedBarcodes = await LoadMappedBarcodesAsync(ctx, ct);
@@ -133,6 +141,7 @@ namespace Wms.Persistance.Concretes.Services.ItemImport
 
             var touchedVariants = new HashSet<Guid>();
             var variantImages = new List<(WmsItemVariant Variant, List<string> ImageUrls)>();
+            var variantPrices = new List<(WmsItemVariant Variant, WmsImportItemVariant Source)>();
             var createdVariantCount = 0;
             var createdBarcodeCount = 0;
 
@@ -150,11 +159,14 @@ namespace Wms.Persistance.Concretes.Services.ItemImport
                 touchedVariants.Add(variant.Id);
                 ApplyVariantFields(ctx, variant, source, isVariantCreated);
                 variantImages.Add((variant, source.ImageUrls));
+                variantPrices.Add((variant, source));
 
                 createdBarcodeCount += await AddBarcodesAsync(ctx, variant, source, barcodes, mappedBarcodes, ct);
             }
 
             await WriteImagesAsync(ctx, variantImages, ct);
+            if (priceSetup is not null)
+                await WritePricesAsync(ctx, priceSetup, variantPrices, ct);
 
             return new WmsItemImportResult(ctx.Provider, ctx.ExternalId, itemCode, isCreated, false,
                 touchedVariants.Count, createdVariantCount, createdBarcodeCount, null, ctx.Warnings);
@@ -244,16 +256,84 @@ namespace Wms.Persistance.Concretes.Services.ItemImport
                 if (group.All(x => x.ImageUrls.SequenceEqual(first, StringComparer.Ordinal)))
                 {
                     await WmsItemCatalogWriter.SyncImagesAsync(_context, ctx.Stamp, group.Key.ItemCode, group.Key.ColorCode, null,
-                        first, ctx.Request.IsUpdateExisting, ct);
+                        first, ctx.Request.IsUpdateExisting, ctx.Provider, ct);
                     continue;
                 }
 
                 foreach (var (variant, imageUrls) in group)
                 {
                     await WmsItemCatalogWriter.SyncImagesAsync(_context, ctx.Stamp, variant.ItemCode, variant.ColorCode, variant.ItemDim1Code,
-                        imageUrls, ctx.Request.IsUpdateExisting, ct);
+                        imageUrls, ctx.Request.IsUpdateExisting, ctx.Provider, ct);
                 }
             }
+        }
+
+        /// <summary>
+        /// Sitenin fiyatını varyant bazında SATIS ve LISTE fiyat tiplerine yazar. Fiyat değişmediyse satır açılmaz; değiştiyse bugünün
+        /// tarihiyle yeni satır açılır (fiyat geçmişi korunur). Güncelleme kapalıysa yalnız fiyatı olmayan varyanta yazılır. Tanımlı
+        /// olmayan para birimindeki fiyat yazılmaz, uyarı olarak döner.
+        /// </summary>
+        private async Task WritePricesAsync(ItemImportContext ctx, SitePriceSetup setup,
+            List<(WmsItemVariant Variant, WmsImportItemVariant Source)> variantPrices, CancellationToken ct)
+        {
+            var today = WmsItemWrite.TurkeyToday();
+            var skippedCurrencies = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var (variant, source) in variantPrices.DistinctBy(x => x.Variant.Id))
+            {
+                foreach (var (code, price) in new[] { (WmsItemDefaults.SalePriceCode, source.SalePrice), (WmsItemDefaults.ListPriceCode, source.ListPrice) })
+                {
+                    if (price is not > 0 || !setup.PriceTypes.TryGetValue(code, out var typeCurrency))
+                        continue;
+
+                    var currency = NormalizeCurrency(source.CurrencyCode) ?? typeCurrency;
+                    if (!setup.Currencies.Contains(currency))
+                    {
+                        if (skippedCurrencies.Add(currency))
+                            ctx.Warn($"Fiyatın para birimi '{currency}' tanımlı değil; fiyat yazılmadı.");
+                        continue;
+                    }
+
+                    await WmsItemPriceWriter.WriteIfChangedAsync(_context, ctx.Stamp, variant.ItemCode, code, variant.ColorCode, variant.ItemDim1Code,
+                        today, currency, price.Value, ct, ctx.Request.IsUpdateExisting);
+                }
+            }
+        }
+
+        private static string? NormalizeCurrency(string? currency)
+        {
+            var code = WmsImportText.Trim(currency)?.ToUpperInvariant();
+            return code is "TL" or "YTL" ? WmsItemDefaults.DefaultCurrency : code;
+        }
+
+        /// <summary>
+        /// Fiyat tiplerini (SATIS / LISTE) ilk fiyatlı kartta bir kez hazırlar: firmada hiç fiyat tipi yoksa açılır. Kart transaction'ının
+        /// dışında yazılır, kart geri alınsa da tipler kalır; okunan bilgi servis ömrü boyunca saklanır.
+        /// </summary>
+        private async Task<SitePriceSetup> LoadSitePriceSetupAsync(Guid companyId, Guid ownerId, CancellationToken ct)
+        {
+            if (_sitePriceSetup is not null)
+                return _sitePriceSetup;
+
+            _context.ChangeTracker.Clear();
+            try
+            {
+                await WmsItemDefaults.EnsurePriceTypesAsync(_context, new WmsCatalogStamp(companyId, ownerId, DateTime.UtcNow), ct);
+            }
+            catch (DbUpdateException ex)
+            {
+                // Aynı anda başka bir aktarım tipleri açmış olabilir; okunan tablo yine doğrudur.
+                _logger.LogWarning(ex, "WMS fiyat tipleri açılamadı. Company={CompanyId}", companyId);
+                _context.ChangeTracker.Clear();
+            }
+
+            var codes = new[] { WmsItemDefaults.SalePriceCode, WmsItemDefaults.ListPriceCode };
+            var priceTypes = await _context.Set<WmsBasePrice>().AsNoTracking()
+                .Where(p => codes.Contains(p.BasePriceCode) && p.IsActive)
+                .ToDictionaryAsync(p => p.BasePriceCode, p => p.CurrencyCode, StringComparer.OrdinalIgnoreCase, ct);
+            var currencies = await _context.Set<WmsCurrency>().AsNoTracking().Select(c => c.CurrencyCode).ToListAsync(ct);
+
+            return _sitePriceSetup = new SitePriceSetup(priceTypes, new HashSet<string>(currencies, StringComparer.OrdinalIgnoreCase));
         }
 
         /// <summary>
@@ -396,6 +476,8 @@ namespace Wms.Persistance.Concretes.Services.ItemImport
                 Code: code,
                 ExtensionCode: extensionCode,
                 ExternalReference: externalId);
+
+        private sealed record SitePriceSetup(Dictionary<string, string> PriceTypes, HashSet<string> Currencies);
 
         private sealed class ItemImportContext
         {

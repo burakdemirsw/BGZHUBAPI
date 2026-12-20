@@ -10,8 +10,8 @@ using Wms.Domain.Entities;
 namespace Api.Controllers.Wms.Views;
 
 /// <summary>
-/// Ürün ekranları: liste ve tek ürünün tüm detayı. Tablo bazlı CRUD aynı rota altındaki
-/// üretilmiş <c>ItemController</c>'dadır.
+/// Ürün ekranları: liste ve tek ürünün tüm detayı. Ürün kartının sekmelerini aynı rota altındaki <c>WmsItemCardController</c> yazar,
+/// tablo bazlı CRUD üretilmiş <c>ItemController</c>'dadır.
 /// </summary>
 [WmsRecordAccessRequired(typeof(WmsItem))]
 [Route("api/wms/items")]
@@ -38,10 +38,10 @@ public class WmsItemViewsController : WmsControllerBase
     }
 
     /// <summary>
-    /// Ürünün kart, açıklama, varyant, barkod, fiyat, öznitelik, not, depo/raf stoğu, sipariş istatistiği ve
-    /// son 10 siparişini tek yanıtta getirir. Tüm siparişler için <c>POST api/wms/orders/list</c> ItemCode filtresiyle çağrılır.
+    /// Ürünün kart, açıklama, varyant, barkod, fiyat, fotoğraf, öznitelik, not, hiyerarşi ve benzer ürünlerini tek yanıtta getirir.
+    /// Depo stoğu ve siparişler detayda yoktur; ürünün siparişleri için <c>POST api/wms/orders/list</c> ItemCode filtresiyle çağrılır.
     /// </summary>
-    [AiAction("wms.get_item", AiAppActionKind.Read, "Tek ürünün bütün ayrıntısı (varyantlar, barkodlar, fiyatlar).", MenuUrl = MenuUrls.WmsItems)]
+    [AiAction("wms.get_item", AiAppActionKind.Read, "Tek ürünün bütün ayrıntısı (varyantlar, barkodlar, fiyatlar, fotoğraflar, benzer ürünler).", MenuUrl = MenuUrls.WmsItems)]
     [HttpGet("{id:guid}/details")]
     public async Task<ActionResult<ApiResponse<WmsItemDetailResponse>>> GetDetailAsync(Guid id, CancellationToken cancellationToken)
     {

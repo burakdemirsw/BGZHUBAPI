@@ -120,8 +120,17 @@ public static class MenuUrls
     /// <summary>RAFTAKİP (WMS) → Cari Hesaplar (müşteri, tedarikçi, mağaza...).</summary>
     public const string WmsCurrAcc = "/wms/curr-acc";
 
-    /// <summary>RAFTAKİP (WMS) → Ürünler.</summary>
+    /// <summary>RAFTAKİP (WMS) → Ürünler → Ürün Listesi (liste, yeni ürün, ürün detayı ve sekmeleri).</summary>
     public const string WmsItems = "/wms/items";
+
+    /// <summary>RAFTAKİP (WMS) → Ürünler → Ürün Hiyerarşisi (seviye adları ve değerleri).</summary>
+    public const string WmsProductHierarchy = "/wms/product-hierarchy";
+
+    /// <summary>RAFTAKİP (WMS) → Ürünler → Fiyat Tipleri (satış / liste fiyatı ...).</summary>
+    public const string WmsPriceTypes = "/wms/price-types";
+
+    /// <summary>RAFTAKİP (WMS) → Ürünler → Benzerlik Tipleri (benzer ürün bağlarının tipleri).</summary>
+    public const string WmsItemSimilarityTypes = "/wms/item-similarity-types";
 
     /// <summary>RAFTAKİP (WMS) → Siparişler.</summary>
     public const string WmsOrders = "/wms/orders";

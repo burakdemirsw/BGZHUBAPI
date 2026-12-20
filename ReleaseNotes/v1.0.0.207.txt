@@ -1,0 +1,9 @@
+Sürüm 1.0.0.207 - 20.12.2026 23:55
+
+RAFTAKİP (WMS) - Ürünler
+- Ürün kartındaki her bilgi (açıklamalar, varyantlar, barkodlar, fiyatlar, fotoğraflar, notlar, özellikler, hiyerarşi, benzer ürünler)
+  ekrandan eklenip düzenlenebilir hâle geldi.
+- Siteden aktarılan ürünlerin satış ve liste fiyatı varyant bazında kaydedilir; fiyat değişince yeni fiyat o günün tarihiyle eklenir,
+  eski fiyatlar geçmişte kalır.
+- Elle eklenen fotoğraflar ürün aktarımında silinmez.
+- Fiyat tipleri, ürün hiyerarşisi ve benzerlik tipleri için tanım ekranları eklendi.

@@ -47,7 +47,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
                     (x.ColorCode != null && x.ColorCode.ToLower().Contains(searchTerm)) ||
                     (x.ItemDim1Code != null && x.ItemDim1Code.ToLower().Contains(searchTerm)) ||
                     (x.BatchCode != null && x.BatchCode.ToLower().Contains(searchTerm)) ||
-                    x.ImageUrl.ToLower().Contains(searchTerm));
+                    x.ImageUrl.ToLower().Contains(searchTerm) ||
+                    (x.SourceProvider != null && x.SourceProvider.ToLower().Contains(searchTerm)));
             }
 
             var totalCount = await query.CountAsync(cancellationToken);
@@ -63,6 +64,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 "imageurl" => request.SortDescending ? query.OrderByDescending(x => x.ImageUrl) : query.OrderBy(x => x.ImageUrl),
                 "isdefault" => request.SortDescending ? query.OrderByDescending(x => x.IsDefault) : query.OrderBy(x => x.IsDefault),
                 "isactive" => request.SortDescending ? query.OrderByDescending(x => x.IsActive) : query.OrderBy(x => x.IsActive),
+                "sourceprovider" => request.SortDescending ? query.OrderByDescending(x => x.SourceProvider) : query.OrderBy(x => x.SourceProvider),
                 "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
                 "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
                 _ => query.OrderByDescending(x => x.CreatedDate)
@@ -101,6 +103,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 ImageUrl = request.ImageUrl,
                 IsDefault = request.IsDefault,
                 IsActive = request.IsActive,
+                SourceProvider = request.SourceProvider,
                 CreatedUserId = userId,
                 LastUpdatedUserId = userId,
                 CreatedDate = now,
@@ -127,6 +130,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.ImageUrl = request.ImageUrl;
             entity.IsDefault = request.IsDefault;
             entity.IsActive = request.IsActive;
+            entity.SourceProvider = request.SourceProvider;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
 
@@ -156,6 +160,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.ImageUrl,
                 entity.IsDefault,
                 entity.IsActive,
+                entity.SourceProvider,
                 entity.CreatedUserId,
                 entity.CreatedDate,
                 entity.LastUpdatedUserId,

@@ -71,6 +71,17 @@ namespace Wms.Persistance.Concretes.Services.ItemImport
             return WmsImportText.Truncate(fallback, MaxItemCodeLength)!;
         }
 
+        /// <summary>
+        /// Sitenin fiyatlarından satış ve liste fiyatını çıkarır: indirimli fiyat sıfırdan büyük ve normal fiyattan düşükse
+        /// satış fiyatı odur; liste fiyatı indirimsiz fiyattır. Sıfır ya da boş fiyat yazılmaz (null döner).
+        /// </summary>
+        public static (decimal? Sale, decimal? List) ResolvePrices(decimal? price, decimal? discounted)
+        {
+            var list = price is > 0 ? Math.Round(price.Value, 4) : (decimal?)null;
+            var sale = discounted is > 0 && (list is null || discounted < list) ? Math.Round(discounted.Value, 4) : list;
+            return (sale, list);
+        }
+
         private static string CommonPrefix(string left, string right)
         {
             var length = 0;

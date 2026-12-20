@@ -36,6 +36,15 @@ namespace Wms.Application.DTOs.ItemImport
 
         /// <summary>Varyantın görselleri, sağlayıcıdaki sırayla (ilki kapak). WmsItemImages'a yazılır.</summary>
         public List<string> ImageUrls { get; init; } = [];
+
+        /// <summary>Sitede müşterinin ödediği fiyat (indirim varsa indirimli), KDV dahil. SATIS fiyat tipine yazılır.</summary>
+        public decimal? SalePrice { get; init; }
+
+        /// <summary>Sitedeki indirimsiz fiyat, KDV dahil. LISTE fiyat tipine yazılır.</summary>
+        public decimal? ListPrice { get; init; }
+
+        /// <summary>Fiyatın para birimi (TRY, USD...); boşsa fiyat tipinin para birimi kullanılır.</summary>
+        public string? CurrencyCode { get; init; }
     }
 
     /// <summary>Tek ürün kartının aktarım sonucu.</summary>

@@ -640,6 +640,28 @@ e-ticaret sitesi sağlayıcıları, iade talepleri, iade kuralları, takip ekran
   - Bildirimle hemen sipariş alma (`OrderSync.WebhookEnabled`) aynı ekrandadır, yalnız sipariş aktarımı açık mağazada işler; ikas'ın
     adresleri açılınca kaydedilir (`IExtensionWebhookService.SubscribeAsync`).
   - Ticimax tarihleri Türkiye saatiyle tutar: tarih aralığı `WmsTime.UtcToTurkey` ile sorulur.
+- **RAFTAKİP ürün kartı (kullanıcı isteği, 2026-12-20): liste ürün kodu başınadır, detayın sekmeleri varyant bazındadır.** Kart uçları
+  `api/wms/items/{id}/…` (`WmsItemCardController`, `[WmsRecordAccessRequired(typeof(WmsItem))]`, menü `MenuUrls.WmsItems`), şirket
+  tanımları `api/wms/item-definitions/…` (`form-options`, `items/create`, `items/search`; fiyat tipi, hiyerarşi ve benzerlik tipi kendi
+  menüsüyle: `WmsPriceTypes`, `WmsProductHierarchy`, `WmsItemSimilarityTypes`). Servisler `Wms.Persistance/Concretes/Services/Items/`.
+  Ürün detayında depo stoğu ve son siparişler gösterilmez (kullanıcı kararı).
+  - Rotadaki alt kaydın kimliği (`variantId`, `barcodeId`, `imageId`, `priceId`, `noteId`, `similarityId`) erişim denetimine girmez;
+    servis kaydın o ürüne ait olduğunu (şirket + ürün kodu) kendisi denetler (`WMS_ITEMCARD_026`). Yeni alt kayıt ucu da böyle yazılır.
+  - Fotoğraf: `WmsItemImages.SourceProvider` boşsa fotoğraf elle eklenmiştir. Ürün aktarımı yalnız site satırlarını yeniler; elle
+    eklenen fotoğrafı silmez, sırasını ve kapağını değiştirmez.
+  - Fiyat: `WmsItemBasePrices`, fiyat tipi + ürün + renk + beden + tarih başına tek satır; boş renk / beden ürün genelidir, ekranda en
+    özel eşleşme geçerlidir. **Ürün aktarımı sitenin fiyatını varyant bazında `SATIS` (ödenen, indirimliyse indirimli) ve `LISTE`
+    (indirimsiz) tiplerine KDV dahil yazar;** yalnız fiyat değişince bugünün (Türkiye) tarihiyle satır açar
+    (`WmsItemPriceWriter.WriteIfChangedAsync`), "var olanı güncelle" kapalıysa yalnız fiyatı olmayan varyanta yazar. Elle girilen
+    `SATIS` / `LISTE` fiyatının yerine site fiyatı değişince yenisi geçer; sitenin dokunmayacağı fiyat başka tipe girilir.
+  - Fiyat tipleri ve benzerlik tipleri firma veritabanında şirket başına SQL ile değil, API ile ilk kez açılır (`WmsItemDefaults`:
+    form seçenekleri okunurken, ilk fiyatlı kart aktarılırken).
+  - Hiyerarşi Nebim'deki gibidir: 10 seviye; seviye adları `WmsProductHierarchyLevelName`, değerler `WmsProductHierarchyLevel(+Desc)`,
+    ürün dalın kimliğini (`WmsItems.ProductHierarchyId` → `WmsProductHierarchy`) taşır, seçilen dal yoksa açılır. Adı olmayan seviyenin
+    altı adlandırılamaz (`WMS_ITEMDEF_005`).
+  - Benzer ürünler `WmsItemSimilarities`'tedir (ürün kodu bazında, tip `WmsItemSimilarityType`); karşılıklı eklenince ters satır da
+    yazılır, silinince ikisi de silinir.
+  - Varyant silinmeden önce barkod, stok, raf stoğu, sipariş ve toplama satırı aranır; kullanılıyorsa silinmez (`WMS_ITEMCARD_025`).
 
 ## 6. Middleware & Hata Yakalama Yapısı
 
