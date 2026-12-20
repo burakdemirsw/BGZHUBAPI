@@ -45,6 +45,8 @@ public class InboxConversation : BaseEntity
     public Guid? AssignedUserId { get; set; }
     public bool IsAiPaused { get; set; }
     public bool IsArchived { get; set; }
+    /// <summary>Yönetici gizledi: yalnız "Gizlenenler" görünümündedir; kişi yeniden yazınca listeye döner.</summary>
+    public bool IsHidden { get; set; }
     public bool IsPinned { get; set; }
     public bool IsMuted { get; set; }
     public bool IsBlocked { get; set; }

@@ -235,6 +235,10 @@ public sealed class InboxConversationWriter(
             return;
         }
 
+        // Kişi yeniden yazdıysa gizli yazışma listeye döner; cevabı (AI, Instagram uygulaması) aynı aktarımda gelmiş olsa da.
+        if (!isNew && newCustomerMessageCount > 0)
+            conversation.IsHidden = false;
+
         // Cevap beklemeyen (başka yerden cevaplanmış, kapanmış) soru okunmamış sayılmaz.
         if (snapshot.StatusCode != InboxCodes.ConversationStatuses.Waiting)
         {

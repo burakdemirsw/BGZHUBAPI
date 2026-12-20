@@ -1,0 +1,5 @@
+Sürüm 1.0.0.205 - 20.12.2026 04:18
+
+Sohbetler
+- Instagram yazışmaları gizlenebiliyor (Şirket Yöneticisi ve Sistem Yöneticisi): mesajlar silinmez, kişi yeniden yazınca
+  yazışma listeye döner.

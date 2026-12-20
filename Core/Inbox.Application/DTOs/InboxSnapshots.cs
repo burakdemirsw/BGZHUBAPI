@@ -99,7 +99,8 @@ public enum InboxStateChangeKind
     Archive,
     Pin,
     AiPause,
+    Hide,
 }
 
-/// <summary>Konuşmanın panel durumundaki tek değişiklik. Value: yeni değer (arşivde / sabit / AI durduruldu); atamada AssigneeId.</summary>
+/// <summary>Konuşmanın panel durumundaki tek değişiklik. Value: yeni değer (arşivde / sabit / AI durduruldu / gizli); atamada AssigneeId.</summary>
 public sealed record InboxStateChange(InboxStateChangeKind Kind, bool Value = true, Guid? AssigneeId = null);

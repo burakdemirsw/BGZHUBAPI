@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Application.DTOs.RoleUser;
 using Application.Services;
 using Inbox.Application.Repositories;
 using Inbox.Application.Services;
@@ -26,6 +27,7 @@ public sealed class InboxAccessService(
     IInboxReferenceRepository referenceRepository,
     ISubscriptionOverviewService subscriptionService,
     IRoleMenuService roleMenuService,
+    IRoleUserService roleUserService,
     IEnumerable<IInboxChannelAdapter> adapters)
 {
     public async Task<InboxAccess> GetAsync(Guid userId, CancellationToken cancellationToken)
@@ -41,4 +43,9 @@ public sealed class InboxAccessService(
         }
         return new InboxAccess(userId, companyId, allowed);
     }
+
+    /// <summary>Konuşmayı gizleyen, gizlenenleri gören ve geri getiren: Şirket Yöneticisi ve Sistem Yöneticisi.</summary>
+    public async Task<bool> CanManageHiddenAsync(Guid userId, CancellationToken cancellationToken)
+        => await roleUserService.IsInRoleAsync(userId, RoleNames.CompanyAdmin, cancellationToken)
+            || await roleUserService.IsInRoleAsync(userId, RoleNames.SystemAdmin, cancellationToken);
 }

@@ -20,7 +20,7 @@ namespace Inbox.Persistance.Concretes.Services.Adapters;
 
 /// <summary>
 /// Instagram doğrudan mesajları (DM). Yazışma konuşma, kanal hesabı firmanın Instagram bağlantısıdır (eklenti kaydı). Okundu,
-/// atama, arşiv ve "AI durduruldu" Instagram'da tutulmaz, Mesaj Merkezi'nde durur. Sosyal Medya AI Asistanı'nın uygulamasıdır: lisansı
+/// atama, arşiv, gizleme ve "AI durduruldu" Instagram'da tutulmaz, Mesaj Merkezi'nde durur. Sosyal Medya AI Asistanı'nın uygulamasıdır: lisansı
 /// ve gizli menüsünün (/social-assistant/conversations) rol eşleşmesi olan görür; asistan açıksa cevaplarını o yazar.
 /// </summary>
 public sealed class InstagramDirectInboxAdapter(
@@ -38,7 +38,7 @@ public sealed class InstagramDirectInboxAdapter(
     public byte ConversationTypeCode => InboxCodes.ConversationTypes.Direct;
 
     /// <inheritdoc />
-    public InboxChannelCapabilities GetCapabilities(string channelCode) => new(InstagramCodes.MaxMessageLength, CanPauseAi: true);
+    public InboxChannelCapabilities GetCapabilities(string channelCode) => new(InstagramCodes.MaxMessageLength, CanPauseAi: true, CanHide: true);
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<InboxSourceChange>> GetChangesAsync(DateTime? since, int take, CancellationToken cancellationToken = default)

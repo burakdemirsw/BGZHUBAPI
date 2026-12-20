@@ -2575,6 +2575,13 @@ Pazaryeri soruları ve site sohbetleri (ileride sosyal medya) tek listede. Ekran
 - **Yeni kanal = `IInboxChannelAdapter`** (değişenleri listele, kaydı oku, yan bilgi, gönder, durum) + kayıt satırı. Ortak servislere kanal adına göre `if` yazılmaz; ne yapılabildiği `InboxChannelCapabilities` ile bildirilir. Kanal hesabı `InboxChannels` satırıdır (pazaryerinde `CompanyExtension`, sitede `StorefrontWidget`); aynı kanalda birden çok hesap olabilir.
 - **Platform** (`InboxChannelResponse.Platform`: Ticimax, Trendyol…) hesabın bağlı olduğu eklentiden gelir, kanal kodundan üretilmez. Client'taki platform süzgeci hesaba (`channelId`) göredir; site sohbetinin ayrıntılı listesi aynı süzgeci `WidgetId` ile alır.
 - **Panel durumu** (okunmamış, atama, arşiv, sabit, AI) kaynakta tutuluyorsa adaptör `ChangeStateAsync`'te kaynağı değiştirip `true` döner; tutulmuyorsa (pazaryeri) Inbox satırında durur ve aktarım onu ezmez.
+- **Yazışmayı gizleme (`InboxConversations.IsHidden`, `POST hide` `{id, isHidden}`; kullanıcı kararı, 2026-12-20):** sosyal medya
+  yazışması silinmez, gizlenir. Kanal `InboxChannelCapabilities.CanHide` ile açar (bugün yalnız Instagram); gizleyen, gören ve geri
+  getiren Şirket / Sistem Yöneticisi'dir (`InboxAccessService.CanManageHiddenAsync`, `INBOX_014`; detayda `CanHide`). Gizlenen
+  yalnız `hidden` görünümündedir, sayılardan ve arşivden düşer (`InboxQueries.WhereListed` / `WhereView`); yönetici olmayana
+  `hidden` boş döner. Adresi bilinen kayıt (şikâyetin bağlantısı) açılır, şikâyetleri etkilenmez. Kişinin yeni mesajı
+  aktarılırken `IsHidden` kalkar (durumuna bakılmaz). AI ve bildirimler gizlemeye bakmaz. Script:
+  `Inbox/2026-12-20/AddInboxConversationHidden.sql` (API'den önce).
 - **Hazır cevaplar** adaptörde yazılmaz: `quick-replies` ucu, adaptörün `AppCode`'uyla ortak listeden (`ICannedAnswerService`) yalnız aktifleri döner.
 - **Aktarım:** kaynak değişince `IInboxProjectionQueue`'ya yazılır (sohbet: `StorefrontChatNotifier`, soru: `IMarketplaceQuestionChangeListener`), `InboxProjectionWorker` işler. Kaçanları ve geçmişi `INBOX_SYNC` zamanlanmış işi alır (`InboxSyncStates`). Kaynağı değiştiren kod kaydın `UpdatedDate`'ini güncellemelidir, yoksa eşitleme işi onu görmez.
 - **Yetki:** kullanıcı kanalın konuşmasını yalnız kanalın kendi menüsünü görebiliyor ve aboneliği uygulamayı kapsıyorsa görür (`InboxAccessService`). Bu menüler (`/marketplace-questions`, `/storefront/conversations`) kenar menüde gizlidir ama yetki taşıdıkları için silinmez; `/conversations` menüsü tek başına kanal açmaz.

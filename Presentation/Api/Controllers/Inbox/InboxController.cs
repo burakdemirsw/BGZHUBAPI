@@ -149,6 +149,15 @@ public class InboxController(IInboxService inboxService) : ControllerBase
         [FromBody] SetInboxPinnedRequest request, CancellationToken cancellationToken)
         => ChangeStateAsync(request.Id, new InboxStateChange(InboxStateChangeKind.Pin, request.IsPinned), cancellationToken);
 
+    /// <summary>
+    /// Listelerden gizler ya da geri getirir (destekleyen kanalda; yalnız Şirket Yöneticisi ve Sistem Yöneticisi). Mesajlar
+    /// silinmez; kişi yeniden yazınca konuşma listeye döner.
+    /// </summary>
+    [HttpPost("hide")]
+    public Task<ActionResult<ApiResponse<InboxConversationListItemResponse>>> SetHiddenAsync(
+        [FromBody] SetInboxHiddenRequest request, CancellationToken cancellationToken)
+        => ChangeStateAsync(request.Id, new InboxStateChange(InboxStateChangeKind.Hide, request.IsHidden), cancellationToken);
+
     private async Task<ActionResult<ApiResponse<InboxConversationListItemResponse>>> ChangeStateAsync(
         Guid id, InboxStateChange change, CancellationToken cancellationToken)
         => Ok(ApiResponse<InboxConversationListItemResponse>.Success(await inboxService.ChangeStateAsync(CurrentUserId, id, change, cancellationToken)));

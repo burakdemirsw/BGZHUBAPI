@@ -51,7 +51,7 @@ public sealed class InboxService(
             .OrderBy(c => c.ChannelCode).ThenBy(c => c.DisplayName)
             .ToListAsync(cancellationToken);
 
-        var visible = Visible(access).Where(c => !c.IsArchived);
+        var visible = Visible(access).WhereListed();
         var waiting = await CountByChannelAsync(visible.WhereWaiting(now), cancellationToken);
         var unread = await CountByChannelAsync(visible.WhereUnread(), cancellationToken);
         var platforms = await referenceRepository.GetPlatformsAsync(
@@ -88,13 +88,22 @@ public sealed class InboxService(
         if (request.ChannelId is { } channelId)
             conversations = conversations.Where(c => c.ChannelId == channelId);
 
+        // Gizlenenler yalnız yöneticiye açıktır; gizlenen yoksa role bakılmaz.
+        var hiddenCount = await conversations.WhereView(InboxViews.Hidden, userId, now).CountAsync(cancellationToken);
+        if (hiddenCount > 0 && !await accessService.CanManageHiddenAsync(userId, cancellationToken))
+            hiddenCount = 0;
+
         var counts = new InboxViewCountsResponse(
             await conversations.WhereView(InboxViews.All, userId, now).CountAsync(cancellationToken),
             await conversations.WhereView(InboxViews.Waiting, userId, now).CountAsync(cancellationToken),
             await conversations.WhereView(InboxViews.Urgent, userId, now).CountAsync(cancellationToken),
             await conversations.WhereView(InboxViews.Unread, userId, now).CountAsync(cancellationToken),
             await conversations.WhereView(InboxViews.Mine, userId, now).CountAsync(cancellationToken),
-            await conversations.WhereView(InboxViews.Archived, userId, now).CountAsync(cancellationToken));
+            await conversations.WhereView(InboxViews.Archived, userId, now).CountAsync(cancellationToken),
+            hiddenCount);
+
+        if (hiddenCount == 0 && InboxQueries.IsHiddenView(request.View))
+            return new InboxConversationListResponse([], 0, counts);
 
         var query = ApplySearch(conversations.WhereView(request.View, userId, now).WhereDates(request.StartDate, request.EndDate), request.Search);
         var totalCount = await query.CountAsync(cancellationToken);
@@ -164,14 +173,16 @@ public sealed class InboxService(
             .ToHashSet();
         var userNames = await referenceRepository.GetUserNamesAsync(userIds, cancellationToken);
         var messagesById = messages.ToDictionary(m => m.Id);
+        var adapter = access.AdapterOf(conversation.Channel!.SourceCode);
 
         return new InboxConversationDetailResponse(
             ToListItem(conversation, userNames, DateTime.UtcNow),
             conversation.CreatedDate,
             conversation.ContactReadDate,
-            await access.AdapterOf(conversation.Channel!.SourceCode).GetContextAsync(access.UserId, conversation.Id, cancellationToken),
+            await adapter.GetContextAsync(access.UserId, conversation.Id, cancellationToken),
             messages.Select(m => ToMessage(m, userNames, messagesById)).ToList(),
-            await GetRelatedAsync(access, conversation, cancellationToken));
+            await GetRelatedAsync(access, conversation, cancellationToken),
+            adapter.GetCapabilities(conversation.Channel.ChannelCode).CanHide && await accessService.CanManageHiddenAsync(access.UserId, cancellationToken));
     }
 
     private async Task<IReadOnlyList<InboxRelatedConversationResponse>> GetRelatedAsync(InboxAccess access, InboxConversation conversation, CancellationToken cancellationToken)
@@ -180,7 +191,7 @@ public sealed class InboxService(
             return [];
 
         var rows = await Visible(access)
-            .Where(c => c.ContactId == contactId && c.Id != conversation.Id)
+            .Where(c => c.ContactId == contactId && c.Id != conversation.Id && !c.IsHidden)
             .OrderByDescending(c => c.LastMessageDate)
             .Take(RelatedLimit)
             .ToListAsync(cancellationToken);
@@ -243,6 +254,13 @@ public sealed class InboxService(
 
         if (change.Kind == InboxStateChangeKind.AiPause && !adapter.GetCapabilities(conversation.Channel!.ChannelCode).CanPauseAi)
             throw InboxErrors.NotSupported(conversation.Channel.DisplayName);
+        if (change.Kind == InboxStateChangeKind.Hide)
+        {
+            if (!adapter.GetCapabilities(conversation.Channel!.ChannelCode).CanHide)
+                throw InboxErrors.NotSupported(conversation.Channel.DisplayName);
+            if (!await accessService.CanManageHiddenAsync(userId, cancellationToken))
+                throw InboxErrors.HideAccessDenied;
+        }
         if (change is { Kind: InboxStateChangeKind.Assign, AssigneeId: { } assigneeId }
             && (await referenceRepository.GetAssigneesAsync(access.CompanyId, cancellationToken)).All(a => a.Id != assigneeId))
             throw InboxErrors.AssigneeInvalid;
@@ -284,6 +302,9 @@ public sealed class InboxService(
             case InboxStateChangeKind.AiPause:
                 // Durumu kendisi tutmayan kanalın AI'sı (Instagram'da Sosyal Medya AI Asistanı) buradan okur.
                 row.IsAiPaused = change.Value;
+                break;
+            case InboxStateChangeKind.Hide:
+                row.IsHidden = change.Value;
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(change), change.Kind, "Desteklenmeyen durum değişikliği.");
@@ -384,7 +405,8 @@ public sealed class InboxService(
             c.IsArchived,
             c.IsPinned,
             c.IsMuted,
-            c.IsBlocked);
+            c.IsBlocked,
+            c.IsHidden);
 
     private static InboxMessageResponse ToMessage(InboxMessage m, IReadOnlyDictionary<Guid, string> userNames, IReadOnlyDictionary<Guid, InboxMessage> messagesById)
         => new(

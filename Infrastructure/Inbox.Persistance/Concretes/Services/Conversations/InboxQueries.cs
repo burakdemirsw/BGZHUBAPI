@@ -45,14 +45,26 @@ internal static class InboxQueries
         return query;
     }
 
-    /// <summary>Arşivdeki konuşma yalnız archived görünümündedir; tanınmayan görünüm "tümü" sayılır.</summary>
+    /// <summary>Günlük listedekiler: arşivde ya da gizli olmayan konuşmalar.</summary>
+    public static IQueryable<InboxConversation> WhereListed(this IQueryable<InboxConversation> query)
+        => query.Where(c => !c.IsArchived && !c.IsHidden);
+
+    public static bool IsHiddenView(string? view)
+        => string.Equals(view?.Trim(), InboxViews.Hidden, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Gizlenen konuşma yalnız hidden, arşivdeki yalnız archived görünümündedir; tanınmayan görünüm "tümü" sayılır. hidden
+    /// görünümünü kimin okuyacağına çağıran bakar.
+    /// </summary>
     public static IQueryable<InboxConversation> WhereView(this IQueryable<InboxConversation> query, string? view, Guid userId, DateTime utcNow)
     {
         var name = view?.Trim().ToLowerInvariant();
+        if (name == InboxViews.Hidden)
+            return query.Where(c => c.IsHidden);
         if (name == InboxViews.Archived)
-            return query.Where(c => c.IsArchived);
+            return query.Where(c => c.IsArchived && !c.IsHidden);
 
-        query = query.Where(c => !c.IsArchived);
+        query = query.WhereListed();
         return name switch
         {
             InboxViews.Waiting => query.WhereWaiting(utcNow),

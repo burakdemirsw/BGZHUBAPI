@@ -6,8 +6,8 @@ namespace Inbox.Application.DTOs;
 
 /// <summary>
 /// Konuşma listesinin görünümü: all (tümü), waiting (firmanın cevabını bekleyen), urgent (cevap süresi 24 saat içinde dolacak
-/// ya da hedef süresi aşılmış), unread (okunmamış), mine (oturumdaki kullanıcıya atanan), archived. Arşivdeki konuşma
-/// yalnız archived görünümündedir.
+/// ya da hedef süresi aşılmış), unread (okunmamış), mine (oturumdaki kullanıcıya atanan), archived, hidden (gizlenenler; yalnız
+/// yöneticiye dolu döner). Arşivdeki konuşma yalnız archived, gizlenen konuşma (arşivde olsa da) yalnız hidden görünümündedir.
 /// </summary>
 public static class InboxViews
 {
@@ -17,6 +17,7 @@ public static class InboxViews
     public const string Unread = "unread";
     public const string Mine = "mine";
     public const string Archived = "archived";
+    public const string Hidden = "hidden";
 }
 
 /// <summary>
@@ -26,6 +27,7 @@ public static class InboxViews
 /// <param name="MinLength">Cevabın en az uzunluğu.</param>
 /// <param name="MaxLength">Cevabın en çok uzunluğu.</param>
 /// <param name="MaxReplies">Konuşmaya yazılabilecek cevap sayısı; sınır yoksa null.</param>
+/// <param name="CanHide">Konuşma listelerden gizlenebilir (yalnız yönetici).</param>
 public sealed record InboxChannelCapabilities(
     int MaxLength,
     int MinLength = 1,
@@ -37,7 +39,8 @@ public sealed record InboxChannelCapabilities(
     bool CanDraftWithAi = false,
     bool CanPauseAi = false,
     bool CanSendTyping = false,
-    bool HasReadReceipts = false);
+    bool HasReadReceipts = false,
+    bool CanHide = false);
 
 /// <summary>Hesabın bağlı olduğu platform (Trendyol, Ticimax); eklentisi olmayan hesapta null'dır. Code küçük harftir.</summary>
 public sealed record InboxPlatformResponse(string Code, string Name, string? PhotoUrl);
@@ -98,10 +101,11 @@ public sealed record InboxConversationListItemResponse(
     bool IsArchived,
     bool IsPinned,
     bool IsMuted,
-    bool IsBlocked);
+    bool IsBlocked,
+    bool IsHidden);
 
-/// <summary>Görünümlerin sayıları (seçili kanala göre; aramadan bağımsız).</summary>
-public sealed record InboxViewCountsResponse(int All, int Waiting, int Urgent, int Unread, int Mine, int Archived);
+/// <summary>Görünümlerin sayıları (seçili kanala göre; aramadan bağımsız). Hidden: yönetici olmayana 0 döner.</summary>
+public sealed record InboxViewCountsResponse(int All, int Waiting, int Urgent, int Unread, int Mine, int Archived, int Hidden);
 
 public sealed record InboxConversationListResponse(
     IReadOnlyList<InboxConversationListItemResponse> Items,
@@ -171,7 +175,7 @@ public sealed record InboxRelatedConversationResponse(
 
 /// <summary>
 /// Konuşma detayı. ContactReadDate: müşteri bu tarihe kadarki cevapları gördü (null: bilinmiyor). Related: aynı kişinin başka
-/// konuşmaları.
+/// konuşmaları. CanHide: kullanıcı bu konuşmayı gizleyebilir ve geri getirebilir.
 /// </summary>
 public sealed record InboxConversationDetailResponse(
     InboxConversationListItemResponse Conversation,
@@ -179,7 +183,8 @@ public sealed record InboxConversationDetailResponse(
     DateTime? ContactReadDate,
     InboxConversationContext Context,
     IReadOnlyList<InboxMessageResponse> Messages,
-    IReadOnlyList<InboxRelatedConversationResponse> Related);
+    IReadOnlyList<InboxRelatedConversationResponse> Related,
+    bool CanHide);
 
 /// <summary>Temsilci cevabı. ClientMessageId: aynı değerle yeniden gönderilen mesaj ikinci kez yazılmaz (destekleyen kanalda).</summary>
 public sealed record SendInboxMessageRequest(Guid Id, string? Text, Guid? ReplyToMessageId = null, Guid? ClientMessageId = null);
@@ -196,6 +201,8 @@ public sealed record AssignInboxConversationRequest(Guid Id, Guid? AssigneeId);
 public sealed record SetInboxArchivedRequest(Guid Id, bool IsArchived);
 
 public sealed record SetInboxPinnedRequest(Guid Id, bool IsPinned);
+
+public sealed record SetInboxHiddenRequest(Guid Id, bool IsHidden);
 
 public sealed record InboxAssigneeResponse(Guid Id, string FullName);
 
