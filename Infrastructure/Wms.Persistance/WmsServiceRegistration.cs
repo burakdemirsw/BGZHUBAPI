@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Application.Services.BackgroundJobs;
+using Extension.Application.Services.Webhook;
+using Wms.Application.DTOs.ItemImport;
 using Wms.Application.DTOs.OrderImport;
 using Wms.Application.Repositories;
 using Wms.Application.Services;
@@ -11,6 +13,7 @@ using Wms.Persistance.Concretes.Services;
 using Wms.Persistance.Concretes.Services.OrderImport;
 using Wms.Persistance.Concretes.Services.Queries;
 using Wms.Persistance.Concretes.Services.OrderImport.Adapters;
+using Wms.Persistance.Concretes.Services.OrderImport.Webhook;
 using Wms.Persistance.Context;
 
 namespace Wms.Persistance
@@ -26,8 +29,8 @@ namespace Wms.Persistance
             if (string.IsNullOrWhiteSpace(connectionString))
                 throw new ArgumentException("Connection string cannot be null or empty.", nameof(connectionString));
 
-            // Şirketin verisi: firma veritabanı varsa ona, yoksa ana veritabanına bağlanır. Hangisi olduğu ilk sorguda sorulur
-            // (WmsTenantConnectionInterceptor); kesici scope'a ait olduğu için bağlam havuzlanmaz.
+            // Şirketin verisi ve ortak tanımlar: şirketin firma veritabanına bağlanır (yoksa 409). Hangisi olduğu ilk sorguda
+            // sorulur (WmsTenantConnectionInterceptor); kesici scope'a ait olduğu için bağlam havuzlanmaz.
             services.AddScoped<WmsTenantScope>();
             services.AddScoped<IWmsTenantScope>(provider => provider.GetRequiredService<WmsTenantScope>());
             services.AddScoped<WmsTenantConnectionInterceptor>();
@@ -40,7 +43,7 @@ namespace Wms.Persistance
                     })
                     .AddInterceptors(provider.GetRequiredService<WmsTenantConnectionInterceptor>()));
 
-            // Ana veritabanında kalan WMS tabloları (ortak tanımlar, Sipariş Takip & İade). Pool ana bağlamla paylaşılmaz;
+            // Ana veritabanında kalan WMS tabloları (yalnız Sipariş Takip & İade). Pool ana bağlamla paylaşılmaz;
             // yük testinde Max Pool Size bağlamların toplamına göre ayarlanmalıdır.
             services.AddDbContextPool<WmsHubDbContext>(options =>
                 options.UseSqlServer(connectionString, sqlOptions =>
@@ -96,9 +99,28 @@ namespace Wms.Persistance
             // Zamanlanmış iş: çalışma/aralık dbo.BackgroundJobs (WMS_ORDER_SYNC) satırından yönetilir.
             services.AddScoped<IScheduledJob, WmsOrderSyncJob>();
 
+            // Sitenin sipariş bildirimi (webhook) → WMS. Şirket ayarıyla (OrderSync.WebhookEnabled) açılır, varsayılanı kapalı.
+            services.AddScoped<WmsOrderWebhookGate>();
+            services.AddSingleton<WmsOrderWebhookQueue>();
+            services.AddHostedService<WmsOrderWebhookWorker>();
+            services.AddScoped<IExtensionWebhookHandler, TicimaxWmsOrderWebhookHandler>();
+            services.AddScoped<IExtensionWebhookHandler, IkasWmsOrderWebhookHandler>();
+
+            // Stok motoru: hareket kaydı + depo stoğu + raf stoğu tek işlemde (stok yalnız buradan değişir).
+            services.AddScoped<IWmsStockService, Concretes.Services.Stock.WmsStockService>();
+
+            // Depo işlemleri (okutma ekranları): raf, toplama emri / toplama, paketleme. Stoğu stok motoruyla değiştirir.
+            services.AddScoped<Concretes.Services.Operations.WmsOperationLookup>();
+            services.AddScoped<IWmsShelfOperationService, Concretes.Services.Operations.WmsShelfOperationService>();
+            services.AddScoped<IWmsPickingOperationService, Concretes.Services.Operations.WmsPickingOperationService>();
+            services.AddScoped<IWmsPackingService, Concretes.Services.Operations.WmsPackingService>();
+
             // Ürün aktarımı: website/pazaryeri ürün kartları → WMS katalog tabloları (stok/fiyat aktarılmaz).
             services.AddScoped<IWmsItemImportService, Concretes.Services.ItemImport.WmsItemImportService>();
             services.AddScoped<IWmsItemSyncService, Concretes.Services.ItemImport.WmsItemSyncService>();
+            // Zamanlanmış ürün senkronu (WMS_ITEM_SYNC, varsayılanı kapalı): sitede değişen ürün kartları kataloğa.
+            services.Configure<WmsItemSyncOptions>(configuration.GetSection(WmsItemSyncOptions.SectionName));
+            services.AddScoped<IScheduledJob, Concretes.Services.ItemImport.WmsItemSyncJob>();
             services.AddScoped<IWmsItemSourceAdapter, Concretes.Services.ItemImport.Adapters.TicimaxItemSourceAdapter>();
             services.AddScoped<IWmsItemSourceAdapter, Concretes.Services.ItemImport.Adapters.IkasItemSourceAdapter>();
             services.AddScoped<IWmsItemSourceAdapter, Concretes.Services.ItemImport.Adapters.ShopifyItemSourceAdapter>();

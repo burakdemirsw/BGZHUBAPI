@@ -128,4 +128,19 @@ public static class MenuUrls
 
     /// <summary>RAFTAKİP (WMS) → Depolar.</summary>
     public const string WmsWarehouses = "/wms/warehouses";
+
+    /// <summary>RAFTAKİP (WMS) → Raflar (toplu raf tanımı).</summary>
+    public const string WmsShelves = "/wms/shelves";
+
+    /// <summary>RAFTAKİP (WMS) → Raf İşlemleri (rafa yerleştirme, ekleme, çıkarma, raftan rafa; raf / ürün sorgusu).</summary>
+    public const string WmsShelfOperations = "/wms/shelf-operations";
+
+    /// <summary>RAFTAKİP (WMS) → Toplama Emirleri (emir açma, atama, iptal).</summary>
+    public const string WmsPickings = "/wms/pickings";
+
+    /// <summary>RAFTAKİP (WMS) → Toplama (toplayıcının okutma ekranı).</summary>
+    public const string WmsPicking = "/wms/picking";
+
+    /// <summary>RAFTAKİP (WMS) → Paketleme (paketleme masası).</summary>
+    public const string WmsPacking = "/wms/packing";
 }

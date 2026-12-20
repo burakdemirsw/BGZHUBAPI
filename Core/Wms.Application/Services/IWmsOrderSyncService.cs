@@ -26,5 +26,13 @@ namespace Wms.Application.Services
         Task<PagedResult<WmsSyncStateResponse>> GetSyncStatesPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default);
 
         Task SetSyncEnabledAsync(Guid companyId, Guid companyExtensionId, UpdateWmsSyncStateRequest request, Guid? userId);
+
+        /// <summary>
+        /// Bildirimi gelen siparişi siteden okuyup aktarır (kaynak: webhook). Şirketin firma veritabanıyla çalışan scope'ta
+        /// çağrılır. Webhook ile sipariş alma şirket ayarıyla (<c>OrderSync.WebhookEnabled</c>) açılır, varsayılanı kapalıdır;
+        /// kapalıysa, mağazanın sipariş aktarımı kapatıldıysa ya da şirketin işleri durdurulduysa hiçbir şey yapmaz ve boş
+        /// döner. Aynı sipariş ikinci kez yazılmaz (aktarım sipariş anahtarıyla eşler).
+        /// </summary>
+        Task<List<WmsOrderImportResult>> ImportFromWebhookAsync(WmsWebhookOrderRequest request, CancellationToken cancellationToken = default);
     }
 }

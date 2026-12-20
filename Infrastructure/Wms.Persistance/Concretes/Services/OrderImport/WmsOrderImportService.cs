@@ -53,6 +53,8 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
         // Kod tablosuna / eşleme tablosuna satır eklendi mi: transaction geri alınırsa önbellek DB ile tutarsız kalır.
         private bool _isLookupPending;
         private HashSet<string>? _currencies;
+        // Dil tablosundaki kodlar (WmsDataLanguage): carinin dili bunlardan biri olmalı, yabancı anahtar var.
+        private HashSet<string>? _languages;
         private HashSet<string>? _shipmentMethods;
         private HashSet<string>? _processCodes;
         // Sadeleştirilmiş sağlayıcı kodu → dbo.ExtensionDefinitions'taki gerçek kod (FK hedefi).
@@ -403,6 +405,9 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             _currencies ??= (await _context.Set<WmsCurrency>().AsNoTracking().Where(c => c.IsActive).Select(c => c.CurrencyCode).ToListAsync(ct))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            _languages ??= (await _context.Set<WmsDataLanguage>().AsNoTracking().Where(l => l.IsActive).Select(l => l.DataLanguageCode).ToListAsync(ct))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             _shipmentMethods ??= (await _context.Set<WmsShipmentMethod>().AsNoTracking().Where(s => s.IsActive).Select(s => s.ShipmentMethodCode).ToListAsync(ct))
@@ -934,6 +939,19 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             return key.Length > 0 && _taxOffices!.TryGetValue(key, out var code) ? code : null;
         }
 
+        /// <summary>
+        /// Carinin dili: sağlayıcının dil kodu ("tr", "EN", "tr-TR") dil tablosundaysa o, değilse Türkçe. Tanımsız dil yazılmaz:
+        /// kolon WmsDataLanguage'a bağlıdır.
+        /// </summary>
+        private string ResolveLanguageCode(string? languageCode)
+        {
+            var code = languageCode?.Trim().ToUpperInvariant();
+            if (string.IsNullOrEmpty(code)) return TrLang;
+            if (_languages!.Contains(code)) return code;
+            var language = code.Split('-', '_')[0];
+            return _languages.Contains(language) ? language : TrLang;
+        }
+
         /// <summary>Commit edilmemiş kod tablosu / eşleme yazımından sonra önbelleği düşürür.</summary>
         private void ResetPendingLookups()
         {
@@ -1006,7 +1024,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                     TaxNumber = WmsImportText.Truncate(c.TaxNumber, 20),
                     IdentityNum = WmsImportText.Truncate(c.IdentityNumber, 20),
                     IsSubjectToEInvoice = false,
-                    DataLanguageCode = WmsImportText.Truncate(c.LanguageCode, 10)?.ToUpperInvariant() ?? TrLang,
+                    DataLanguageCode = ResolveLanguageCode(c.LanguageCode),
                     CurrencyCode = _currencies!.Contains(ctx.Request.CurrencyCode) ? ctx.Request.CurrencyCode.ToUpperInvariant() : ctx.Settings.DefaultCurrencyCode,
                     IsSendAdvertSMS = c.AcceptsMarketing ?? false,
                     IsSendAdvertMail = c.AcceptsMarketing ?? false,
@@ -1116,6 +1134,14 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
         /// </summary>
         private Task<long> NextSequenceNumberAsync(ImportContext ctx, string sequenceCode, CancellationToken ct)
             => _codeSequenceService.NextNumberAsync(ctx.CompanyId, sequenceCode, ctx.UserId, ct);
+
+        /// <summary>
+        /// Depoda ilerlemiş sipariş (toplanıyor / toplandı / paketlendi) kanalın "yeni" ya da "onaylandı" durumuyla geri
+        /// alınmaz: bu durumları depo yazar, kanal bilmez. İptal, kargo, teslim gibi ileri durumlar yine yazılır.
+        /// </summary>
+        private static bool IsWarehouseStatusKept(byte current, byte incoming)
+            => current is (byte)WmsOrderStatusCode.Picking or (byte)WmsOrderStatusCode.Picked or (byte)WmsOrderStatusCode.Packed
+               && incoming is (byte)WmsOrderStatusCode.New or (byte)WmsOrderStatusCode.Approved;
 
         private async Task UpsertCurrAccDescAsync(ImportContext ctx, CurrAccRef currAcc, string description, CancellationToken ct)
         {
@@ -1454,7 +1480,8 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             order.SalesChannel = WmsImportText.Truncate(r.SalesChannel, 50) ?? order.SalesChannel;
             order.PayloadHash = ctx.PayloadHash;
 
-            if (statusMapping is not null && order.StatusCode != statusMapping.StatusCode)
+            if (statusMapping is not null && order.StatusCode != statusMapping.StatusCode
+                && !IsWarehouseStatusKept(order.StatusCode, statusMapping.StatusCode))
             {
                 order.StatusCode = statusMapping.StatusCode;
                 order.StatusDate = ctx.Now;
@@ -1810,7 +1837,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                 existing.PriceExchangeRate = 1m;
                 existing.Price = WmsImportText.Round4(line.UnitPriceGross);
                 existing.CommissionRate = line.CommissionRate ?? existing.CommissionRate;
-                if (existing.StatusCode != status)
+                if (existing.StatusCode != status && !IsWarehouseStatusKept(existing.StatusCode, status))
                     existing.StatusCode = status;
                 existing.LastUpdatedUserId = ctx.UserId;
                 existing.UpdatedDate = ctx.Now;

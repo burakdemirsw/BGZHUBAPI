@@ -40,6 +40,17 @@ namespace Wms.Application.DTOs.OrderImport
         Guid CompanyId,
         WmsOrderImportRequest Order);
 
+    /// <summary>
+    /// Sitenin sipariş bildiriminden (webhook) gelen sipariş: bildirim yalnız hangi siparişin değiştiğini söyler, sipariş
+    /// siteden okunup aktarılır. <c>CompanyExtensionId</c> bildirimi gönderen mağaza, <c>OrderKey</c> siparişin sitedeki kimliği
+    /// ya da numarasıdır (adaptör ikisini de tanır).
+    /// </summary>
+    public sealed record WmsWebhookOrderRequest(
+        Guid CompanyId,
+        Guid CompanyExtensionId,
+        string ProviderCode,
+        string OrderKey);
+
     public sealed record WmsSyncStateResponse(
         Guid Id,
         Guid CompanyId,

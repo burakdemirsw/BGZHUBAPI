@@ -11,6 +11,7 @@ public static class BackgroundJobCodes
     public const string MarketplaceQuestionAutoAnswer = "MARKETPLACE_QUESTION_AUTO_ANSWER";
     public const string MarketplaceQuestionDeadlinePush = "MARKETPLACE_QUESTION_DEADLINE_PUSH";
     public const string WmsOrderSync = "WMS_ORDER_SYNC";
+    public const string WmsItemSync = "WMS_ITEM_SYNC";
     public const string ExchangeRateSync = "EXCHANGE_RATE_SYNC";
     public const string StorefrontCatalogSync = "STOREFRONT_CATALOG_SYNC";
     public const string StorefrontImageIndex = "STOREFRONT_IMAGE_INDEX";
@@ -48,7 +49,7 @@ public static class BackgroundJobCodes
             or StorefrontOperatorWait or StorefrontOrderMatch => BackgroundJobApps.StorefrontAssistant,
         InstagramMessagePoll or SocialAssistantReply => BackgroundJobApps.SocialAssistant,
         CartReminderDispatch => BackgroundJobApps.CartReminder,
-        WmsOrderSync => BackgroundJobApps.Wms,
+        WmsOrderSync or WmsItemSync => BackgroundJobApps.Wms,
         AiReportMail => BackgroundJobApps.AiChat,
         ExchangeRateSync or InboxSync or MailDispatch or SubscriptionMail or AppLogCleanup => BackgroundJobApps.Shared,
         _ => null,

@@ -17,6 +17,7 @@ using Wms.Application.Services;
 using Wms.Domain.Entities;
 using Wms.Domain.Enums;
 using Wms.Domain.Exceptions;
+using Wms.Persistance.Concretes.Services.OrderImport.Webhook;
 using Wms.Persistance.Context;
 
 namespace Wms.Persistance.Concretes.Services.OrderImport
@@ -39,6 +40,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
         private readonly ISubscriptionServiceGate _serviceGate;
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly ICompanyDatabaseDirectory _companyDatabases;
+        private readonly WmsOrderWebhookGate _webhookGate;
         private readonly ILogger<WmsOrderSyncService> _logger;
 
         public WmsOrderSyncService(
@@ -53,6 +55,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             ISubscriptionServiceGate serviceGate,
             IServiceScopeFactory scopeFactory,
             ICompanyDatabaseDirectory companyDatabases,
+            WmsOrderWebhookGate webhookGate,
             ILogger<WmsOrderSyncService> logger)
         {
             _context = context;
@@ -66,6 +69,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             _serviceGate = serviceGate;
             _scopeFactory = scopeFactory;
             _companyDatabases = companyDatabases;
+            _webhookGate = webhookGate;
             _logger = logger;
         }
 
@@ -250,6 +254,72 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             state.UpdatedDate = DateTime.UtcNow;
             await _context.SaveChangesAsync();
         }
+
+        // ══════════════════════════════════════════════════════════════════════════════
+        // WEBHOOK (sitenin sipariş bildirimi)
+        // ══════════════════════════════════════════════════════════════════════════════
+
+        /// <inheritdoc />
+        public async Task<List<WmsOrderImportResult>> ImportFromWebhookAsync(WmsWebhookOrderRequest request, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            var providerCode = WmsImportText.Trim(request.ProviderCode) is { } rawProviderCode
+                ? WmsImportText.NormalizeProvider(rawProviderCode)
+                : throw WmsErrors.OrderImportInvalidRequest("ProviderCode zorunludur.");
+            var orderKey = WmsImportText.Trim(request.OrderKey)
+                ?? throw WmsErrors.OrderImportInvalidRequest("OrderKey zorunludur.");
+            if (!_adapters.TryGetValue(providerCode, out var adapter))
+                throw WmsErrors.OrderImportProviderNotSupported(providerCode);
+
+            // Bildirim sıradayken ayar kapatılmış ya da şirketin işleri durdurulmuş olabilir.
+            if (await _webhookGate.GetClosedReasonAsync(request.CompanyId, request.CompanyExtensionId, cancellationToken) is not null
+                || await _serviceGate.IsStoppedAsync(request.CompanyId, null, cancellationToken))
+                return [];
+
+            var ownerId = await _systemUserProvider.ResolveAsync(null, cancellationToken);
+            IReadOnlyList<WmsOrderImportRequest> orders;
+            try
+            {
+                orders = await adapter.FetchByOrderNumberAsync(request.CompanyId, orderKey, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                await WriteWebhookLogAsync(request, ownerId, WmsLogSeverityCode.Error, $"Bildirimi gelen sipariş siteden okunamadı: {ex.Message}",
+                    ex.ToString(), cancellationToken);
+                throw;
+            }
+
+            if (orders.Count == 0)
+            {
+                await WriteWebhookLogAsync(request, ownerId, WmsLogSeverityCode.Warning, $"Bildirimi gelen sipariş sitede bulunamadı ({orderKey}).",
+                    null, cancellationToken);
+                return [];
+            }
+
+            var results = new List<WmsOrderImportResult>();
+            foreach (var order in orders)
+            {
+                // Aktarım hatası aktarımın kendisinde işlem günlüğüne yazılır.
+                var prepared = order with { CompanyExtensionId = request.CompanyExtensionId, SyncSource = (byte)WmsSyncSource.Webhook };
+                results.Add(await _importService.ImportAsync(request.CompanyId, prepared, ownerId, cancellationToken));
+            }
+
+            return results;
+        }
+
+        private Task WriteWebhookLogAsync(WmsWebhookOrderRequest request, Guid ownerId, WmsLogSeverityCode severity, string message, string? detail,
+            CancellationToken cancellationToken)
+            => _logService.WriteAsync(new WmsOperationLogEntry(
+                CompanyId: request.CompanyId,
+                ModuleCode: WmsLogModules.OrderSync,
+                SeverityCode: (byte)severity,
+                Message: message,
+                Phase: WmsLogPhases.Fetch,
+                Code: WmsLogCodes.FetchFailed,
+                Detail: detail,
+                CompanyExtensionId: request.CompanyExtensionId,
+                ExternalReference: request.OrderKey), ownerId, cancellationToken);
 
         // ══════════════════════════════════════════════════════════════════════════════
         // HEDEF ÇÖZÜMLEME (hangi şirket + hangi mağaza)

@@ -43,35 +43,4 @@ public class ShelfStockController : WmsControllerBase
         var data = await _service.GetByIdAsync(id);
         return Ok(ApiResponse<ShelfStockResponse>.Success(data));
     }
-
-    /// <summary>
-    /// Yeni kayıt oluşturur.
-    /// </summary>
-    [HttpPost]
-    public async Task<ActionResult<ApiResponse<ShelfStockResponse>>> CreateAsync([FromBody] CreateShelfStockRequest request)
-    {
-        var data = await _service.CreateAsync(request, RequiredUserId);
-        var response = ApiResponse<ShelfStockResponse>.Created(data);
-        return CreatedAtAction("GetById", new { id = data.Id }, response);
-    }
-
-    /// <summary>
-    /// Mevcut kaydı günceller.
-    /// </summary>
-    [HttpPost("update/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateShelfStockRequest request)
-    {
-        await _service.UpdateAsync(id, request, RequiredUserId);
-        return Ok(ApiResponse<object>.NoContent("Raf stoğu başarıyla güncellendi."));
-    }
-
-    /// <summary>
-    /// Kaydı siler.
-    /// </summary>
-    [HttpPost("delete/{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
-    {
-        await _service.DeleteAsync(id);
-        return Ok(ApiResponse<object>.NoContent("Raf stoğu başarıyla silindi."));
-    }
 }

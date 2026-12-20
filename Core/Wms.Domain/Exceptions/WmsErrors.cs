@@ -114,6 +114,29 @@ namespace Wms.Domain.Exceptions
         // ── Sipariş aktarım ayarları (şirket + extension) ──
         public static AppException WmsOrderImportSettingAlreadyExists => new("WMS_ORDERIMPORTSETTING_002", "Bu şirket ve extension için ayar satırı zaten var.", (int)HttpStatusCode.Conflict);
 
+        // ── Stok motoru ──
+        public static AppException StockInvalidRequest(string detail) => new("WMS_STOCK_002", $"Stok hareketi geçersiz: {detail}", (int)HttpStatusCode.BadRequest);
+        public static AppException StockWarehouseNotFound(string warehouseCode) => new("WMS_STOCK_003", $"'{warehouseCode}' deposu tanımlı değil ya da pasif.", (int)HttpStatusCode.BadRequest);
+        public static AppException StockShelfNotFound(string warehouseCode, string shelfCode) => new("WMS_STOCK_004", $"'{warehouseCode}' deposunda '{shelfCode}' rafı tanımlı değil ya da pasif.", (int)HttpStatusCode.BadRequest);
+
+        /// <summary>Çıkış eldeki stoğu geçiyor; <c>place</c> depo ya da raftır (ör. "1-0-1 deposunda", "A-01-02 rafında").</summary>
+        public static AppException StockInsufficient(string item, string place, int available, int requested) =>
+            new("WMS_STOCK_005", $"{item} için {place} yeterli stok yok: {available} adet var, {requested} adet isteniyor.", (int)HttpStatusCode.Conflict);
+
+        // ── Depo işlemleri (raf, toplama, paketleme) ──
+        public static AppException OperationInvalidRequest(string detail) => new("WMS_OPERATION_001", detail, (int)HttpStatusCode.BadRequest);
+        public static AppException OperationShelfNotFound(string shelf) => new("WMS_OPERATION_002", $"'{shelf}' rafı bu depoda tanımlı değil ya da pasif.", (int)HttpStatusCode.NotFound);
+        public static AppException OperationBarcodeNotFound(string barcode) => new("WMS_OPERATION_003", $"'{barcode}' barkodu ürünlerde yok.", (int)HttpStatusCode.NotFound);
+        public static AppException PickingNotFound => new("WMS_OPERATION_004", "Toplama emri bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException PickingClosed => new("WMS_OPERATION_005", "Toplama emri bitmiş ya da iptal edilmiş; değiştirilemez.", (int)HttpStatusCode.Conflict);
+        public static AppException PickingOrdersUnavailable(string orders) =>
+            new("WMS_OPERATION_006", $"Bu siparişler toplanamaz (başka emirde, stoğu yetmiyor ya da kapanmış): {orders}", (int)HttpStatusCode.Conflict);
+        public static AppException PickingItemNotNeeded(string item) => new("WMS_OPERATION_007", $"{item} bu emirde toplanacak ürünlerde yok ya da hepsi toplandı.", (int)HttpStatusCode.Conflict);
+        public static AppException PickingHasPickedItems => new("WMS_OPERATION_008", "Emirde toplanmış ürün var; iptal edilemez. Emri bitirip eksikleri bildirin.", (int)HttpStatusCode.Conflict);
+        public static AppException PickingHasOpenLines(int count) => new("WMS_OPERATION_009", $"Toplanmamış {count} satır var. Toplayın ya da \"Bulunamadı\" bildirin.", (int)HttpStatusCode.Conflict);
+        public static AppException PackingNotReady => new("WMS_OPERATION_010", "Emrin toplaması bitmedi; paketleme toplama bitince yapılır.", (int)HttpStatusCode.Conflict);
+        public static AppException PackingItemNotNeeded(string item) => new("WMS_OPERATION_011", $"{item} bu emirde paketlenmeyi bekleyen bir siparişte yok.", (int)HttpStatusCode.Conflict);
+
         // ── WMS ayarları (kategori / tanım / şirket değeri) ──
         public static AppException WmsSettingValueInvalid(string settingKey, string detail) =>
             new("WMS_SETTING_001", $"'{settingKey}' ayarının değeri geçersiz: {detail}", (int)HttpStatusCode.BadRequest);

@@ -90,6 +90,73 @@
         Service = 4
     }
 
+    /// <summary>WmsStock.TransTypeCode (Nebim bsTransType).</summary>
+    public enum WmsStockTransType : byte
+    {
+        In = 1,
+        Out = 2
+    }
+
+    /// <summary>WmsShelfTransactions.MovementType.</summary>
+    public enum WmsShelfMovementType : byte
+    {
+        /// <summary>Rafa giriş (rafa yerleştirme, iade / iptal ürünün rafa dönmesi).</summary>
+        In = 1,
+
+        /// <summary>Raftan çıkış (toplama, defolu depoya ayırma).</summary>
+        Out = 2,
+
+        /// <summary>Aynı depoda raftan rafa.</summary>
+        Transfer = 3,
+
+        /// <summary>Sayım farkı (+ / -).</summary>
+        Count = 4
+    }
+
+    /// <summary>WmsShelfTransactions.ReferenceType: raf hareketini doğuran iş.</summary>
+    public enum WmsShelfReferenceType : byte
+    {
+        Order = 1,
+        Claim = 2,
+        Count = 3,
+        Manual = 4
+    }
+
+    /// <summary>WmsStock.ProcessCode: stok hareketinin türü (CreateWmsDatabase.sql'deki açıklamayla aynı).</summary>
+    public static class WmsStockProcessCodes
+    {
+        /// <summary>Mal kabul (alış irsaliyesi).</summary>
+        public const string Purchase = "PUR";
+
+        /// <summary>Sipariş sevki.</summary>
+        public const string OrderShipment = "ORD";
+
+        /// <summary>İade kabul.</summary>
+        public const string Claim = "CLM";
+
+        /// <summary>Depolar arası transfer.</summary>
+        public const string Transfer = "TRF";
+
+        /// <summary>Sayım farkı.</summary>
+        public const string Count = "CNT";
+    }
+
+    /// <summary>
+    /// WMS ayar anahtarları (dbo.WmsSettingDefinitions; değer şirket başına dbo.WmsCompanySettings). Tanım migration'la eklenir,
+    /// kod yalnız okur.
+    /// </summary>
+    public static class WmsSettingKeys
+    {
+        /// <summary>Sitenin sipariş bildirimiyle (webhook) siparişi WMS'e almak; varsayılan kapalı.</summary>
+        public const string OrderWebhookEnabled = "OrderSync.WebhookEnabled";
+
+        /// <summary>İade kabul edilen ürünün gireceği depo.</summary>
+        public const string ReturnWarehouseCode = "Stock.ReturnWarehouseCode";
+
+        /// <summary>Defolu ürünün ayrıldığı depo.</summary>
+        public const string DefectWarehouseCode = "Stock.DefectWarehouseCode";
+    }
+
     /// <summary>
     /// Kod tabloları için sabitler: dil, para birimi ve sevk yöntemi varsayılanları.
     /// </summary>
@@ -174,6 +241,7 @@
         public const string Claim = "Claim";
         public const string Picking = "Picking";
         public const string Inner = "Inner";
+        public const string Count = "Count";
         public const string Manual = "Manual";
     }
 }

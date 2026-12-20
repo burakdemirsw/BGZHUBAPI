@@ -77,6 +77,51 @@ SET QUOTED_IDENTIFIER ON;
 GO
 
 /* ═══════════════════════════════════════════════════════════════════════
+   DİL (Nebim cdDataLanguage / cdDataLanguageDesc karşılığı)
+
+   Açıklama tablolarının (…Desc) ve carinin dili. Tüm şirketler için ortaktır, CompanyId taşımaz.
+   Her LangCode / DataLanguageCode kolonu bu tabloya FK verir; bağlantılar dosyanın sonundadır
+   (tablolar kurulup başlangıç dilleri yazıldıktan sonra).
+   ═══════════════════════════════════════════════════════════════════════ */
+
+IF OBJECT_ID(N'dbo.WmsDataLanguage', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsDataLanguage
+    (
+        Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsDataLanguage PRIMARY KEY DEFAULT NEWID(),
+        DataLanguageCode    NVARCHAR(10)     NOT NULL,
+        IsRequired          BIT              NOT NULL DEFAULT 0,  -- yeni kodun bu dilde açıklaması zorunlu (Nebim'de Türkçe)
+        IsActive            BIT              NOT NULL DEFAULT 1,
+        CreatedUserId       UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId   UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsDataLanguage_DataLanguageCode UNIQUE (DataLanguageCode)
+    );
+END
+GO
+
+-- Dilin adı, her dilde (Türkçe: "İngilizce", İngilizce: "English").
+IF OBJECT_ID(N'dbo.WmsDataLanguageDesc', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsDataLanguageDesc
+    (
+        Id                      UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsDataLanguageDesc PRIMARY KEY DEFAULT NEWID(),
+        DataLanguageCode        NVARCHAR(10)     NOT NULL,
+        LangCode                NVARCHAR(10)     NOT NULL DEFAULT N'TR',
+        DataLanguageDescription NVARCHAR(100)    NOT NULL,
+        CreatedUserId           UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId       UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsDataLanguageDesc UNIQUE (DataLanguageCode, LangCode),
+        CONSTRAINT FK_WmsDataLanguageDesc_DataLanguage FOREIGN KEY (DataLanguageCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsDataLanguageDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode)
+    );
+END
+GO
+
+/* ═══════════════════════════════════════════════════════════════════════
    COĞRAFYA (Nebim cdCountry / cdState / cdCity / cdDistrict karşılığı)
 
    Kodlar ve açıklamalar Nebim'den alınır (SeedWmsGeography.sql). Zincir:
@@ -5761,6 +5806,27 @@ BEGIN
     SET NOEXEC ON;
 END
 
+-- Diller (Nebim cdDataLanguage ile aynı kodlar). Açıklama kayıtları ve cari bu kodlara bağlıdır: önce bunlar yazılır.
+MERGE dbo.WmsDataLanguage AS target
+USING (VALUES
+    (N'TR', 1), (N'EN', 0), (N'DE', 0), (N'FR', 0), (N'RU', 0), (N'AR', 0)
+) AS source (DataLanguageCode, IsRequired)
+ON target.DataLanguageCode = source.DataLanguageCode
+WHEN NOT MATCHED THEN
+    INSERT (Id, CreatedUserId, LastUpdatedUserId, DataLanguageCode, IsRequired) VALUES (NEWID(), @SystemUserId, @SystemUserId, source.DataLanguageCode, source.IsRequired);
+
+MERGE dbo.WmsDataLanguageDesc AS target
+USING (VALUES
+    (N'TR', N'TR', N'Türkçe'), (N'EN', N'TR', N'İngilizce'), (N'DE', N'TR', N'Almanca'),
+    (N'FR', N'TR', N'Fransızca'), (N'RU', N'TR', N'Rusça'), (N'AR', N'TR', N'Arapça'),
+    (N'TR', N'EN', N'Turkish'), (N'EN', N'EN', N'English'), (N'DE', N'EN', N'German'),
+    (N'FR', N'EN', N'French'), (N'RU', N'EN', N'Russian'), (N'AR', N'EN', N'Arabic')
+) AS source (DataLanguageCode, LangCode, DataLanguageDescription)
+ON target.DataLanguageCode = source.DataLanguageCode AND target.LangCode = source.LangCode
+WHEN NOT MATCHED THEN
+    INSERT (Id, CreatedUserId, LastUpdatedUserId, DataLanguageCode, LangCode, DataLanguageDescription)
+    VALUES (NEWID(), @SystemUserId, @SystemUserId, source.DataLanguageCode, source.LangCode, source.DataLanguageDescription);
+
 MERGE dbo.WmsWarehouseTypes AS target
 USING (VALUES
     (1, N'Ana Depo'),
@@ -6380,7 +6446,10 @@ USING (VALUES
     (N'PICKING', N'Picking.MaxLinesPerBasket',     N'Sepet başına en fazla satır',     N'Bir toplama sepetine konulabilecek en fazla satır sayısı.',             N'int',     N'number', N'50',   1,    1000, 10),
     (N'INVOICE', N'Invoice.AutoCreateOnShipment',  N'Sevkiyatta fatura oluştur',       N'Sipariş kargoya verildiğinde fatura belgesi otomatik açılır.',          N'bool',    N'switch', N'false', NULL, NULL, 10),
     (N'INTEGRATION', N'ItemImport.ColorVariantKeywords', N'Renk varyant tipi anahtar kelimeleri', N'Ürün aktarımında adı bu kelimelerden birini içeren varyant tipi (virgüllü) renk sayılır.',  N'string', N'text', N'renk,color,colour',        NULL, NULL, 10),
-    (N'INTEGRATION', N'ItemImport.SizeVariantKeywords',  N'Beden varyant tipi anahtar kelimeleri', N'Ürün aktarımında adı bu kelimelerden birini içeren varyant tipi (virgüllü) beden sayılır.', N'string', N'text', N'beden,size,numara,olcu',   NULL, NULL, 20)
+    (N'INTEGRATION', N'ItemImport.SizeVariantKeywords',  N'Beden varyant tipi anahtar kelimeleri', N'Ürün aktarımında adı bu kelimelerden birini içeren varyant tipi (virgüllü) beden sayılır.', N'string', N'text', N'beden,size,numara,olcu',   NULL, NULL, 20),
+    (N'INTEGRATION', N'OrderSync.WebhookEnabled',        N'Siparişleri sitenin bildirimiyle al', N'Açıkken sitede sipariş oluşunca ya da değişince sipariş hemen aktarılır. Kapalıyken sipariş yalnız zamanlanmış taramayla gelir.', N'bool', N'switch', N'false', NULL, NULL, 30),
+    (N'STOCK',       N'Stock.ReturnWarehouseCode',       N'İade deposu',                         N'İade kabul edilen ürünün girdiği depo.',                                                     N'string', N'text', NULL, NULL, NULL, 20),
+    (N'STOCK',       N'Stock.DefectWarehouseCode',       N'Defolu deposu',                       N'Defolu çıkan ürünün ayrıldığı depo.',                                                        N'string', N'text', NULL, NULL, NULL, 30)
 ) AS source (CategoryCode, SettingKey, DisplayName, Description, DataType, InputType, DefaultValue, MinValue, MaxValue, SortOrder)
 ON target.SettingKey = source.SettingKey
 WHEN NOT MATCHED THEN
@@ -6558,6 +6627,89 @@ SELECT s.Code, s.Name, @SystemUserId, @SystemUserId
 FROM (VALUES (1, N'Diğer'), (2, N'Fatura'), (3, N'İade Fatura'), (4, N'Geri Ödeme'), (5, N'Virman'), (6, N'Erken Ödeme İskontosu'), (7, N'Erken Ödeme İskontosu İadesi'),
              (8, N'Kabul Edilebilir Eksik Ödeme Kapatması'), (9, N'Sipariş'), (10, N'İptal Edilen Sipariş'), (11, N'Avukat / İcra')) s (Code, Name)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.WmsDebitTypes t WHERE t.DebitTypeCode = s.Code);
+
+GO
+
+/* ═══════════════════════════════════════════════════════════════════════
+   DİL BAĞLANTILARI
+
+   Nebim'deki gibi her LangCode kolonu ve carinin dili (DataLanguageCode) WmsDataLanguage'a bağlıdır.
+   Başlangıç dilleri yazıldıktan sonra kurulur. Yeni açıklama tablosu açılınca buraya da bir satır eklenir.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+IF OBJECT_ID(N'dbo.FK_WmsBasePriceDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsBasePriceDesc ADD CONSTRAINT FK_WmsBasePriceDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsBatchDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsBatchDesc ADD CONSTRAINT FK_WmsBatchDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsCityDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsCityDesc ADD CONSTRAINT FK_WmsCityDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsColorDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsColorDesc ADD CONSTRAINT FK_WmsColorDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsCountryDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsCountryDesc ADD CONSTRAINT FK_WmsCountryDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsCurrAccAttributeTypeDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsCurrAccAttributeTypeDesc ADD CONSTRAINT FK_WmsCurrAccAttributeTypeDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsCurrAccDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsCurrAccDesc ADD CONSTRAINT FK_WmsCurrAccDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsCurrAccTypeDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsCurrAccTypeDesc ADD CONSTRAINT FK_WmsCurrAccTypeDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsCurrencyDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsCurrencyDesc ADD CONSTRAINT FK_WmsCurrencyDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsDeliveryCompanyDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsDeliveryCompanyDesc ADD CONSTRAINT FK_WmsDeliveryCompanyDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsDistrictDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsDistrictDesc ADD CONSTRAINT FK_WmsDistrictDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsInnerProcessDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsInnerProcessDesc ADD CONSTRAINT FK_WmsInnerProcessDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsItemAttributeDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsItemAttributeDesc ADD CONSTRAINT FK_WmsItemAttributeDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsItemAttributeTypeDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsItemAttributeTypeDesc ADD CONSTRAINT FK_WmsItemAttributeTypeDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsItemDescriptions_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsItemDescriptions ADD CONSTRAINT FK_WmsItemDescriptions_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsItemDim1Desc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsItemDim1Desc ADD CONSTRAINT FK_WmsItemDim1Desc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsItemDimTypeDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsItemDimTypeDesc ADD CONSTRAINT FK_WmsItemDimTypeDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsItemTaxGrDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsItemTaxGrDesc ADD CONSTRAINT FK_WmsItemTaxGrDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsItemTestTypeDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsItemTestTypeDesc ADD CONSTRAINT FK_WmsItemTestTypeDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsLogSeverityDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsLogSeverityDesc ADD CONSTRAINT FK_WmsLogSeverityDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsOperationModuleDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsOperationModuleDesc ADD CONSTRAINT FK_WmsOperationModuleDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsOrderStatusDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsOrderStatusDesc ADD CONSTRAINT FK_WmsOrderStatusDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsOrderTypeDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsOrderTypeDesc ADD CONSTRAINT FK_WmsOrderTypeDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsPaymentMethodDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsPaymentMethodDesc ADD CONSTRAINT FK_WmsPaymentMethodDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsProcessDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsProcessDesc ADD CONSTRAINT FK_WmsProcessDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsProcessFlowDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsProcessFlowDesc ADD CONSTRAINT FK_WmsProcessFlowDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsProductHierarchyLevelDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsProductHierarchyLevelDesc ADD CONSTRAINT FK_WmsProductHierarchyLevelDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsProductHierarchyLevelNames_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsProductHierarchyLevelNames ADD CONSTRAINT FK_WmsProductHierarchyLevelNames_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsProductTypeDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsProductTypeDesc ADD CONSTRAINT FK_WmsProductTypeDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsScrapReasonDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsScrapReasonDesc ADD CONSTRAINT FK_WmsScrapReasonDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsSettingCategoryDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsSettingCategoryDesc ADD CONSTRAINT FK_WmsSettingCategoryDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsShipmentMethodDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsShipmentMethodDesc ADD CONSTRAINT FK_WmsShipmentMethodDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsStateDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsStateDesc ADD CONSTRAINT FK_WmsStateDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsTaxOfficeDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsTaxOfficeDesc ADD CONSTRAINT FK_WmsTaxOfficeDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsUnitOfMeasureDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsUnitOfMeasureDesc ADD CONSTRAINT FK_WmsUnitOfMeasureDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsCurrAcc_DataLanguageCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsCurrAcc ADD CONSTRAINT FK_WmsCurrAcc_DataLanguageCode FOREIGN KEY (DataLanguageCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+GO
 
 -- Guard açıksa kapat (kurulum iptal edilmişse buraya kadar hiçbir şey çalışmadı).
 SET NOEXEC OFF;

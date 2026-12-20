@@ -68,6 +68,23 @@ SERVICE_OWNED = {
                            'ExchangeVariantId', 'ExchangeVariantDescription'},
 }
 
+# Yalniz okunan entity'ler: stok tablolarina yalniz stok motoru (IWmsStockService) yazar, uretilmis controller'da ekleme /
+# guncelleme / silme ucu olmaz (bkz. API CLAUDE.md 5.8 "Stok yalniz stok motorundan degisir").
+READ_ONLY = {'WmsStock', 'WmsWarehouseStock', 'WmsShelfStock', 'WmsShelfTransaction'}
+
+WRITE_ACTIONS = re.compile(r'\n\n    /// <summary>\n    /// Yeni kay.*?(?=\n}\n$)', re.S)
+
+
+def controller_text(entity, text):
+    """READ_ONLY entity'nin controller'indan yazma uclarini (Create / Update / Delete) cikarir."""
+    if entity['cls'] not in READ_ONLY:
+        return text
+    text = text.replace('\r\n', '\n')
+    stripped = WRITE_ACTIONS.sub('', text)
+    assert stripped != text, entity['cls']
+    return stripped
+
+
 # Kayit ekleme / guncelleme / silmesi ekranin menusune bagli entity'ler -> Api.Common.MenuUrls sabiti.
 # Okuma uclari menu istemez: baska ekranlar da okur (orn. Iade Talepleri iade nedenlerini).
 WRITE_MENU = {
@@ -496,7 +513,7 @@ namespace Wms.Persistance.Concretes.Services.Generated
     if write_menu:
         write_guard += '    [MenuAccessRequired(MenuUrls.%s)]\n' % write_menu
 
-    write(os.path.join(OUT['ctrl'], '%sController.cs' % short), HEADER + """using Api.Common;
+    write(os.path.join(OUT['ctrl'], '%sController.cs' % short), controller_text(e, HEADER + """using Api.Common;
 using Api.Common.Models;
 using Application.DTOs.Common;
 using Microsoft.AspNetCore.Mvc;
@@ -560,7 +577,7 @@ public class %sController : WmsControllerBase
     }
 }
 """ % (using_entities, tr, e['table'], class_guard, e['route'], short, short, short, short, list_action,
-       short, short, write_guard, short, short, short, write_guard, short, tr, write_guard, tr))
+       short, short, write_guard, short, short, short, write_guard, short, tr, write_guard, tr)))
 
     registrations.append('            services.AddScoped<I%sRepository, %sRepository>();\r\n'
                          '            services.AddScoped<I%sService, %sService>();'

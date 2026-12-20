@@ -1,0 +1,10 @@
+Sürüm 1.0.0.204 - 20.12.2026 03:59
+
+RAFTAKİP (WMS)
+- Raf İşlemleri, Toplama Emirleri, Toplama ve Paketleme ekranlarının altyapısı eklendi: raf ve ürün okutarak rafa yerleştirme,
+  rafa ekleme, raftan çıkarma, raftan rafa taşıma; stoğu yeten siparişlerden toplama emri açma ve toplayıcıya atama;
+  toplayıcının raf ve ürün okutarak toplaması; paketleme masasında ürünü okutup siparişini tamamlama.
+- Raflar artık toplu tanımlanabiliyor.
+- Ürün kartları e-ticaret sitesinden (Ticimax, ikas, Shopify) düzenli olarak aktarılabiliyor (başlangıçta kapalı).
+- Depoda toplanan ya da paketlenen sipariş, kanaldan gelen güncellemeyle yeniden "yeni" durumuna dönmüyor.
+- Stok yalnız depo işlemleriyle değişiyor; stok kayıtlarına doğrudan yazma kapatıldı.

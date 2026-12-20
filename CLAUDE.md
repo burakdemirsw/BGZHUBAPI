@@ -607,6 +607,28 @@ e-ticaret sitesi sağlayıcıları, iade talepleri, iade kuralları, takip ekran
     şemasından ve ortak tanımlarından açar (adı rehberde kayıtlı olamaz; şirket satırı taşımadığı denetlenir).
   - Sıfırdan sunucu kurulumu (ne firma veritabanı ne şablon varken) henüz yazılmadı; `CreateWmsDatabase.sql` ana
     veritabanına basılmaz, üreteçlerin kaynağıdır.
+- **Stok yalnız stok motorundan değişir (`IWmsStockService`, `WmsStockService`).** Hareket kaydı (`WmsStock`,
+  `WmsShelfTransactions`) ile anlık stok (`WmsWarehouseStock`, `WmsShelfStock`) aynı işlemde yazılır; çağıranın açık işlemi varsa
+  (belge + stok) onun içinde çalışır. Eksi stok deponun `PermitNegativeStock`'u açık değilse engellenir; raflı depoda raf vermeden
+  çıkış ve rafa yerleştirme rafsız stoktan (depo stoğu − rafların toplamı) düşer. Anlık stok satırları ham sorguyla kilitlenir
+  (`UPDLOCK, HOLDLOCK`). Mal kabul, toplama, sevk, iade, sayım bu servisi çağırır; bu tablolara başka kod yazmaz.
+  - Üretilmiş uçlardan stok tabloları (`api/wms/stock`, `shelf-stock`, `shelf-transactions`) yalnız okunur: `generate-api.py` →
+    `READ_ONLY` (depo stoğu da listede). Yeni stok tablosu oraya eklenir.
+- **Depo işlemleri okutma ekranlarıdır ve her okutma stok motoruna hemen yazılır (Raf Takip'teki belge açıp bitirme yoktur):**
+  raf (`IWmsShelfOperationService`, `api/wms/shelf-operations`), toplama emri + toplama (`IWmsPickingOperationService`,
+  `api/wms/picking-orders`), paketleme (`IWmsPackingService`, `api/wms/packing`); ortak okumalar `WmsOperationLookup`'tadır.
+  Yetki menüdendir (`MenuUrls.WmsShelfOperations` / `WmsPickings` / `WmsPicking` / `WmsPacking`, toplu raf `WmsShelves`).
+  - **Stok kesin ayrılmaz (Raf Takip gibi, ayırma tablosu yok):** toplanabilir adet = raf stoğu − açık emirlerde o raftan
+    toplanmayı bekleyen adet (`WmsPickingLines`: istenen − toplanan, durumu "bulunamadı" olmayan). Emir açılırken siparişin bütün
+    ürünleri yetmeli; satırlar rafın `PickSequence`'ına göre raflara bölünür.
+  - Sipariş durumları depoda ilerler: emir açılınca toplanıyor (2), emir bitince bütün ürünleri toplanan toplandı (3), paketleme
+    masasında tamamlanınca paketlendi (4). Kanaldan gelen yeni / onaylandı bu üç durumu geri almaz (`WmsOrderImportService` →
+    `IsWarehouseStatusKept`). Eksiği kalan sipariş toplanıyor'da kalır, kalan adediyle yeniden toplanabilir listesine düşer.
+  - Toplanan ürün raftan sepete taşınır (raf stoğu düşer, depo stoğu durur: rafsız stok); paketlemede sipariş tamamlanınca depo
+    stoğundan sevk (`ORD`) olarak düşer. Siparişin emirdeki gözü (`Slot`) sipariş numarası sırasıdır: ayrıştırma rafı / paketleme
+    ekranındaki numara. Fatura, kargo etiketi ve kanala "paketlendi" bildirimi henüz yoktur.
+  - Ürün kartı siteden (Ticimax, ikas, Shopify) `WMS_ITEM_SYNC` zamanlanmış işiyle gelir (`WmsItemSyncJob`, varsayılanı kapalı,
+    kaldığı yer `WmsSyncStates`, EntityType = ürün); sınıra takılan pencere yarıya bölünür, ürün atlanmaz.
 
 ## 6. Middleware & Hata Yakalama Yapısı
 
