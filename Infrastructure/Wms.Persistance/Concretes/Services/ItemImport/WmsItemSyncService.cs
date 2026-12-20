@@ -118,6 +118,45 @@ namespace Wms.Persistance.Concretes.Services.ItemImport
             return BuildBatchResult(adapter.ProviderCode, fetchedCount, results, hasMore);
         }
 
+        /// <inheritdoc />
+        public async Task<WmsItemCatalogImportResult> ImportCatalogAsync(WmsImportItemCatalogRequest request, Guid? userId, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            var adapter = ResolveAdapter(request.ProviderCode);
+            var maxItems = Math.Clamp(request.MaxItems, 1, MaxItemsLimit);
+            var ownerId = await _systemUserProvider.ResolveAsync(userId, cancellationToken);
+
+            var results = new List<WmsItemImportResult>();
+            var fetchedCount = 0;
+            for (var page = Math.Max(1, request.StartPage); ; page++)
+            {
+                var sourcePage = await adapter.FetchCatalogPageAsync(request.CompanyId, request.Until, page, cancellationToken);
+                fetchedCount += sourcePage.Items.Count;
+                results.AddRange(await ImportRangeAsync(request.CompanyId, sourcePage.Items, isUpdateExisting: true, ownerId, cancellationToken));
+
+                if (!sourcePage.HasMore || sourcePage.Items.Count == 0)
+                    return new WmsItemCatalogImportResult(BuildBatchResult(adapter.ProviderCode, fetchedCount, results, hasMore: false), null);
+                if (fetchedCount >= maxItems)
+                    return new WmsItemCatalogImportResult(BuildBatchResult(adapter.ProviderCode, fetchedCount, results, hasMore: true), page + 1);
+            }
+        }
+
+        /// <inheritdoc />
+        public async Task<WmsItemImportBatchResult> ImportChangedAsync(WmsImportChangedItemsRequest request, Guid? userId, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            var changed = await ImportByDateRangeAsync(ToRange(WmsItemSourceDateField.Modified), userId, cancellationToken);
+            if (changed.HasMore || ResolveAdapter(request.ProviderCode).IsNewItemInModifiedRange)
+                return changed;
+
+            var added = await ImportByDateRangeAsync(ToRange(WmsItemSourceDateField.Created), userId, cancellationToken);
+            return BuildBatchResult(changed.SourceProvider, changed.FetchedCount + added.FetchedCount, [.. changed.Items, .. added.Items], added.HasMore);
+
+            WmsImportItemsByDateRangeRequest ToRange(WmsItemSourceDateField field)
+                => new(request.CompanyId, request.ProviderCode, request.StartDate, request.EndDate, field, request.MaxItems);
+        }
+
         private static IEnumerable<(DateTime Start, DateTime End)> SplitRange(DateTime start, DateTime end, TimeSpan? maxRange)
         {
             if (maxRange is not { } window || window <= TimeSpan.Zero || end - start <= window)

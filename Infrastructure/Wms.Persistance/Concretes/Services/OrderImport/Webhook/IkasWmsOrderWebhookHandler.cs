@@ -7,8 +7,8 @@ namespace Wms.Persistance.Concretes.Services.OrderImport.Webhook
 {
     /// <summary>
     /// ikas'ın sipariş bildirimlerini (<c>…/ikas/webhook/order/…</c>: store/order/updated; <c>…/order-created/…</c>:
-    /// store/order/created) WMS'e verir. ikas'a bu adresleri başka bir uygulama kaydettiyse (Akıllı Uyarılar, E-Ticaret SMS)
-    /// bildirim WMS'e de gelir; WMS kendisi kaydettirmez.
+    /// store/order/created) WMS'e verir. Adresleri ikas'a, şirket RAFTAKİP → Ayarlar'da bildirimle sipariş almayı açınca biz
+    /// kaydederiz (<see cref="Transfers.WmsTransferService"/>); başka bir uygulama kaydettiyse aynı adres kullanılır.
     /// </summary>
     public sealed class IkasWmsOrderWebhookHandler(
         IServiceScopeFactory scopeFactory,

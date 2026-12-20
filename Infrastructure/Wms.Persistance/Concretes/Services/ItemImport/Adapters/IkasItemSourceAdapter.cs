@@ -73,6 +73,16 @@ namespace Wms.Persistance.Concretes.Services.ItemImport.Adapters
             }
         }
 
+        /// <summary>
+        /// Bütün katalog tarih süzgeci olmadan listelenir: İkas tarihle süzmediği için tarihli sorgu her sayfada kataloğu baştan
+        /// tarar. Liste en son güncellenenden başlar; tarama sürerken güncellenen kart başa geçer, değişen ürün taraması onu alır.
+        /// </summary>
+        public async Task<WmsItemSourcePage> FetchCatalogPageAsync(Guid companyId, DateTime until, int page, CancellationToken cancellationToken = default)
+        {
+            var products = await _ikasService.GetProductsAsync(companyId, new IkasProductQuery(Page: Math.Max(1, page), Limit: PageSize), cancellationToken);
+            return new WmsItemSourcePage(await MapAsync(companyId, products, cancellationToken), products.Count > 0);
+        }
+
         private async Task<IReadOnlyList<WmsItemImportRequest>> MapAsync(Guid companyId, List<IkasProductDetailResponse> products, CancellationToken ct)
         {
             if (products.Count == 0)

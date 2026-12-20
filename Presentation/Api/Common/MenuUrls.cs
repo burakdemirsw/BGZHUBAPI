@@ -143,4 +143,7 @@ public static class MenuUrls
 
     /// <summary>RAFTAKİP (WMS) → Paketleme (paketleme masası).</summary>
     public const string WmsPacking = "/wms/packing";
+
+    /// <summary>RAFTAKİP → WMS Ayarları → Ayarlar: şirketin ürün ve sipariş aktarımını açıp kapatması.</summary>
+    public const string WmsSettings = "/wms/settings";
 }

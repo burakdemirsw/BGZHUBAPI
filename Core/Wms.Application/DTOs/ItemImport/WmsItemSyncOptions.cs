@@ -15,9 +15,6 @@ namespace Wms.Application.DTOs.ItemImport
         /// <summary>Mağaza başına iki tarama arasındaki en kısa süre (dakika).</summary>
         public int IntervalMinutes { get; set; } = 15;
 
-        /// <summary>Daha önce hiç taranmamış mağazada geriye dönük kaç gün taranacağı.</summary>
-        public int InitialLookbackDays { get; set; } = 30;
-
         /// <summary>Son tarama tarihinden geriye tekrar bakılan süre (dakika); sitenin geç yazdığı değişiklikler yakalanır.</summary>
         public int OverlapMinutes { get; set; } = 60;
 

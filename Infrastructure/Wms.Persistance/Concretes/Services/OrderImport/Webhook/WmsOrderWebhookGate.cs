@@ -12,7 +12,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport.Webhook
     /// <summary>
     /// Sitenin sipariş bildiriminin WMS'e alınıp alınmayacağı. Şirketin firma veritabanıyla çalışan scope'ta kullanılır.
     /// Webhook ile sipariş alma şirket ayarıyla açılır (<see cref="WmsSettingKeys.OrderWebhookEnabled"/>, varsayılanı kapalı);
-    /// mağazanın sipariş aktarımı kapatıldıysa (WmsSyncStates) o mağazanınki alınmaz.
+    /// yalnız sipariş aktarımı açık mağazanınki alınır (WmsSyncStates, RAFTAKİP → Ayarlar).
     /// </summary>
     public sealed class WmsOrderWebhookGate(WmsDbContext context, IWmsSettingService settings)
     {
@@ -23,11 +23,11 @@ namespace Wms.Persistance.Concretes.Services.OrderImport.Webhook
             if (!bool.TryParse(value, out var isEnabled) || !isEnabled)
                 return "WMS'te webhook ile sipariş alma kapalı.";
 
-            // Satırı olmayan mağaza açık sayılır (zamanlanmış taramadaki gibi).
-            var isStoreClosed = await context.Set<WmsSyncState>().AsNoTracking()
+            // Satırı olmayan mağaza kapalıdır (zamanlanmış taramadaki gibi).
+            var isStoreOpen = await context.Set<WmsSyncState>().AsNoTracking()
                 .AnyAsync(s => s.CompanyId == companyId && s.CompanyExtensionId == companyExtensionId
-                               && s.EntityType == (byte)WmsIntegrationEntityType.Order && !s.IsEnabled, cancellationToken);
-            return isStoreClosed ? "WMS'te bu mağazanın sipariş aktarımı kapalı." : null;
+                               && s.EntityType == (byte)WmsIntegrationEntityType.Order && s.IsEnabled, cancellationToken);
+            return isStoreOpen ? null : "WMS'te bu mağazanın sipariş aktarımı kapalı.";
         }
     }
 }

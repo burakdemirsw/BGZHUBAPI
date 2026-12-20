@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 using Application.DTOs.Common;
 using Application.Services;
 using Application.Services.Tenancy;
-using Extension.Application.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -18,6 +17,7 @@ using Wms.Domain.Entities;
 using Wms.Domain.Enums;
 using Wms.Domain.Exceptions;
 using Wms.Persistance.Concretes.Services.OrderImport.Webhook;
+using Wms.Persistance.Concretes.Services.Transfers;
 using Wms.Persistance.Context;
 
 namespace Wms.Persistance.Concretes.Services.OrderImport
@@ -25,7 +25,8 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
     /// <summary>
     /// Şirketin aktif pazaryeri / website mağazalarını (CompanyExtensions) adaptörlerle tarar, gelen siparişleri
     /// <see cref="IWmsOrderImportService"/> ile aktarır ve kaldığı yeri WmsSyncStates'te tutar.
-    /// Extension listesi ana sistemin repository'lerinden yalnızca okunur.
+    /// Arka plan taraması yalnız şirketin RAFTAKİP → Ayarlar'da sipariş aktarımını açtığı mağazalara bakar (satırı olmayan mağaza
+    /// kapalıdır); mağaza listesi ana veritabanından yalnızca okunur (<see cref="WmsSourceStoreReader"/>).
     /// </summary>
     public sealed class WmsOrderSyncService : IWmsOrderSyncService
     {
@@ -33,8 +34,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
         private readonly IWmsOrderImportService _importService;
         private readonly IWmsSystemUserProvider _systemUserProvider;
         private readonly IReadOnlyDictionary<string, IWmsOrderSourceAdapter> _adapters;
-        private readonly ICompanyExtensionRepository _companyExtensionRepository;
-        private readonly IExtensionDefinitionRepository _extensionDefinitionRepository;
+        private readonly WmsSourceStoreReader _storeReader;
         private readonly IWmsOrderImportSettingService _settingService;
         private readonly IWmsOperationLogService _logService;
         private readonly ISubscriptionServiceGate _serviceGate;
@@ -48,8 +48,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             IWmsOrderImportService importService,
             IWmsSystemUserProvider systemUserProvider,
             IEnumerable<IWmsOrderSourceAdapter> adapters,
-            ICompanyExtensionRepository companyExtensionRepository,
-            IExtensionDefinitionRepository extensionDefinitionRepository,
+            WmsSourceStoreReader storeReader,
             IWmsOrderImportSettingService settingService,
             IWmsOperationLogService logService,
             ISubscriptionServiceGate serviceGate,
@@ -62,8 +61,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             _importService = importService;
             _systemUserProvider = systemUserProvider;
             _adapters = adapters.ToDictionary(a => WmsImportText.NormalizeProvider(a.ProviderCode));
-            _companyExtensionRepository = companyExtensionRepository;
-            _extensionDefinitionRepository = extensionDefinitionRepository;
+            _storeReader = storeReader;
             _settingService = settingService;
             _logService = logService;
             _serviceGate = serviceGate;
@@ -110,7 +108,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
 
             // Her şirket kendi scope'unda taranır: bir scope tek veritabanına bağlanır, şirketin kayıtları kendi firma
             // veritabanına yazılır. Mağaza listesi (yukarıda) ana veritabanından okunur.
-            foreach (var companyTargets in targets.Where(t => !stoppedCompanyIds.Contains(t.CompanyId)).GroupBy(t => t.CompanyId))
+            foreach (var companyTargets in targets.Where(t => t.IsReady && !stoppedCompanyIds.Contains(t.CompanyId)).GroupBy(t => t.CompanyId))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 try
@@ -241,7 +239,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
 
             if (state is null)
             {
-                // Henüz hiç çalışmamış mağaza için satır burada açılır ki senkron kapalı başlatılabilsin.
+                // Daha önce hiç açılmamış mağazanın satırı burada oluşur.
                 var target = (await ResolveTargetsAsync(companyId, null, CancellationToken.None))
                     .FirstOrDefault(t => t.CompanyExtensionId == companyExtensionId)
                     ?? throw WmsErrors.OrderImportSyncStateNotFound;
@@ -327,35 +325,12 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
 
         private async Task<List<SyncTarget>> ResolveTargetsAsync(Guid? companyId, string? providerCode, CancellationToken cancellationToken)
         {
-            var supportedCodes = _adapters.Keys.ToList();
+            IReadOnlyCollection<string> providerCodes = providerCode is null
+                ? _adapters.Keys.ToList()
+                : _adapters.Keys.Where(code => code == providerCode).ToList();
+            var stores = await _storeReader.GetAsync(providerCodes, companyId, cancellationToken);
 
-            var definitions = await _extensionDefinitionRepository
-                .GetWhere(d => d.IsActive, tracking: false)
-                .Select(d => new { d.Id, d.Code })
-                .ToListAsync(cancellationToken);
-
-            // Extension kodu ile adaptör kodu Türkçe harf farkına takılmadan eşleşir ("İkas" → "ikas").
-            var definitionCodes = definitions
-                .Where(d => supportedCodes.Contains(WmsImportText.NormalizeProvider(d.Code)))
-                .Where(d => providerCode is null || WmsImportText.NormalizeProvider(d.Code) == providerCode)
-                .ToDictionary(d => d.Id, d => WmsImportText.NormalizeProvider(d.Code));
-
-            if (definitionCodes.Count == 0)
-                return [];
-
-            var definitionIds = definitionCodes.Keys.ToList();
-            var query = _companyExtensionRepository.GetWhere(x => x.IsEnabled && definitionIds.Contains(x.ExtensionId), tracking: false);
-            if (companyId.HasValue)
-                query = query.Where(x => x.CompanyId == companyId.Value);
-
-            var companyExtensions = await query
-                .Select(x => new { x.Id, x.CompanyId, x.ExtensionId, x.Priority })
-                .ToListAsync(cancellationToken);
-
-            return companyExtensions
-                .OrderBy(x => x.CompanyId).ThenBy(x => x.Priority)
-                .Select(x => new SyncTarget(x.CompanyId, x.Id, definitionCodes[x.ExtensionId]))
-                .ToList();
+            return stores.Select(s => new SyncTarget(s.CompanyId, s.CompanyExtensionId, s.ProviderCode, s.IsReady)).ToList();
         }
 
         // ══════════════════════════════════════════════════════════════════════════════
@@ -365,12 +340,15 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
         private async Task<WmsOrderSyncResult> SyncTargetAsync(SyncTarget target, DateTime? startDate, DateTime? endDate, int? maxOrders, Guid userId, bool isManual, CancellationToken cancellationToken)
         {
             var adapter = _adapters[target.ProviderCode];
-            var state = await GetOrCreateStateAsync(target, userId, cancellationToken);
             var now = DateTime.UtcNow;
             var errors = new List<string>();
             var warnings = new List<string>();
 
-            if (!state.IsEnabled && !isManual)
+            // Şirketin açmadığı mağaza için arka plan taraması satır da oluşturmaz.
+            var state = isManual
+                ? await GetOrCreateStateAsync(target, userId, cancellationToken)
+                : await FindStateAsync(target, cancellationToken);
+            if (state is null || (!state.IsEnabled && !isManual))
             {
                 return new WmsOrderSyncResult(target.CompanyId, target.ProviderCode, target.CompanyExtensionId, now, now, 0, 0, 0, 0, 0, [], ["Senkron bu mağaza için kapalı."]);
             }
@@ -494,19 +472,22 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                 fetched, created, updated, skipped, failed, errors, warnings);
         }
 
+        private Task<WmsSyncState?> FindStateAsync(SyncTarget target, CancellationToken cancellationToken)
+            => _context.Set<WmsSyncState>()
+                .FirstOrDefaultAsync(s => s.CompanyExtensionId == target.CompanyExtensionId && s.EntityType == (byte)WmsIntegrationEntityType.Order, cancellationToken);
+
         private async Task<WmsSyncState> GetOrCreateStateAsync(SyncTarget target, Guid userId, CancellationToken cancellationToken)
         {
-            var state = await _context.Set<WmsSyncState>()
-                .FirstOrDefaultAsync(s => s.CompanyExtensionId == target.CompanyExtensionId && s.EntityType == (byte)WmsIntegrationEntityType.Order, cancellationToken);
-            if (state is not null)
-                return state;
+            if (await FindStateAsync(target, cancellationToken) is { } existing)
+                return existing;
 
-            state = CreateState(target, userId);
+            var state = CreateState(target, userId);
             _context.Add(state);
             await _context.SaveChangesAsync(cancellationToken);
             return state;
         }
 
+        /// <summary>Yeni satır kapalı başlar: elle yapılan tek seferlik çekim, düzenli aktarımı açmaz.</summary>
         private static WmsSyncState CreateState(SyncTarget target, Guid userId)
         {
             var now = DateTime.UtcNow;
@@ -517,7 +498,7 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
                 SourceProvider = target.ProviderCode,
                 CompanyExtensionId = target.CompanyExtensionId,
                 EntityType = (byte)WmsIntegrationEntityType.Order,
-                IsEnabled = true,
+                IsEnabled = false,
                 CreatedUserId = userId,
                 LastUpdatedUserId = userId,
                 CreatedDate = now,
@@ -538,6 +519,6 @@ namespace Wms.Persistance.Concretes.Services.OrderImport
             state.LastErrorMessage,
             state.IsEnabled);
 
-        private sealed record SyncTarget(Guid CompanyId, Guid CompanyExtensionId, string ProviderCode);
+        private sealed record SyncTarget(Guid CompanyId, Guid CompanyExtensionId, string ProviderCode, bool IsReady);
     }
 }

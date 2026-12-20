@@ -16,5 +16,11 @@ namespace Wms.Application.Services
         Task<WmsItemImportBatchResult> ImportByBarcodeAsync(WmsImportItemByBarcodeRequest request, Guid? userId, CancellationToken cancellationToken = default);
 
         Task<WmsItemImportBatchResult> ImportByDateRangeAsync(WmsImportItemsByDateRangeRequest request, Guid? userId, CancellationToken cancellationToken = default);
+
+        /// <summary>Mağazanın bütün ürün kartlarını parça parça aktarır; kalan varsa devam edilecek sayfa döner.</summary>
+        Task<WmsItemCatalogImportResult> ImportCatalogAsync(WmsImportItemCatalogRequest request, Guid? userId, CancellationToken cancellationToken = default);
+
+        /// <summary>Aralıkta eklenen ya da değişen ürün kartlarını aktarır; sınıra ulaşılırsa <c>HasMore</c> döner (aralık daraltılmalı).</summary>
+        Task<WmsItemImportBatchResult> ImportChangedAsync(WmsImportChangedItemsRequest request, Guid? userId, CancellationToken cancellationToken = default);
     }
 }

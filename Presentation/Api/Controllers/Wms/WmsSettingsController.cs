@@ -42,6 +42,7 @@ public class WmsSettingsController : WmsControllerBase
     }
 
     /// <summary>Şirket değerini yazar; değer boş gönderilirse ayar varsayılanına döner.</summary>
+    [MenuAccessRequired(MenuUrls.WmsSettings)]
     [HttpPut]
     public async Task<ActionResult<ApiResponse<WmsSettingResponse>>> Upsert([FromBody] UpsertWmsCompanySettingRequest request, CancellationToken cancellationToken)
     {

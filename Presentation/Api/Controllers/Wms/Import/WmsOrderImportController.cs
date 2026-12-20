@@ -68,6 +68,7 @@ public class WmsOrderImportController : WmsControllerBase
     /// <summary>
     /// Mağazanın arka plan senkronunu açar/kapatır.
     /// </summary>
+    [MenuAccessRequired(MenuUrls.WmsSettings)]
     [HttpPost("sync-states/{companyId:guid}/{companyExtensionId:guid}")]
     public async Task<ActionResult<ApiResponse<object>>> SetSyncEnabledAsync(Guid companyId, Guid companyExtensionId, [FromBody] UpdateWmsSyncStateRequest request)
     {

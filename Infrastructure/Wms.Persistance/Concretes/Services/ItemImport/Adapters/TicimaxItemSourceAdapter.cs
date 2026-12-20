@@ -35,6 +35,9 @@ namespace Wms.Persistance.Concretes.Services.ItemImport.Adapters
 
         public string ProviderCode => Provider;
 
+        /// <summary>Ticimax düzenlenme tarihini kart düzenlenince yazar; yeni ve hiç düzenlenmemiş kart eklenme tarihiyle bulunur.</summary>
+        public bool IsNewItemInModifiedRange => false;
+
         public async Task<IReadOnlyList<WmsItemImportRequest>> FetchByProductCodeAsync(Guid companyId, string productCode, CancellationToken cancellationToken = default)
         {
             var products = await _ticimaxService.GetProductsByProductCodeAsync(companyId, productCode, cancellationToken);
@@ -49,9 +52,10 @@ namespace Wms.Persistance.Concretes.Services.ItemImport.Adapters
 
         public async Task<WmsItemSourcePage> FetchByDateRangeAsync(Guid companyId, DateTime startDate, DateTime endDate, WmsItemSourceDateField dateField, int page, CancellationToken cancellationToken = default)
         {
+            // Ticimax tarihleri Türkiye saatiyle tutar; UTC sorulursa son üç saatin değişikliği gelmez.
             var query = new TicimaxProductDateRangeQuery(
-                startDate,
-                endDate,
+                WmsTime.UtcToTurkey(startDate),
+                WmsTime.UtcToTurkey(endDate),
                 dateField == WmsItemSourceDateField.Created ? TicimaxProductDateField.Created : TicimaxProductDateField.Modified,
                 Page: page,
                 PageSize: PageSize);

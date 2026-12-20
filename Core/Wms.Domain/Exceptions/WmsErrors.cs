@@ -137,6 +137,13 @@ namespace Wms.Domain.Exceptions
         public static AppException PackingNotReady => new("WMS_OPERATION_010", "Emrin toplaması bitmedi; paketleme toplama bitince yapılır.", (int)HttpStatusCode.Conflict);
         public static AppException PackingItemNotNeeded(string item) => new("WMS_OPERATION_011", $"{item} bu emirde paketlenmeyi bekleyen bir siparişte yok.", (int)HttpStatusCode.Conflict);
 
+        // ── Ürün ve sipariş aktarımını açma / kapatma (RAFTAKİP → Ayarlar) ──
+        public static AppException TransferStoreNotFound => new("WMS_TRANSFER_001", "Bu mağazadan aktarım yapılamaz: bağlantı kapatılmış ya da silinmiş olabilir.", (int)HttpStatusCode.NotFound);
+        public static AppException TransferStoreNotReady(string store) =>
+            new("WMS_TRANSFER_002", $"{store} bağlantısının testi geçmedi. Önce Eklentiler'den bağlantıyı test edin.", (int)HttpStatusCode.Conflict);
+        public static AppException TransferNotEnabled(string store) => new("WMS_TRANSFER_003", $"{store} için bu aktarım kapalı; önce açın.", (int)HttpStatusCode.Conflict);
+        public static AppException TransferServiceStopped => new("WMS_TRANSFER_004", "Aktarım servisi şu an durdurulmuş. Servis açılınca aktarım kendiliğinden başlar.", (int)HttpStatusCode.Conflict);
+
         // ── WMS ayarları (kategori / tanım / şirket değeri) ──
         public static AppException WmsSettingValueInvalid(string settingKey, string detail) =>
             new("WMS_SETTING_001", $"'{settingKey}' ayarının değeri geçersiz: {detail}", (int)HttpStatusCode.BadRequest);

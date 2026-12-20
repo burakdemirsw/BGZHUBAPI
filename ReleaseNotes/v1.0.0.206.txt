@@ -1,0 +1,5 @@
+Sürüm 1.0.0.206 - 20.12.2026 23:02
+
+RAFTAKİP (WMS)
+- Ürün ve sipariş aktarımını şirket kendisi açıp kapatabilir; her mağaza ayrı ayrı seçilir.
+- Ürün aktarımı açılınca sitedeki bütün ürünler bir kez aktarılır, sonra yeni ve değişen ürünler kendiliğinden gelir.

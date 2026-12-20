@@ -99,6 +99,27 @@ namespace Wms.Application.DTOs.ItemImport
         int? MaxItems = null,
         bool IsUpdateExisting = true);
 
+    /// <summary>Mağazanın bütün ürün kartlarını <c>StartPage</c>'den başlayarak aktarma isteği (ilk aktarım; parça parça sürer).</summary>
+    /// <param name="Until">Bu ana (UTC) kadar eklenmiş kartlar; parçalar arasında değişmez.</param>
+    /// <param name="MaxItems">Bu kadar kart okununca durulur; başlanan sayfa bitirilir.</param>
+    public sealed record WmsImportItemCatalogRequest(
+        Guid CompanyId,
+        string ProviderCode,
+        DateTime Until,
+        int StartPage,
+        int MaxItems);
+
+    /// <param name="NextPage">Devam edilecek sayfa; bütün ürünler okunduysa <c>null</c>.</param>
+    public sealed record WmsItemCatalogImportResult(WmsItemImportBatchResult Batch, int? NextPage);
+
+    /// <summary>Aralıkta (UTC) eklenen ya da değişen ürün kartlarını aktarma isteği.</summary>
+    public sealed record WmsImportChangedItemsRequest(
+        Guid CompanyId,
+        string ProviderCode,
+        DateTime StartDate,
+        DateTime EndDate,
+        int MaxItems);
+
     /// <summary>Normalize edilmiş ürün kartını doğrudan aktarma isteği.</summary>
     public sealed record WmsImportItemRequest(
         Guid CompanyId,

@@ -106,6 +106,10 @@ namespace Wms.Persistance
             services.AddScoped<IExtensionWebhookHandler, TicimaxWmsOrderWebhookHandler>();
             services.AddScoped<IExtensionWebhookHandler, IkasWmsOrderWebhookHandler>();
 
+            // Veri çekilebilecek mağazalar ve şirketin aktarımı mağaza bazında açıp kapatması (RAFTAKİP → Ayarlar).
+            services.AddScoped<Concretes.Services.Transfers.WmsSourceStoreReader>();
+            services.AddScoped<IWmsTransferService, Concretes.Services.Transfers.WmsTransferService>();
+
             // Stok motoru: hareket kaydı + depo stoğu + raf stoğu tek işlemde (stok yalnız buradan değişir).
             services.AddScoped<IWmsStockService, Concretes.Services.Stock.WmsStockService>();
 
@@ -118,7 +122,7 @@ namespace Wms.Persistance
             // Ürün aktarımı: website/pazaryeri ürün kartları → WMS katalog tabloları (stok/fiyat aktarılmaz).
             services.AddScoped<IWmsItemImportService, Concretes.Services.ItemImport.WmsItemImportService>();
             services.AddScoped<IWmsItemSyncService, Concretes.Services.ItemImport.WmsItemSyncService>();
-            // Zamanlanmış ürün senkronu (WMS_ITEM_SYNC, varsayılanı kapalı): sitede değişen ürün kartları kataloğa.
+            // Zamanlanmış ürün senkronu (WMS_ITEM_SYNC): ürün aktarımını açan mağazaların ürün kartları kataloğa.
             services.Configure<WmsItemSyncOptions>(configuration.GetSection(WmsItemSyncOptions.SectionName));
             services.AddScoped<IScheduledJob, Concretes.Services.ItemImport.WmsItemSyncJob>();
             services.AddScoped<IWmsItemSourceAdapter, Concretes.Services.ItemImport.Adapters.TicimaxItemSourceAdapter>();
