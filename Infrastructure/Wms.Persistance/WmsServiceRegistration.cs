@@ -127,6 +127,7 @@ namespace Wms.Persistance
             // Depo işlemleri (okutma ekranları): raf, toplama emri / toplama, paketleme. Stoğu stok motoruyla değiştirir.
             services.AddScoped<Concretes.Services.Operations.WmsOperationLookup>();
             services.AddScoped<IWmsShelfOperationService, Concretes.Services.Operations.WmsShelfOperationService>();
+            services.AddScoped<IWmsShelfProcessService, Concretes.Services.Operations.WmsShelfProcessService>();
             services.AddScoped<IWmsPickingOperationService, Concretes.Services.Operations.WmsPickingOperationService>();
             services.AddScoped<IWmsPackingService, Concretes.Services.Operations.WmsPackingService>();
             services.AddScoped<IWmsInnerDocumentService, Concretes.Services.Operations.WmsInnerDocumentService>();

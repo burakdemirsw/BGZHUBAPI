@@ -150,7 +150,10 @@
         Order = 1,
         Claim = 2,
         Count = 3,
-        Manual = 4
+        Manual = 4,
+
+        /// <summary>Raf fişi (RAFTAKİP → Raf Takip; ReferenceId = WmsShelfProcesses.Id).</summary>
+        ShelfProcess = 5
     }
 
     /// <summary>WmsStock.ProcessCode: stok hareketinin türü (CreateWmsDatabase.sql'deki açıklamayla aynı).</summary>
@@ -274,5 +277,8 @@
         public const string Inner = "Inner";
         public const string Count = "Count";
         public const string Manual = "Manual";
+
+        /// <summary>Raf fişi (WmsShelfProcesses; RAFTAKİP → Raf Takip).</summary>
+        public const string ShelfProcess = "Shelf";
     }
 }

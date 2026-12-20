@@ -5,7 +5,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Wms.Application.DTOs.Operations;
-using Wms.Application.DTOs.Stock;
 using Wms.Application.Services;
 using Wms.Domain.Entities;
 using Wms.Domain.Enums;
@@ -15,23 +14,20 @@ using Wms.Persistance.Context;
 namespace Wms.Persistance.Concretes.Services.Operations
 {
     /// <summary>
-    /// <see cref="IWmsShelfOperationService"/> implementasyonu. Raf Takip'teki belge akışı (raf okut → ürün okut → bitir) burada
-    /// belgesiz yürür: her okutma stok motoruna hemen yazılır, hareketin kaydı WmsShelfTransactions'tır (elle işlem).
+    /// <see cref="IWmsShelfOperationService"/> implementasyonu: raf ve ürün sorgusu, toplu raf tanımı. Rafa ekleme / çıkarma /
+    /// taşıma raf fişleriyle yapılır (<see cref="WmsShelfProcessService"/>).
     /// </summary>
     internal sealed class WmsShelfOperationService : IWmsShelfOperationService
     {
-        private const int MaxQuantity = 100_000;
         private const int MaxBulkShelves = 5_000;
 
         private readonly WmsDbContext _context;
         private readonly WmsOperationLookup _lookup;
-        private readonly IWmsStockService _stockService;
 
-        public WmsShelfOperationService(WmsDbContext context, WmsOperationLookup lookup, IWmsStockService stockService)
+        public WmsShelfOperationService(WmsDbContext context, WmsOperationLookup lookup)
         {
             _context = context;
             _lookup = lookup;
-            _stockService = stockService;
         }
 
         /// <inheritdoc />
@@ -74,80 +70,6 @@ namespace Wms.Persistance.Concretes.Services.Operations
                 .OrderBy(s => s.PickSequence ?? int.MaxValue).ThenBy(s => s.ShelfCode, StringComparer.Ordinal)
                 .ToList();
             return new WmsItemLocateResponse(item, warehouseQuantity, Math.Max(warehouseQuantity - shelves.Sum(s => s.Quantity), 0), reserved, shelfViews);
-        }
-
-        /// <inheritdoc />
-        public async Task<WmsShelfOperationResult> ExecuteAsync(WmsShelfOperationRequest request, Guid userId, CancellationToken cancellationToken = default)
-        {
-            ArgumentNullException.ThrowIfNull(request);
-            if (!Enum.IsDefined(request.Kind))
-                throw WmsErrors.OperationInvalidRequest("İşlem seçilmelidir.");
-            if (request.Quantity is <= 0 or > MaxQuantity)
-                throw WmsErrors.OperationInvalidRequest($"Adet 1 ile {MaxQuantity} arasında olmalıdır.");
-
-            var warehouse = await _lookup.GetWarehouseAsync(request.CompanyId, request.WarehouseCode, cancellationToken);
-            if (!warehouse.UseShelf)
-                throw WmsErrors.OperationInvalidRequest($"{warehouse.WarehouseCode} deposunda raf kullanılmıyor (Depolar ekranında açılır).");
-
-            var shelf = await _lookup.GetShelfAsync(request.CompanyId, warehouse.WarehouseCode, request.Shelf, cancellationToken);
-            WmsShelf? toShelf = null;
-            if (request.Kind == WmsShelfOperationKind.Transfer)
-            {
-                toShelf = await _lookup.GetShelfAsync(request.CompanyId, warehouse.WarehouseCode, request.ToShelf, cancellationToken);
-                if (toShelf.ShelfCode == shelf.ShelfCode)
-                    throw WmsErrors.OperationInvalidRequest("Çıkış ve giriş rafı aynı olamaz.");
-            }
-
-            var scanned = await _lookup.ResolveBarcodeAsync(request.CompanyId, request.Barcode, cancellationToken);
-            var key = scanned.Key;
-            var quantity = checked(request.Quantity * scanned.Multiplier);
-            var note = WmsOperationLookup.Clean(request.Note, 500);
-
-            switch (request.Kind)
-            {
-                case WmsShelfOperationKind.PutAway:
-                case WmsShelfOperationKind.Transfer:
-                    await _stockService.MoveOnShelvesAsync(
-                        new WmsShelfMoveRequest(request.CompanyId, warehouse.WarehouseCode,
-                        [
-                            new WmsShelfMoveLine(key.ItemCode, quantity)
-                            {
-                                ColorCode = key.ColorCode,
-                                ItemDim1Code = key.ItemDim1Code,
-                                Barcode = scanned.Barcode,
-                                FromShelfCode = toShelf is null ? null : shelf.ShelfCode,
-                                ToShelfCode = toShelf?.ShelfCode ?? shelf.ShelfCode
-                            }
-                        ]) { ReferenceType = WmsShelfReferenceType.Manual, Note = note },
-                        userId, cancellationToken);
-                    break;
-
-                default:
-                    // Rafa ekleme / raftan çıkarma depo stoğunu da değiştirir: sayım farkı olarak yazılır.
-                    var direction = request.Kind == WmsShelfOperationKind.Add ? WmsStockTransType.In : WmsStockTransType.Out;
-                    await _stockService.PostAsync(
-                        new WmsStockPostRequest(request.CompanyId, WmsStockProcessCodes.Count, WmsApplicationCodes.Manual, null,
-                        [
-                            new WmsStockPostLine(direction, warehouse.WarehouseCode, key.ItemCode, quantity)
-                            {
-                                ColorCode = key.ColorCode,
-                                ItemDim1Code = key.ItemDim1Code,
-                                ShelfCode = shelf.ShelfCode,
-                                Barcode = scanned.Barcode,
-                                LineDescription = note
-                            }
-                        ]) { ShelfReferenceType = WmsShelfReferenceType.Manual },
-                        userId, cancellationToken);
-                    break;
-            }
-
-            var after = (await _lookup.GetShelfStockAsync(request.CompanyId, warehouse.WarehouseCode, [key.ItemCode], null, cancellationToken))
-                .Where(s => s.Key == key)
-                .ToDictionary(s => s.ShelfCode, s => s.Quantity, StringComparer.Ordinal);
-            var item = (await _lookup.DescribeAsync(request.CompanyId, [key], cancellationToken))[key];
-
-            return new WmsShelfOperationResult(request.Kind, item, quantity, shelf.ShelfCode, after.GetValueOrDefault(shelf.ShelfCode),
-                toShelf?.ShelfCode, toShelf is null ? null : after.GetValueOrDefault(toShelf.ShelfCode));
         }
 
         /// <inheritdoc />

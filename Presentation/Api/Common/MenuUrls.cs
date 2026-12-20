@@ -144,8 +144,41 @@ public static class MenuUrls
     /// <summary>RAFTAKİP (WMS) → Raflar (toplu raf tanımı).</summary>
     public const string WmsShelves = "/wms/shelves";
 
-    /// <summary>RAFTAKİP (WMS) → Raf İşlemleri (rafa yerleştirme, ekleme, çıkarma, raftan rafa; raf / ürün sorgusu).</summary>
-    public const string WmsShelfOperations = "/wms/shelf-operations";
+    /// <summary>
+    /// RAFTAKİP (WMS) → Raf Takip: raf fişlerinin menüleri <c>/wms/shelf-processes/{Slug}</c>'dır (Slug:
+    /// <c>WmsShelfProcessCatalog</c>). Fiş uçlarının yetkisi fişin işleminin menüsünden gelir (controller sorar).
+    /// </summary>
+    public const string WmsShelfProcessesPrefix = "/wms/shelf-processes";
+
+    /// <summary>Raf Takip → Rafa Ürün Ekle.</summary>
+    public const string WmsShelfAddToShelf = WmsShelfProcessesPrefix + "/add-to-shelf";
+
+    /// <summary>Raf Takip → Raftan Ürün Çıkar.</summary>
+    public const string WmsShelfRemoveFromShelf = WmsShelfProcessesPrefix + "/remove-from-shelf";
+
+    /// <summary>Raf Takip → Raf Sayımı (Komple).</summary>
+    public const string WmsShelfCount = WmsShelfProcessesPrefix + "/shelf-count";
+
+    /// <summary>Raf Takip → Raf Sıfırla.</summary>
+    public const string WmsShelfReset = WmsShelfProcessesPrefix + "/shelf-reset";
+
+    /// <summary>Raf Takip → Raflar Arası Transfer.</summary>
+    public const string WmsShelfTransfer = WmsShelfProcessesPrefix + "/shelf-transfer";
+
+    /// <summary>Raf Takip → Raf Sayımı (Ürün Bazında).</summary>
+    public const string WmsShelfItemCount = WmsShelfProcessesPrefix + "/item-count";
+
+    /// <summary>Raf Takip → İptal/İade/Değişim Sipariş Yerleştirme.</summary>
+    public const string WmsShelfReturnPutAway = WmsShelfProcessesPrefix + "/return-put-away";
+
+    /// <summary>Raf Takip → Mağaza Depoları Arası Transfer.</summary>
+    public const string WmsShelfStoreTransfer = WmsShelfProcessesPrefix + "/store-transfer";
+
+    /// <summary>Raf Takip → Merkeze İade.</summary>
+    public const string WmsShelfReturnToCenter = WmsShelfProcessesPrefix + "/return-to-center";
+
+    /// <summary>Raf Takip → Mağaza Transfer İrsaliyesi.</summary>
+    public const string WmsShelfStoreDispatch = WmsShelfProcessesPrefix + "/store-dispatch";
 
     /// <summary>RAFTAKİP (WMS) → Toplama Emirleri (emir açma, atama, iptal).</summary>
     public const string WmsPickings = "/wms/pickings";

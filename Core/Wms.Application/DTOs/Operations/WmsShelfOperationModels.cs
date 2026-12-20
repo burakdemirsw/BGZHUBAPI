@@ -3,44 +3,11 @@ using System.Collections.Generic;
 
 namespace Wms.Application.DTOs.Operations
 {
-    /// <summary>Raf ekranındaki işlem: her okutma stok motoruna hemen yazılır.</summary>
-    public enum WmsShelfOperationKind : byte
-    {
-        /// <summary>Rafa yerleştirme: depoda olup rafa konmamış ürün rafa konur (depo stoğu değişmez).</summary>
-        PutAway = 1,
-
-        /// <summary>Rafa ekleme: sayım fazlası / ilk sayım; depo stoğu da artar.</summary>
-        Add = 2,
-
-        /// <summary>Raftan çıkarma: sayım eksiği / fire; depo stoğu da azalır.</summary>
-        Remove = 3,
-
-        /// <summary>Raftan rafa taşıma (aynı depo).</summary>
-        Transfer = 4
-    }
-
     /// <summary>Okutulan rafın bilgisi ve içindeki ürünler.</summary>
     public sealed record WmsShelfLookupRequest(Guid CompanyId, string WarehouseCode, string Shelf);
 
     /// <summary>Okutulan barkodun ürünü ve depoda hangi raflarda durduğu.</summary>
     public sealed record WmsItemLocateRequest(Guid CompanyId, string WarehouseCode, string Barcode);
-
-    /// <summary>
-    /// Raf işlemi. <c>Shelf</c> işlemin rafıdır (taşımada çıkış rafı), <c>ToShelf</c> yalnız taşımada giriş rafı. Raf kodu ya da
-    /// raf barkodu yazılabilir. <c>Quantity</c> okutulan barkodun adedidir (koli barkodunda barkodun içindeki adetle çarpılır).
-    /// </summary>
-    public sealed record WmsShelfOperationRequest(
-        Guid CompanyId,
-        string WarehouseCode,
-        WmsShelfOperationKind Kind,
-        string Shelf,
-        string Barcode,
-        int Quantity = 1)
-    {
-        public string? ToShelf { get; init; }
-
-        public string? Note { get; init; }
-    }
 
     /// <summary>Ürünün kısa bilgisi (ekranda gösterilen).</summary>
     public sealed record WmsOperationItem(
@@ -75,16 +42,6 @@ namespace Wms.Application.DTOs.Operations
         int UnshelvedQuantity,
         int ReservedQuantity,
         IReadOnlyList<WmsItemShelfQuantity> Shelves);
-
-    /// <summary>Yazılan işlem: ürün, adet ve işlemden sonra raflardaki adet.</summary>
-    public sealed record WmsShelfOperationResult(
-        WmsShelfOperationKind Kind,
-        WmsOperationItem Item,
-        int Quantity,
-        string ShelfCode,
-        int ShelfQuantity,
-        string? ToShelfCode,
-        int? ToShelfQuantity);
 
     /// <summary>Toplu raf tanımı: verilen raflardan olmayanlar açılır, var olanlar atlanır.</summary>
     public sealed record WmsBulkShelfRequest(Guid CompanyId, string WarehouseCode, IReadOnlyList<WmsBulkShelfLine> Shelves);

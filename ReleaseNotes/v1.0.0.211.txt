@@ -1,0 +1,9 @@
+Sürüm 1.0.0.211 - 21.12.2026 02:06
+
+RAFTAKİP - Raf Takip
+- Raf işlemleri Raf Takip panelindeki gibi fişle yapılıyor: Rafa Ürün Ekle, Raftan Ürün Çıkar, Raf Sayımı (Komple),
+  Raf Sıfırla, Raflar Arası Transfer, Raf Sayımı (Ürün Bazında), İptal/İade/Değişim Sipariş Yerleştirme,
+  Mağaza Depoları Arası Transfer, Merkeze İade ve Mağaza Transfer İrsaliyesi.
+- Okutulan satır stoğa hemen işleniyor, silinen satır geri alınıyor. Sayımda raf stoğu "İşlemi Tamamla"da sayıma
+  eşitleniyor; depolar arası transferde depo stoğu tamamlanınca hedef depoya geçiyor.
+- Her işlem kendi menüsünün yetkisiyle açılıyor.

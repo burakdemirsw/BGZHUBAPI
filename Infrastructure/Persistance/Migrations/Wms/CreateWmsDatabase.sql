@@ -1649,6 +1649,67 @@ BEGIN
 END
 GO
 
+-- Raf fişi (Raf Takip'teki raf işlemi fişi): RAFTAKİP → Raf Takip menüsünün işlemleri (CI, CO, C, CP, CR, ST, OCI, SWT, S, SR;
+-- API WmsShelfProcessCatalog). Satır okutulunca raf stoğu stok motoruyla değişir; PostsWarehouseStock açıkken depo stoğu da.
+IF OBJECT_ID(N'dbo.WmsShelfProcesses', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsShelfProcesses
+    (
+        Id                      UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsShelfProcesses PRIMARY KEY DEFAULT NEWID(),
+        CompanyId               UNIQUEIDENTIFIER NOT NULL,
+        ProcessCode             NVARCHAR(10)     NOT NULL,                 -- CI, CO, C, CP, CR, ST, OCI, SWT, S, SR
+        ProcessNumber           NVARCHAR(50)     NOT NULL,                 -- 1-RF-{sıra}
+        OfficeCode              NVARCHAR(30)     NOT NULL,
+        WarehouseCode           NVARCHAR(30)     NOT NULL,
+        ToOfficeCode            NVARCHAR(30)     NULL,                     -- yalnız depolar arası transferde (SWT, S, SR)
+        ToWarehouseCode         NVARCHAR(30)     NULL,
+        Description             NVARCHAR(500)    NULL,
+        InternalDescription     NVARCHAR(500)    NULL,
+        PostsWarehouseStock     BIT              NOT NULL DEFAULT 0,       -- Raf Takip'teki "Nebim'e Gönder": depo stoğu da değişir
+        IsCompleted             BIT              NOT NULL DEFAULT 0,
+        CompletedDate           DATETIME2        NULL,
+        CompletedUserId         UNIQUEIDENTIFIER NULL,
+        CreatedUserId           UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId       UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsShelfProcesses_ProcessNumber UNIQUE (CompanyId, ProcessNumber),
+        CONSTRAINT FK_WmsShelfProcesses_Warehouses FOREIGN KEY (CompanyId, OfficeCode, WarehouseCode) REFERENCES dbo.WmsWarehouses (CompanyId, OfficeCode, WarehouseCode),
+        CONSTRAINT FK_WmsShelfProcesses_ToWarehouses FOREIGN KEY (CompanyId, ToOfficeCode, ToWarehouseCode) REFERENCES dbo.WmsWarehouses (CompanyId, OfficeCode, WarehouseCode),
+        CONSTRAINT CK_WmsShelfProcesses_ToWarehouse CHECK ((ToOfficeCode IS NULL AND ToWarehouseCode IS NULL) OR (ToOfficeCode IS NOT NULL AND ToWarehouseCode IS NOT NULL))
+    );
+    CREATE INDEX IX_WmsShelfProcesses_Process ON dbo.WmsShelfProcesses (CompanyId, ProcessCode, CreatedDate);
+END
+GO
+
+IF OBJECT_ID(N'dbo.WmsShelfProcessLines', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsShelfProcessLines
+    (
+        Id                      UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsShelfProcessLines PRIMARY KEY DEFAULT NEWID(),
+        ShelfProcessId          UNIQUEIDENTIFIER NOT NULL,
+        CompanyId               UNIQUEIDENTIFIER NOT NULL,
+        ShelfCode               NVARCHAR(50)     NULL,                     -- rafsız depodan transferde boş
+        ToShelfCode             NVARCHAR(50)     NULL,                     -- yalnız raflar arası transferde (ST)
+        ItemCode                NVARCHAR(100)    NOT NULL,
+        ColorCode               NVARCHAR(30)     NULL,
+        ItemDim1Code            NVARCHAR(30)     NULL,
+        Barcode                 NVARCHAR(100)    NULL,
+        Quantity                INT              NOT NULL,
+        CreatedUserId           UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId       UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT FK_WmsShelfProcessLines_Processes FOREIGN KEY (ShelfProcessId) REFERENCES dbo.WmsShelfProcesses (Id) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsShelfProcessLines_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WmsItems (CompanyId, ItemCode),
+        CONSTRAINT FK_WmsShelfProcessLines_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WmsColor (CompanyId, ColorCode),
+        CONSTRAINT FK_WmsShelfProcessLines_ItemDim1 FOREIGN KEY (CompanyId, ItemDim1Code) REFERENCES dbo.WmsItemDim1 (CompanyId, ItemDim1Code),
+        CONSTRAINT CK_WmsShelfProcessLines_Quantity CHECK (Quantity > 0)
+    );
+    CREATE INDEX IX_WmsShelfProcessLines_Process ON dbo.WmsShelfProcessLines (ShelfProcessId);
+END
+GO
+
 /*
     Kod üreteçleri. Şirket içinde sıralı kod gereken yerler (cari kodu 1-{CurrAccTypeCode}-{sıra})
     numarayı buradan alır: satır UPDLOCK ile kilitlenip LastNumber bir artırılır, böylece eşzamanlı

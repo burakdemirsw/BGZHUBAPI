@@ -36,7 +36,9 @@ MANUAL = {'WmsWarehouse', 'WmsOrderImportSetting', 'WmsOperationLog', 'WmsCompan
           # (WmsItemCardController) yazilir; hazir talimatlarin henuz ekrani yoktur.
           'WmsTextileCareSymbolGr', 'WmsTextileCareSymbolGrDesc', 'WmsTextileCareSymbol', 'WmsTextileCareSymbolDesc',
           'WmsItemTextileCareTemplate', 'WmsItemTextileCareTemplateDesc', 'WmsItemTextileCareTemplateSymbol',
-          'WmsItemTextileCareSymbol'}
+          'WmsItemTextileCareSymbol',
+          # Raf fisleri (Raf Takip menusu): satir okutmak stok motoruna yazar, yalniz WmsShelfProcessesController'dan yazilir.
+          'WmsShelfProcess', 'WmsShelfProcessLine'}
 
 # CompanyId'si olmayan belge alt satirlari -> (ust belgeye baglandigi kolon, ust belge). Sirketi ust belgeden bulunur;
 # API'de ayni eslesme WmsRecordCompanyResolver.ParentReferences'tadir, ikisi birlikte degisir.

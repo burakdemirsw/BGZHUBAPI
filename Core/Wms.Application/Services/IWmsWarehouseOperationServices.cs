@@ -6,16 +6,14 @@ using Wms.Application.DTOs.Operations;
 namespace Wms.Application.Services
 {
     /// <summary>
-    /// Raf işlemleri (okutma ekranı): rafa yerleştirme, rafa ekleme, raftan çıkarma, raftan rafa; raf ve ürün sorgusu; toplu raf
-    /// tanımı. Her okutma stok motoruna (<see cref="IWmsStockService"/>) hemen yazılır.
+    /// Raf ve ürün sorgusu, toplu raf tanımı. Rafa ekleme / çıkarma / taşıma ve sayım raf fişleriyle yapılır
+    /// (<see cref="IWmsShelfProcessService"/>).
     /// </summary>
     public interface IWmsShelfOperationService
     {
         Task<WmsShelfLookupResponse> GetShelfAsync(WmsShelfLookupRequest request, CancellationToken cancellationToken = default);
 
         Task<WmsItemLocateResponse> LocateItemAsync(WmsItemLocateRequest request, CancellationToken cancellationToken = default);
-
-        Task<WmsShelfOperationResult> ExecuteAsync(WmsShelfOperationRequest request, System.Guid userId, CancellationToken cancellationToken = default);
 
         Task<WmsBulkShelfResult> CreateShelvesAsync(WmsBulkShelfRequest request, System.Guid userId, CancellationToken cancellationToken = default);
     }

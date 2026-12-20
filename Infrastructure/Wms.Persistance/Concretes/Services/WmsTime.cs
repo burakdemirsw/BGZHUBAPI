@@ -13,6 +13,10 @@ namespace Wms.Persistance.Concretes.Services
         public static DateTime UtcToTurkey(DateTime utc)
             => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Turkey);
 
+        /// <summary>Türkiye saatindeki anın UTC karşılığı (gün süzgecini UTC kayıt tarihlerine çevirmek için).</summary>
+        public static DateTime TurkeyToUtc(DateTime turkey)
+            => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(turkey, DateTimeKind.Unspecified), Turkey);
+
         private static TimeZoneInfo ResolveTurkey()
         {
             try

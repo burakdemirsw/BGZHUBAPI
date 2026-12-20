@@ -614,10 +614,21 @@ e-ticaret sitesi sağlayıcıları, iade talepleri, iade kuralları, takip ekran
   (`UPDLOCK, HOLDLOCK`). Mal kabul, toplama, sevk, iade, sayım bu servisi çağırır; bu tablolara başka kod yazmaz.
   - Üretilmiş uçlardan stok tabloları (`api/wms/stock`, `shelf-stock`, `shelf-transactions`) yalnız okunur: `generate-api.py` →
     `READ_ONLY` (depo stoğu da listede). Yeni stok tablosu oraya eklenir.
-- **Depo işlemleri okutma ekranlarıdır ve her okutma stok motoruna hemen yazılır (Raf Takip'teki belge açıp bitirme yoktur):**
-  raf (`IWmsShelfOperationService`, `api/wms/shelf-operations`), toplama emri + toplama (`IWmsPickingOperationService`,
-  `api/wms/picking-orders`), paketleme (`IWmsPackingService`, `api/wms/packing`); ortak okumalar `WmsOperationLookup`'tadır.
-  Yetki menüdendir (`MenuUrls.WmsShelfOperations` / `WmsPickings` / `WmsPicking` / `WmsPacking`, toplu raf `WmsShelves`).
+- **Raf işlemleri fiştir, Raf Takip panelindeki "Depo (Raf Takip)" menüsü gibi (kullanıcı isteği, 2026-12-21): RAFTAKİP → Raf Takip
+  (`IWmsShelfProcessService`, `api/wms/shelf-processes`; firma tabloları `ShelfProcesses` / `ShelfProcessLines`).** Menü başına bir
+  işlem: Rafa Ürün Ekle (CI), Raftan Ürün Çıkar (CO), Raf Sayımı Komple (C) / Ürün Bazında (CP), Raf Sıfırla (CR), Raflar Arası
+  Transfer (ST), İptal/İade/Değişim Yerleştirme (OCI), Mağaza Depoları Arası Transfer (SWT), Merkeze İade (SR), Mağaza Transfer
+  İrsaliyesi (S). İşlemlerin ekranda neyi gösterdiği ve stoğa ne yaptığı `WmsShelfProcessCatalog`'tadır; yeni raf işlemi oraya,
+  `MenuUrls.WmsShelf…`'a ve client'taki `shelf-process-pages.ts`'e eklenir, serviste koda göre `if` yazılmaz (`Kind`'a bakılır).
+  - Fiş başlıkla açılır (depo, hedef depo, açıklamalar, "Depo stoğuna işle"), satırı raf + barkod + miktar okutularak eklenir ve
+    **okutulan satır stoğa hemen yazılır**; satır silinince geri alınır. Sayımda stok "İşlemi Tamamla"da sayıma eşitlenir (C okutulan
+    rafın sayılmayan ürünlerini sıfırlar, CP yalnız okutulan ürünlere bakar); depolar arası transferde satır raftan alınır, depo
+    stoğu tamamlanınca hedef depoya geçer (`TRF`). Tamamlanan fiş değişmez. Numara `1-RF-{n}` (`ShelfProcess` sekansı).
+  - Yetki işlemin menüsündendir: liste ve kayıt uçları işlem koduna, fiş uçları fişin işlemine göre `IsUserAuthorizedMenuAsync` sorar.
+- **Toplama ve paketleme okutma ekranlarıdır ve her okutma stok motoruna hemen yazılır:** toplama emri + toplama
+  (`IWmsPickingOperationService`, `api/wms/picking-orders`), paketleme (`IWmsPackingService`, `api/wms/packing`); raf / ürün
+  sorgusu ve toplu raf açma `IWmsShelfOperationService`'tedir (`api/wms/shelf-operations`). Ortak okumalar `WmsOperationLookup`'tadır.
+  Yetki menüdendir (`MenuUrls.WmsPickings` / `WmsPicking` / `WmsPacking`, toplu raf `WmsShelves`).
   - **Stok kesin ayrılmaz (Raf Takip gibi, ayırma tablosu yok):** toplanabilir adet = raf stoğu − açık emirlerde o raftan
     toplanmayı bekleyen adet (`WmsPickingLines`: istenen − toplanan, durumu "bulunamadı" olmayan). Emir açılırken siparişin bütün
     ürünleri yetmeli; satırlar rafın `PickSequence`'ına göre raflara bölünür.
