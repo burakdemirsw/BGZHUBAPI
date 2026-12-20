@@ -1,5 +1,9 @@
 -- Ürün arama: ürün kodu, barkod ya da ürün adından kelimeler (hepsi geçmeli). Sayfalı. Zincirin başlangıcıdır.
 -- Çıkan ItemCode: ai_get_product_variants, ai_get_variant_stock, ai_get_product_documents
+--#tool search_product
+--#description Ürün adı, ürün kodu ya da barkoddan ürün bulur. Ürün kodu bilinmiyorsa ilk adım budur. Çıkan ItemCode ile get_product_variants, get_variant_stock ve get_product_documents çağrılır.
+--#param Search: Ürün adı, kodu ya da barkod; adın bir parçası yeter
+--#returns ItemCode, ItemDescription, VariantCount:integer, ColorCount:integer, SizeCount:integer, StockQty:number, IsBlocked:boolean
 CREATE OR ALTER PROCEDURE [dbo].[ai_search_product]
     @Search NVARCHAR(255),
     @Page NVARCHAR(10) = NULL,

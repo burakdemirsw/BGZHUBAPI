@@ -8,12 +8,12 @@ using Ai.Application.Services;
 namespace Extension.Application.Services.Nebim;
 
 /// <summary>
-/// Veritabanındaki Nebim query kayıtlarından tool üretir ve çalıştırır.
+/// Nebim araçlarını (tanımları <c>nebim-sql/procedures</c> dosyalarının başlığında) şirkete sunar ve çalıştırır.
 /// </summary>
 public interface INebimToolRouter
 {
     /// <summary>
-    /// Şirketin tüm aktif Nebim tool'larını döner; mesaja göre ön eleme yapılmaz.
+    /// Şirketin Nebim'inde çalışabilen bütün araçları döner; mesaja göre ön eleme yapılmaz, kapatılmış araçları (Araç İzinleri) çağıran ayıklar.
     /// </summary>
     Task<NebimToolSelectionResponse> SelectToolsAsync(Guid companyId, CancellationToken cancellationToken = default);
 

@@ -1,4 +1,8 @@
 -- Fatura / e-fatura numarasından fatura özeti: sipariş, müşteri, iletişim, adres, kargo (tek kayıt).
+--#tool get_invoice_detail_by_invoice_number
+--#description Tek faturanın bilgisi: sipariş numarası, müşteri, telefon, adres, tutar, fatura ve kargo takip bağlantısı. Satırlar: get_invoice_lines; bağlı irsaliye ve iade: get_linked_documents.
+--#param search: Fatura ya da e-fatura numarası
+--#returns OrderNumber, OrderDate, OrderTime, TotalPrice:integer, Description, DocumentNumber, InternalDescription, InvoiceNumber, InvoiceDate, InvoiceTime, EInvoiceNumber, InvoiceUrl, Customer, CurrAccCode, SalesUrl, CargoTrackingUrl, Phone, Mail, City, District, Address
 CREATE OR ALTER PROCEDURE [dbo].[ai_get_invoice_detail_by_invoice_number] @search NVARCHAR(255)
 AS
 BEGIN

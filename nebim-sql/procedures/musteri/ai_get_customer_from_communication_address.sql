@@ -1,4 +1,8 @@
 -- Telefon ya da e-postanın bir parçasından cari bulur (boşluklar yok sayılır). Sayfalı.
+--#tool get_customer_from_communication_address
+--#description Telefon ya da e-postadan müşteriyi bulur. Çıkan CurrAccCode ile siparişlere ve faturalara geçilir.
+--#param commAddress: Telefon numarası ya da e-posta
+--#returns CurrAccDescription, CurrAccCode, CommAddress
 CREATE OR ALTER PROCEDURE [dbo].[ai_get_customer_from_communication_address]
     @commAddress NVARCHAR(255),
     @Page NVARCHAR(10) = NULL,

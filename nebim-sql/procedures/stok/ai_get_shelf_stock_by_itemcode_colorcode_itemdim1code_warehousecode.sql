@@ -1,6 +1,14 @@
 -- Raf stoğu: ürün + renk + beden hangi rafta kaç adet. Bütün filtreler isteğe bağlıdır. Sayfalı.
 -- Depo stoğuyla yan yana görmek için: ai_get_variant_stock
 --#requires AllProductStock
+--#tool get_shelf_stock_by_itemcode_colorcode_itemdim1code_warehousecode
+--#description Raf raf stok: ürün, renk, beden, depo ya da raf numarasına göre. Depo stoğu ile raf stoğunu yan yana görmek için get_variant_stock.
+--#param warehouseCode: Depo kodu, örn. 1-0-1. Boşsa bütün depolar
+--#param ItemDim1Code: Beden, örn. S, M, 38
+--#param ShelfNo: Raf numarası
+--#param colorcode: Renk kodu, örn. 535
+--#param ItemCode: Ürün kodu, örn. ABC-1234
+--#returns WarehouseCode, ShelfNo, ItemCode, ItemDescription, ColorCode, ColorDescription, ItemDim1Code, Quantity:integer
 CREATE OR ALTER PROCEDURE [dbo].[ai_get_shelf_stock_by_itemcode_colorcode_itemdim1code_warehousecode]
     @warehouseCode NVARCHAR(255) = NULL,
     @ItemDim1Code NVARCHAR(255) = NULL,

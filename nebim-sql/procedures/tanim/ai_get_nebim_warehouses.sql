@@ -1,4 +1,7 @@
 -- Depo tanımları (ofis ve mağaza bilgisiyle). Sayfalı. Çıkan WarehouseCode stok SP'lerinde filtredir.
+--#tool warehouse_list
+--#description Depo tanımları: depo kodu, adı, bağlı ofis ve mağaza.
+--#returns IsOfficeWarehouse:boolean, StoreDescription, StoreCode, WarehouseCode, WarehouseDescription, OfficeCode, OfficeDescription
 CREATE OR ALTER PROCEDURE [dbo].[ai_get_nebim_warehouses]
     @Page NVARCHAR(10) = NULL,
     @PageSize NVARCHAR(10) = NULL

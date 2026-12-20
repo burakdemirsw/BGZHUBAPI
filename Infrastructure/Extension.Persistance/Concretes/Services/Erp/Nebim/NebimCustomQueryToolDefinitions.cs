@@ -29,7 +29,7 @@ internal static class NebimCustomQueryToolDefinitions
 
     internal static OpenAiTool Run() => Build(
         NebimCustomQueryTools.Run,
-        "Kayıtlı özel sorguyu adıyla çalıştırır. Ad ve parametreler KAYITLI SORGULAR listesindedir.",
+        "Kayıtlı özel sorguyu adıyla çalıştırır. Yalnız okur; onay gerekmez. Ad ve parametreler KAYITLI SORGULAR listesindedir.",
         new Dictionary<string, OpenAiPropertyDefinition>
         {
             ["Name"] = Text("Kayıtlı sorgunun adı"),

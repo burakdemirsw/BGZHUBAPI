@@ -1,4 +1,7 @@
 -- Ofis listesi. Sayfalı.
+--#tool list_all_offices
+--#description Ofis tanımlarının listesi.
+--#returns OfficeCode, OfficeDescription
 CREATE OR ALTER PROCEDURE [dbo].[ai_list_all_offices]
     @Page NVARCHAR(10) = NULL,
     @PageSize NVARCHAR(10) = NULL

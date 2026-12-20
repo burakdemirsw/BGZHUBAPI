@@ -85,8 +85,6 @@ namespace Persistance.Context
         public DbSet<CompanySetting> CompanySettings { get; set; }
         public DbSet<CompanySettingCategory> CompanySettingCategories { get; set; }
         public DbSet<CompanySettingDefinition> CompanySettingDefinitions { get; set; }
-        public DbSet<NebimQuery> NebimQueries { get; set; }
-        public DbSet<NebimQueryParameter> NebimQueryParameters { get; set; }
         public DbSet<NebimCustomQuery> NebimCustomQueries { get; set; }
         public DbSet<NebimProcedureSetup> NebimProcedureSetups { get; set; }
 
@@ -1777,7 +1775,6 @@ namespace Persistance.Context
                 entity.Property(e => e.AppCode).IsRequired().HasMaxLength(50);
                 entity.Property(e => e.Title).IsRequired().HasMaxLength(200);
                 entity.Property(e => e.Content).IsRequired().HasMaxLength(4000);
-                entity.Property(e => e.Condition).HasMaxLength(50);
                 entity.Property(e => e.Category).HasMaxLength(50);
                 entity.Property(e => e.ProductCode).HasMaxLength(100);
                 entity.Property(e => e.MemoryScope).HasMaxLength(20);
@@ -1842,56 +1839,6 @@ namespace Persistance.Context
 
                 entity.HasIndex(e => e.UserMessageId)
                     .HasDatabaseName("IX_AiToolGaps_UserMessageId");
-            });
-
-            modelBuilder.Entity<NebimQuery>(entity =>
-            {
-                entity.ToTable("NebimQueries");
-                entity.HasKey(e => e.Id);
-
-                entity.Property(e => e.CompanyId);
-                entity.Property(e => e.ToolName).IsRequired().HasMaxLength(100);
-                entity.Property(e => e.ToolDescription).IsRequired().HasMaxLength(1000);
-                entity.Property(e => e.SchemaJson).HasMaxLength(int.MaxValue);
-                entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
-                entity.Property(e => e.ProcedureName).HasMaxLength(150);
-                entity.Property(e => e.CreatedDate).IsRequired();
-                entity.Property(e => e.UpdatedDate).IsRequired();
-
-                entity.HasOne(e => e.Company)
-                    .WithMany()
-                    .HasForeignKey(e => e.CompanyId)
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                entity.HasIndex(e => new { e.ToolName, e.CompanyId })
-                    .IsUnique()
-                    .HasDatabaseName("UX_NebimQueries_ToolName_CompanyId");
-            });
-
-            modelBuilder.Entity<NebimQueryParameter>(entity =>
-            {
-                entity.ToTable("NebimQueryParameters");
-                entity.HasKey(e => e.Id);
-
-                entity.Property(e => e.NebimQueryId).IsRequired();
-                entity.Property(e => e.ParameterName).IsRequired().HasMaxLength(100);
-                entity.Property(e => e.JsonName).IsRequired().HasMaxLength(100);
-                entity.Property(e => e.DataType).IsRequired().HasMaxLength(50);
-                entity.Property(e => e.Description).IsRequired().HasMaxLength(500);
-                entity.Property(e => e.IsRequired).IsRequired().HasDefaultValue(false);
-                entity.Property(e => e.DefaultValue).HasMaxLength(200);
-                entity.Property(e => e.SortOrder).IsRequired().HasDefaultValue(0);
-                entity.Property(e => e.CreatedDate).IsRequired();
-                entity.Property(e => e.UpdatedDate).IsRequired();
-
-                entity.HasOne(e => e.NebimQuery)
-                    .WithMany(q => q.Parameters)
-                    .HasForeignKey(e => e.NebimQueryId)
-                    .OnDelete(DeleteBehavior.Cascade);
-
-                entity.HasIndex(e => new { e.NebimQueryId, e.ParameterName })
-                    .IsUnique()
-                    .HasDatabaseName("UX_NebimQueryParameters_Query_Param");
             });
 
             // Kaydedilen Nebim özel sorguları; tablo: Migrations/Extension/2026-12-12/AddNebimCustomQueries.sql,

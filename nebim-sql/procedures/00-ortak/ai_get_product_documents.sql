@@ -1,6 +1,16 @@
 -- Ürünün / varyantın geçtiği belgeler tek listede: sipariş, irsaliye, fatura, iade. Yeniden eskiye. Sayfalı.
 -- Ürün kodu ya da barkoddan biri gerekir. @DocumentType: siparis, irsaliye, fatura, iade (boşsa hepsi).
 -- Çıkan DocumentNumber: ai_get_linked_documents, ai_get_order_flow, ai_get_shipment_lines, ai_get_invoice_lines
+--#tool get_product_documents
+--#description Ürünün ya da varyantın geçtiği sipariş, irsaliye, fatura ve iadeler tek listede, yeniden eskiye. Ürün kodu ya da barkoddan biri gerekir. Çıkan DocumentNumber ile get_linked_documents.
+--#param ItemCode: Ürün kodu, örn. ABC-1234. ItemCode ya da Barcode zorunlu
+--#param Barcode: Barkod (her tip olur). ItemCode ya da Barcode zorunlu
+--#param ColorCode: Renk kodu ya da adı, örn. 535 ya da Siyah
+--#param ItemDim1Code: Beden, örn. S, M, 38
+--#param DocumentType: siparis, irsaliye, fatura ya da iade. Boşsa hepsi
+--#param StartDate date: Başlangıç tarihi, yyyy-MM-dd
+--#param EndDate date: Bitiş tarihi, yyyy-MM-dd
+--#returns DocumentType, DocumentNumber, DocumentDate, DocumentTime, CurrAccCode, CurrAccDescription, WarehouseCode, Qty:number, LineCount:integer, TotalQty:number
 CREATE OR ALTER PROCEDURE [dbo].[ai_get_product_documents]
     @ItemCode NVARCHAR(255) = NULL,
     @Barcode NVARCHAR(255) = NULL,

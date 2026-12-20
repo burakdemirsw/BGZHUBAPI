@@ -12,6 +12,7 @@ using Extension.Application.Repositories;
 using Extension.Application.Services;
 using Extension.Application.Services.Marketplace;
 using Extension.Domain.Entities;
+using Extension.Persistance.Concretes.Services.Erp.Nebim;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 
@@ -38,6 +39,7 @@ namespace Extension.Persistance.Concretes.Services
         private readonly IUserRepository _userRepository;
         private readonly IRoleUserService _roleUserService;
         private readonly IMarketplaceToolRouter _toolRouter;
+        private readonly NebimToolCatalog _nebimToolCatalog;
         private readonly IMemoryCache _cache;
 
         public ExtensionToolPermissionService(
@@ -47,6 +49,7 @@ namespace Extension.Persistance.Concretes.Services
             IUserRepository userRepository,
             IRoleUserService roleUserService,
             IMarketplaceToolRouter toolRouter,
+            NebimToolCatalog nebimToolCatalog,
             IMemoryCache cache)
         {
             _toolRepository = toolRepository;
@@ -55,6 +58,7 @@ namespace Extension.Persistance.Concretes.Services
             _userRepository = userRepository;
             _roleUserService = roleUserService;
             _toolRouter = toolRouter;
+            _nebimToolCatalog = nebimToolCatalog;
             _cache = cache;
         }
 
@@ -68,7 +72,7 @@ namespace Extension.Persistance.Concretes.Services
                     .Include(x => x.Extension)
                     .ThenInclude(x => x.Category)
                     .ToListAsync(cancellationToken))
-                .Where(x => _toolRouter.CanHandle(x.ToolName))
+                .Where(x => _toolRouter.CanHandle(x.ToolName) || _nebimToolCatalog.Contains(x.ToolName))
                 .ToList();
 
             var connectedExtensionIds = (await _companyExtensionRepository

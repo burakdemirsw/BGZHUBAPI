@@ -160,11 +160,11 @@ public sealed class AiChatListReader(
     private async Task<OpenAiTool> GetErpToolAsync(Guid companyId, string toolName, CancellationToken cancellationToken)
     {
         var extensions = await contextService.GetActiveExtensionsAsync(companyId, cancellationToken);
-        var hasErp = extensions.Any(extension => extension.Code.Equals(AiChatExtensionLoader.ErpExtensionCode, StringComparison.OrdinalIgnoreCase));
+        var erp = extensions.FirstOrDefault(AiChatExtensionLoader.IsErp);
 
-        var tool = hasErp
-            ? (await nebimToolRouter.GetToolsByNamesAsync(companyId, [toolName], cancellationToken)).FirstOrDefault()
-            : null;
+        var tool = erp is null || (await toolPermissionService.GetToolAccessAsync(companyId, erp.ExtensionId, cancellationToken)).IsClosed(toolName)
+            ? null
+            : (await nebimToolRouter.GetToolsByNamesAsync(companyId, [toolName], cancellationToken)).FirstOrDefault();
 
         // Sorgu hazırlama araçları (tablo yapısı, sorgu kaydı) okuma tipindedir ama liste değildir.
         return tool is null || NebimCustomQueryTools.IsPreparation(tool.Name) || ExtensionToolTypes.FromDescription(tool.Description) == ExtensionToolTypes.Write

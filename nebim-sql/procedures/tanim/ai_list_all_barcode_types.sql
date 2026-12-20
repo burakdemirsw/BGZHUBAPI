@@ -1,4 +1,7 @@
 -- Barkod tipleri (EAN13, TRD, HB...). Sayfalı.
+--#tool list_all_barcode_types
+--#description Barkod tiplerinin listesi.
+--#returns BarcodeTypeCode
 CREATE OR ALTER PROCEDURE [dbo].[ai_list_all_barcode_types]
     @Page NVARCHAR(10) = NULL,
     @PageSize NVARCHAR(10) = NULL

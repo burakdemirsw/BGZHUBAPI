@@ -1,4 +1,7 @@
 -- Beden listesi. Sayfalı. Çıkan ItemDim1Code stok ve varyant SP'lerinde filtredir.
+--#tool list_all_dimentions
+--#description Beden tanımlarının listesi.
+--#returns ItemDim1Code
 CREATE OR ALTER PROCEDURE [dbo].[ai_list_all_dimentions]
     @Page NVARCHAR(10) = NULL,
     @PageSize NVARCHAR(10) = NULL

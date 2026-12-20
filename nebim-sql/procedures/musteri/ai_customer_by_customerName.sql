@@ -1,5 +1,9 @@
 -- Müşteri / cari adından cari kodu arar (boşluk ve büyük-küçük harf fark etmez). Sayfalı.
 -- Çıkan CurrAccCode: ai_get_ordernumber_by_curacccode, ai_get_invoice_by_customerCode, ai_get_shipments
+--#tool customer_by_customerName
+--#description Müşteri / cari adından cari kodunu bulur (adın bir parçası yeter). Çıkan CurrAccCode ile siparişlere, faturalara ve adreslere geçilir.
+--#param CustomerName: Müşteri / cari adı ya da bir parçası
+--#returns CurrAccCode, CustomerName, CommAddress
 CREATE OR ALTER PROCEDURE [dbo].[ai_customer_by_customerName]
     @CustomerName NVARCHAR(255),
     @Page NVARCHAR(10) = NULL,

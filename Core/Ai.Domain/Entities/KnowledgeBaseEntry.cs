@@ -26,9 +26,6 @@ namespace Ai.Domain.Entities
         public string Title { get; set; } = string.Empty;
         public string Content { get; set; } = string.Empty;
 
-        /// <summary>Talimatın eklenme koşulu (uygulamaya özel kod, ör. no_tool); null ise her zaman.</summary>
-        public string? Condition { get; set; }
-
         /// <summary>Konu (Soru &amp; Cevap: shipping, return, size…); uygulama kullanmıyorsa null.</summary>
         public string? Category { get; set; }
 

@@ -41,13 +41,6 @@ namespace Ai.Persistance.Concretes.Services
         private const int SortOrderStep = 10;
         private const int MaxSortOrder = 99999;
 
-        /// <summary>Uygulamanın talimatlarına seçilebilecek koşullar; listede olmayan uygulamada koşul yoktur.</summary>
-        private static readonly IReadOnlyDictionary<string, KnowledgeBaseConditionResponse[]> AppConditions =
-            new Dictionary<string, KnowledgeBaseConditionResponse[]>(StringComparer.Ordinal)
-            {
-                [KnowledgeBaseApps.AiChat] = [new(KnowledgeBaseConditions.NoToolMatch, "Soruya uygun araç bulunamazsa")],
-            };
-
         /// <summary>Uygulamanın kayıtlarının bağlanabileceği eklentiler; listede olmayan uygulamada kayıt eklentiye bağlanmaz.</summary>
         private static readonly IReadOnlyDictionary<string, Expression<Func<ExtensionDefinition, bool>>> AppExtensionFilters =
             new Dictionary<string, Expression<Func<ExtensionDefinition, bool>>>(StringComparer.Ordinal)
@@ -72,10 +65,9 @@ namespace Ai.Persistance.Concretes.Services
                 .Select(t => new KnowledgeBaseTypeResponse(t.Id, t.Name, t.Usage, t.Description, t.IsActive))
                 .ToListAsync(cancellationToken);
 
-            var conditions = AppConditions.TryGetValue(app, out var list) ? list.ToList() : [];
             var extensions = await GetExtensionOptionsAsync(app, cancellationToken);
 
-            return new KnowledgeBaseMetaResponse(isSystemAdmin, types, conditions, extensions);
+            return new KnowledgeBaseMetaResponse(isSystemAdmin, types, extensions);
         }
 
         /// <inheritdoc />
@@ -129,7 +121,6 @@ namespace Ai.Persistance.Concretes.Services
             EnsureCanEdit(isSystemAdmin, isGeneral, type.Usage);
 
             var (title, content) = ValidateText(request.Title, request.Content);
-            var condition = ValidateCondition(app, type.Usage, request.Condition);
             var extensionId = await ValidateExtensionAsync(app, request.ExtensionId, cancellationToken);
             ValidateSortOrder(request.SortOrder);
 
@@ -144,7 +135,6 @@ namespace Ai.Persistance.Concretes.Services
                 ExtensionId = extensionId,
                 Title = title,
                 Content = content,
-                Condition = condition,
                 SortOrder = request.SortOrder ?? await NextSortOrderAsync(app, ownerCompanyId, type.Usage, cancellationToken),
                 IsActive = request.IsActive,
                 CreatedDate = now,
@@ -177,7 +167,6 @@ namespace Ai.Persistance.Concretes.Services
                 throw AppErrors.KnowledgeBaseInvalidRequest("Politika bütün şirketlerde geçer; şirkete özel kayıt politikaya çevrilemez.");
 
             var (title, content) = ValidateText(request.Title, request.Content);
-            var condition = ValidateCondition(entity.AppCode, type.Usage, request.Condition);
             // Sonradan pasife alınan eklentiye bağlı kayıt, eklentisi değişmedikçe düzenlenebilir.
             var extensionId = request.ExtensionId == entity.ExtensionId
                 ? entity.ExtensionId
@@ -189,7 +178,6 @@ namespace Ai.Persistance.Concretes.Services
             entity.ExtensionId = extensionId;
             entity.Title = title;
             entity.Content = content;
-            entity.Condition = condition;
             entity.SortOrder = request.SortOrder ?? entity.SortOrder;
             entity.IsActive = request.IsActive;
             entity.UpdatedDate = DateTime.UtcNow;
@@ -221,7 +209,7 @@ namespace Ai.Persistance.Concretes.Services
                 .OrderBy(e => e.CompanyId == null ? 0 : 1)
                 .ThenBy(e => e.SortOrder)
                 .ThenBy(e => e.CreatedDate)
-                .Select(e => new KnowledgeBasePromptEntry(e.KnowledgeType.Usage, e.Title, e.Content, e.Condition))
+                .Select(e => new KnowledgeBasePromptEntry(e.KnowledgeType.Usage, e.Title, e.Content))
                 .ToListAsync(cancellationToken);
 
         // ══════════════════════════════════════════════════════════════════════════════
@@ -258,17 +246,6 @@ namespace Ai.Persistance.Concretes.Services
             if (string.IsNullOrEmpty(c) || c.Length > ContentMaxLength)
                 throw AppErrors.KnowledgeBaseInvalidRequest($"Metin zorunludur ve en fazla {ContentMaxLength} karakter olabilir.");
             return (t, c);
-        }
-
-        /// <summary>Koşul yalnız talimatta olur ve uygulamanın koşullarından biri olmalıdır; bilgide yok sayılır.</summary>
-        private static string? ValidateCondition(string app, string usage, string? condition)
-        {
-            var code = condition?.Trim();
-            if (usage != KnowledgeBaseUsages.Instruction || string.IsNullOrEmpty(code))
-                return null;
-            if (!AppConditions.TryGetValue(app, out var list) || !list.Any(c => c.Code == code))
-                throw AppErrors.KnowledgeBaseInvalidRequest("Geçerli bir koşul seçin.");
-            return code;
         }
 
         private async Task<Guid?> ValidateExtensionAsync(string app, Guid? extensionId, CancellationToken cancellationToken)
@@ -363,6 +340,6 @@ namespace Ai.Persistance.Concretes.Services
             new(e.Id, e.AppCode, e.CompanyId is null, type.Id, type.Name, type.Usage,
                 e.ExtensionId,
                 e.ExtensionId is { } extensionId && extensionNames.TryGetValue(extensionId, out var name) ? name : null,
-                e.Title, e.Content, e.Condition, e.SortOrder, e.IsActive, canEdit, e.CreatedDate, e.UpdatedDate);
+                e.Title, e.Content, e.SortOrder, e.IsActive, canEdit, e.CreatedDate, e.UpdatedDate);
     }
 }

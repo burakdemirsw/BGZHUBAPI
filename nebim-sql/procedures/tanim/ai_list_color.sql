@@ -1,4 +1,7 @@
 -- Renk listesi (kod + ad). Sayfalı. Çıkan ColorCode stok ve varyant SP'lerinde filtredir.
+--#tool list_color
+--#description Renk kodları ve adları.
+--#returns ColorCode, ColorDescription
 CREATE OR ALTER PROCEDURE [dbo].[ai_list_color]
     @Page NVARCHAR(10) = NULL,
     @PageSize NVARCHAR(10) = NULL

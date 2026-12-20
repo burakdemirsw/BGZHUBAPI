@@ -1,10 +1,9 @@
--- AI'ın hazır aracı olmayan Nebim sorusunda kendi sorgusunu yazması (BgzHub). Önce NebimQueries_kayit.sql çalıştırılır.
+-- AI'ın hazır aracı olmayan Nebim sorusunda kendi sorgusunu yazması (BgzHub).
 -- Araçlar (run_query, run_custom_query, save_custom_query, get_custom_query) API'dedir (NebimCustomQueryTools,
--- NebimCustomQueryChatTool); NebimQueries'te satırları yoktur. Nebim'de ai_run_query basılı değilse sorgu araçları verilmez.
---   1) Politika: "Değişiklik yapan işlemler"deki onay şartının yalnız bu araçlar için istisnası (genel, yalnız Nebim).
---   2) Talimat: sorguyu yazma, çalıştırma, denetleme ve kullanıcı isteyince kaydetme adımları (genel, yalnız Nebim).
---   3) Bilgi: Nebim tabloları ve sipariş / satış / iade tanımları (genel, yalnız Nebim). Firmanın kendi tanımladığı kodlar
---      (ürün özelliği türleri, ürün sayılmayan kargo kodu) buraya değil firmanın Bilgi Bankası'na yazılır.
+-- NebimCustomQueryChatTool). Nebim'de ai_run_query basılı değilse sorgu araçları verilmez.
+--   1) Talimat: sorguyu yazma, çalıştırma, denetleme ve kullanıcı isteyince kaydetme adımları (genel, yalnız Nebim).
+--   2) Bilgi: sipariş / satış / iade tanımları (genel, yalnız Nebim). Tabloları ai_describe_tables anlatır, buraya yazılmaz.
+--      Firmanın kendi tanımladığı kodlar (ürün özelliği türleri, ürün sayılmayan kargo kodu) firmanın Bilgi Bankası'na yazılır.
 -- Kullanıcının kaydettirdiği sorgular dbo.NebimCustomQueries'tedir ve AI'a KAYITLI SORGULAR listesi olarak verilir
 -- (API: Migrations/Extension/2026-12-12/AddNebimCustomQueries.sql).
 -- Tekrar çalıştırılabilir: Bilgi Bankası kaydı aynı başlık varsa eklenmez; var olan kayıtta yalnız bu scriptin eski
@@ -14,11 +13,10 @@ SET XACT_ABORT ON;
 
 DECLARE @Now DATETIME2 = SYSDATETIME();
 DECLARE @NebimId UNIQUEIDENTIFIER = (SELECT TOP (1) Id FROM dbo.ExtensionDefinitions WHERE Code = N'nebim');
-DECLARE @PolicyType UNIQUEIDENTIFIER = (SELECT TOP (1) Id FROM dbo.KnowledgeBaseTypes WHERE IsSystem = 1 AND Usage = N'policy' ORDER BY SortOrder);
 DECLARE @InstructionType UNIQUEIDENTIFIER = (SELECT TOP (1) Id FROM dbo.KnowledgeBaseTypes WHERE IsSystem = 1 AND Usage = N'instruction' ORDER BY SortOrder);
 DECLARE @KnowledgeType UNIQUEIDENTIFIER = (SELECT TOP (1) Id FROM dbo.KnowledgeBaseTypes WHERE IsSystem = 1 AND Usage = N'knowledge' ORDER BY SortOrder);
 
-IF @NebimId IS NULL OR @PolicyType IS NULL OR @InstructionType IS NULL OR @KnowledgeType IS NULL
+IF @NebimId IS NULL OR @InstructionType IS NULL OR @KnowledgeType IS NULL
     THROW 50000, N'Nebim eklentisi ya da Bilgi Bankası sistem tipleri bulunamadı.', 1;
 
 BEGIN TRANSACTION;
@@ -28,10 +26,6 @@ DECLARE @Entries TABLE (CompanyId UNIQUEIDENTIFIER NULL, TypeId UNIQUEIDENTIFIER
 
 INSERT INTO @Entries (CompanyId, TypeId, Title, Content, SortOrder)
 VALUES
-(NULL, @PolicyType, N'Nebim özel sorgularında onay istenmez',
- N'run_query, run_custom_query ve save_custom_query araçları Nebim''deki hiçbir kaydı değiştirmez; yalnız okuyan sorguyu çalıştırır ya da saklar. "Değişiklik yapan işlemler" politikasındaki onay şartı bu araçlar için geçerli değildir: sorguyu çalıştırmak için kullanıcıya sorma. Diğer bütün yazma işlemlerinde onay şartı aynen geçerlidir.',
- 55),
-
 (NULL, @InstructionType, N'Hazır aracı olmayan Nebim sorusu',
  N'Hazır Nebim araçları tek tek kayıt getirir. Soru gruplama, toplam, sıralama, karşılaştırma, oran ya da dağılım istiyorsa (en çok / en az, saat, gün, ay, ürün, beden, depo, kanal bazında) ve bunu yapan hazır araç yoksa "sorgu bulamadım" deme, listenin ilk kayıtlarından tahmin de yürütme. Cevabı kendin hesaplat:
 1. Sana KAYITLI SORGULAR listesi verildiyse oraya bak. İşini gören sorgu varsa yeni tarih ve değerlerle doğrudan run_custom_query ile çalıştır; tabloları yeniden inceleme, sorguyu yeniden yazma.
@@ -45,24 +39,10 @@ Kurallar:
 - Sorguyu kendiliğinden kaydetme. Kullanıcı "bunu kaydet" derse save_custom_query ile kaydet. Ad ve açıklama genel olsun (ör. saatlik_siparis_adedi: "Tarih aralığında saate göre satış siparişi adedi"), dönem yazma (aylik_, bu ay).
 - Aynı bilgileri gösteren kayıtlı sorgu varsa kaydetmeden önce sor: "Benzeri var, onu mu güncelleyeyim, yeni mi kaydedeyim?" Kullanıcı istemeden kayıtlı sorgunun üzerine yazma.
 - Sipariş, irsaliye ve fatura tablolarını her zaman tarih aralığıyla oku. Kullanıcı tarih vermediyse içinde bulunulan ayı al ve bunu cevapta söyle.
+- Başlık ile satırı birleştirip belge sayarken COUNT(DISTINCT OrderHeaderID) kullan; COUNT(*) satır sayar.
 - Kayıtlı sorguları kullanıcı sorarsa adlarını ve ne işe yaradıklarını metin olarak yaz.
 - Bu yolla da hesaplanamıyorsa hangi bilginin eksik olduğunu açıkça söyle.',
  85),
-
-(NULL, @KnowledgeType, N'Nebim tabloları',
- N'Özel sorgu yazarken kullanılacak tablolar. Kolonları kullanmadan önce describe_tables ile doğrula.
-Ürün anahtarı bütün satır ve stok tablolarında aynıdır: ItemTypeCode (ürün = 1), ItemCode, ColorCode, ItemDim1Code (beden).
-- Sipariş: trOrderHeader (OrderNumber, OrderDate, OrderTime, ProcessCode, CurrAccTypeCode, CurrAccCode, WarehouseCode, OfficeCode; DocumentNumber site sipariş no, Description pazaryeri sipariş no) → trOrderLine (OrderHeaderID; OrderLineID, Qty1, CancelQty1, IsClosed).
-- Siparişin geldiği site / pazaryeri: tpOrdersViaInternetInfo (OrderHeaderID, SalesURL). Bir siparişte birden çok satır olabilir; MIN(SalesURL) al.
-- İrsaliye: trShipmentHeader (ShippingNumber, ShippingDate, IsReturn) → trShipmentLine (ShipmentHeaderID, OrderLineID, Qty1).
-- Fatura: trInvoiceHeader (InvoiceNumber, InvoiceDate, InvoiceTime, ProcessCode, IsReturn) → trInvoiceLine (InvoiceHeaderID, InvoiceLineID, OrderLineID, Qty1).
-- Tutar: AllOrders ve AllInvoices görünümleri satır başına Loc_NetAmount verir (OrderLineID / InvoiceLineID). trOrderLineCurrency ve trInvoiceLineCurrency''de aynı satır her para birimi için ayrı durur; CurrencyCode süzülmezse tutar katlanır.
-- Depo stoğu: trStock, SUM(In_Qty1 - Out_Qty1); tarihle süzülmez. Raf takibi varsa raf stoğu: AllProductStock (WarehouseCode, ShelfNo, Quantity).
-- Adlar (LangCode = ''TR''): cdItemDesc.ItemDescription, cdColorDesc.ColorDescription, cdWarehouseDesc.WarehouseDescription, cdCurrAccDesc.CurrAccDescription (CurrAccTypeCode + CurrAccCode ile bağla, yalnız kodla bağlanırsa satır çoğalır).
-- Ürün özellikleri: prItemAttribute (AttributeTypeCode özellik türüdür), adları cdItemAttributeDesc. Tür kodlarının anlamı firmaya göre değişir; ayrıca yazmıyorsa tahmin etme, describe_tables ile tür adlarının tablosunu bulup oku.
-ProcessCode: R perakende satış, WS toptan satış, BP alış, EP gider.
-Başlık ile satırı birleştirip belge sayarken COUNT(DISTINCT OrderHeaderID) kullan; COUNT(*) satır sayar.',
- 200),
 
 (NULL, @KnowledgeType, N'Sipariş, satış ve iade tanımları',
  N'Rakamlar bu tanımlarla hesaplanır; kullanıcı farklı bir hesap isterse onunki geçerlidir.
@@ -106,10 +86,7 @@ VALUES
 (N'Hazır aracı olmayan Nebim sorusu',
  N'- Başka bir kayıtlı sorgunun üzerine yazma; yalnız bu soruda kendi yazdığını Replace ile düzelt.',
  N'- Sorguyu kendiliğinden kaydetme. Kullanıcı "bunu kaydet" derse save_custom_query ile kaydet. Ad ve açıklama genel olsun (ör. saatlik_siparis_adedi: "Tarih aralığında saate göre satış siparişi adedi"), dönem yazma (aylik_, bu ay).
-- Aynı bilgileri gösteren kayıtlı sorgu varsa kaydetmeden önce sor: "Benzeri var, onu mu güncelleyeyim, yeni mi kaydedeyim?" Kullanıcı istemeden kayıtlı sorgunun üzerine yazma.'),
-(N'Nebim özel sorgularında onay istenmez',
- N'save_custom_query aracı Nebim''deki hiçbir kaydı değiştirmez; yalnız okuyan bir sorgu kaydeder. "Değişiklik yapan işlemler" politikasındaki onay şartı bu araç için geçerli değildir: kullanıcıya sormadan çalıştır. Diğer bütün yazma işlemlerinde onay şartı aynen geçerlidir.',
- N'run_query, run_custom_query ve save_custom_query araçları Nebim''deki hiçbir kaydı değiştirmez; yalnız okuyan sorguyu çalıştırır ya da saklar. "Değişiklik yapan işlemler" politikasındaki onay şartı bu araçlar için geçerli değildir: sorguyu çalıştırmak için kullanıcıya sorma. Diğer bütün yazma işlemlerinde onay şartı aynen geçerlidir.');
+- Aynı bilgileri gösteren kayıtlı sorgu varsa kaydetmeden önce sor: "Benzeri var, onu mu güncelleyeyim, yeni mi kaydedeyim?" Kullanıcı istemeden kayıtlı sorgunun üzerine yazma.');
 
 DECLARE @ChangeId INT = 1;
 WHILE @ChangeId <= (SELECT MAX(Id) FROM @Changes)

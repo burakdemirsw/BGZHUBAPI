@@ -44,7 +44,7 @@ BEGIN TRY
                           WHERE k.Name = t.Name AND (k.AppCode IS NULL OR k.AppCode = N'MARKETPLACE_QUESTIONS'));
 
         INSERT INTO dbo.KnowledgeBaseEntries
-            (Id, AppCode, CompanyId, TypeId, ExtensionId, Title, Content, Condition, Category, ProductCode, IsAiSuggested,
+            (Id, AppCode, CompanyId, TypeId, ExtensionId, Title, Content, Category, ProductCode, IsAiSuggested,
              SortOrder, IsActive, CreatedDate, UpdatedDate)
         SELECT s.Id, N'MARKETPLACE_QUESTIONS', s.CompanyId,
                CASE
@@ -56,7 +56,7 @@ BEGIN TRY
                                        WHERE k.Name = t.Name AND (k.AppCode IS NULL OR k.AppCode = N'MARKETPLACE_QUESTIONS')),
                                       CASE WHEN t.Usage = N'instruction' THEN @instructionTypeId ELSE @knowledgeTypeId END))
                END,
-               NULL, LEFT(s.Title, 200), LEFT(s.Content, 4000), NULL,
+               NULL, LEFT(s.Title, 200), LEFT(s.Content, 4000),
                NULLIF(s.Category, N''), s.ProductCode, s.IsAiSuggested, s.SortOrder, s.IsActive, s.CreatedDate, s.UpdatedDate
         FROM dbo.MarketplaceQuestionKnowledgeSources s
         JOIN dbo.MarketplaceQuestionKnowledgeTypes t ON t.Id = s.TypeId
@@ -76,10 +76,10 @@ BEGIN TRY
                          AND major_id = OBJECT_ID(N'dbo.StorefrontKnowledgeEntries'))
     BEGIN
         INSERT INTO dbo.KnowledgeBaseEntries
-            (Id, AppCode, CompanyId, TypeId, ExtensionId, Title, Content, Condition, Category, ProductCode, IsAiSuggested,
+            (Id, AppCode, CompanyId, TypeId, ExtensionId, Title, Content, Category, ProductCode, IsAiSuggested,
              SortOrder, IsActive, CreatedDate, UpdatedDate)
         SELECT s.Id, N'STOREFRONT_ASSISTANT', s.CompanyId, @knowledgeTypeId, NULL, LEFT(s.Title, 200), LEFT(s.Content, 4000),
-               NULL, NULL, NULL, 0, s.SortOrder, s.IsActive, s.CreatedDate, s.UpdatedDate
+               NULL, NULL, 0, s.SortOrder, s.IsActive, s.CreatedDate, s.UpdatedDate
         FROM dbo.StorefrontKnowledgeEntries s
         WHERE NOT EXISTS (SELECT 1 FROM dbo.KnowledgeBaseEntries e WHERE e.Id = s.Id);
 

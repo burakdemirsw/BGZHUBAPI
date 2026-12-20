@@ -11,7 +11,7 @@ using Extension.Application.Services.Nebim;
 namespace Ai.Persistance.Concretes.Services.AiChatServices;
 /// <summary>
 /// Sohbet turunun sistem talimatını üretir. Politikalar, talimatlar ve bilgiler kodda değil Bilgi Bankası'ndadır (AI Sohbet
-/// uygulaması, genel + şirket kayıtları); burada yalnız sıraya dizilir ve koşullu talimatlar araç seçimine göre eklenir.
+/// uygulaması, genel + şirket kayıtları); burada yalnız sıraya dizilir.
 /// </summary>
 internal static class AiChatInstructionBuilder
 {
@@ -71,16 +71,6 @@ internal static class AiChatInstructionBuilder
         };
         return string.Join("\n", lines);
     }
-
-    /// <summary>
-    /// Koşul kodu → talimatın bu turda eklenip eklenmeyeceği (parametre: soruya uygun araç bulundu mu). Tanınmayan
-    /// koşuldaki talimat eklenmez.
-    /// </summary>
-    private static readonly IReadOnlyDictionary<string, Func<bool, bool>> Conditions =
-        new Dictionary<string, Func<bool, bool>>(StringComparer.Ordinal)
-        {
-            [KnowledgeBaseConditions.NoToolMatch] = hasToolMatch => !hasToolMatch,
-        };
 
     /// <summary>
     /// Eklentinin bu şirkette kapalı olan araçlarını modele bildirir: araç sunulmadığı için model işi yapamaz; kullanıcıya
@@ -211,11 +201,11 @@ internal static class AiChatInstructionBuilder
     /// Bilgi bankası kayıtlarını çalışma bilgisiyle (tarih) birleştirip tek bir sistem prompt'u üretir.
     /// </summary>
     /// <param name="turnInstructions">Bu tura özel talimatlar (kapalı araçlar, kayıtlı sorgular, müşteri sohbeti); boş olan eklenmez.</param>
-    internal static string BuildSystemPrompt(AiChatKnowledgeInfo knowledge, bool hasToolMatch, params string?[] turnInstructions)
+    internal static string BuildSystemPrompt(AiChatKnowledgeInfo knowledge, params string?[] turnInstructions)
     {
         ArgumentNullException.ThrowIfNull(knowledge);
 
-        var instructions = GetInstructions(knowledge, hasToolMatch)
+        var instructions = knowledge.Instructions.Select(instruction => instruction.Content)
             .Concat(turnInstructions.Where(instruction => !string.IsNullOrWhiteSpace(instruction)).Select(instruction => instruction!));
 
         return AiAssistantBaseKnowledgeBuilder.BuildPromptText(knowledge.Policies, instructions, knowledge.Knowledge);
@@ -225,25 +215,17 @@ internal static class AiChatInstructionBuilder
     /// Soru sürerken açılan kaynağın getirdiği Bilgi Bankası kayıtları. Talimat soru başında bir kez kurulur (değişirse istemin
     /// önbelleği boşa gider); yalnız talimatta olmayan kayıtlar konuşmaya eklenir. Yeni kayıt yoksa <c>null</c>.
     /// </summary>
-    internal static string? BuildKnowledgeUpdate(
-        AiChatKnowledgeInfo previous, bool previousHasToolMatch, AiChatKnowledgeInfo current, bool hasToolMatch)
+    internal static string? BuildKnowledgeUpdate(AiChatKnowledgeInfo previous, AiChatKnowledgeInfo current)
     {
         ArgumentNullException.ThrowIfNull(previous);
         ArgumentNullException.ThrowIfNull(current);
 
         var policies = current.Policies.Except(previous.Policies).ToList();
-        var givenInstructions = GetInstructions(previous, previousHasToolMatch).ToHashSet(StringComparer.Ordinal);
-        var instructions = GetInstructions(current, hasToolMatch).Where(instruction => !givenInstructions.Contains(instruction)).ToList();
+        var instructions = current.Instructions.Except(previous.Instructions).Select(instruction => instruction.Content).ToList();
         var knowledge = current.Knowledge.Except(previous.Knowledge).ToList();
 
         return policies.Count + instructions.Count + knowledge.Count == 0
             ? null
             : AiAssistantBaseKnowledgeBuilder.BuildAddedText(policies, instructions, knowledge);
     }
-
-    /// <summary>Talimatlar; koşullu olanlar koşulu tutuyorsa.</summary>
-    private static IEnumerable<string> GetInstructions(AiChatKnowledgeInfo knowledge, bool hasToolMatch)
-        => knowledge.Instructions
-            .Where(i => i.Condition is null || (Conditions.TryGetValue(i.Condition, out var applies) && applies(hasToolMatch)))
-            .Select(i => i.Content);
 }

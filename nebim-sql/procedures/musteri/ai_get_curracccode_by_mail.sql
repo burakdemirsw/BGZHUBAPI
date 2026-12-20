@@ -1,4 +1,8 @@
 -- E-posta adresinden cari kodu (tek kayıt).
+--#tool get_curracccode_by_mail
+--#description E-posta adresinden cari kodunu bulur.
+--#param Email: E-posta adresi
+--#returns CurrAccCode, CustomerName, Email
 CREATE OR ALTER PROCEDURE [dbo].[ai_get_curracccode_by_mail] @Email NVARCHAR(255)
 AS
 BEGIN

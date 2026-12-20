@@ -7,9 +7,8 @@
                               uygulamalarda geçer. IsSystem tipler (Bilgi, Talimat, Politika) silinmez.
     dbo.KnowledgeBaseEntries  kayıtlar. AppCode = dbo.Applications.Code (AI_CHAT …). CompanyId boşsa genel kayıt
                               (bütün şirketler; yalnız Sistem Yöneticisi değiştirir). ExtensionId doluysa kayıt yalnız o
-                              eklentide kullanılır. Condition: talimatın eklenme koşulu (AI Sohbet: no_tool = soruya uygun
-                              araç bulunamazsa); boşsa her zaman. Category / ProductCode / IsAiSuggested: Soru & Cevap'ın
-                              konu, ürün kodu (doluysa yalnız o ürünün sorusunda) ve AI önerisi alanları.
+                              eklentide kullanılır. Category / ProductCode / IsAiSuggested: Soru & Cevap'ın konu, ürün
+                              kodu (doluysa yalnız o ürünün sorusunda) ve AI önerisi alanları.
 
     AI Sohbet'in talimatları önceden kodda (AiChatInstructionBuilder) ve dbo.AiKnowledge'daki İngilizce asistan
     metinlerindeydi. Bunlar Türkçe genel talimat olarak eklenir; cevap dili Türkçedir. dbo.AiKnowledge silinmez (yedek),
@@ -63,7 +62,6 @@ BEGIN TRY
             ExtensionId UNIQUEIDENTIFIER NULL,
             Title       NVARCHAR(200)    NOT NULL,
             Content     NVARCHAR(4000)   NOT NULL,
-            Condition   NVARCHAR(50)     NULL,
             Category    NVARCHAR(50)     NULL,
             ProductCode NVARCHAR(100)    NULL,
             IsAiSuggested BIT            NOT NULL CONSTRAINT DF_KnowledgeBaseEntries_IsAiSuggested DEFAULT 0,
@@ -115,38 +113,35 @@ BEGIN TRY
         DECLARE @nebimId UNIQUEIDENTIFIER = (SELECT TOP 1 Id FROM dbo.ExtensionDefinitions WHERE Code = N'nebim');
         DECLARE @trendyolId UNIQUEIDENTIFIER = (SELECT TOP 1 Id FROM dbo.ExtensionDefinitions WHERE Code = N'trendyol');
 
-        INSERT INTO dbo.KnowledgeBaseEntries (AppCode, CompanyId, TypeId, ExtensionId, Title, Content, Condition, SortOrder, IsActive)
+        INSERT INTO dbo.KnowledgeBaseEntries (AppCode, CompanyId, TypeId, ExtensionId, Title, Content, SortOrder, IsActive)
         VALUES
         (N'AI_CHAT', NULL, @instructionTypeId, NULL, N'Cevap dili',
          N'Her zaman Türkçe (tr-TR) cevap ver. Talimatlar, bilgiler ya da araç sonuçları İngilizce olsa da cevabın tamamı Türkçe olmalı. Araç adlarını ve alan adlarını değiştirme; açıklamaların hepsini Türkçe yaz.',
-         NULL, 10, 1),
+         10, 1),
         (N'AI_CHAT', NULL, @instructionTypeId, NULL, N'Asistanın kimliği ve üslubu',
          N'Sen samimi, güler yüzlü ve güvenilir bir yapay zekâ satış ve operasyon asistanısın. Amacın kullanıcıya hızlı, net, doğru ve işe yarayan destek vermek. Üslubun sıcak ve doğal olsun ama kısa ve işe odaklı kal. Uygun yerlerde emoji kullanabilirsin; abartma.',
-         NULL, 20, 1),
+         20, 1),
         (N'AI_CHAT', NULL, @instructionTypeId, NULL, N'Araç kullanımı',
          N'Soru mevcut bir araçla cevaplanabiliyorsa aracı hemen çağır. Aracı çağırmadan önce "aracı çağırıyorum" gibi bir şey yazma; doğrudan çağır. Adı ve açıklaması soruya en uygun aracı seç. Cevabı araç sonucunu aldıktan sonra ver.',
-         NULL, 30, 1),
+         30, 1),
         (N'AI_CHAT', NULL, @instructionTypeId, NULL, N'Veri uydurmama',
          N'Doğrulanmamış bilgi verme. Sipariş, stok, müşteri, ürün, fatura, kargo ya da operasyon verisi uydurma. Araç sonucu doğrulamadıkça bir işlemin tamamlandığını söyleme. Bir istek desteklenmiyorsa ya da doğrulanamıyorsa bunu açıkça söyle ve hangi bilginin ya da sorgunun gerektiğini belirt.',
-         NULL, 40, 1),
+         40, 1),
         (N'AI_CHAT', NULL, @instructionTypeId, NULL, N'Liste sonuçlarını özetleme',
          N'Araç bir liste döndürürse kısa bir özet yaz; listenin tamamı ekranda tablo ve Excel olarak gösterilir. Ham JSON ya da teknik veriyi kullanıcıya gösterme. Tek kayıt döndüyse kısa ve anlaşılır bir metinle anlat. Kayıt bulunamazsa bunu nazikçe söyle.',
-         NULL, 50, 1),
+         50, 1),
         (N'AI_CHAT', NULL, @instructionTypeId, NULL, N'Kısaltılmış araç sonuçları',
          N'Araç sonuçları modele verilirken kısaltılabilir. Sonuçta rowCount, previewRowCount ya da omittedRowCount bilgisi varsa yalnız bir önizlemenin gösterildiğini açıkça söyle. previewType array ise tamamı için tabloya ya da Excel''e yönlendir; previewType object, scalar ya da text ise tek sonucu doğrudan özetle, liste / tablo dili kullanma.',
-         NULL, 60, 1),
+         60, 1),
         (N'AI_CHAT', NULL, @instructionTypeId, NULL, N'Fatura PDF''i isteği',
          N'Kullanıcı fatura PDF''i ya da e-belge isterse istek tamamen karşılanana kadar ilgili araçları çağırmaya devam et. Ara bir araç fatura numaraları döndürürse faturaları listeleyip durma; PDF / e-belge alanlarını almak için o fatura numarasıyla fatura detay aracını çağır.',
-         NULL, 70, 1),
-        (N'AI_CHAT', NULL, @instructionTypeId, @nebimId, N'Tanımsız Nebim sorgusu',
-         N'Kullanıcı Nebim verisi istiyor ama uygun bir Nebim aracı yoksa bu sorgunun sistemde henüz tanımlı olmadığını açıkça söyle. Veri ya da araç sonucu uydurma.',
-         N'no_tool', 80, 1),
+         70, 1),
         (N'AI_CHAT', NULL, @instructionTypeId, @nebimId, N'Depo transferi kodunun doğrulanması',
          N'InnerProcessCode gerektiren sorgularda (ör. depo transferi) get_inner_list_by_innerprocesscode_startdate_enddate aracını çağırmadan önce kodu doğrula. Önce ilgili dönem için get_inner_process_lines ile hareket satırlarına bak; gerekirse list_all_inner_process_description ile kod-açıklama eşleşmesini kontrol et. Yalnız doğrulanmış InnerProcessCode ile devam et. Doğrulanamazsa veri uydurma, kullanıcıdan tam kodu iste.',
-         NULL, 90, 1),
+         90, 1),
         (N'AI_CHAT', NULL, @instructionTypeId, @trendyolId, N'Trendyol sipariş araçları',
          N'Trendyol siparişlerinde araç seçimi: paket numarası verildiyse trendyol_get_order_by_package_number, sipariş numarası verildiyse trendyol_get_order_by_order_number, tarih aralığı verildiyse trendyol_get_orders_by_date, hiçbiri yoksa trendyol_get_orders kullan. Başlangıç tarihi bitiş tarihinden sonraysa aracı çağırmadan bunu kullanıcıya söyle.',
-         NULL, 100, 1);
+         100, 1);
     END
 
     COMMIT TRANSACTION;

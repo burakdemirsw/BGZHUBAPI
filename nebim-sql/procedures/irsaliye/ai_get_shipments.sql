@@ -4,6 +4,16 @@
 -- hedef depoyla eşleşir: transferi iki depo da görür.
 -- Bağlantı: trInvoiceLine.ShipmentLineID → trShipmentLine.ShipmentLineID, trShipmentLine.OrderLineID → trOrderLine.OrderLineID
 -- Çıkan ShippingNumber: ai_get_shipment_lines, ai_get_linked_documents
+--#tool get_shipments
+--#description İrsaliyeler, yeniden eskiye: tarih, cari / tedarikçi, depo, ürün, sipariş ya da fatura numarasına göre; filtreler isteğe bağlı. Depolar arası / mağazaya transfer irsaliyeleri de buradadır: ToWarehouseCode hedef depodur. Çıkan ShippingNumber ile get_shipment_lines.
+--#param StartDate date: Başlangıç tarihi, yyyy-MM-dd
+--#param EndDate date: Bitiş tarihi, yyyy-MM-dd
+--#param CurrAccCode: Cari kodu (müşteri, mağaza ya da tedarikçi)
+--#param WarehouseCode: Depo kodu, örn. 1-0-1; çıkış ya da hedef depo. Boşsa bütün depolar
+--#param ItemCode: Ürün kodu, örn. ABC-1234
+--#param OrderNumber: Nebim sipariş numarası
+--#param InvoiceNumber: Fatura ya da e-fatura numarası
+--#returns ShippingNumber, ShippingDate, ShippingTime, ShipmentType, CurrAccCode, CurrAccDescription, WarehouseCode, WarehouseDescription, ToWarehouseCode, ToWarehouseDescription, LineCount:integer, TotalQty:number, InvoiceNumbers, OrderNumbers, Description
 CREATE OR ALTER PROCEDURE [dbo].[ai_get_shipments]
     @StartDate NVARCHAR(40) = NULL,
     @EndDate NVARCHAR(40) = NULL,

@@ -1,0 +1,8 @@
+Sürüm 1.0.0.203 - 20.12.2026 03:23
+
+AI Sohbet
+- Nebim sorularında AI daha çok bilgiyi tanıyor ve hazır raporu olmayan soruları bunlarla da hesaplayabiliyor: tahsilatlar
+  ve ödeme tipleri, cari hesap hareketleri ve bakiye, fiyat listeleri, iade nedenleri, siparişe bağlı iade faturaları,
+  bekleyen (sevk edilmemiş) siparişler, teslimat adresleri, ürün özellikleri ve kargo firmaları.
+- Nebim'in araçları da Araç İzinleri'nde: istemediğiniz aracı (örneğin müşteri adresleri ya da fatura bilgileri) öteki
+  eklentilerdeki gibi firmanız için kapatabilirsiniz.

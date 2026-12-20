@@ -21,8 +21,8 @@ namespace Ai.Persistance.Concretes.Services.AiChatServices;
 
 /// <summary>Sohbette açılmış veri kaynağı: eklentinin bu soruda kullanılabilecek araçları ve bilgileri.</summary>
 /// <param name="ToolSelection">ERP'nin araç seçimi; ERP olmayan kaynakta boş.</param>
-/// <param name="CodeTools">Eklentinin koddaki bütün araçları, izin verilmeyenler dahil; ERP'de boş.</param>
-/// <param name="ToolAccess">Şirketin araç izinleri; ERP'de ve aracı olmayan eklentide null.</param>
+/// <param name="CodeTools">Eklentinin koddaki bütün araçları, izin verilmeyenler dahil.</param>
+/// <param name="ToolAccess">Şirketin araç izinleri; aracı olmayan eklentide null.</param>
 /// <param name="Tools">Kaynağın bu soruda kullanılabilecek bütün araçları.</param>
 /// <param name="LoadedToolNames">
 /// Modele tanımıyla sunulan araçlar; null ise hepsi. Çok araçlı kaynakta yalnız gerekenler yüklenir, diğerleri modele adı ve kısa
@@ -155,7 +155,7 @@ internal sealed class AiChatExtensionLoader(
             return null;
 
         var owner = FindByCodeTool(usable, toolName);
-        // ERP'nin araç adları koda yazılı değil: ad, ERP'nin bu şirketteki araçlarında aranır
+        // ERP'nin araçları pazaryeri araçlarıyla birlikte durmaz: ad, ERP'nin bu şirketteki araçlarında aranır
         if (owner is null
             && usable.FirstOrDefault(IsErp) is { } erp
             && openExtensions.All(open => open.Info.ExtensionId != erp.ExtensionId)
@@ -228,6 +228,7 @@ internal sealed class AiChatExtensionLoader(
         return new AiChatExtensionLoadResult(opened with { LoadedToolNames = loaded });
     }
 
+    /// <summary>ERP'nin şirketteki araçlarından kapalı olmayanlar sunulur (Araç İzinleri).</summary>
     private async Task<AiChatOpenExtension> LoadErpAsync(
         Guid companyId, AiChatExtensionInfo extension, AiChatKnowledgeInfo knowledge, bool isReadOnly, CancellationToken cancellationToken)
     {
@@ -235,8 +236,11 @@ internal sealed class AiChatExtensionLoader(
         if (isReadOnly)
             selection = AiChatReadOnlyTools.Filter(selection);
 
+        var access = await toolPermissionService.GetToolAccessAsync(companyId, extension.ExtensionId, cancellationToken);
+        var openSelection = new NebimToolSelectionResponse(selection.Tools.Where(tool => !access.IsClosed(tool.Name)).ToList());
+
         return new AiChatOpenExtension(
-            extension, IsErp: true, selection, [], null, selection.Tools, knowledge);
+            extension, IsErp: true, openSelection, selection.Tools, access, openSelection.Tools, knowledge);
     }
 
     /// <summary>Koddaki araçlardan yalnız genel olarak açık ve şirketin izin verdiği araçlar sunulur (Araç İzinleri).</summary>

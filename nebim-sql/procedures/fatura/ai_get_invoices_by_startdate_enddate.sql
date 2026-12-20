@@ -1,5 +1,10 @@
 -- Tarih aralığındaki faturalar, yeniden eskiye. En fazla 7 gün. Sayfalı.
 -- Çıkan InvoiceNumber: ai_get_invoice_lines, ai_get_invoice_detail_by_invoice_number, ai_get_linked_documents
+--#tool get_invoices_by_startdate_enddate
+--#description Tarih aralığındaki faturalar, yeniden eskiye. Aralık en çok 7 gündür.
+--#param EndDate date: Bitiş tarihi, yyyy-MM-dd. Başlangıçtan en çok 7 gün sonra
+--#param StartDate date: Başlangıç tarihi, yyyy-MM-dd
+--#returns InvoiceDate, InvoiceTime, InvoiceNumber, Description, CurrAccCode, CurrAccDescription
 CREATE OR ALTER PROCEDURE [dbo].[ai_get_invoices_by_startdate_enddate]
     @EndDate NVARCHAR(40),
     @StartDate NVARCHAR(40),

@@ -1,316 +1,68 @@
-﻿using Ai.Application.DTOs.Ai;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Application.DTOs.Common;
 using Extension.Application.DTOs.Nebim;
-using Extension.Application.Repositories;
-using Ai.Application.Services;
-using Extension.Application.Services.Nebim;
-using Ai.Domain.Entities;
-using Extension.Domain.Entities;
-using Domain.Exceptions;
-using Extension.Persistance.Concretes.Services.Erp.Nebim.Setup;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Options;
 
 namespace Extension.Persistance.Concretes.Services.Erp.Nebim;
+
 /// <summary>
-/// Veritabanındaki Nebim query kayıtlarından tool listesi üretir ve tool'u şirketin Nebim bağlantısıyla (Integrator ya da
-/// SQL Server) çalıştırır. ProcedureName'i olmayan ve müşterinin Nebim'ine kurulamayan sorgu modele sunulmaz.
-/// Query kataloğu şirket bazında kısa süreli önbelleklenir; her mesajda tüm tanımlar tekrar yüklenmez.
+/// Prosedür araçlarını (<see cref="NebimToolCatalog"/>) şirketin Nebim bağlantısıyla (Integrator ya da SQL Server) çalıştırır.
 /// Dışarıya <see cref="NebimCustomQueryToolRouter"/> üzerinden açılır.
 /// </summary>
-public sealed class NebimToolRouter
+public sealed class NebimToolRouter(NebimToolCatalog catalog, NebimProcedureRunner procedureRunner)
 {
-    private const int MaxSchemaDescriptionLength = 600;
-    private const string QueryCacheKeyPrefix = "nebim:queries:";
-
-    private readonly INebimQueryRepository _nebimQueryRepository;
-    private readonly NebimProcedureRunner _procedureRunner;
-    private readonly NebimProcedureSetupReader _setupReader;
-    private readonly IMemoryCache _cache;
-    private readonly TimeSpan _cacheDuration;
-
-    public NebimToolRouter(
-        INebimQueryRepository nebimQueryRepository,
-        NebimProcedureRunner procedureRunner,
-        NebimProcedureSetupReader setupReader,
-        IMemoryCache cache,
-        IOptions<AiChatProcessingOptions> options)
-    {
-        _nebimQueryRepository = nebimQueryRepository;
-        _procedureRunner = procedureRunner;
-        _setupReader = setupReader;
-        _cache = cache;
-        _cacheDuration = TimeSpan.FromSeconds(Math.Max(1, options.Value.ConfigCacheSeconds));
-    }
-
-    public async Task<NebimToolSelectionResponse> SelectToolsAsync(Guid companyId, CancellationToken cancellationToken = default)
-    {
-        var queries = await LoadActiveQueriesAsync(companyId, cancellationToken);
-        return BuildToolSelectionResponse(queries, companyId);
-    }
-
     public async Task<NebimToolExecutionResponse> ExecuteToolAsync(Guid companyId, string toolName, string argumentsJson, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(toolName);
 
-        var queries = await LoadActiveQueriesAsync(companyId, cancellationToken);
-        var query = DeduplicateQueries(queries, companyId)
-            .FirstOrDefault(q => string.Equals(q.ToolName, toolName, StringComparison.OrdinalIgnoreCase))
-            ?? throw new InvalidOperationException($"Active Nebim query not found for tool: {toolName}");
-
-        return await _procedureRunner.RunAsync(companyId, query.ToolName, query.ToolName, () => BuildRequest(query, argumentsJson), cancellationToken);
+        var tool = catalog.FindProcedure(toolName) ?? throw new InvalidOperationException($"Nebim tool not found: {toolName}");
+        return await procedureRunner.RunAsync(companyId, tool.Name, tool.Name, () => BuildRequest(tool, argumentsJson), cancellationToken);
     }
 
-    /// <summary>
-    /// ProcedureName alanını Nebim'de tanımlı ProcName olarak kullanır; argümanları sorgunun parametrelerine yazar.
-    /// </summary>
-    private static NebimRunProcRequest BuildRequest(NebimQuery query, string argumentsJson)
+    /// <summary>Argümanları prosedürün parametrelerine yazar; verilmeyen parametre boş metin gider (Nebim Integrator hepsini bekler).</summary>
+    private static NebimRunProcRequest BuildRequest(NebimToolDefinition tool, string argumentsJson)
     {
         using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson);
-        var arguments = document.RootElement;
+        var arguments = ReadArguments(document.RootElement);
 
         var parameters = new List<NebimProcParameter>();
-        foreach (var parameter in query.Parameters.OrderBy(p => p.SortOrder))
+        foreach (var parameter in tool.Parameters)
         {
-            var value = TryGetArgumentValue(arguments, parameter.JsonName)
-                ?? (string.IsNullOrWhiteSpace(parameter.DefaultValue) ? null : parameter.DefaultValue);
-
+            var value = arguments.GetValueOrDefault(NormalizeName(parameter.Name));
             if (value is null && parameter.IsRequired)
-                throw new ArgumentException($"Missing required parameter: {parameter.JsonName}", parameter.JsonName);
+                throw new ArgumentException($"Missing required parameter: {parameter.Name}", parameter.Name);
 
-            parameters.Add(new NebimProcParameter(parameter.ParameterName.TrimStart('@'), value ?? string.Empty));
+            parameters.Add(new NebimProcParameter(parameter.Name, value ?? string.Empty));
         }
 
-        if (string.IsNullOrWhiteSpace(query.ProcedureName))
-            throw AppErrors.NebimProcNameRequired;
-
-        return new NebimRunProcRequest(query.ProcedureName.Trim(), parameters);
+        return new NebimRunProcRequest(tool.ProcedureName, parameters);
     }
 
-    private static string? TryGetArgumentValue(JsonElement arguments, string jsonName)
+    private static Dictionary<string, string?> ReadArguments(JsonElement arguments)
     {
-        if (arguments.ValueKind != JsonValueKind.Object || !arguments.TryGetProperty(jsonName, out var property))
-            return null;
+        var values = new Dictionary<string, string?>(StringComparer.Ordinal);
+        if (arguments.ValueKind != JsonValueKind.Object)
+            return values;
 
-        return property.ValueKind switch
-        {
-            JsonValueKind.String => property.GetString(),
-            JsonValueKind.Null or JsonValueKind.Undefined => null,
-            JsonValueKind.True => "1",
-            JsonValueKind.False => "0",
-            _ => property.GetRawText()
-        };
-    }
-
-    private static OpenAiTool MapToOpenAiTool(NebimQuery query)
-    {
-        var properties = new Dictionary<string, OpenAiPropertyDefinition>(StringComparer.OrdinalIgnoreCase);
-        var required = new List<string>();
-
-        foreach (var parameter in query.Parameters.OrderBy(p => p.SortOrder))
-        {
-            properties[parameter.JsonName] = MapToOpenAiPropertyDefinition(parameter);
-
-            if (parameter.IsRequired)
-                required.Add(parameter.JsonName);
-        }
-
-        return new OpenAiTool
-        {
-            Type = "function",
-            Name = query.ToolName,
-            Description = BuildToolDescription(query),
-            Parameters = new OpenAiFunctionParameters
-            {
-                Type = "object",
-                Properties = properties,
-                Required = required
-            }
-        };
+        foreach (var property in arguments.EnumerateObject())
+            values[NormalizeName(property.Name)] = ReadValue(property.Value);
+        return values;
     }
 
     /// <summary>
-    /// Şirketin aktif query kataloğunu döner. Sonuç salt okunur kullanılır ve önbelleklenir.
+    /// Kayıtlı raporlarda ve eski sohbetlerin Excel'inde parametre eski yazımıyla durur (<c>warehouse_code</c>, <c>itemdim1code</c>).
     /// </summary>
-    private async Task<List<NebimQuery>> LoadActiveQueriesAsync(Guid companyId, CancellationToken cancellationToken)
+    private static string NormalizeName(string name) => name.Replace("_", string.Empty, StringComparison.Ordinal).ToUpperInvariant();
+
+    private static string? ReadValue(JsonElement value) => value.ValueKind switch
     {
-        var cacheKey = QueryCacheKeyPrefix + companyId;
-        if (_cache.TryGetValue(cacheKey, out List<NebimQuery>? cached) && cached is not null)
-            return cached;
-
-        var queries = await _nebimQueryRepository
-            .GetWhere(q => q.IsActive && (q.CompanyId == null || q.CompanyId == companyId) && q.ProcedureName != null && q.ProcedureName != "", tracking: false)
-            .Include(q => q.Parameters)
-            .OrderBy(q => q.ToolName)
-            .ToListAsync(cancellationToken);
-
-        var unavailableNames = await _setupReader.GetUnavailableNamesAsync(companyId, cancellationToken);
-        queries.RemoveAll(query => unavailableNames.Contains(query.ProcedureName!.Trim()));
-
-        _cache.Set(cacheKey, queries, _cacheDuration);
-        return queries;
-    }
-
-    /// <summary>
-    /// Mesaja göre ön eleme yapılmaz; şirketin tüm aktif tool'ları modele sunulur, seçimi model yapar.
-    /// </summary>
-    private static NebimToolSelectionResponse BuildToolSelectionResponse(List<NebimQuery> queries, Guid companyId)
-    {
-        return new NebimToolSelectionResponse(DeduplicateQueries(queries, companyId).Select(MapToOpenAiTool).ToList());
-    }
-
-    private static List<NebimQuery> DeduplicateQueries(IEnumerable<NebimQuery> queries, Guid companyId)
-    {
-        return queries
-            .GroupBy(q => q.ToolName, StringComparer.OrdinalIgnoreCase)
-            .Select(g => g.OrderByDescending(x => x.CompanyId == companyId).ThenByDescending(x => x.CreatedDate).First())
-            .ToList();
-    }
-
-    private static string BuildToolDescription(NebimQuery query)
-    {
-        var schemaHint = BuildSchemaHint(query.SchemaJson);
-        return string.IsNullOrWhiteSpace(schemaHint)
-            ? query.ToolDescription
-            : $"{query.ToolDescription} | ResponseSchema: {schemaHint}";
-    }
-
-    private static string? BuildSchemaHint(string? schemaJson)
-    {
-        if (string.IsNullOrWhiteSpace(schemaJson))
-            return null;
-
-        try
-        {
-            using var document = JsonDocument.Parse(schemaJson);
-            var root = document.RootElement;
-
-            var compact = root.ValueKind switch
-            {
-                JsonValueKind.Object when root.TryGetProperty("properties", out var propertiesElement)
-                    => BuildPropertiesHint(propertiesElement),
-                JsonValueKind.Object when root.TryGetProperty("columns", out var columnsElement)
-                    => BuildColumnsHint(columnsElement),
-                _ => root.GetRawText()
-            };
-
-            if (string.IsNullOrWhiteSpace(compact))
-                return null;
-
-            return compact.Length <= MaxSchemaDescriptionLength
-                ? compact
-                : compact[..MaxSchemaDescriptionLength] + "...";
-        }
-        catch (JsonException)
-        {
-            var compact = schemaJson.Trim();
-            return compact.Length <= MaxSchemaDescriptionLength
-                ? compact
-                : compact[..MaxSchemaDescriptionLength] + "...";
-        }
-    }
-
-    private static string? BuildPropertiesHint(JsonElement propertiesElement)
-    {
-        if (propertiesElement.ValueKind != JsonValueKind.Object)
-            return null;
-
-        var fields = new List<string>();
-        foreach (var prop in propertiesElement.EnumerateObject())
-        {
-            var typeText = prop.Value.ValueKind == JsonValueKind.Object &&
-                           prop.Value.TryGetProperty("type", out var typeElement)
-                ? typeElement.GetString()
-                : null;
-
-            fields.Add(string.IsNullOrWhiteSpace(typeText)
-                ? prop.Name
-                : $"{prop.Name}:{typeText}");
-        }
-
-        return fields.Count == 0 ? null : string.Join(", ", fields);
-    }
-
-    private static string? BuildColumnsHint(JsonElement columnsElement)
-    {
-        if (columnsElement.ValueKind != JsonValueKind.Array)
-            return null;
-
-        var columns = new List<string>();
-        foreach (var item in columnsElement.EnumerateArray())
-        {
-            if (item.ValueKind != JsonValueKind.Object)
-                continue;
-
-            var name = item.TryGetProperty("name", out var nameElement)
-                ? nameElement.GetString()
-                : null;
-            var type = item.TryGetProperty("type", out var typeElement)
-                ? typeElement.GetString()
-                : null;
-
-            if (string.IsNullOrWhiteSpace(name))
-                continue;
-
-            columns.Add(string.IsNullOrWhiteSpace(type)
-                ? name
-                : $"{name}:{type}");
-        }
-
-        return columns.Count == 0 ? null : string.Join(", ", columns);
-    }
-
-    private static OpenAiPropertyDefinition MapToOpenAiPropertyDefinition(NebimQueryParameter parameter)
-    {
-        var normalizedDataType = parameter.DataType.Trim().ToLowerInvariant();
-        var property = normalizedDataType switch
-        {
-            "int" or "integer" or "long" or "short" => new OpenAiPropertyDefinition
-            {
-                Type = "integer"
-            },
-            "decimal" or "double" or "float" => new OpenAiPropertyDefinition
-            {
-                Type = "number"
-            },
-            "bool" or "boolean" => new OpenAiPropertyDefinition
-            {
-                Type = "boolean"
-            },
-            "guid" or "uuid" => new OpenAiPropertyDefinition
-            {
-                Type = "string",
-                Format = "uuid"
-            },
-            "date" => new OpenAiPropertyDefinition
-            {
-                Type = "string",
-                Format = "date"
-            },
-            "datetime" => new OpenAiPropertyDefinition
-            {
-                Type = "string",
-                Format = "date-time"
-            },
-            "time" => new OpenAiPropertyDefinition
-            {
-                Type = "string",
-                Format = "time"
-            },
-            _ => new OpenAiPropertyDefinition
-            {
-                Type = "string"
-            }
-        };
-
-        property.Description = parameter.Description;
-        return property;
-    }
+        JsonValueKind.String => value.GetString(),
+        JsonValueKind.Null or JsonValueKind.Undefined => null,
+        JsonValueKind.True => "1",
+        JsonValueKind.False => "0",
+        _ => value.GetRawText()
+    };
 }

@@ -2,6 +2,10 @@
 -- @Number her türlü numara olabilir: Nebim sipariş / irsaliye / fatura no, e-fatura no, site ya da pazaryeri sipariş no.
 -- Bağlantılar: satır kimlikleri (OrderLineID, ShipmentLineID) ve iadede aynı carinin aynı referansı (Description).
 -- Çıkan DocumentNumber: ai_get_order_flow, ai_get_shipment_lines, ai_get_invoice_lines, ai_get_invoice_detail_by_invoice_number
+--#tool get_linked_documents
+--#description Verilen numaraya bağlı bütün belgeler: sipariş, irsaliye, fatura, iade. Numara Nebim, e-fatura, site ya da pazaryeri numarası olabilir; türü bilinmiyorsa da kullanılır.
+--#param Number: Herhangi bir belge numarası
+--#returns DocumentType, DocumentNumber, EInvoiceNumber, DocumentDate, DocumentTime, CurrAccCode, CurrAccDescription, WarehouseCode, SiteOrderNumber, Reference, LineCount:integer, Qty:number, NetAmount:number
 CREATE OR ALTER PROCEDURE [dbo].[ai_get_linked_documents]
     @Number NVARCHAR(255),
     @Page NVARCHAR(10) = NULL,

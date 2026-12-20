@@ -1,5 +1,12 @@
 -- Ürünün renk / beden / depo bazında Nebim stoğu. Renk, beden ve depo isteğe bağlıdır. Sayfalı.
 -- Raf stoğuyla yan yana görmek için: ai_get_variant_stock
+--#tool stock_by_itemcode_and_warehouseCode
+--#description Ürün kodunun renk, beden ve depoya göre stoğu.
+--#param Itemdim1code: Beden, örn. S, M, 38. Boşsa bütün bedenler
+--#param WarehouseCode: Depo kodu, örn. 1-0-1. Boşsa bütün depolar
+--#param colorcode: Renk kodu, örn. 535. Boşsa bütün renkler
+--#param ItemCode: Ürün kodu, örn. ABC-1234
+--#returns OfficeCode, OfficeDescription, WarehouseDescription, WarehouseCode, ItemCode, ColorCode, ItemDim1Code, ColorDescription, Stock:number
 CREATE OR ALTER PROCEDURE [dbo].[ai_stock_by_itemcode_and_warehouseCode]
     @Itemdim1code NVARCHAR(255) = NULL,
     @WarehouseCode NVARCHAR(255) = NULL,

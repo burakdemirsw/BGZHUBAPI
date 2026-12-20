@@ -1,5 +1,9 @@
 -- Carinin faturaları tutar ve PDF bağlantısıyla, yeniden eskiye. Her fatura tek satırdır. Sayfalı.
 -- NetLineTotal faturanın satır toplamıdır (eski sürüm her farklı satır tutarı için ayrı satır döndürüyordu).
+--#tool get_invoice_by_customerCode
+--#description Carinin faturaları tutar ve depo bilgisiyle, yeniden eskiye; fatura başına bir satır. Satırlar: get_invoice_lines.
+--#param CurrAccCode: Cari kodu (müşteri, mağaza ya da tedarikçi)
+--#returns InvoiceNumber, EInvoiceNumber, InvoiceDate, InvoiceTime, CurrAccCode, CustomerName, OfficeCode, WarehouseCode, NetLineTotal:number, InvoiceUrl
 CREATE OR ALTER PROCEDURE [dbo].[ai_get_invoice_by_customerCode]
     @CurrAccCode NVARCHAR(255),
     @Page NVARCHAR(10) = NULL,

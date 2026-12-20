@@ -1,17 +1,16 @@
 # Nebim SP'leri (AI Sohbet araçları)
 
 AI Sohbet bu SP'leri Nebim Integrator (RunProc) ya da Integrator'ı olmayan müşteride doğrudan SQL Server bağlantısı üzerinden
-çağırır; yol firmanın Nebim eklentisindeki "SQL bağlantısını kullan" ayarıdır (varsayılan kapalı). Araç tanımları BgzHub veritabanındadır
-(`NebimQueries`, `NebimQueryParameters`); script: [kayit/NebimQueries_kayit.sql](kayit/NebimQueries_kayit.sql).
+çağırır; yol firmanın Nebim eklentisindeki "SQL bağlantısını kullan" ayarıdır (varsayılan kapalı). Aracın adı, açıklaması ve
+parametre açıklamaları SP dosyasının başlığındadır ([Araç başlığı](#araç-başlığı)); veritabanında ayrıca tanımlanmaz.
 
 - `procedures/`: 45 SP + 5 ortak fonksiyon, konuya göre klasörlü.
 - `kurucu/ai_install_object.sql`: Integrator kullanan müşterinin Nebim'inde bir kez elle çalıştırılır; gerisini API kurar (aşağıda).
 - `kurucu/sql_kullanicisi.sql`: SQL bağlantısı kullanan müşteride BGZHUB'ın SQL kullanıcısını gereken en az yetkiyle açar; müşteriye
   elden verilir, API okumaz.
 - `kurulum.sql`: hepsini elle, doğru sırayla basar (yalnız geliştirme; müşteride API kurar).
-- `kayit/`: araç kayıtları ve "Neler yapabilirim?" başlıkları. Araç ve Nebim Bilgi
-  Bankası kayıtları bütün firmalar için ortaktır (`CompanyId` boş): yeni Nebim müşterisine kayıt kopyalanmaz. Firmanın kendi
-  tanımladığı kodlar (ürün özelliği türleri, kargo ücreti kodu) ortak kayda değil firmanın Bilgi Bankası'na yazılır.
+- `kayit/`: özel sorgunun Bilgi Bankası kayıtları ve "Neler yapabilirim?" başlıkları. Nebim Bilgi Bankası kayıtları bütün
+  firmalar için ortaktır (`CompanyId` boş): yeni Nebim müşterisine kayıt kopyalanmaz. Firmanın kendi tanımladığı kodlar (ürün özelliği türleri, kargo ücreti kodu) ortak kayda değil firmanın Bilgi Bankası'na yazılır.
 - [SEMA.md](SEMA.md): tablolar, anahtarlar, bağlantılar.
 
 ## Müşteriye kurulum
@@ -50,6 +49,30 @@ Yeni SP yazmak için dosyayı klasöre koymak yeterlidir. Kurallar:
   ```
 - Koşullar iç içe olmaz, bir dosya tek tabloya göre değişir. En eski sunucu SQL Server 2017'dir.
 
+## Araç başlığı
+
+AI'a sunulan SP'nin `CREATE OR ALTER` satırından önce aracın tanımı durur; API onu dosyadan okur (`NebimToolHeader`,
+`NebimToolCatalog`). Başlığı olmayan SP kurulur ama AI'a verilmez.
+
+```sql
+--#tool get_order_lines
+--#description Siparişin satırları: ürün, renk, beden, adet, tutar. Stok: get_variant_stock.
+--#param OrderNumber: Nebim sipariş numarası
+--#param StartDate date: Başlangıç tarihi, yyyy-MM-dd
+--#returns OrderNumber, ItemCode, Qty:number, IsClosed:boolean
+CREATE OR ALTER PROCEDURE [dbo].[ai_get_order_lines]
+```
+
+- `--#tool`: modele verilen ad. `--#description`: ne işe yaradığı ve çıkan değerle hangi araca geçileceği; model aracı buna göre seçer.
+- `--#param Ad tip: açıklama`: SP'nin her parametresi için bir satır. Tip yalnız metin değilse yazılır: `int`, `decimal`, `bool`,
+  `date`. `Page` ve `PageSize` yazılmaz (hepsinde aynı, kodda). Zorunluluk imzadan gelir: varsayılan değeri olmayan parametre
+  zorunludur.
+- `--#returns`: dönen kolonlar; tip yalnız metin değilse yazılır (`Qty:number`).
+- Başlık imzayla tutmazsa (eksik ya da yanlış yazılmış parametre) API açılışta hata verir.
+- Başlık Nebim'e gitmez: yalnız başlığı değişen SP müşteride yeniden kurulmaz.
+- Araç, API açılınca Araç İzinleri'ne kendiliğinden eklenir ve oradan kapatılır. Ekrandaki adı (`DisplayName`) scriptle yazılır; örnek:
+  `Migrations/Extension/2026-12-20/RemoveNebimQueries_ApiSonrasi.sql`.
+
 ## Bağlantı haritası
 
 | Elde ne var | Çağrılan | Oradan gidilen |
@@ -70,8 +93,7 @@ Yeni SP yazmak için dosyayı klasöre koymak yeterlidir. Kurallar:
 - Listeleyen her SP'nin son iki parametresi `@Page` ve `@PageSize`'dır (varsayılan 50, en çok 100). Sonuçta `TotalCount` ve
   `TotalPages` kolonları vardır; API bunları satırlardan ayırıp toplam kayıt sayısı olarak kullanır.
 - Integrator bütün değerleri metin, boş parametreyi `''` gönderir; SP `''` değerini "filtre yok" sayar.
-- `NebimQueryParameters.ParameterName`, SP'deki parametre adıyla **harfi harfine** aynı olmalıdır (`ItemDim1Code` ile
-  `itemdim1code` farklıdır). Tutmazsa Integrator "parametresini bekliyor ancak bu sağlanmadı" hatası verir.
+- Integrator parametreyi adıyla harfi harfine arar (`ItemDim1Code` ile `itemdim1code` farklıdır); API adı imzadan alır.
 - Anahtar kolon adları bütün SP'lerde aynıdır: `ItemCode`, `ColorCode`, `ItemDim1Code`, `Barcode`, `WarehouseCode`,
   `OrderNumber`, `ShippingNumber`, `InvoiceNumber`, `CurrAccCode`. AI bir sonucu sonraki aracın girdisine böyle bağlar.
 - Barkod tipi koda yazılmaz, `ZTMSG_ShelfTrackingInfos.BarcodeTypeCode`'dan okunur.
@@ -90,9 +112,9 @@ Aynı bilgileri gösteren kayıt varsa AI önce sorar: onu mu güncellesin, yeni
 AI'a hazır liste olarak verilir ve AI Sohbet → Nebim → **Özel Sorgular** ekranındadır (`/ai-chat/custom-queries`); oradan kapatılır ya da
 silinir (özel raporun kullandığı sorgu silinmez). Kaydedilmeyen sorgu başka sohbette yeniden yazılır.
 
-Adımlar, tablo bilgisi ve sipariş / satış / iade tanımları Bilgi Bankası'ndadır (AI Sohbet, Nebim); ilk kayıtları:
-[kayit/OzelSorgu_kayit.sql](kayit/OzelSorgu_kayit.sql). Araç tanımları API'dedir. Nebim Sorguları ekranındaki `save_custom_query`
-satırı AI'ın sorgu yazmasını, `run_custom_query` satırı kayıtlı sorguların çalışmasını açar / kapatır.
+Adımlar ve sipariş / satış / iade tanımları Bilgi Bankası'ndadır (AI Sohbet, Nebim); ilk kayıtları:
+[kayit/OzelSorgu_kayit.sql](kayit/OzelSorgu_kayit.sql). Tablo ve kolon bilgisi yalnız `ai_describe_tables`'tadır, Bilgi
+Bankası'na yazılmaz. `run_query` ve `run_custom_query` araçlarının tanımı API'dedir; ikisi de Araç İzinleri'nden kapatılır.
 
 **Eski yol:** API 1.0.0.35 ve öncesi her sorguyu `ai_save_custom_query` ile Nebim'e kalıcı nesne (`ai_custom_<ad>`,
 `ai_custom_fn_<ad>`) olarak basar. Yeni API bu SP'leri ve `ai_list_custom_queries`, `ai_run_custom_query`'yi çağırmaz; yeni sürüm

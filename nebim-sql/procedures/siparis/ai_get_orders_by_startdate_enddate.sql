@@ -1,5 +1,10 @@
 -- Tarih aralığındaki siparişler, yeniden eskiye. En fazla 7 gün. Sayfalı.
 -- Çıkan OrderNumber: ai_get_order_lines, ai_get_order_flow, ai_get_linked_documents
+--#tool get_orders_by_startdate_enddate
+--#description Tarih aralığındaki siparişler, yeniden eskiye. Aralık en çok 7 gündür.
+--#param EndDate date: Bitiş tarihi, yyyy-MM-dd. Başlangıçtan en çok 7 gün sonra
+--#param StartDate date: Başlangıç tarihi, yyyy-MM-dd
+--#returns OrderDate, OrderTime, OrderNumber, DocumentNumber, CurrAccCode, CurrAccDescription
 CREATE OR ALTER PROCEDURE [dbo].[ai_get_orders_by_startdate_enddate]
     @EndDate NVARCHAR(40),
     @StartDate NVARCHAR(40),

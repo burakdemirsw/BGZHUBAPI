@@ -1,5 +1,9 @@
 -- Siparişin satırları (ürün, renk, beden, sipariş ve iptal adedi, tutar). Sayfalı.
 -- Çıkan ItemCode + ColorCode + ItemDim1Code: ai_get_variant_stock. İrsaliye / fatura durumu: ai_get_order_flow
+--#tool get_order_lines
+--#description Siparişin satırları: ürün, renk, beden, adet, tutar. Sevk ve fatura durumu: get_order_flow; stok: get_variant_stock.
+--#param OrderNumber: Nebim sipariş numarası, örn. 1-R-2-231810
+--#returns OrderNumber, OrderDate, OrderTime, ItemCode, ItemDescription, ColorCode, ColorDescription, ItemDim1Code, Qty1:number, CancelQty1:number, Loc_NetAmount:number
 CREATE OR ALTER PROCEDURE [dbo].[ai_get_order_lines]
     @OrderNumber NVARCHAR(255),
     @Page NVARCHAR(10) = NULL,

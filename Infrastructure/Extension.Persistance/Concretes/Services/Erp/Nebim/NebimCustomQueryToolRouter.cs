@@ -12,30 +12,24 @@ using Extension.Persistance.Concretes.Services.Erp.Nebim.Setup;
 namespace Extension.Persistance.Concretes.Services.Erp.Nebim;
 
 /// <summary>
-/// Nebim araçlarına AI'ın yazdığı sorguları ekler: <c>run_query</c> sorguyu bir kez, <c>run_custom_query</c> BgzHub'daki
-/// kayıttan çalıştırır; diğer araçlar <see cref="NebimToolRouter"/>'a geçer. Sohbet, Excel ve özel raporlar aynı yolu kullanır.
-/// İki araç da, sorguyu çalıştıran prosedür (<c>ai_run_query</c>) müşterinin Nebim'inde kurulabildiyse sunulur; açık / kapalı
-/// olmaları veritabanındaki bir satıra bağlı değildir.
+/// Şirkete sunulan Nebim araçlarını seçer ve çalıştırır. <c>run_query</c> AI'ın yazdığı sorguyu bir kez, <c>run_custom_query</c>
+/// BgzHub'daki kayıttan çalıştırır; diğer araçlar <see cref="NebimToolRouter"/>'a geçer. Sohbet, Excel ve özel raporlar aynı yolu
+/// kullanır. Müşterinin Nebim'ine kurulamayan prosedürün aracı sunulmaz; şirketin kapattığı araçları (Araç İzinleri) çağıran ayıklar.
 /// </summary>
 public sealed class NebimCustomQueryToolRouter(
+    NebimToolCatalog catalog,
     NebimToolRouter toolRouter,
     INebimCustomQueryService customQueryService,
     NebimQueryRunner queryRunner,
     NebimProcedureSetupReader setupReader) : INebimToolRouter
 {
-    // Bu adların tanımı koddadır; NebimQueries'te eski sürümlerden kalan satırları (silinene dek) modele verilmez.
-    private static readonly HashSet<string> ReplacedTools = new(StringComparer.OrdinalIgnoreCase)
-    {
-        NebimCustomQueryTools.RunOnce, NebimCustomQueryTools.Run, NebimCustomQueryTools.Save, NebimCustomQueryTools.LegacyList
-    };
-
     /// <inheritdoc />
     public async Task<NebimToolSelectionResponse> SelectToolsAsync(Guid companyId, CancellationToken cancellationToken = default)
     {
-        var selection = await toolRouter.SelectToolsAsync(companyId, cancellationToken);
-        var tools = selection.Tools.Where(tool => !ReplacedTools.Contains(tool.Name)).ToList();
-        if (await CanRunQueryAsync(companyId, cancellationToken))
-            tools.AddRange([NebimCustomQueryToolDefinitions.Run(), NebimCustomQueryToolDefinitions.RunOnce()]);
+        var unavailableNames = await setupReader.GetUnavailableNamesAsync(companyId, cancellationToken);
+        var tools = catalog.Procedures.Where(tool => !unavailableNames.Contains(tool.ProcedureName)).Select(tool => tool.ToOpenAiTool()).ToList();
+        if (!unavailableNames.Contains(NebimQueryRunner.ProcedureName))
+            tools.AddRange(NebimToolCatalog.QueryTools());
 
         return new NebimToolSelectionResponse(tools);
     }

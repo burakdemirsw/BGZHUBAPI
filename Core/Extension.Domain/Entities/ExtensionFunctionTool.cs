@@ -6,7 +6,7 @@ namespace Extension.Domain.Entities;
 
 /// <summary>
 /// Veritabanında tutulan extension function tool tanımı.
-/// NebimQuery'nin extension karşılığıdır: bir extension'a bağlı, LLM'e sunulacak tool adı, açıklaması ve parametre şeması burada saklanır.
+/// Bir extension'a bağlı, LLM'e sunulacak tool adı, açıklaması ve parametre şeması burada saklanır.
 /// CompanyId null ise tanım tüm şirketler için geçerlidir.
 /// Sohbette yalnız genel olarak açık (<see cref="IsActive"/>) ve şirketin izin verdiği araçlar kullanılır.
 /// </summary>

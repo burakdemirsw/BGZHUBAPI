@@ -29,9 +29,9 @@ BEGIN TRY
     DECLARE @now DATETIME2 = SYSUTCDATETIME();
 
     INSERT INTO dbo.KnowledgeBaseEntries
-        (Id, AppCode, CompanyId, TypeId, ExtensionId, Title, Content, Condition, Category, ProductCode, IsAiSuggested,
+        (Id, AppCode, CompanyId, TypeId, ExtensionId, Title, Content, Category, ProductCode, IsAiSuggested,
          SortOrder, IsActive, CreatedDate, UpdatedDate)
-    SELECT NEWID(), N'SOCIAL_ASSISTANT', NULL, @policyTypeId, NULL, v.Title, v.Content, NULL, NULL, NULL, 0,
+    SELECT NEWID(), N'SOCIAL_ASSISTANT', NULL, @policyTypeId, NULL, v.Title, v.Content, NULL, NULL, 0,
            v.SortOrder, 1, @now, @now
     FROM (VALUES
         (10, N'Yapay zekâ olduğunu saklama',

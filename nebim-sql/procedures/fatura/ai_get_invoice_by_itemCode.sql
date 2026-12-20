@@ -1,5 +1,9 @@
 -- Ürünün geçtiği faturalar, yeniden eskiye. Aynı ürün faturada birden çok satırdaysa fatura tek satırdır. Sayfalı.
 -- Renk / beden / barkoda göre arama: ai_get_product_documents
+--#tool get_invoice_by_itemCode
+--#description Ürünün geçtiği faturalar, yeniden eskiye. Renk / beden / barkod ile aramak için get_product_documents.
+--#param ItemCode: Ürün kodu, örn. ABC-1234
+--#returns InvoiceDate, InvoiceTime, CurrAccCode, CurrAccDescription, InvoiceNumber, ItemCode
 CREATE OR ALTER PROCEDURE [dbo].[ai_get_invoice_by_itemCode]
     @ItemCode NVARCHAR(255),
     @Page NVARCHAR(10) = NULL,

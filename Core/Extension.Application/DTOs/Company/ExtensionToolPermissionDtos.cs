@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Extension.Application.DTOs.Company;
 
@@ -41,7 +42,13 @@ public record SetExtensionToolGlobalRequest(Guid ToolId, bool IsActive, bool IsA
 /// <summary>Şirketin bir eklentide sohbette kullanabildiği ve kullanamadığı araçlar.</summary>
 public record ExtensionToolAccess(
     IReadOnlySet<string> AllowedToolNames,
-    IReadOnlyList<ExtensionClosedTool> ClosedTools);
+    IReadOnlyList<ExtensionClosedTool> ClosedTools)
+{
+    /// <summary>
+    /// Araç kapatılmış. Kaydı henüz olmayan araç kapalı sayılmaz: Nebim araçları, kayıtları API açılırken yazılmadan önce de çalışır.
+    /// </summary>
+    public bool IsClosed(string toolName) => ClosedTools.Any(tool => tool.ToolName.Equals(toolName, StringComparison.OrdinalIgnoreCase));
+}
 
 /// <param name="CanCompanyEnable">Araç genel olarak açık, yalnız şirkette kapalı: şirket Araç İzinleri'nden açabilir.</param>
 public record ExtensionClosedTool(string ToolName, string Title, bool CanCompanyEnable);

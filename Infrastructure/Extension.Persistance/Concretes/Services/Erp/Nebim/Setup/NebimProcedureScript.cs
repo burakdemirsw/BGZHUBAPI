@@ -15,6 +15,7 @@ namespace Extension.Persistance.Concretes.Services.Erp.Nebim.Setup;
 /// --#else              tablo yoksa kullanılan satırlar; "--@ " ile yazılır ki dosya elle de çalışsın
 /// --#end
 /// </code>
+/// AI'a sunulan prosedürün araç tanımı da başlıktadır (<see cref="NebimToolHeader"/>).
 /// </summary>
 internal sealed class NebimProcedureScript
 {
@@ -31,13 +32,14 @@ internal sealed class NebimProcedureScript
     /// <summary>Çözülmüş metin ve özeti.</summary>
     internal sealed record Rendered(string Text, string Hash);
 
-    private NebimProcedureScript(string name, bool isFunction, string[] requiredTables, string[] conditionalTables, string[] bodyLines)
+    private NebimProcedureScript(string name, bool isFunction, string[] requiredTables, string[] conditionalTables, string[] bodyLines, NebimToolDefinition? tool)
     {
         Name = name;
         IsFunction = isFunction;
         RequiredTables = requiredTables;
         ConditionalTables = conditionalTables;
         _bodyLines = bodyLines;
+        Tool = tool;
     }
 
     internal string Name { get; }
@@ -49,6 +51,9 @@ internal sealed class NebimProcedureScript
 
     /// <summary>Varlığına göre metnin değiştiği tablolar.</summary>
     internal IReadOnlyList<string> ConditionalTables { get; }
+
+    /// <summary>Prosedürün AI aracı; sunulmuyorsa <c>null</c>.</summary>
+    internal NebimToolDefinition? Tool { get; }
 
     internal static NebimProcedureScript Parse(string name, string content)
     {
@@ -70,7 +75,8 @@ internal sealed class NebimProcedureScript
             isFunction,
             lines[..start].Where(line => line.StartsWith(RequiresMarker, StringComparison.Ordinal)).Select(line => line[RequiresMarker.Length..].Trim()).ToArray(),
             body.Where(line => line.StartsWith(IfMarker, StringComparison.Ordinal)).Select(line => line[IfMarker.Length..].Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
-            body);
+            body,
+            NebimToolHeader.Parse(name, lines[..start], body));
     }
 
     /// <param name="existingTables">Müşterinin Nebim veritabanında bulunan tablolar; harf büyüklüğü ayrılmaz.</param>

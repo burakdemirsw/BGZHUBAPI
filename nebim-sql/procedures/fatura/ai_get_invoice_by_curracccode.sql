@@ -1,5 +1,9 @@
 -- Carinin faturaları, yeniden eskiye. Sayfalı.
 -- Çıkan InvoiceNumber: ai_get_invoice_lines, ai_get_linked_documents
+--#tool get_invoice_by_curracccode
+--#description Carinin fatura numaraları, yeniden eskiye. Satırlar: get_invoice_lines.
+--#param CurrAccCode: Cari kodu (müşteri, mağaza ya da tedarikçi)
+--#returns InvoiceNumber, InvoiceTime, InvoiceDate, CurrAccCode, CurrAccDescription
 CREATE OR ALTER PROCEDURE [dbo].[ai_get_invoice_by_curracccode]
     @CurrAccCode NVARCHAR(255),
     @Page NVARCHAR(10) = NULL,

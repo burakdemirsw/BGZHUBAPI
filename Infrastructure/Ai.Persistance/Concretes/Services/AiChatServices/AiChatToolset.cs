@@ -61,7 +61,6 @@ internal sealed record AiChatTurnSetup(
 /// <param name="Catalog">Tanımı gönderilmeyen, adı ve kısa açıklamasıyla listelenen araçlar (<c>load_tools</c> ile yüklenir).</param>
 /// <param name="LoadedSharedTools">Katalogdaki sohbet araçlarından (rapor, mail) yüklenenler.</param>
 /// <param name="Knowledge">Açık kaynakların Bilgi Bankası kayıtları; kaynak açık değilse genel kayıtlar.</param>
-/// <param name="HasToolMatch">Koşullu talimatların koşulu (soruya uygun araç var).</param>
 /// <param name="HasReportTool">Rapor aracı var (tanımıyla ya da katalogda).</param>
 internal sealed record AiChatToolset(
     List<OpenAiTool> Definitions,
@@ -71,7 +70,6 @@ internal sealed record AiChatToolset(
     IReadOnlyList<AiChatCatalogEntry> Catalog,
     IReadOnlySet<string> LoadedSharedTools,
     AiChatKnowledgeInfo Knowledge,
-    bool HasToolMatch,
     bool HasReportTool)
 {
     /// <summary>Aracın ait olduğu açık kaynak; sohbetin kendi araçlarında null.</summary>
@@ -178,8 +176,6 @@ internal sealed class AiChatToolsetBuilder(
             openExtensions.Count == 0
                 ? await contextService.GetKnowledgeAsync(setup.CompanyId, null, cancellationToken)
                 : Merge(openExtensions),
-            // Kaynak açılmadan "uygun araç yok" denmez; model gerekeni açar
-            openExtensions.Count == 0 || erp?.ToolSelection.HasToolMatch == true,
             reportTool is not null);
 
         void AddReadOnly(OpenAiTool? tool)
@@ -217,7 +213,7 @@ internal sealed class AiChatToolsetBuilder(
             ? [.. extension.Tools, .. customQueryChatTool.GetTools(extension.ToolSelection)]
             : extension.Tools;
 
-    /// <summary>Sorunun sistem talimatı; soru boyunca değişmez. Koşullu talimatlar (ör. uygun araç yoksa) soru başındaki araçlara göre eklenir.</summary>
+    /// <summary>Sorunun sistem talimatı; soru boyunca değişmez.</summary>
     public async Task<string> BuildSystemPromptAsync(AiChatTurnSetup setup, AiChatToolset toolset, CancellationToken cancellationToken)
     {
         var openExtensions = toolset.OpenExtensions;
@@ -225,7 +221,6 @@ internal sealed class AiChatToolsetBuilder(
 
         return AiChatInstructionBuilder.BuildSystemPrompt(
             toolset.Knowledge,
-            toolset.HasToolMatch,
             [
                 AiChatMemoryPrompt.Build(setup.Memories ?? [], setup.CanWriteMemory),
                 AiChatDataSourceTool.BuildInstruction(
@@ -284,7 +279,7 @@ internal sealed class AiChatToolsetBuilder(
             if (extension.IsErp)
                 sections.Add(await BuildSavedQueriesInstructionAsync(setup, extension, cancellationToken));
         }
-        sections.Add(AiChatInstructionBuilder.BuildKnowledgeUpdate(previous.Knowledge, previous.HasToolMatch, current.Knowledge, current.HasToolMatch));
+        sections.Add(AiChatInstructionBuilder.BuildKnowledgeUpdate(previous.Knowledge, current.Knowledge));
         var newNames = added.Where(tool => !previous.OfferedTools.ContainsKey(tool.Name)).Select(tool => tool.Name).ToList();
         if (newNames.Count > 0)
             sections.Add("Yüklenen araçlar (artık kullanılabilir): " + string.Join(", ", newNames));

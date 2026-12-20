@@ -1,5 +1,9 @@
 -- Siparişin faturaları (parçalı sevkiyatta birden çok olabilir). Her fatura tek satırdır. Sayfalı.
 -- Satır bazında ne kadarının faturalandığı: ai_get_order_flow
+--#tool get_invoicenumber_by_ordernumber
+--#description Siparişin fatura numaraları. Siparişin satır satır sevk ve fatura durumu: get_order_flow.
+--#param OrderNumber: Nebim sipariş numarası, örn. 1-R-2-231810
+--#returns InvoiceDate, InvoiceTime, InvoiceNumber, EInvoiceNumber
 CREATE OR ALTER PROCEDURE [dbo].[ai_get_invoicenumber_by_ordernumber]
     @OrderNumber NVARCHAR(255),
     @Page NVARCHAR(10) = NULL,

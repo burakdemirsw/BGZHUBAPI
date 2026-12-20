@@ -76,13 +76,6 @@ public static class KnowledgeBaseUsages
     };
 }
 
-/// <summary>Talimatın eklenme koşulları; koşulsuz talimat her zaman eklenir.</summary>
-public static class KnowledgeBaseConditions
-{
-    /// <summary>AI Sohbet: soruya uygun araç bulunamadığında.</summary>
-    public const string NoToolMatch = "no_tool";
-}
-
 /// <summary>Bir uygulamanın bilgi bankası isteği.</summary>
 public sealed record KnowledgeBaseAppRequest(string AppCode);
 
@@ -102,7 +95,6 @@ public sealed record CreateKnowledgeBaseEntryRequest(
     Guid? ExtensionId,
     string? Title,
     string? Content,
-    string? Condition,
     int? SortOrder,
     bool IsActive = true,
     IReadOnlyList<string>? CopyToAppCodes = null);
@@ -133,7 +125,6 @@ public sealed record UpdateKnowledgeBaseEntryRequest(
     Guid? ExtensionId,
     string? Title,
     string? Content,
-    string? Condition,
     int? SortOrder,
     bool IsActive);
 
@@ -152,7 +143,6 @@ public sealed record KnowledgeBaseEntryResponse(
     string? ExtensionName,
     string Title,
     string Content,
-    string? Condition,
     int SortOrder,
     bool IsActive,
     bool CanEdit,
@@ -167,9 +157,6 @@ public sealed record KnowledgeBaseTypeResponse(
     string? Description,
     bool IsActive);
 
-/// <summary>Talimatın eklenme koşulu (ekranda adıyla gösterilir).</summary>
-public sealed record KnowledgeBaseConditionResponse(string Code, string Name);
-
 /// <summary>Kaydın bağlanabileceği eklenti.</summary>
 public sealed record KnowledgeBaseExtensionResponse(Guid Id, string Name);
 
@@ -177,7 +164,6 @@ public sealed record KnowledgeBaseExtensionResponse(Guid Id, string Name);
 public sealed record KnowledgeBaseMetaResponse(
     bool IsSystemAdmin,
     List<KnowledgeBaseTypeResponse> Types,
-    List<KnowledgeBaseConditionResponse> Conditions,
     List<KnowledgeBaseExtensionResponse> Extensions);
 
 /// <summary>Tip listesi isteği; AppCode boşsa bütün uygulamaların tipleri döner.</summary>
@@ -234,5 +220,4 @@ public sealed record KnowledgeBaseCapacityResponse(int MaxLength, int UsedLength
 public sealed record KnowledgeBasePromptEntry(
     string Usage,
     string Title,
-    string Content,
-    string? Condition);
+    string Content);

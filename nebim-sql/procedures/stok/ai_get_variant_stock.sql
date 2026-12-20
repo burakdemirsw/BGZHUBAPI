@@ -2,6 +2,14 @@
 -- Ürün kodu ya da barkoddan biri gerekir; renk, beden ve depo isteğe bağlıdır. Stoğu olmayan depo listelenmez.
 -- Difference = depo stoğu - raf stoğu. Shelves: adedi en çok 10 raf (RAF: ADET). Hareket dökümü: ai_get_stock_movements
 -- Raf takibi olmayan müşteride raf kolonları boş gelir.
+--#tool get_variant_stock
+--#description Varyantın depo stoğu ile raf stoğu yan yana, depo bazında; raf numaralarıyla. Ürün kodu ya da barkoddan biri gerekir. Adedin nereden geldiği: get_stock_movements.
+--#param ItemCode: Ürün kodu, örn. ABC-1234. ItemCode ya da Barcode zorunlu
+--#param Barcode: Barkod (her tip olur). ItemCode ya da Barcode zorunlu
+--#param ColorCode: Renk kodu ya da adı, örn. 535 ya da Siyah
+--#param ItemDim1Code: Beden, örn. S, M, 38
+--#param WarehouseCode: Depo kodu, örn. 1-0-1. Boşsa bütün depolar
+--#returns ItemCode, ItemDescription, ColorCode, ColorDescription, ItemDim1Code, Barcode, WarehouseCode, WarehouseDescription, StockQty:number, ShelfQty:number, Difference:number, Shelves, TotalStockQty:number, TotalShelfQty:number
 CREATE OR ALTER PROCEDURE [dbo].[ai_get_variant_stock]
     @ItemCode NVARCHAR(255) = NULL,
     @Barcode NVARCHAR(255) = NULL,

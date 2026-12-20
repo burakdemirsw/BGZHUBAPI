@@ -2,6 +2,10 @@
 -- @OrderNumber: Nebim sipariş no, site sipariş no (DocumentNumber) ya da pazaryeri sipariş no (Description).
 -- Bağlantı: trShipmentLine.OrderLineID ve trInvoiceLine.OrderLineID → trOrderLine.OrderLineID
 -- Çıkan ShippingNumbers: ai_get_shipment_lines; InvoiceNumbers: ai_get_invoice_lines; varyant: ai_get_variant_stock
+--#tool get_order_flow
+--#description Siparişin satır satır akışı: sipariş, irsaliye, fatura; kaç adedi sevk / fatura edildi, kaçı bekliyor. Site ve pazaryeri sipariş numarası da olur. Çıkan ürün anahtarıyla get_variant_stock, InvoiceNumbers ile get_invoice_lines.
+--#param OrderNumber: Nebim, site ya da pazaryeri sipariş numarası
+--#returns OrderNumber, OrderDate, CurrAccCode, CurrAccDescription, ItemCode, ItemDescription, ColorCode, ColorDescription, ItemDim1Code, Barcode, OrderQty:number, CancelQty:number, ShippedQty:number, InvoicedQty:number, RemainingQty:number, LineStatus, ShippingNumbers, InvoiceNumbers
 CREATE OR ALTER PROCEDURE [dbo].[ai_get_order_flow]
     @OrderNumber NVARCHAR(255),
     @Page NVARCHAR(10) = NULL,

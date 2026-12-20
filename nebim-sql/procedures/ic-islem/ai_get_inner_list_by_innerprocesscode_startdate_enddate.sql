@@ -1,5 +1,11 @@
 -- İç işlem fişleri (sayım, depolar arası transfer, sarf...) tarih aralığına göre. En fazla 7 gün. Sayfalı.
 -- @InnerProcessCode: ai_list_all_inner_process_description'dan. Çıkan InnerNumber: ai_get_inner_process_lines
+--#tool get_inner_list_by_innerprocesscode_startdate_enddate
+--#description Depo iç işlem fişleri (sayım, transfer, giriş / çıkış), tarih aralığına göre. Kodlar: list_all_inner_process_description. Çıkan InnerNumber ile get_inner_process_lines.
+--#param InnerProcessCode: İç işlem kodu, örn. WT (transfer), CI (sayım girişi)
+--#param StartDate date: Başlangıç tarihi, yyyy-MM-dd
+--#param EndDate date: Bitiş tarihi, yyyy-MM-dd
+--#returns InnerNumber, OperationDate, OperationTime, Description, WarehouseCode, WarehouseDescription, ToWarehouseCode, ToWarehouseDescription
 CREATE OR ALTER PROCEDURE [dbo].[ai_get_inner_list_by_innerprocesscode_startdate_enddate]
     @InnerProcessCode NVARCHAR(255),
     @StartDate NVARCHAR(40),

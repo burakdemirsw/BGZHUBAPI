@@ -1,4 +1,8 @@
 -- Carinin adresleri (adres tipi, ilçe, il, ülke). Sayfalı.
+--#tool get_customer_addresses_by_curracccode
+--#description Carinin adresleri (ilçe, il, ülke).
+--#param CurrAccCode: Cari kodu (müşteri, mağaza ya da tedarikçi)
+--#returns CurrAccCode, CurrAccDescription, AddressTypeDescription, DistrictDescription, CityDescription, StateDescription, CountryDescription
 CREATE OR ALTER PROCEDURE [dbo].[ai_get_customer_addresses_by_curracccode]
     @CurrAccCode NVARCHAR(255),
     @Page NVARCHAR(10) = NULL,

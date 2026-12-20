@@ -14,6 +14,7 @@ using Ai.Application.Services;
 using Extension.Application.Services;
 using Extension.Application.Services.Marketplace;
 using Extension.Domain.Entities;
+using Extension.Persistance.Concretes.Services.Erp.Nebim;
 using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 
@@ -41,17 +42,20 @@ namespace Extension.Persistance.Concretes.Services
         private readonly IExtensionDefinitionRepository _extensionDefinitionRepository;
         private readonly ICompanyRepository _companyRepository;
         private readonly IMarketplaceToolRouter _marketplaceToolRouter;
+        private readonly NebimToolCatalog _nebimToolCatalog;
 
         public ExtensionFunctionToolService(
             IExtensionFunctionToolRepository extensionFunctionToolRepository,
             IExtensionDefinitionRepository extensionDefinitionRepository,
             ICompanyRepository companyRepository,
-            IMarketplaceToolRouter marketplaceToolRouter)
+            IMarketplaceToolRouter marketplaceToolRouter,
+            NebimToolCatalog nebimToolCatalog)
         {
             _extensionFunctionToolRepository = extensionFunctionToolRepository;
             _extensionDefinitionRepository = extensionDefinitionRepository;
             _companyRepository = companyRepository;
             _marketplaceToolRouter = marketplaceToolRouter;
+            _nebimToolCatalog = nebimToolCatalog;
         }
 
         public async Task<PagedResult<ExtensionFunctionToolResponse>> GetPagedAsync(PaginationRequest request)
@@ -354,7 +358,7 @@ namespace Extension.Persistance.Concretes.Services
                     return tools;
             }
 
-            return [];
+            return _nebimToolCatalog.GetTools(extension.Code);
         }
 
         private async Task<ExtensionDefinition> EnsureExtensionExistsAsync(Guid extensionId)

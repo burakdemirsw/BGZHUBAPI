@@ -2,6 +2,16 @@
 -- Ürün kodu ya da barkoddan biri gerekir; diğer filtreler isteğe bağlıdır.
 -- Bağlantı: trStock.ApplicationID = belgenin satırı (InvoiceLineID / ShipmentLineID / InnerLineID).
 -- Çıkan DocumentNumber: ai_get_linked_documents, ai_get_invoice_lines, ai_get_shipment_lines, ai_get_inner_process_lines
+--#tool get_stock_movements
+--#description Varyantın stok hareketleri: hangi belgeyle ne zaman kaç adet girdi ya da çıktı. Ürün kodu ya da barkoddan biri gerekir. Çıkan DocumentNumber ile get_linked_documents.
+--#param ItemCode: Ürün kodu, örn. ABC-1234. ItemCode ya da Barcode zorunlu
+--#param Barcode: Barkod (her tip olur). ItemCode ya da Barcode zorunlu
+--#param ColorCode: Renk kodu ya da adı, örn. 535 ya da Siyah
+--#param ItemDim1Code: Beden, örn. S, M, 38
+--#param WarehouseCode: Depo kodu, örn. 1-0-1. Boşsa bütün depolar
+--#param StartDate date: Başlangıç tarihi, yyyy-MM-dd
+--#param EndDate date: Bitiş tarihi, yyyy-MM-dd
+--#returns OperationDate, OperationTime, DocumentType, DocumentNumber, OrderNumber, ItemCode, ColorCode, ItemDim1Code, WarehouseCode, FromWarehouseCode, InQty:number, OutQty:number, CurrAccCode, CurrAccDescription, TotalInQty:number, TotalOutQty:number
 CREATE OR ALTER PROCEDURE [dbo].[ai_get_stock_movements]
     @ItemCode NVARCHAR(255) = NULL,
     @Barcode NVARCHAR(255) = NULL,

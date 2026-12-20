@@ -1,5 +1,10 @@
 -- Barkodu verilen varyantın depo bazında Nebim stoğu. @warehouseCode isteğe bağlıdır. Sayfalı.
 -- Raf stoğuyla yan yana görmek için: ai_get_variant_stock
+--#tool stock_by_barcode_and_warehouseCode
+--#description Barkodun depo depo stoğu.
+--#param warehouseCode: Depo kodu, örn. 1-0-1. Boşsa bütün depolar
+--#param barcode: Barkod (her tip olur)
+--#returns OfficeCode, OfficeDescription, WarehouseDescription, WarehouseCode, ItemCode, ColorCode, ItemDim1Code, ColorDescription, Stock:number
 CREATE OR ALTER PROCEDURE [dbo].[ai_stock_by_barcode_and_warehouseCode]
     @warehouseCode NVARCHAR(255) = NULL,
     @barcode NVARCHAR(255),

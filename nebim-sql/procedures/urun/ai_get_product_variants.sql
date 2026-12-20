@@ -2,6 +2,14 @@
 -- Ürün kodu ya da barkoddan biri gerekir. @ColorCode renk kodu ya da adı olabilir. @OnlyInStock = 1: yalnız stokta olanlar.
 -- Çıkan ItemCode + ColorCode + ItemDim1Code / Barcode: ai_get_variant_stock, ai_get_stock_movements, ai_get_product_documents
 -- Raf takibi olmayan müşteride raf kolonları boş gelir.
+--#tool get_product_variants
+--#description Ürünün renk ve beden varyantları: barkod ve stok adediyle. Ürün kodu ya da barkoddan biri gerekir. Depo ve raf kırılımı: get_variant_stock.
+--#param ItemCode: Ürün kodu, örn. ABC-1234. ItemCode ya da Barcode zorunlu
+--#param Barcode: Barkod (her tip olur). ItemCode ya da Barcode zorunlu
+--#param ColorCode: Renk kodu ya da adı, örn. 535 ya da Siyah
+--#param ItemDim1Code: Beden, örn. S, M, 38
+--#param OnlyInStock bool: Yalnız stoğu olanlar için true
+--#returns ItemCode, ItemDescription, ColorCode, ColorDescription, ItemDim1Code, Barcode, OtherBarcodes, StockQty:number, ShelfQty:number, TotalStockQty:number, TotalShelfQty:number
 CREATE OR ALTER PROCEDURE [dbo].[ai_get_product_variants]
     @ItemCode NVARCHAR(255) = NULL,
     @Barcode NVARCHAR(255) = NULL,

@@ -1,4 +1,9 @@
 -- Ürünün barkodları (renk ve beden bazında). @BarcodeTypeCode boşsa bütün tipler gelir. Sayfalı.
+--#tool gets_all_barcodes_of_item_by_itemcode_and_barcodeTypeCode
+--#description Ürünün bütün renk ve bedenlerinin barkodları.
+--#param ItemCode: Ürün kodu, örn. ABC-1234
+--#param BarcodeTypeCode: Barkod tipi; boşsa bütün tipler. Tipler: list_all_barcode_types
+--#returns ItemCode, ColorCode, ItemDim1Code, Barcode, BarcodeTypeCode
 CREATE OR ALTER PROCEDURE [dbo].[ai_gets_all_barcodes_of_item_by_itemcode_and_barcodeTypeCode]
     @ItemCode NVARCHAR(255),
     @BarcodeTypeCode NVARCHAR(255) = NULL,

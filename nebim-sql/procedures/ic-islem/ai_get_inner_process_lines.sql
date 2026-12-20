@@ -1,5 +1,9 @@
 -- Bir iç işlem fişinin satırları. Sayfalı.
 -- Çıkan ItemCode + ColorCode + ItemDim1Code: ai_get_variant_stock, ai_get_stock_movements
+--#tool get_inner_process_lines
+--#description İç işlem fişinin satırları: ürün, renk, beden, adet.
+--#param InnerNumber: İç işlem fiş numarası
+--#returns OperationDate, OperationTime, ItemCode, ItemDescription, ColorCode, ColorDescription, ItemDim1Code, Qty1:number
 CREATE OR ALTER PROCEDURE [dbo].[ai_get_inner_process_lines]
     @InnerNumber NVARCHAR(255),
     @Page NVARCHAR(10) = NULL,

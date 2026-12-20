@@ -1,5 +1,9 @@
 -- Ürünün geçtiği siparişler, yeniden eskiye. Aynı ürün siparişte birden çok satırdaysa sipariş tek satırdır. Sayfalı.
 -- Renk / beden / barkoda göre arama: ai_get_product_documents
+--#tool get_order_by_itemcode
+--#description Ürünün geçtiği siparişler, yeniden eskiye. Renk / beden / barkod ile aramak için get_product_documents.
+--#param ItemCode: Ürün kodu, örn. ABC-1234
+--#returns OrderDate, OrderTime, CurrAccCode, CurrAccDescription, OrderNumber, ItemCode
 CREATE OR ALTER PROCEDURE [dbo].[ai_get_order_by_itemcode]
     @ItemCode NVARCHAR(255),
     @Page NVARCHAR(10) = NULL,

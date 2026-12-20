@@ -6,7 +6,7 @@ namespace Extension.Domain.Entities;
 /// <summary>
 /// AI Sohbet'te bir eklentiyle yapılabilen iş: sohbet ekranındaki "Neler yapabilirim?" panelinde müşterinin diliyle
 /// gösterilir, örnek soru tıklanınca mesaj alanına yazılır. Bütün şirketlerde ortaktır (eklentinin AI araçlarına bağlıdır).
-/// AI'a verilmez; AI'ın araçları kodda (MarketplaceToolRouter, NebimQueries) tanımlıdır.
+/// AI'a verilmez; AI'ın araçları kodda (MarketplaceToolRouter, NebimToolCatalog) tanımlıdır.
 /// </summary>
 public class ExtensionChatFeature : BaseEntity
 {

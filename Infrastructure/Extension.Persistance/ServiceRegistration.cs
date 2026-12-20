@@ -97,14 +97,14 @@ namespace Extension.Persistance
             services.AddScoped<IExtensionChatFeatureService, ExtensionChatFeatureService>();
 
             // Nebim ERP
-            services.AddScoped<INebimQueryRepository, NebimQueryRepository>();
-            services.AddScoped<INebimQueryParameterRepository, NebimQueryParameterRepository>();
             // Nebim'e giden yol (Integrator / SQL Server) şirketin use_sql_connection ayarından seçilir
             services.AddScoped<INebimConnectionChannel, NebimIntegratorChannel>();
             services.AddScoped<INebimConnectionChannel, NebimSqlChannel>();
             services.AddScoped<INebimClient, NebimClient>();
             // Nebim hazırlığı: sohbetin okuma prosedürleri (nebim-sql, API'ye gömülü) müşterinin Nebim'ine buradan kurulur
             services.AddSingleton<NebimProcedurePackage>();
+            // AI'a sunulan Nebim araçları: tanımları aynı dosyaların başlığındadır
+            services.AddSingleton<NebimToolCatalog>();
             services.AddSingleton<NebimProcedureSetupQueue>();
             services.AddScoped<INebimProcedureInstallerClient, NebimClient>();
             services.AddScoped<INebimProcedureSetupRepository, NebimProcedureSetupRepository>();
@@ -118,7 +118,6 @@ namespace Extension.Persistance
             services.AddScoped<NebimQueryRunner>();
             services.AddScoped<NebimToolRouter>();
             services.AddScoped<INebimToolRouter, NebimCustomQueryToolRouter>();
-            services.AddScoped<INebimQueryCatalogService, NebimQueryCatalogService>();
             // AI'ın sohbette yazdığı özel sorgular: cevap getiren sorgu sonraki sorularda baştan yazılmaz
             services.AddScoped<INebimCustomQueryRepository, NebimCustomQueryRepository>();
             services.AddScoped<INebimCustomQueryService, NebimCustomQueryService>();

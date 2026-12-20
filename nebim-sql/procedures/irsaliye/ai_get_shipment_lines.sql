@@ -1,5 +1,9 @@
 -- İrsaliyenin satırları: ürün, renk, beden, barkod, adet; bağlı sipariş ve fatura numaralarıyla. Sayfalı.
 -- Çıkan varyant: ai_get_variant_stock; InvoiceNumbers: ai_get_invoice_lines; OrderNumber: ai_get_order_flow
+--#tool get_shipment_lines
+--#description İrsaliyenin satırları: ürün, renk, beden, barkod, adet; bağlı sipariş ve fatura numaralarıyla.
+--#param ShippingNumber: İrsaliye numarası, örn. 1-BP-6-1355
+--#returns ShippingNumber, ShippingDate, WarehouseCode, ItemCode, ItemDescription, ColorCode, ColorDescription, ItemDim1Code, Barcode, Qty1:number, Price:number, PriceCurrencyCode, OrderNumber, InvoiceNumbers, InvoicedQty:number
 CREATE OR ALTER PROCEDURE [dbo].[ai_get_shipment_lines]
     @ShippingNumber NVARCHAR(255),
     @Page NVARCHAR(10) = NULL,

@@ -1,5 +1,9 @@
 -- Carinin siparişleri, yeniden eskiye. Sayfalı.
 -- Çıkan OrderNumber: ai_get_order_lines, ai_get_order_flow, ai_get_linked_documents
+--#tool get_ordernumber_by_curacccode
+--#description Carinin sipariş numaraları, yeniden eskiye. Çıkan OrderNumber ile get_order_flow.
+--#param CurrAccCode: Cari kodu (müşteri, mağaza ya da tedarikçi)
+--#returns OrderDate, OrderTime, OrderNumber, CurrAccCode, CurrAccDescription
 CREATE OR ALTER PROCEDURE [dbo].[ai_get_ordernumber_by_curacccode]
     @CurrAccCode NVARCHAR(255),
     @Page NVARCHAR(10) = NULL,

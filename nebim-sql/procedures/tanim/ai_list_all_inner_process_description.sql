@@ -1,5 +1,8 @@
 -- İç işlem tipleri (sayım, transfer, sarf...). Sayfalı.
 -- Çıkan InnerProcessCode: ai_get_inner_list_by_innerprocesscode_startdate_enddate
+--#tool list_all_inner_process_description
+--#description Depo iç işlem tiplerinin kod ve adları (sayım, transfer vb.).
+--#returns InnerProcessCode, InnerProcessDescription
 CREATE OR ALTER PROCEDURE [dbo].[ai_list_all_inner_process_description]
     @Page NVARCHAR(10) = NULL,
     @PageSize NVARCHAR(10) = NULL
