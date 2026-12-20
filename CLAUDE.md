@@ -661,6 +661,12 @@ e-ticaret sitesi sağlayıcıları, iade talepleri, iade kuralları, takip ekran
     altı adlandırılamaz (`WMS_ITEMDEF_005`).
   - Benzer ürünler `WmsItemSimilarities`'tedir (ürün kodu bazında, tip `WmsItemSimilarityType`); karşılıklı eklenince ters satır da
     yazılır, silinince ikisi de silinir.
+  - Yıkama talimatı Nebim'in tekstil bakım yapısıdır (kullanıcı isteği, 2026-12-21; `Migrations/Wms/2026-12-21/3_AddTextileCare.sql`):
+    grup `WmsTextileCareSymbolGr(+Desc)` ve sembol `WmsTextileCareSymbol(+Desc)` ortak tanımdır (resim `VARBINARY`, kayıtlar Nebim'den),
+    hazır talimat `WmsItemTextileCareTemplate(+Desc, Symbols)` ve ürünün talimatı `WmsItemTextileCareSymbols` şirketindir. Ürünün
+    talimatı ürün + renk (boşsa bütün renkler) + ülke (varsayılan TR) + grup başına tek semboldür; `POST items/{id}/textile-care` bir
+    renk + ülke talimatını bütün olarak değiştirir (`WmsItemTextileCareService`). Resimler `item-definitions/textile-care-symbols`'tan
+    data URL olarak döner, ürün detayında yalnız kodlar ve adlar vardır. Hazır talimatların ucu / ekranı henüz yoktur.
   - Varyant silinmeden önce barkod, stok, raf stoğu, sipariş ve toplama satırı aranır; kullanılıyorsa silinmez (`WMS_ITEMCARD_025`).
 
 ## 6. Middleware & Hata Yakalama Yapısı

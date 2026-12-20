@@ -169,6 +169,24 @@ namespace Wms.Application.DTOs.Item
     public record WmsItemSearchRequest(Guid CompanyId, string SearchTerm, int Take = 20);
 
     // ══════════════════════════════════════════════════════════════
+    // Yıkama talimatı (ItemTextileCareSymbols) — Nebim prItemTextileCareSymbol
+    // ══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Ürünün bir talimatını yazar: verilen renk + ülkenin sembolleri Symbols ile değiştirilir (grup başına tek sembol). Renk boşsa
+    /// bütün renklerin talimatıdır, ülke boşsa TR. Boş liste o talimatı siler.
+    /// </summary>
+    public record WmsItemTextileCareSaveRequest(string? ColorCode, string? CountryCode, List<WmsTextileCarePick>? Symbols);
+
+    public record WmsTextileCarePick(byte TextileCareSymbolGrCode, short TextileCareSymbolCode);
+
+    /// <summary>Sembol grubu (Yıkama, Çamaşır Suyu, Kurutma, Sıkma, Ütü, Kuru Temizleme) ve sembolleri; Nebim'den gelen ortak tanım.</summary>
+    public record WmsTextileCareGroupOption(byte Code, string? Description, bool IsActive, List<WmsTextileCareSymbolOption> Symbols);
+
+    /// <summary>Etiketteki sembol. ImageDataUrl resmin kendisidir (data:image/jpeg;base64,...); resmi yoksa boş.</summary>
+    public record WmsTextileCareSymbolOption(short Code, string? Description, string? ImageDataUrl, bool IsActive);
+
+    // ══════════════════════════════════════════════════════════════
     // Tanım ekranları (api/wms/item-definitions/...)
     // ══════════════════════════════════════════════════════════════
 

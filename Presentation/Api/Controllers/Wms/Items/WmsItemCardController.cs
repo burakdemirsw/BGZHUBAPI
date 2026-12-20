@@ -8,8 +8,8 @@ using Wms.Domain.Entities;
 namespace Api.Controllers.Wms.Items;
 
 /// <summary>
-/// Ürün Detayı'nın sekmeleri: kart, açıklamalar, varyantlar, barkodlar, notlar, fotoğraflar, fiyatlar, özellikler, hiyerarşi ve benzer
-/// ürünler. Ürünün şirketi <c>id</c>'den denetlenir; alt kayıt (varyant, barkod ...) yalnız bu ürünün satırlarında aranır. Ekran her
+/// Ürün Detayı'nın sekmeleri: kart, açıklamalar, varyantlar, barkodlar, notlar, fotoğraflar, fiyatlar, özellikler, hiyerarşi, benzer
+/// ürünler ve yıkama talimatı. Ürünün şirketi <c>id</c>'den denetlenir; alt kayıt (varyant, barkod ...) yalnız bu ürünün satırlarında aranır. Ekran her
 /// değişiklikten sonra <c>GET {id}/details</c>'i yeniden okur.
 /// </summary>
 [WmsRecordAccessRequired(typeof(WmsItem))]
@@ -19,7 +19,8 @@ public class WmsItemCardController(
     IWmsItemCardService cards,
     IWmsItemVariantService variants,
     IWmsItemGalleryService gallery,
-    IWmsItemSimilarityService similarities) : WmsControllerBase
+    IWmsItemSimilarityService similarities,
+    IWmsItemTextileCareService textileCare) : WmsControllerBase
 {
     // ── Kart ve açıklamalar ──
 
@@ -194,6 +195,16 @@ public class WmsItemCardController(
     {
         await similarities.DeleteSimilarAsync(id, similarityId, cancellationToken);
         return Done("Benzer ürün kaldırıldı.");
+    }
+
+    // ── Yıkama talimatı ──
+
+    /// <summary>Ürünün bir renk + ülke talimatını gönderilen sembollerle değiştirir (grup başına tek sembol); boş liste talimatı siler.</summary>
+    [HttpPost("{id:guid}/textile-care")]
+    public async Task<ActionResult<ApiResponse<object>>> SaveTextileCareAsync(Guid id, [FromBody] WmsItemTextileCareSaveRequest request, CancellationToken cancellationToken)
+    {
+        await textileCare.SaveAsync(id, request, RequiredUserId, cancellationToken);
+        return Done("Yıkama talimatı kaydedildi.");
     }
 
     private ActionResult<ApiResponse<object>> Done(string message) => Ok(ApiResponse<object>.NoContent(message));

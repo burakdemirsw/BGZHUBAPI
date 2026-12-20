@@ -36,7 +36,7 @@ namespace Wms.Application.DTOs.Item
         DateTime CreatedDate,
         DateTime UpdatedDate);
 
-    /// <summary>Ürün detayı: kart, açıklamalar, varyantlar, barkodlar, fiyatlar, öznitelikler, notlar, stok ve son siparişler.</summary>
+    /// <summary>Ürün detayı: kart, açıklamalar, varyantlar, barkodlar, fiyatlar, fotoğraflar, özellikler, notlar, hiyerarşi, benzer ürünler ve yıkama talimatı.</summary>
     public record WmsItemDetailResponse(
         WmsItemCardDetail Card,
         List<WmsItemDescriptionDetail> Descriptions,
@@ -47,7 +47,8 @@ namespace Wms.Application.DTOs.Item
         List<WmsItemAttributeDetail> Attributes,
         List<WmsItemNoteDetail> Notes,
         List<WmsItemHierarchyStep> Hierarchy,
-        List<WmsItemSimilarDetail> SimilarItems);
+        List<WmsItemSimilarDetail> SimilarItems,
+        List<WmsItemTextileCareDetail> TextileCare);
 
     public record WmsItemCardDetail(
         Guid Id,
@@ -165,4 +166,18 @@ namespace Wms.Application.DTOs.Item
         string SimilarityTypeCode,
         string? SimilarityTypeDescription,
         bool IsMutual);
+
+    /// <summary>
+    /// Yıkama talimatındaki bir sembol (grup başına tek). ColorCode boşsa bütün renklerin talimatıdır. Sembolün resmi ekranda
+    /// sembol listesinden (item-definitions/textile-care-symbols) okunur.
+    /// </summary>
+    public record WmsItemTextileCareDetail(
+        Guid Id,
+        string? ColorCode,
+        string? ColorDescription,
+        string CountryCode,
+        byte TextileCareSymbolGrCode,
+        string? TextileCareSymbolGrDescription,
+        short TextileCareSymbolCode,
+        string? TextileCareSymbolDescription);
 }

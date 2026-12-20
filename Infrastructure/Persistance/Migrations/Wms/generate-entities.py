@@ -73,6 +73,8 @@ def clr_type(sqltype, nullable):
         base = 'decimal'
     elif t == 'ROWVERSION':
         return 'byte[]'
+    elif t.startswith('VARBINARY'):
+        return 'byte[]?' if nullable else 'byte[]'
     else:
         raise ValueError('bilinmeyen tip: ' + sqltype)
     return base + '?' if nullable else base

@@ -51,6 +51,11 @@ namespace Wms.Domain.Exceptions
         public static AppException ItemSimilarityTypeNotFound => new("WMS_ITEMCARD_072", "Seçilen benzerlik tipi tanımlı değil ya da pasif.", (int)HttpStatusCode.BadRequest);
         public static AppException ItemSimilarAlreadyExists => new("WMS_ITEMCARD_073", "Bu ürün aynı tiple zaten benzer ürünlerde.", (int)HttpStatusCode.Conflict);
 
+        // ── Yıkama talimatı ──
+        public static AppException ItemTextileCareGroupRepeated => new("WMS_ITEMCARD_080", "Yıkama talimatında her gruptan tek sembol seçilir.", (int)HttpStatusCode.BadRequest);
+        public static AppException ItemTextileCareSymbolNotFound => new("WMS_ITEMCARD_081", "Seçilen yıkama talimatı sembolü tanımlı değil ya da pasif.", (int)HttpStatusCode.BadRequest);
+        public static AppException ItemTextileCareColorNotInItem => new("WMS_ITEMCARD_082", "Seçilen renk bu ürünün varyantlarında yok.", (int)HttpStatusCode.BadRequest);
+
         // ── Tanımlar ──
         public static AppException ItemDefinitionNameRequired => new("WMS_ITEMDEF_001", "Ad boş olamaz.", (int)HttpStatusCode.BadRequest);
         public static AppException ItemDefinitionCodeInvalid => new("WMS_ITEMDEF_002", "Kod yalnız harf ve rakamdan oluşur (en çok 30 karakter).", (int)HttpStatusCode.BadRequest);

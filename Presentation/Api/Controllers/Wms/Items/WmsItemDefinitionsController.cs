@@ -15,7 +15,8 @@ namespace Api.Controllers.Wms.Items;
 public class WmsItemDefinitionsController(
     IWmsItemDefinitionService definitions,
     IWmsItemCardService cards,
-    IWmsItemSimilarityService similarities) : WmsControllerBase
+    IWmsItemSimilarityService similarities,
+    IWmsItemTextileCareService textileCare) : WmsControllerBase
 {
     /// <summary>Bütün seçim listeleri (tip, birim, renk, beden, fiyat tipi, özellik, hiyerarşi, benzerlik tipi); pasifler dahil.</summary>
     [HttpPost("form-options")]
@@ -35,6 +36,18 @@ public class WmsItemDefinitionsController(
     {
         var data = await cards.SearchAsync(request, cancellationToken);
         return Ok(ApiResponse<List<WmsItemPickItem>>.Success(data, data.Count));
+    }
+
+    /// <summary>
+    /// Yıkama talimatı sembolleri (Nebim'den gelen ortak tanım): gruplar ve sembolleri, resmiyle. Yanıt resimleri taşıdığından seçim
+    /// listelerinden (form-options) ayrıdır; ekran Yıkama Talimatı bölümü açılınca bir kez okur.
+    /// </summary>
+    [MenuAccessRequired(MenuUrls.WmsItems)]
+    [HttpPost("textile-care-symbols")]
+    public async Task<ActionResult<ApiResponse<List<WmsTextileCareGroupOption>>>> GetTextileCareSymbolsAsync([FromBody] WmsDefinitionsRequest request, CancellationToken cancellationToken)
+    {
+        var data = await textileCare.GetSymbolsAsync(cancellationToken);
+        return Ok(ApiResponse<List<WmsTextileCareGroupOption>>.Success(data, data.Count));
     }
 
     [MenuAccessRequired(MenuUrls.WmsPriceTypes)]

@@ -73,6 +73,19 @@ namespace Wms.Application.Services
     }
 
     /// <summary>
+    /// Ürünün yıkama talimatı (tekstil bakım sembolleri, Nebim prItemTextileCareSymbol): ürün + renk + ülke + grup başına tek sembol.
+    /// Gruplar ve semboller Nebim'den gelen ortak tanımdır.
+    /// </summary>
+    public interface IWmsItemTextileCareService
+    {
+        /// <summary>Gruplar ve sembolleri, resmiyle; pasifler dahil.</summary>
+        Task<List<WmsTextileCareGroupOption>> GetSymbolsAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>Ürünün bir renk + ülke talimatını verilen sembollerle değiştirir; boş liste o talimatı siler.</summary>
+        Task SaveAsync(Guid id, WmsItemTextileCareSaveRequest request, Guid userId, CancellationToken cancellationToken = default);
+    }
+
+    /// <summary>
     /// Ürün formlarının seçim listeleri ve şirketin ürün tanımları: fiyat tipleri, hiyerarşi seviyeleri ve değerleri. Şirketin hiç fiyat
     /// tipi / benzerlik tipi yoksa ilk okumada varsayılanları yazılır.
     /// </summary>

@@ -1069,6 +1069,168 @@ BEGIN
 END
 GO
 
+/*
+    Tekstil bakım (yıkama talimatı), Nebim'deki gibi: sembol grubu (bsTextileCareSymbolGr) ve sembol (cdTextileCareSymbol) ortak
+    tanımdır, kayıtlarını ve resimlerini Migrations/Wms/2026-12-21/3_AddTextileCare.sql yazar (Nebim'den). Hazır talimat
+    (cdItemTextileCareTemplate) ve ürünün talimatı (prItemTextileCareSymbol) şirketindir. Ürünün talimatı ürün + renk + ülke + grup
+    başına tek semboldür; renk boşsa bütün renklerindir.
+*/
+IF OBJECT_ID(N'dbo.WmsTextileCareSymbolGr', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsTextileCareSymbolGr
+    (
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsTextileCareSymbolGr PRIMARY KEY DEFAULT NEWID(),
+        TextileCareSymbolGrCode     TINYINT          NOT NULL,
+        IsActive                    BIT              NOT NULL DEFAULT 1,
+        CreatedUserId               UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsTextileCareSymbolGr_TextileCareSymbolGrCode UNIQUE (TextileCareSymbolGrCode)
+    );
+END
+GO
+
+IF OBJECT_ID(N'dbo.WmsTextileCareSymbolGrDesc', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsTextileCareSymbolGrDesc
+    (
+        Id                              UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsTextileCareSymbolGrDesc PRIMARY KEY DEFAULT NEWID(),
+        TextileCareSymbolGrCode         TINYINT          NOT NULL,
+        LangCode                        NVARCHAR(10)     NOT NULL DEFAULT N'TR',
+        TextileCareSymbolGrDescription  NVARCHAR(100)    NOT NULL,
+        CreatedUserId                   UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate                     DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId               UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate                     DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsTextileCareSymbolGrDesc UNIQUE (TextileCareSymbolGrCode, LangCode),
+        CONSTRAINT FK_WmsTextileCareSymbolGrDesc_TextileCareSymbolGr FOREIGN KEY (TextileCareSymbolGrCode) REFERENCES dbo.WmsTextileCareSymbolGr (TextileCareSymbolGrCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsTextileCareSymbolGrDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode)
+    );
+END
+GO
+
+IF OBJECT_ID(N'dbo.WmsTextileCareSymbol', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsTextileCareSymbol
+    (
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsTextileCareSymbol PRIMARY KEY DEFAULT NEWID(),
+        TextileCareSymbolGrCode     TINYINT          NOT NULL,
+        TextileCareSymbolCode       SMALLINT         NOT NULL,
+        TextileCareSymbolImage      VARBINARY(MAX)   NULL,  -- etiketteki resim (Nebim'den JPEG)
+        IsActive                    BIT              NOT NULL DEFAULT 1,
+        CreatedUserId               UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsTextileCareSymbol UNIQUE (TextileCareSymbolGrCode, TextileCareSymbolCode),
+        CONSTRAINT FK_WmsTextileCareSymbol_TextileCareSymbolGr FOREIGN KEY (TextileCareSymbolGrCode) REFERENCES dbo.WmsTextileCareSymbolGr (TextileCareSymbolGrCode)
+    );
+END
+GO
+
+IF OBJECT_ID(N'dbo.WmsTextileCareSymbolDesc', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsTextileCareSymbolDesc
+    (
+        Id                              UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsTextileCareSymbolDesc PRIMARY KEY DEFAULT NEWID(),
+        TextileCareSymbolGrCode         TINYINT          NOT NULL,
+        TextileCareSymbolCode           SMALLINT         NOT NULL,
+        LangCode                        NVARCHAR(10)     NOT NULL DEFAULT N'TR',
+        TextileCareSymbolDescription    NVARCHAR(100)    NOT NULL,
+        CreatedUserId                   UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate                     DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId               UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate                     DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsTextileCareSymbolDesc UNIQUE (TextileCareSymbolGrCode, TextileCareSymbolCode, LangCode),
+        CONSTRAINT FK_WmsTextileCareSymbolDesc_TextileCareSymbol FOREIGN KEY (TextileCareSymbolGrCode, TextileCareSymbolCode) REFERENCES dbo.WmsTextileCareSymbol (TextileCareSymbolGrCode, TextileCareSymbolCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsTextileCareSymbolDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode)
+    );
+END
+GO
+
+IF OBJECT_ID(N'dbo.WmsItemTextileCareTemplate', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsItemTextileCareTemplate
+    (
+        Id                              UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemTextileCareTemplate PRIMARY KEY DEFAULT NEWID(),
+        CompanyId                       UNIQUEIDENTIFIER NOT NULL,
+        ItemTextileCareTemplateCode     NVARCHAR(30)     NOT NULL,
+        IsActive                        BIT              NOT NULL DEFAULT 1,
+        CreatedUserId                   UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate                     DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId               UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate                     DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsItemTextileCareTemplate UNIQUE (CompanyId, ItemTextileCareTemplateCode)
+    );
+END
+GO
+
+IF OBJECT_ID(N'dbo.WmsItemTextileCareTemplateDesc', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsItemTextileCareTemplateDesc
+    (
+        Id                                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemTextileCareTemplateDesc PRIMARY KEY DEFAULT NEWID(),
+        CompanyId                           UNIQUEIDENTIFIER NOT NULL,
+        ItemTextileCareTemplateCode         NVARCHAR(30)     NOT NULL,
+        LangCode                            NVARCHAR(10)     NOT NULL DEFAULT N'TR',
+        ItemTextileCareTemplateDescription  NVARCHAR(100)    NOT NULL,
+        CreatedUserId                       UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate                         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId                   UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate                         DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsItemTextileCareTemplateDesc UNIQUE (CompanyId, ItemTextileCareTemplateCode, LangCode),
+        CONSTRAINT FK_WmsItemTextileCareTemplateDesc_Template FOREIGN KEY (CompanyId, ItemTextileCareTemplateCode) REFERENCES dbo.WmsItemTextileCareTemplate (CompanyId, ItemTextileCareTemplateCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsItemTextileCareTemplateDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode)
+    );
+END
+GO
+
+IF OBJECT_ID(N'dbo.WmsItemTextileCareTemplateSymbols', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsItemTextileCareTemplateSymbols
+    (
+        Id                              UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemTextileCareTemplateSymbols PRIMARY KEY DEFAULT NEWID(),
+        CompanyId                       UNIQUEIDENTIFIER NOT NULL,
+        ItemTextileCareTemplateCode     NVARCHAR(30)     NOT NULL,
+        TextileCareSymbolGrCode         TINYINT          NOT NULL,
+        TextileCareSymbolCode           SMALLINT         NOT NULL,
+        CreatedUserId                   UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate                     DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId               UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate                     DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsItemTextileCareTemplateSymbols UNIQUE (CompanyId, ItemTextileCareTemplateCode, TextileCareSymbolGrCode),
+        CONSTRAINT FK_WmsItemTextileCareTemplateSymbols_Template FOREIGN KEY (CompanyId, ItemTextileCareTemplateCode) REFERENCES dbo.WmsItemTextileCareTemplate (CompanyId, ItemTextileCareTemplateCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsItemTextileCareTemplateSymbols_TextileCareSymbol FOREIGN KEY (TextileCareSymbolGrCode, TextileCareSymbolCode) REFERENCES dbo.WmsTextileCareSymbol (TextileCareSymbolGrCode, TextileCareSymbolCode)
+    );
+END
+GO
+
+IF OBJECT_ID(N'dbo.WmsItemTextileCareSymbols', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsItemTextileCareSymbols
+    (
+        Id                              UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemTextileCareSymbols PRIMARY KEY DEFAULT NEWID(),
+        CompanyId                       UNIQUEIDENTIFIER NOT NULL,
+        ItemCode                        NVARCHAR(100)    NOT NULL,
+        ColorCode                       NVARCHAR(30)     NULL,      -- NULL = bütün renkler
+        CountryCode                     NVARCHAR(10)     NOT NULL DEFAULT N'TR',
+        TextileCareSymbolGrCode         TINYINT          NOT NULL,
+        TextileCareSymbolCode           SMALLINT         NOT NULL,
+        CreatedUserId                   UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate                     DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId               UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate                     DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        -- SQL Server UNIQUE kısıtında NULL'lar eşit sayılır: bütün renklerin talimatında da grup başına tek sembol olur.
+        CONSTRAINT UQ_WmsItemTextileCareSymbols UNIQUE (CompanyId, ItemCode, ColorCode, CountryCode, TextileCareSymbolGrCode),
+        CONSTRAINT FK_WmsItemTextileCareSymbols_Items FOREIGN KEY (CompanyId, ItemCode) REFERENCES dbo.WmsItems (CompanyId, ItemCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsItemTextileCareSymbols_Color FOREIGN KEY (CompanyId, ColorCode) REFERENCES dbo.WmsColor (CompanyId, ColorCode),
+        CONSTRAINT FK_WmsItemTextileCareSymbols_Country FOREIGN KEY (CountryCode) REFERENCES dbo.WmsCountry (CountryCode),
+        CONSTRAINT FK_WmsItemTextileCareSymbols_TextileCareSymbol FOREIGN KEY (TextileCareSymbolGrCode, TextileCareSymbolCode) REFERENCES dbo.WmsTextileCareSymbol (TextileCareSymbolGrCode, TextileCareSymbolCode)
+    );
+END
+GO
+
 -- Ürün test tipleri (Nebim cdItemTestType): kalite / iade kontrolü tanımları.
 IF OBJECT_ID(N'dbo.WmsItemTestType', N'U') IS NULL
 BEGIN

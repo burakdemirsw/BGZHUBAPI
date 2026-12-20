@@ -31,7 +31,12 @@ MANUAL = {'WmsWarehouse', 'WmsOrderImportSetting', 'WmsOperationLog', 'WmsCompan
           # Iade talebi numarasinin sayaci: yalniz WmsReturnClaimService ilerletir, ucu yoktur.
           'WmsReturnClaimSequence',
           # Benzer urunler ve tipleri: urun kartinin uclarindan (WmsItemCardController / WmsItemDefinitionsController) yazilir.
-          'WmsItemSimilarity', 'WmsItemSimilarityType'}
+          'WmsItemSimilarity', 'WmsItemSimilarityType',
+          # Tekstil bakim (yikama talimati): semboller Nebim'den gelen ortak tanimdir, urunun talimati urun kartinin ucundan
+          # (WmsItemCardController) yazilir; hazir talimatlarin henuz ekrani yoktur.
+          'WmsTextileCareSymbolGr', 'WmsTextileCareSymbolGrDesc', 'WmsTextileCareSymbol', 'WmsTextileCareSymbolDesc',
+          'WmsItemTextileCareTemplate', 'WmsItemTextileCareTemplateDesc', 'WmsItemTextileCareTemplateSymbol',
+          'WmsItemTextileCareSymbol'}
 
 # CompanyId'si olmayan belge alt satirlari -> (ust belgeye baglandigi kolon, ust belge). Sirketi ust belgeden bulunur;
 # API'de ayni eslesme WmsRecordCompanyResolver.ParentReferences'tadir, ikisi birlikte degisir.

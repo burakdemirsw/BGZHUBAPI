@@ -217,9 +217,19 @@ namespace Wms.Persistance.Concretes.Services.Queries
             var attributes = await GetAttributesAsync(item, cancellationToken);
             var hierarchy = await GetHierarchyAsync(item, cancellationToken);
             var similarItems = await GetSimilarItemsAsync(item, cancellationToken);
+            var textileCareRows = await _context.Set<WmsItemTextileCareSymbol>().AsNoTracking()
+                .Where(t => t.CompanyId == companyId && t.ItemCode == itemCode)
+                .OrderBy(t => t.CountryCode)
+                .ThenBy(t => t.ColorCode)
+                .ThenBy(t => t.TextileCareSymbolGrCode)
+                .ToListAsync(cancellationToken);
 
             var colorDescriptions = await _context.GetColorDescriptionsAsync(
-                companyId, WmsDescriptionLookups.DistinctCodes(variants.Select(v => v.ColorCode).Concat(imageEntities.Select(m => m.ColorCode))), cancellationToken);
+                companyId,
+                WmsDescriptionLookups.DistinctCodes(variants.Select(v => v.ColorCode)
+                    .Concat(imageEntities.Select(m => m.ColorCode))
+                    .Concat(textileCareRows.Select(t => t.ColorCode))),
+                cancellationToken);
             var itemDim1Descriptions = await _context.GetItemDim1DescriptionsAsync(
                 companyId, WmsDescriptionLookups.DistinctCodes(variants.Select(v => v.ItemDim1Code).Concat(imageEntities.Select(m => m.ItemDim1Code))), cancellationToken);
             var barcodeTypeDescriptions = await _context.GetBarcodeTypeDescriptionsAsync(cancellationToken);
@@ -317,7 +327,37 @@ namespace Wms.Persistance.Concretes.Services.Queries
                 attributes,
                 notes,
                 hierarchy,
-                similarItems);
+                similarItems,
+                await GetTextileCareAsync(textileCareRows, colorDescriptions, cancellationToken));
+        }
+
+        /// <summary>Yıkama talimatının sembolleri, grup ve sembol adlarıyla (resimler sembol listesindedir).</summary>
+        private async Task<List<WmsItemTextileCareDetail>> GetTextileCareAsync(
+            List<WmsItemTextileCareSymbol> rows, IReadOnlyDictionary<string, string> colorDescriptions, CancellationToken cancellationToken)
+        {
+            if (rows.Count == 0)
+                return [];
+
+            var groupCodes = rows.Select(r => r.TextileCareSymbolGrCode).Distinct().ToList();
+            var groupNames = await _context.Set<WmsTextileCareSymbolGrDesc>().AsNoTracking()
+                .Where(d => d.LangCode == Lang && groupCodes.Contains(d.TextileCareSymbolGrCode))
+                .ToDictionaryAsync(d => d.TextileCareSymbolGrCode, d => d.TextileCareSymbolGrDescription, cancellationToken);
+            var symbolNames = (await _context.Set<WmsTextileCareSymbolDesc>().AsNoTracking()
+                    .Where(d => d.LangCode == Lang && groupCodes.Contains(d.TextileCareSymbolGrCode))
+                    .Select(d => new { d.TextileCareSymbolGrCode, d.TextileCareSymbolCode, d.TextileCareSymbolDescription })
+                    .ToListAsync(cancellationToken))
+                .ToDictionary(d => (d.TextileCareSymbolGrCode, d.TextileCareSymbolCode), d => d.TextileCareSymbolDescription);
+
+            return rows.Select(r => new WmsItemTextileCareDetail(
+                    r.Id,
+                    r.ColorCode,
+                    colorDescriptions.Describe(r.ColorCode),
+                    r.CountryCode,
+                    r.TextileCareSymbolGrCode,
+                    groupNames.GetValueOrDefault(r.TextileCareSymbolGrCode),
+                    r.TextileCareSymbolCode,
+                    symbolNames.GetValueOrDefault((r.TextileCareSymbolGrCode, r.TextileCareSymbolCode))))
+                .ToList();
         }
 
         private sealed record VariantStock(string? ColorCode, string? ItemDim1Code, int Quantity);

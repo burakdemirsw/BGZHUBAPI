@@ -1,0 +1,5 @@
+Sürüm 1.0.0.208 - 21.12.2026 01:14
+
+RAFTAKİP (WMS) - Ürünler
+- Ürünlere yıkama talimatı girilebiliyor: etiketlerdeki bakım sembolleri (6 grup, 43 sembol, resimleri ve Türkçe /
+  İngilizce adlarıyla) eklendi; talimat ürün geneline ya da bir renge özel kaydedilir.
