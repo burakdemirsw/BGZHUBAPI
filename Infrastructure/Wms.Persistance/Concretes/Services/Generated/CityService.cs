@@ -12,20 +12,23 @@ using Microsoft.EntityFrameworkCore;
 using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
+using Wms.Application.Services;
 using Wms.Application.Services.Generated;
 using Wms.Domain.Entities;
 using Wms.Domain.Exceptions;
 
 namespace Wms.Persistance.Concretes.Services.Generated
 {
-    /// <summary>İl (dbo.WmsCity) temel CRUD işlemleri.</summary>
+    /// <summary>İl (dbo.WmsCity) temel CRUD işlemleri. Adı dillere göre dbo.CityDesc'tedir, kayıtla birlikte yazılır.</summary>
     public class CityService : ICityService
     {
         private readonly ICityRepository _repository;
+        private readonly IWmsDescriptionService _descriptions;
 
-        public CityService(ICityRepository repository)
+        public CityService(ICityRepository repository, IWmsDescriptionService descriptions)
         {
             _repository = repository;
+            _descriptions = descriptions;
         }
 
         /// <summary>
@@ -42,9 +45,11 @@ namespace Wms.Persistance.Concretes.Services.Generated
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
                 var searchTerm = request.SearchTerm.ToLowerInvariant();
+                var nameRows = _descriptions.Query<WmsCityDesc>();
                 query = query.Where(x =>
                     x.CityCode.ToLower().Contains(searchTerm) ||
-                    x.StateCode.ToLower().Contains(searchTerm));
+                    x.StateCode.ToLower().Contains(searchTerm) ||
+                    nameRows.Any(d => d.CityCode == x.CityCode && d.CityDescription.ToLower().Contains(searchTerm)));
             }
 
             var totalCount = await query.CountAsync(cancellationToken);
@@ -64,8 +69,10 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 .Take(pageSize)
                 .ToListAsync(cancellationToken);
 
+            var names = await _descriptions.GetAsync<WmsCityDesc, string>(null, entities.Select(x => x.CityCode), cancellationToken);
+
             return PagedResult<CityResponse>.Create(
-                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
+                entities.Select(x => MapToResponse(x, names)).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<CityResponse> GetByIdAsync(Guid id)
@@ -74,35 +81,44 @@ namespace Wms.Persistance.Concretes.Services.Generated
             if (entity is null)
                 throw WmsErrors.WmsCityNotFound;
 
-            return MapToResponse(entity);
+            return MapToResponse(entity, await _descriptions.GetAsync<WmsCityDesc, string>(null, [entity.CityCode]));
         }
 
+        /// <summary>Kaydı ve adlarını tek işlemde yazar (zorunlu dilde ad gerekir); ad tablosu koda bağlı olduğundan önce kayıt yazılır.</summary>
         public async Task<CityResponse> CreateAsync(CreateCityRequest request, Guid userId)
         {
-            var now = DateTime.UtcNow;
-            var entity = new WmsCity
+            WmsCity? entity = null;
+            await _descriptions.InTransactionAsync(async ct =>
             {
-                Id = Guid.NewGuid(),
-                CityCode = request.CityCode,
-                StateCode = request.StateCode,
-                IsActive = request.IsActive,
-                CreatedUserId = userId,
-                LastUpdatedUserId = userId,
-                CreatedDate = now,
-                UpdatedDate = now
-            };
+                var now = DateTime.UtcNow;
+                entity = new WmsCity
+                {
+                    Id = Guid.NewGuid(),
+                    CityCode = request.CityCode,
+                    StateCode = request.StateCode,
+                    IsActive = request.IsActive,
+                    CreatedUserId = userId,
+                    LastUpdatedUserId = userId,
+                    CreatedDate = now,
+                    UpdatedDate = now
+                };
 
-            await _repository.AddAsync(entity);
-            await _repository.SaveChangesAsync();
+                await _repository.AddAsync(entity);
+                await _repository.SaveChangesAsync();
+                await _descriptions.StageAsync<WmsCityDesc, string>(null, entity.CityCode, request.Descriptions ?? [], userId, ct);
+            });
 
-            return MapToResponse(entity);
+            return MapToResponse(entity!, await _descriptions.GetAsync<WmsCityDesc, string>(null, [entity!.CityCode]));
         }
 
+        /// <summary>Kaydı günceller; Descriptions verilmişse adları ona eşitler (verilmezse adlar değişmez). Kod değiştirilemez.</summary>
         public async Task UpdateAsync(Guid id, UpdateCityRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)
                 throw WmsErrors.WmsCityNotFound;
+            if (!string.Equals(entity.CityCode, request.CityCode, StringComparison.Ordinal))
+                throw WmsErrors.DefinitionCodeLocked;
 
             entity.CityCode = request.CityCode;
             entity.StateCode = request.StateCode;
@@ -110,10 +126,12 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
 
+            await _descriptions.StageAsync<WmsCityDesc, string>(null, entity.CityCode, request.Descriptions, userId);
             _repository.Update(entity);
             await _repository.SaveChangesAsync();
         }
 
+        /// <summary>Kaydı siler; adları veritabanında kayıtla birlikte silinir (ON DELETE CASCADE).</summary>
         public async Task DeleteAsync(Guid id)
         {
             var entity = await _repository.GetByIdAsync(id);
@@ -124,15 +142,20 @@ namespace Wms.Persistance.Concretes.Services.Generated
             await _repository.SaveChangesAsync();
         }
 
-        private static CityResponse MapToResponse(WmsCity entity) =>
-            new(
+        private static CityResponse MapToResponse(WmsCity entity, IReadOnlyDictionary<string, IReadOnlyList<WmsDescriptionItem>> names)
+        {
+            var descriptions = names.GetValueOrDefault(entity.CityCode) ?? [];
+            return new(
                 entity.Id,
                 entity.CityCode,
                 entity.StateCode,
                 entity.IsActive,
+                WmsDescriptionNames.Default(descriptions),
+                descriptions,
                 entity.CreatedUserId,
                 entity.CreatedDate,
                 entity.LastUpdatedUserId,
                 entity.UpdatedDate);
+        }
     }
 }

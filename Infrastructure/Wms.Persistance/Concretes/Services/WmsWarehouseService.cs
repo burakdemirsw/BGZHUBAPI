@@ -11,6 +11,7 @@ using Wms.Application.DTOs.Warehouse;
 using Wms.Application.Repositories;
 using Wms.Application.Services;
 using Wms.Domain.Entities;
+using Wms.Domain.Enums;
 using Wms.Domain.Exceptions;
 
 namespace Wms.Persistance.Concretes.Services
@@ -20,40 +21,48 @@ namespace Wms.Persistance.Concretes.Services
         private readonly IWmsWarehouseRepository _warehouseRepository;
         private readonly IWmsOfficeRepository _officeRepository;
         private readonly IWmsCodeSequenceService _codeSequenceService;
+        private readonly IWmsDescriptionService _descriptions;
 
         public WmsWarehouseService(
             IWmsWarehouseRepository warehouseRepository,
             IWmsOfficeRepository officeRepository,
-            IWmsCodeSequenceService codeSequenceService)
+            IWmsCodeSequenceService codeSequenceService,
+            IWmsDescriptionService descriptions)
         {
             _warehouseRepository = warehouseRepository;
             _officeRepository = officeRepository;
             _codeSequenceService = codeSequenceService;
+            _descriptions = descriptions;
         }
 
         /// <summary>
-        /// Şirketin depolarını, ofis açıklamalarıyla birlikte sayfalayarak getirir.
-        /// Sayfa sınırları WmsPagination'dan gelir; liste hiçbir zaman tamamı çekilmez.
+        /// Şirketin depolarını, adları (dillere göre) ve ofis adıyla birlikte sayfalayarak getirir. Arama kodda ve her dildeki
+        /// adda çalışır, ada göre sıralama TR adıyladır. Sayfa sınırları WmsPagination'dan gelir; liste hiçbir zaman tamamı çekilmez.
         /// </summary>
         public async Task<PagedResult<WarehouseResponse>> GetPagedAsync(PaginationRequest request, CancellationToken cancellationToken = default)
         {
             var pageNumber = WmsPagination.NormalizePageNumber(request.PageNumber);
             var pageSize = WmsPagination.NormalizePageSize(request.PageSize);
 
-            // Ofis açıklaması tek sorguda gelsin diye join yapılır; kod FK'sı (CompanyId, OfficeCode) üzerinden.
+            // Ada göre sıralama TR adıyla yapılır; adlar sayfa okunduktan sonra bütün dilleriyle gelir.
+            var names = _descriptions.Query<WmsWarehouseDesc>();
             var query = from w in _warehouseRepository.GetAll(tracking: false)
                         where w.CompanyId == request.CompanyId
-                        join o in _officeRepository.GetAll(tracking: false)
-                            on new { w.CompanyId, w.OfficeCode } equals new { o.CompanyId, o.OfficeCode } into offices
-                        from o in offices.DefaultIfEmpty()
-                        select new { Warehouse = w, OfficeDescription = o != null ? o.OfficeDescription : null };
+                        select new
+                        {
+                            Warehouse = w,
+                            Name = names.Where(d => d.CompanyId == w.CompanyId && d.WarehouseCode == w.WarehouseCode && d.LangCode == WmsDefaults.LangCode)
+                                .Select(d => d.WarehouseDescription)
+                                .FirstOrDefault()
+                        };
 
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
                 var searchTerm = request.SearchTerm.ToLowerInvariant();
                 query = query.Where(r =>
                     r.Warehouse.WarehouseCode.ToLower().Contains(searchTerm) ||
-                    r.Warehouse.WarehouseDescription.ToLower().Contains(searchTerm) ||
+                    names.Any(d => d.CompanyId == r.Warehouse.CompanyId && d.WarehouseCode == r.Warehouse.WarehouseCode
+                                   && d.WarehouseDescription.ToLower().Contains(searchTerm)) ||
                     r.Warehouse.OfficeCode.ToLower().Contains(searchTerm));
             }
 
@@ -62,8 +71,8 @@ namespace Wms.Persistance.Concretes.Services
             query = request.SortBy?.ToLowerInvariant() switch
             {
                 "warehousedescription" => request.SortDescending
-                    ? query.OrderByDescending(r => r.Warehouse.WarehouseDescription)
-                    : query.OrderBy(r => r.Warehouse.WarehouseDescription),
+                    ? query.OrderByDescending(r => r.Name)
+                    : query.OrderBy(r => r.Name),
                 "officecode" => request.SortDescending
                     ? query.OrderByDescending(r => r.Warehouse.OfficeCode)
                     : query.OrderBy(r => r.Warehouse.OfficeCode),
@@ -83,8 +92,11 @@ namespace Wms.Persistance.Concretes.Services
                 .Take(pageSize)
                 .ToListAsync(cancellationToken);
 
+            var warehouses = rows.Select(r => r.Warehouse).ToList();
+            var warehouseNames = await _descriptions.GetAsync<WmsWarehouseDesc, string>(request.CompanyId, warehouses.Select(w => w.WarehouseCode), cancellationToken);
+            var officeNames = await _descriptions.GetAsync<WmsOfficeDesc, string>(request.CompanyId, warehouses.Select(w => w.OfficeCode), cancellationToken);
             return PagedResult<WarehouseResponse>.Create(
-                rows.Select(r => MapToResponse(r.Warehouse, r.OfficeDescription)).ToList(),
+                warehouses.Select(w => MapToResponse(w, warehouseNames, officeNames)).ToList(),
                 pageNumber,
                 pageSize,
                 totalCount);
@@ -96,7 +108,7 @@ namespace Wms.Persistance.Concretes.Services
             if (warehouse is null)
                 throw WmsErrors.WmsWarehouseNotFound;
 
-            return MapToResponse(warehouse, await GetOfficeDescriptionAsync(warehouse));
+            return await MapToResponseAsync(warehouse);
         }
 
         public async Task<WarehouseResponse> GetByCodeAsync(Guid companyId, string warehouseCode)
@@ -106,37 +118,42 @@ namespace Wms.Persistance.Concretes.Services
             if (warehouse is null)
                 throw WmsErrors.WmsWarehouseNotFound;
 
-            return MapToResponse(warehouse, await GetOfficeDescriptionAsync(warehouse));
+            return await MapToResponseAsync(warehouse);
         }
 
+        /// <summary>Depoyu ve adlarını tek işlemde yazar (TR adı zorunlu); ad tablosu depo koduna bağlı olduğundan önce depo yazılır.</summary>
         public async Task<WarehouseResponse> CreateAsync(CreateWarehouseRequest request, Guid userId)
         {
             await EnsureOfficeExistsAsync(request.CompanyId, request.OfficeCode);
 
             var warehouseCode = await BuildWarehouseCodeAsync(request.CompanyId, request.WarehouseTypeCode, userId);
 
-            var now = DateTime.UtcNow;
-            var warehouse = new WmsWarehouse
+            WmsWarehouse? warehouse = null;
+            await _descriptions.InTransactionAsync(async ct =>
             {
-                Id = Guid.NewGuid(),
-                CompanyId = request.CompanyId,
-                OfficeCode = request.OfficeCode,
-                WarehouseCode = warehouseCode,
-                WarehouseDescription = request.WarehouseDescription,
-                WarehouseTypeCode = request.WarehouseTypeCode,
-                IsDefault = request.IsDefault,
-                IsActive = request.IsActive,
-                UseShelf = true,  // veritabanında varsayılanı açık: raf takibi var
-                CreatedUserId = userId,
-                LastUpdatedUserId = userId,
-                CreatedDate = now,
-                UpdatedDate = now
-            };
+                var now = DateTime.UtcNow;
+                warehouse = new WmsWarehouse
+                {
+                    Id = Guid.NewGuid(),
+                    CompanyId = request.CompanyId,
+                    OfficeCode = request.OfficeCode,
+                    WarehouseCode = warehouseCode,
+                    WarehouseTypeCode = request.WarehouseTypeCode,
+                    IsDefault = request.IsDefault,
+                    IsActive = request.IsActive,
+                    UseShelf = true,  // veritabanında varsayılanı açık: raf takibi var
+                    CreatedUserId = userId,
+                    LastUpdatedUserId = userId,
+                    CreatedDate = now,
+                    UpdatedDate = now
+                };
 
-            await _warehouseRepository.AddAsync(warehouse);
-            await _warehouseRepository.SaveChangesAsync();
+                await _warehouseRepository.AddAsync(warehouse);
+                await _warehouseRepository.SaveChangesAsync();
+                await _descriptions.StageAsync<WmsWarehouseDesc, string>(warehouse.CompanyId, warehouse.WarehouseCode, request.Descriptions ?? [], userId, ct);
+            });
 
-            return MapToResponse(warehouse, await GetOfficeDescriptionAsync(warehouse));
+            return await MapToResponseAsync(warehouse!);
         }
 
         public async Task UpdateAsync(Guid id, UpdateWarehouseRequest request, Guid userId)
@@ -148,13 +165,14 @@ namespace Wms.Persistance.Concretes.Services
             await EnsureOfficeExistsAsync(warehouse.CompanyId, request.OfficeCode);
 
             warehouse.OfficeCode = request.OfficeCode;
-            warehouse.WarehouseDescription = request.WarehouseDescription;
             warehouse.WarehouseTypeCode = request.WarehouseTypeCode;
             warehouse.IsDefault = request.IsDefault;
             warehouse.IsActive = request.IsActive;
             warehouse.LastUpdatedUserId = userId;
             warehouse.UpdatedDate = DateTime.UtcNow;
 
+            // Descriptions verilmezse adlar değişmez.
+            await _descriptions.StageAsync<WmsWarehouseDesc, string>(warehouse.CompanyId, warehouse.WarehouseCode, request.Descriptions, userId);
             _warehouseRepository.Update(warehouse);
             await _warehouseRepository.SaveChangesAsync();
         }
@@ -199,24 +217,28 @@ namespace Wms.Persistance.Concretes.Services
                 throw WmsErrors.WmsOfficeNotFound;
         }
 
-        private async Task<string?> GetOfficeDescriptionAsync(WmsWarehouse warehouse)
-        {
-            var office = await _officeRepository.GetSingleAsync(
-                o => o.CompanyId == warehouse.CompanyId && o.OfficeCode == warehouse.OfficeCode, tracking: false);
-            return office?.OfficeDescription;
-        }
+        private async Task<WarehouseResponse> MapToResponseAsync(WmsWarehouse warehouse) =>
+            MapToResponse(warehouse,
+                await _descriptions.GetAsync<WmsWarehouseDesc, string>(warehouse.CompanyId, [warehouse.WarehouseCode]),
+                await _descriptions.GetAsync<WmsOfficeDesc, string>(warehouse.CompanyId, [warehouse.OfficeCode]));
 
-        private static WarehouseResponse MapToResponse(WmsWarehouse warehouse, string? officeDescription) =>
-            new(warehouse.Id,
+        private static WarehouseResponse MapToResponse(WmsWarehouse warehouse,
+            IReadOnlyDictionary<string, IReadOnlyList<WmsDescriptionItem>> warehouseNames,
+            IReadOnlyDictionary<string, IReadOnlyList<WmsDescriptionItem>> officeNames)
+        {
+            var descriptions = warehouseNames.GetValueOrDefault(warehouse.WarehouseCode) ?? [];
+            return new(warehouse.Id,
                 warehouse.CompanyId,
                 warehouse.OfficeCode,
-                officeDescription,
+                WmsDescriptionNames.Default(officeNames.GetValueOrDefault(warehouse.OfficeCode)),
                 warehouse.WarehouseCode,
-                warehouse.WarehouseDescription,
+                WmsDescriptionNames.Default(descriptions),
+                descriptions,
                 warehouse.WarehouseTypeCode,
                 warehouse.IsDefault,
                 warehouse.IsActive,
                 warehouse.CreatedDate,
                 warehouse.UpdatedDate);
+        }
     }
 }

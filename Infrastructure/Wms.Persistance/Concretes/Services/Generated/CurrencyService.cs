@@ -12,20 +12,23 @@ using Microsoft.EntityFrameworkCore;
 using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
+using Wms.Application.Services;
 using Wms.Application.Services.Generated;
 using Wms.Domain.Entities;
 using Wms.Domain.Exceptions;
 
 namespace Wms.Persistance.Concretes.Services.Generated
 {
-    /// <summary>Döviz (dbo.WmsCurrency) temel CRUD işlemleri.</summary>
+    /// <summary>Döviz (dbo.WmsCurrency) temel CRUD işlemleri. Adı dillere göre dbo.CurrencyDesc'tedir, kayıtla birlikte yazılır.</summary>
     public class CurrencyService : ICurrencyService
     {
         private readonly ICurrencyRepository _repository;
+        private readonly IWmsDescriptionService _descriptions;
 
-        public CurrencyService(ICurrencyRepository repository)
+        public CurrencyService(ICurrencyRepository repository, IWmsDescriptionService descriptions)
         {
             _repository = repository;
+            _descriptions = descriptions;
         }
 
         /// <summary>
@@ -42,8 +45,10 @@ namespace Wms.Persistance.Concretes.Services.Generated
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
                 var searchTerm = request.SearchTerm.ToLowerInvariant();
+                var nameRows = _descriptions.Query<WmsCurrencyDesc>();
                 query = query.Where(x =>
-                    x.CurrencyCode.ToLower().Contains(searchTerm));
+                    x.CurrencyCode.ToLower().Contains(searchTerm) ||
+                    nameRows.Any(d => d.CurrencyCode == x.CurrencyCode && d.CurrencyDescription.ToLower().Contains(searchTerm)));
             }
 
             var totalCount = await query.CountAsync(cancellationToken);
@@ -62,8 +67,10 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 .Take(pageSize)
                 .ToListAsync(cancellationToken);
 
+            var names = await _descriptions.GetAsync<WmsCurrencyDesc, string>(null, entities.Select(x => x.CurrencyCode), cancellationToken);
+
             return PagedResult<CurrencyResponse>.Create(
-                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
+                entities.Select(x => MapToResponse(x, names)).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<CurrencyResponse> GetByIdAsync(Guid id)
@@ -72,44 +79,55 @@ namespace Wms.Persistance.Concretes.Services.Generated
             if (entity is null)
                 throw WmsErrors.WmsCurrencyNotFound;
 
-            return MapToResponse(entity);
+            return MapToResponse(entity, await _descriptions.GetAsync<WmsCurrencyDesc, string>(null, [entity.CurrencyCode]));
         }
 
+        /// <summary>Kaydı ve adlarını tek işlemde yazar (zorunlu dilde ad gerekir); ad tablosu koda bağlı olduğundan önce kayıt yazılır.</summary>
         public async Task<CurrencyResponse> CreateAsync(CreateCurrencyRequest request, Guid userId)
         {
-            var now = DateTime.UtcNow;
-            var entity = new WmsCurrency
+            WmsCurrency? entity = null;
+            await _descriptions.InTransactionAsync(async ct =>
             {
-                Id = Guid.NewGuid(),
-                CurrencyCode = request.CurrencyCode,
-                IsActive = request.IsActive,
-                CreatedUserId = userId,
-                LastUpdatedUserId = userId,
-                CreatedDate = now,
-                UpdatedDate = now
-            };
+                var now = DateTime.UtcNow;
+                entity = new WmsCurrency
+                {
+                    Id = Guid.NewGuid(),
+                    CurrencyCode = request.CurrencyCode,
+                    IsActive = request.IsActive,
+                    CreatedUserId = userId,
+                    LastUpdatedUserId = userId,
+                    CreatedDate = now,
+                    UpdatedDate = now
+                };
 
-            await _repository.AddAsync(entity);
-            await _repository.SaveChangesAsync();
+                await _repository.AddAsync(entity);
+                await _repository.SaveChangesAsync();
+                await _descriptions.StageAsync<WmsCurrencyDesc, string>(null, entity.CurrencyCode, request.Descriptions ?? [], userId, ct);
+            });
 
-            return MapToResponse(entity);
+            return MapToResponse(entity!, await _descriptions.GetAsync<WmsCurrencyDesc, string>(null, [entity!.CurrencyCode]));
         }
 
+        /// <summary>Kaydı günceller; Descriptions verilmişse adları ona eşitler (verilmezse adlar değişmez). Kod değiştirilemez.</summary>
         public async Task UpdateAsync(Guid id, UpdateCurrencyRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)
                 throw WmsErrors.WmsCurrencyNotFound;
+            if (!string.Equals(entity.CurrencyCode, request.CurrencyCode, StringComparison.Ordinal))
+                throw WmsErrors.DefinitionCodeLocked;
 
             entity.CurrencyCode = request.CurrencyCode;
             entity.IsActive = request.IsActive;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
 
+            await _descriptions.StageAsync<WmsCurrencyDesc, string>(null, entity.CurrencyCode, request.Descriptions, userId);
             _repository.Update(entity);
             await _repository.SaveChangesAsync();
         }
 
+        /// <summary>Kaydı siler; adları veritabanında kayıtla birlikte silinir (ON DELETE CASCADE).</summary>
         public async Task DeleteAsync(Guid id)
         {
             var entity = await _repository.GetByIdAsync(id);
@@ -120,14 +138,19 @@ namespace Wms.Persistance.Concretes.Services.Generated
             await _repository.SaveChangesAsync();
         }
 
-        private static CurrencyResponse MapToResponse(WmsCurrency entity) =>
-            new(
+        private static CurrencyResponse MapToResponse(WmsCurrency entity, IReadOnlyDictionary<string, IReadOnlyList<WmsDescriptionItem>> names)
+        {
+            var descriptions = names.GetValueOrDefault(entity.CurrencyCode) ?? [];
+            return new(
                 entity.Id,
                 entity.CurrencyCode,
                 entity.IsActive,
+                WmsDescriptionNames.Default(descriptions),
+                descriptions,
                 entity.CreatedUserId,
                 entity.CreatedDate,
                 entity.LastUpdatedUserId,
                 entity.UpdatedDate);
+        }
     }
 }

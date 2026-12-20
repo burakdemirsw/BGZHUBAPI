@@ -15,7 +15,6 @@ namespace Wms.Persistance.Context.Configurations
             builder.ToTable("WmsBankTransTypes", "dbo");
             builder.HasKey(e => e.Id);
             builder.Property(e => e.BankTransTypeCode).IsRequired();
-            builder.Property(e => e.BankTransTypeDescription).HasMaxLength(200).IsRequired();
             builder.Property(e => e.IsActive).IsRequired();
             builder.Property(e => e.CreatedUserId).IsRequired();
             builder.Property(e => e.LastUpdatedUserId).IsRequired();

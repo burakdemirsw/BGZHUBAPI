@@ -11,7 +11,6 @@ namespace Wms.Domain.Entities
     public class WmsItemBarcodeType : WmsBaseEntity
     {
         public string BarcodeTypeCode { get; set; } = string.Empty;
-        public string BarcodeTypeDescription { get; set; } = string.Empty;
         public byte? BarcodeLength { get; set; }
         public bool IsActive { get; set; }
     }

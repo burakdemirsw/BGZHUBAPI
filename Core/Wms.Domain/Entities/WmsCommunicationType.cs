@@ -11,7 +11,6 @@ namespace Wms.Domain.Entities
     public class WmsCommunicationType : WmsBaseEntity
     {
         public byte CommunicationTypeCode { get; set; }
-        public string CommunicationTypeDescription { get; set; } = string.Empty;
         public bool IsActive { get; set; }
     }
 }

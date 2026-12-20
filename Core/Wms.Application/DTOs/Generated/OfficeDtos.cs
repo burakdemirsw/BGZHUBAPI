@@ -3,6 +3,8 @@
 // Elle duzenlemeyin; ozellestirmek icin entity adini MANUAL kumesine ekleyip dosyayi tasiyin.
 // </auto-generated>
 using System;
+using System.Collections.Generic;
+using Wms.Application.DTOs.Common;
 
 namespace Wms.Application.DTOs.Generated
 {
@@ -11,10 +13,11 @@ namespace Wms.Application.DTOs.Generated
         Guid Id,
         Guid CompanyId,
         string OfficeCode,
-        string OfficeDescription,
         string? Phone,
         string? Email,
         bool IsActive,
+        string? OfficeDescription,
+        IReadOnlyList<WmsDescriptionItem> Descriptions,
         Guid CreatedUserId,
         DateTime CreatedDate,
         Guid LastUpdatedUserId,
@@ -23,15 +26,15 @@ namespace Wms.Application.DTOs.Generated
     public record CreateOfficeRequest(
         Guid CompanyId,
         string OfficeCode,
-        string OfficeDescription,
         string? Phone,
         string? Email,
-        bool IsActive);
+        bool IsActive,
+        IReadOnlyList<WmsDescriptionItem>? Descriptions);
 
     public record UpdateOfficeRequest(
         string OfficeCode,
-        string OfficeDescription,
         string? Phone,
         string? Email,
-        bool IsActive);
+        bool IsActive,
+        IReadOnlyList<WmsDescriptionItem>? Descriptions);
 }

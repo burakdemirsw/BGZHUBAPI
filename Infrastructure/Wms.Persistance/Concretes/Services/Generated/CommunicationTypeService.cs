@@ -12,20 +12,23 @@ using Microsoft.EntityFrameworkCore;
 using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
+using Wms.Application.Services;
 using Wms.Application.Services.Generated;
 using Wms.Domain.Entities;
 using Wms.Domain.Exceptions;
 
 namespace Wms.Persistance.Concretes.Services.Generated
 {
-    /// <summary>İletişim tipi (dbo.WmsCommunicationTypes) temel CRUD işlemleri.</summary>
+    /// <summary>İletişim tipi (dbo.WmsCommunicationTypes) temel CRUD işlemleri. Adı dillere göre dbo.CommunicationTypeDesc'tedir, kayıtla birlikte yazılır.</summary>
     public class CommunicationTypeService : ICommunicationTypeService
     {
         private readonly ICommunicationTypeRepository _repository;
+        private readonly IWmsDescriptionService _descriptions;
 
-        public CommunicationTypeService(ICommunicationTypeRepository repository)
+        public CommunicationTypeService(ICommunicationTypeRepository repository, IWmsDescriptionService descriptions)
         {
             _repository = repository;
+            _descriptions = descriptions;
         }
 
         /// <summary>
@@ -42,8 +45,9 @@ namespace Wms.Persistance.Concretes.Services.Generated
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
                 var searchTerm = request.SearchTerm.ToLowerInvariant();
+                var nameRows = _descriptions.Query<WmsCommunicationTypeDesc>();
                 query = query.Where(x =>
-                    x.CommunicationTypeDescription.ToLower().Contains(searchTerm));
+                    nameRows.Any(d => d.CommunicationTypeCode == x.CommunicationTypeCode && d.CommunicationTypeDescription.ToLower().Contains(searchTerm)));
             }
 
             var totalCount = await query.CountAsync(cancellationToken);
@@ -51,7 +55,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
             query = request.SortBy?.ToLowerInvariant() switch
             {
                 "communicationtypecode" => request.SortDescending ? query.OrderByDescending(x => x.CommunicationTypeCode) : query.OrderBy(x => x.CommunicationTypeCode),
-                "communicationtypedescription" => request.SortDescending ? query.OrderByDescending(x => x.CommunicationTypeDescription) : query.OrderBy(x => x.CommunicationTypeDescription),
                 "isactive" => request.SortDescending ? query.OrderByDescending(x => x.IsActive) : query.OrderBy(x => x.IsActive),
                 "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
                 "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
@@ -63,8 +66,10 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 .Take(pageSize)
                 .ToListAsync(cancellationToken);
 
+            var names = await _descriptions.GetAsync<WmsCommunicationTypeDesc, byte>(null, entities.Select(x => x.CommunicationTypeCode), cancellationToken);
+
             return PagedResult<CommunicationTypeResponse>.Create(
-                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
+                entities.Select(x => MapToResponse(x, names)).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<CommunicationTypeResponse> GetByIdAsync(Guid id)
@@ -73,46 +78,55 @@ namespace Wms.Persistance.Concretes.Services.Generated
             if (entity is null)
                 throw WmsErrors.WmsCommunicationTypeNotFound;
 
-            return MapToResponse(entity);
+            return MapToResponse(entity, await _descriptions.GetAsync<WmsCommunicationTypeDesc, byte>(null, [entity.CommunicationTypeCode]));
         }
 
+        /// <summary>Kaydı ve adlarını tek işlemde yazar (zorunlu dilde ad gerekir); ad tablosu koda bağlı olduğundan önce kayıt yazılır.</summary>
         public async Task<CommunicationTypeResponse> CreateAsync(CreateCommunicationTypeRequest request, Guid userId)
         {
-            var now = DateTime.UtcNow;
-            var entity = new WmsCommunicationType
+            WmsCommunicationType? entity = null;
+            await _descriptions.InTransactionAsync(async ct =>
             {
-                Id = Guid.NewGuid(),
-                CommunicationTypeCode = request.CommunicationTypeCode,
-                CommunicationTypeDescription = request.CommunicationTypeDescription,
-                IsActive = request.IsActive,
-                CreatedUserId = userId,
-                LastUpdatedUserId = userId,
-                CreatedDate = now,
-                UpdatedDate = now
-            };
+                var now = DateTime.UtcNow;
+                entity = new WmsCommunicationType
+                {
+                    Id = Guid.NewGuid(),
+                    CommunicationTypeCode = request.CommunicationTypeCode,
+                    IsActive = request.IsActive,
+                    CreatedUserId = userId,
+                    LastUpdatedUserId = userId,
+                    CreatedDate = now,
+                    UpdatedDate = now
+                };
 
-            await _repository.AddAsync(entity);
-            await _repository.SaveChangesAsync();
+                await _repository.AddAsync(entity);
+                await _repository.SaveChangesAsync();
+                await _descriptions.StageAsync<WmsCommunicationTypeDesc, byte>(null, entity.CommunicationTypeCode, request.Descriptions ?? [], userId, ct);
+            });
 
-            return MapToResponse(entity);
+            return MapToResponse(entity!, await _descriptions.GetAsync<WmsCommunicationTypeDesc, byte>(null, [entity!.CommunicationTypeCode]));
         }
 
+        /// <summary>Kaydı günceller; Descriptions verilmişse adları ona eşitler (verilmezse adlar değişmez). Kod değiştirilemez.</summary>
         public async Task UpdateAsync(Guid id, UpdateCommunicationTypeRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)
                 throw WmsErrors.WmsCommunicationTypeNotFound;
+            if (entity.CommunicationTypeCode != request.CommunicationTypeCode)
+                throw WmsErrors.DefinitionCodeLocked;
 
             entity.CommunicationTypeCode = request.CommunicationTypeCode;
-            entity.CommunicationTypeDescription = request.CommunicationTypeDescription;
             entity.IsActive = request.IsActive;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
 
+            await _descriptions.StageAsync<WmsCommunicationTypeDesc, byte>(null, entity.CommunicationTypeCode, request.Descriptions, userId);
             _repository.Update(entity);
             await _repository.SaveChangesAsync();
         }
 
+        /// <summary>Kaydı siler; adları veritabanında kayıtla birlikte silinir (ON DELETE CASCADE).</summary>
         public async Task DeleteAsync(Guid id)
         {
             var entity = await _repository.GetByIdAsync(id);
@@ -123,15 +137,19 @@ namespace Wms.Persistance.Concretes.Services.Generated
             await _repository.SaveChangesAsync();
         }
 
-        private static CommunicationTypeResponse MapToResponse(WmsCommunicationType entity) =>
-            new(
+        private static CommunicationTypeResponse MapToResponse(WmsCommunicationType entity, IReadOnlyDictionary<byte, IReadOnlyList<WmsDescriptionItem>> names)
+        {
+            var descriptions = names.GetValueOrDefault(entity.CommunicationTypeCode) ?? [];
+            return new(
                 entity.Id,
                 entity.CommunicationTypeCode,
-                entity.CommunicationTypeDescription,
                 entity.IsActive,
+                WmsDescriptionNames.Default(descriptions),
+                descriptions,
                 entity.CreatedUserId,
                 entity.CreatedDate,
                 entity.LastUpdatedUserId,
                 entity.UpdatedDate);
+        }
     }
 }

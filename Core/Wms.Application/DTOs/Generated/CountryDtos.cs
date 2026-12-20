@@ -3,6 +3,8 @@
 // Elle duzenlemeyin; ozellestirmek icin entity adini MANUAL kumesine ekleyip dosyayi tasiyin.
 // </auto-generated>
 using System;
+using System.Collections.Generic;
+using Wms.Application.DTOs.Common;
 
 namespace Wms.Application.DTOs.Generated
 {
@@ -12,6 +14,8 @@ namespace Wms.Application.DTOs.Generated
         string CountryCode,
         string? CountryISOCode,
         bool IsActive,
+        string? CountryDescription,
+        IReadOnlyList<WmsDescriptionItem> Descriptions,
         Guid CreatedUserId,
         DateTime CreatedDate,
         Guid LastUpdatedUserId,
@@ -20,10 +24,12 @@ namespace Wms.Application.DTOs.Generated
     public record CreateCountryRequest(
         string CountryCode,
         string? CountryISOCode,
-        bool IsActive);
+        bool IsActive,
+        IReadOnlyList<WmsDescriptionItem>? Descriptions);
 
     public record UpdateCountryRequest(
         string CountryCode,
         string? CountryISOCode,
-        bool IsActive);
+        bool IsActive,
+        IReadOnlyList<WmsDescriptionItem>? Descriptions);
 }

@@ -28,10 +28,12 @@ namespace Wms.Persistance.Concretes.Services.Items
         {
             await EnsureDefaultsAsync(companyId, userId, cancellationToken);
 
-            var itemTypes = await context.Set<WmsItemType>().AsNoTracking()
-                .OrderBy(t => t.ItemTypeCode)
-                .Select(t => new WmsCodeOption(t.ItemTypeCode.ToString(), t.ItemTypeDescription, t.IsActive))
-                .ToListAsync(cancellationToken);
+            var itemTypeNames = await context.Set<WmsItemTypeDesc>().AsNoTracking()
+                .Where(d => d.LangCode == Lang)
+                .ToDictionaryAsync(d => d.ItemTypeCode, d => d.ItemTypeDescription, cancellationToken);
+            var itemTypes = (await context.Set<WmsItemType>().AsNoTracking().OrderBy(t => t.ItemTypeCode).ToListAsync(cancellationToken))
+                .Select(t => new WmsCodeOption(t.ItemTypeCode.ToString(), itemTypeNames.GetValueOrDefault(t.ItemTypeCode), t.IsActive))
+                .ToList();
 
             var dimTypeNames = await context.Set<WmsItemDimTypeDesc>().AsNoTracking()
                 .Where(d => d.LangCode == Lang)
@@ -70,10 +72,10 @@ namespace Wms.Persistance.Concretes.Services.Items
                 .Select(l => new WmsLanguageOption(l.DataLanguageCode, languageNames.GetValueOrDefault(l.DataLanguageCode) ?? l.DataLanguageCode, l.IsRequired))
                 .ToList();
 
-            var barcodeTypes = await context.Set<WmsItemBarcodeType>().AsNoTracking()
-                .OrderBy(t => t.BarcodeTypeCode)
-                .Select(t => new WmsCodeOption(t.BarcodeTypeCode, t.BarcodeTypeDescription, t.IsActive))
-                .ToListAsync(cancellationToken);
+            var barcodeTypes = await CodeOptionsAsync(
+                context.Set<WmsItemBarcodeType>().Select(t => new CodeRow(t.BarcodeTypeCode, t.IsActive, 0)),
+                context.Set<WmsItemBarcodeTypeDesc>().Where(d => d.LangCode == Lang).Select(d => new NameRow(d.BarcodeTypeCode, d.BarcodeTypeDescription)),
+                cancellationToken);
 
             return new WmsItemFormOptions(
                 itemTypes,

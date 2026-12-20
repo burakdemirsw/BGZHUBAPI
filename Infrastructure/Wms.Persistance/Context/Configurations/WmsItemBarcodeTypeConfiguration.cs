@@ -15,7 +15,6 @@ namespace Wms.Persistance.Context.Configurations
             builder.ToTable("WmsItemBarcodeTypes", "dbo");
             builder.HasKey(e => e.Id);
             builder.Property(e => e.BarcodeTypeCode).HasMaxLength(20).IsRequired();
-            builder.Property(e => e.BarcodeTypeDescription).HasMaxLength(200).IsRequired();
             builder.Property(e => e.IsActive).IsRequired();
             builder.Property(e => e.CreatedUserId).IsRequired();
             builder.Property(e => e.LastUpdatedUserId).IsRequired();

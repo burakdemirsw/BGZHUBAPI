@@ -37,8 +37,36 @@ MANUAL = {'WmsWarehouse', 'WmsOrderImportSetting', 'WmsOperationLog', 'WmsCompan
           'WmsTextileCareSymbolGr', 'WmsTextileCareSymbolGrDesc', 'WmsTextileCareSymbol', 'WmsTextileCareSymbolDesc',
           'WmsItemTextileCareTemplate', 'WmsItemTextileCareTemplateDesc', 'WmsItemTextileCareTemplateSymbol',
           'WmsItemTextileCareSymbol',
+          # Tanim adlari (2026-12-21): adi ana tablodan Desc tablosuna tasinan tanimlarin ad tablolari. Ad ana kaydin ucundan
+          # (DESCRIBED, IWmsDescriptionService) yazilir; ayri ucu yoktur.
+          'WmsOfficeDesc', 'WmsWarehouseDesc', 'WmsItemTypeDesc', 'WmsItemBarcodeTypeDesc', 'WmsCommunicationTypeDesc',
+          'WmsPaymentTypeDesc', 'WmsCreditCardPaymentTypeDesc', 'WmsCashTransTypeDesc', 'WmsBankTransTypeDesc', 'WmsDebitTypeDesc',
           # Raf fisleri (Raf Takip menusu): satir okutmak stok motoruna yazar, yalniz WmsShelfProcessesController'dan yazilir.
           'WmsShelfProcess', 'WmsShelfProcessLine'}
+
+# Adi dil tablosunda (XxxDesc, LangCode -> WmsDataLanguage; Nebim cdXxxDesc) duran tanimlar. Kural (kullanici, 2026-12-21): tanimin adi
+# ana tabloda tutulmaz. Uretilen uc adi ana kayitla birlikte okur / yazar (IWmsDescriptionService): istekte Descriptions (dil + ad,
+# yeni kayitta zorunlu dil TR), yanitta ad (TR) ve Descriptions; arama adda da calisir; kayitli tanimin kodu degistirilemez (ad
+# tablosu koda bagli). Deger: (ad tablosu sinifi, kod alani, ad alani). Kodu tek alan olan tanimlar icindir.
+DESCRIBED = {
+    'WmsColor': ('WmsColorDesc', 'ColorCode', 'ColorDescription'),
+    'WmsCountry': ('WmsCountryDesc', 'CountryCode', 'CountryDescription'),
+    'WmsState': ('WmsStateDesc', 'StateCode', 'StateDescription'),
+    'WmsCity': ('WmsCityDesc', 'CityCode', 'CityDescription'),
+    'WmsDistrict': ('WmsDistrictDesc', 'DistrictCode', 'DistrictDescription'),
+    'WmsTaxOffice': ('WmsTaxOfficeDesc', 'TaxOfficeCode', 'TaxOfficeDescription'),
+    'WmsCurrency': ('WmsCurrencyDesc', 'CurrencyCode', 'CurrencyDescription'),
+    'WmsBatch': ('WmsBatchDesc', 'BatchCode', 'BatchDescription'),
+    'WmsOffice': ('WmsOfficeDesc', 'OfficeCode', 'OfficeDescription'),
+    'WmsItemBarcodeType': ('WmsItemBarcodeTypeDesc', 'BarcodeTypeCode', 'BarcodeTypeDescription'),
+    'WmsCommunicationType': ('WmsCommunicationTypeDesc', 'CommunicationTypeCode', 'CommunicationTypeDescription'),
+    'WmsItemType': ('WmsItemTypeDesc', 'ItemTypeCode', 'ItemTypeDescription'),
+    'WmsPaymentType': ('WmsPaymentTypeDesc', 'PaymentTypeCode', 'PaymentTypeDescription'),
+    'WmsCreditCardPaymentType': ('WmsCreditCardPaymentTypeDesc', 'CreditCardPaymentTypeCode', 'CreditCardPaymentTypeDescription'),
+    'WmsCashTransType': ('WmsCashTransTypeDesc', 'CashTransTypeCode', 'CashTransTypeDescription'),
+    'WmsBankTransType': ('WmsBankTransTypeDesc', 'BankTransTypeCode', 'BankTransTypeDescription'),
+    'WmsDebitType': ('WmsDebitTypeDesc', 'DebitTypeCode', 'DebitTypeDescription'),
+}
 
 # CompanyId'si olmayan belge alt satirlari -> (ust belgeye baglandigi kolon, ust belge). Sirketi ust belgeden bulunur;
 # API'de ayni eslesme WmsRecordCompanyResolver.ParentReferences'tadir, ikisi birlikte degisir.
@@ -261,10 +289,18 @@ for e in entities:
         return ',\r\n'.join('%s%s %s' % (indent, p['type'], p['name']) for p in props)
 
     # ── DTO ────────────────────────────────────────────────────────────────
-    resp_props = [{'type': 'Guid', 'name': 'Id'}] + e['props'] + [
+    described = DESCRIBED.get(cls)
+    if described:
+        desc_cls, desc_code, desc_text = described
+        code_type = next(p['type'] for p in e['props'] if p['name'] == desc_code)
+    name_props = ([{'type': 'string?', 'name': desc_text},
+                   {'type': 'IReadOnlyList<WmsDescriptionItem>', 'name': 'Descriptions'}] if described else [])
+    req_names = [{'type': 'IReadOnlyList<WmsDescriptionItem>?', 'name': 'Descriptions'}] if described else []
+    resp_props = [{'type': 'Guid', 'name': 'Id'}] + e['props'] + name_props + [
         {'type': 'Guid', 'name': 'CreatedUserId'}, {'type': 'DateTime', 'name': 'CreatedDate'},
         {'type': 'Guid', 'name': 'LastUpdatedUserId'}, {'type': 'DateTime', 'name': 'UpdatedDate'}]
-    write(os.path.join(OUT['dto'], short + 'Dtos.cs'), HEADER + """using System;
+    dto_usings = 'using System;\r\nusing System.Collections.Generic;\r\nusing Wms.Application.DTOs.Common;' if described else 'using System;'
+    write(os.path.join(OUT['dto'], short + 'Dtos.cs'), HEADER + dto_usings + """
 
 namespace Wms.Application.DTOs.Generated
 {
@@ -278,7 +314,7 @@ namespace Wms.Application.DTOs.Generated
     public record Update%sRequest(
 %s);
 }
-""" % (tr, e['table'], short, params(resp_props), short, params(writable), short, params(updatable)))
+""" % (tr, e['table'], short, params(resp_props), short, params(writable + req_names), short, params(updatable + req_names)))
 
     # ── repository ─────────────────────────────────────────────────────────
     write(os.path.join(OUT['irepo'], 'I%sRepository.cs' % short), HEADER + """using Application.Repositories;
@@ -339,19 +375,23 @@ namespace Wms.Application.Services.Generated
     # Arama tablonun metin kolonlarinda, siralama da tum kolonlarinda calisir; ikisi de
     # entity'den uretilir, boylece yeni kolon eklendiginde listeleme kendiliginden kapsar.
     search_props = [p for p in e['props'] if p['type'] in ('string', 'string?')]
-    if search_props:
+    if search_props or described:
         conditions = ' ||\r\n                    '.join(
-            ('x.%s.ToLower().Contains(searchTerm)' % p['name']) if p['type'] == 'string'
-            else ('(x.%s != null && x.%s.ToLower().Contains(searchTerm))' % (p['name'], p['name']))
-            for p in search_props)
+            [('x.%s.ToLower().Contains(searchTerm)' % p['name']) if p['type'] == 'string'
+             else ('(x.%s != null && x.%s.ToLower().Contains(searchTerm))' % (p['name'], p['name']))
+             for p in search_props] +
+            # Ad her dilde aranir
+            (['nameRows.Any(d => %sd.%s == x.%s && d.%s.ToLower().Contains(searchTerm))'
+              % ('d.CompanyId == x.CompanyId && ' if has_company else '', desc_code, desc_code, desc_text)] if described else []))
+        names_query = ('\r\n                var nameRows = _descriptions.Query<%s>();' % desc_cls) if described else ''
         search_block = """
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
-                var searchTerm = request.SearchTerm.ToLowerInvariant();
+                var searchTerm = request.SearchTerm.ToLowerInvariant();%s
                 query = query.Where(x =>
                     %s);
             }
-""" % conditions
+""" % (names_query, conditions)
     else:
         search_block = ''
 
@@ -397,13 +437,21 @@ namespace Wms.Application.Services.Generated
                 .Skip((pageNumber - 1) * pageSize)
                 .Take(pageSize)
                 .ToListAsync(cancellationToken);
-
+%s
             return PagedResult<%sResponse>.Create(
-                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
-        }""" % (short, request_type, source_query, search_block, sort_cases, short)
+                entities.Select(%s).ToList(), pageNumber, pageSize, totalCount);
+        }""" % (short, request_type, source_query, search_block, sort_cases,
+       ('\r\n            var names = await _descriptions.GetAsync<%s, %s>(%s, entities.Select(x => x.%s), cancellationToken);\r\n'
+        % (desc_cls, code_type, 'request.CompanyId' if has_company else 'null', desc_code)) if described else '',
+       short, 'x => MapToResponse(x, names)' if described else 'MapToResponse')
 
     assigns_create = '\r\n'.join('                %s = request.%s,' % (p['name'], p['name']) for p in writable)
     assigns_update = '\r\n'.join('            entity.%s = request.%s;' % (p['name'], p['name']) for p in updatable)
+    map_args_described = ',\r\n'.join(['                entity.Id'] +
+                                      ['                entity.%s' % p['name'] for p in e['props']] +
+                                      ['                WmsDescriptionNames.Default(descriptions)', '                descriptions',
+                                       '                entity.CreatedUserId', '                entity.CreatedDate',
+                                       '                entity.LastUpdatedUserId', '                entity.UpdatedDate'])
     map_args = ',\r\n'.join(['                entity.Id'] +
                             ['                entity.%s' % p['name'] for p in e['props']] +
                             ['                entity.CreatedUserId', '                entity.CreatedDate',
@@ -413,7 +461,121 @@ namespace Wms.Application.Services.Generated
     parent_param = ', I%sRepository parentRepository' % parent_short if parent_short else ''
     parent_assign = '\r\n            _parentRepository = parentRepository;' if parent_short else ''
 
-    write(os.path.join(OUT['svc'], '%sService.cs' % short), HEADER + """using System;
+    if described:
+        company_arg = 'entity.CompanyId' if has_company else 'null'
+        code_assert = ('            if (!string.Equals(entity.%s, request.%s, StringComparison.Ordinal))' % (desc_code, desc_code)
+                       if code_type == 'string' else
+                       '            if (entity.%s != request.%s)' % (desc_code, desc_code))
+        write(os.path.join(OUT['svc'], '%sService.cs' % short), HEADER + """using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Application.DTOs.Common;
+using Microsoft.EntityFrameworkCore;
+using Wms.Application.DTOs.Common;
+using Wms.Application.DTOs.Generated;
+using Wms.Application.Repositories.Generated;
+using Wms.Application.Services;
+using Wms.Application.Services.Generated;
+using Wms.Domain.Entities;
+using Wms.Domain.Exceptions;
+
+namespace Wms.Persistance.Concretes.Services.Generated
+{
+    /// <summary>%s (dbo.%s) temel CRUD işlemleri. Adı dillere göre dbo.%s'tedir, kayıtla birlikte yazılır.</summary>
+    public class %sService : I%sService
+    {
+        private readonly I%sRepository _repository;
+        private readonly IWmsDescriptionService _descriptions;
+%s
+        public %sService(I%sRepository repository, IWmsDescriptionService descriptions%s)
+        {
+            _repository = repository;
+            _descriptions = descriptions;%s
+        }
+
+%s
+
+        public async Task<%sResponse> GetByIdAsync(Guid id)
+        {
+            var entity = await _repository.GetByIdAsync(id);
+            if (entity is null)
+                throw WmsErrors.%sNotFound;
+
+            return MapToResponse(entity, await _descriptions.GetAsync<%s, %s>(%s, [entity.%s]));
+        }
+
+        /// <summary>Kaydı ve adlarını tek işlemde yazar (zorunlu dilde ad gerekir); ad tablosu koda bağlı olduğundan önce kayıt yazılır.</summary>
+        public async Task<%sResponse> CreateAsync(Create%sRequest request, Guid userId)
+        {
+            %s? entity = null;
+            await _descriptions.InTransactionAsync(async ct =>
+            {
+                var now = DateTime.UtcNow;
+                entity = new %s
+                {
+                    Id = Guid.NewGuid(),
+%s
+                    CreatedUserId = userId,
+                    LastUpdatedUserId = userId,
+                    CreatedDate = now,
+                    UpdatedDate = now
+                };
+
+                await _repository.AddAsync(entity);
+                await _repository.SaveChangesAsync();
+                await _descriptions.StageAsync<%s, %s>(%s, entity.%s, request.Descriptions ?? [], userId, ct);
+            });
+
+            return MapToResponse(entity!, await _descriptions.GetAsync<%s, %s>(%s, [entity!.%s]));
+        }
+
+        /// <summary>Kaydı günceller; Descriptions verilmişse adları ona eşitler (verilmezse adlar değişmez). Kod değiştirilemez.</summary>
+        public async Task UpdateAsync(Guid id, Update%sRequest request, Guid userId)
+        {
+            var entity = await _repository.GetByIdAsync(id);
+            if (entity is null)
+                throw WmsErrors.%sNotFound;
+%s
+                throw WmsErrors.DefinitionCodeLocked;
+
+%s
+            entity.LastUpdatedUserId = userId;
+            entity.UpdatedDate = DateTime.UtcNow;
+
+            await _descriptions.StageAsync<%s, %s>(%s, entity.%s, request.Descriptions, userId);
+            _repository.Update(entity);
+            await _repository.SaveChangesAsync();
+        }
+
+        /// <summary>Kaydı siler; adları veritabanında kayıtla birlikte silinir (ON DELETE CASCADE).</summary>
+        public async Task DeleteAsync(Guid id)
+        {
+            var entity = await _repository.GetByIdAsync(id);
+            if (entity is null)
+                throw WmsErrors.%sNotFound;
+
+            _repository.Remove(entity);
+            await _repository.SaveChangesAsync();
+        }
+
+        private static %sResponse MapToResponse(%s entity, IReadOnlyDictionary<%s, IReadOnlyList<WmsDescriptionItem>> names)
+        {
+            var descriptions = names.GetValueOrDefault(entity.%s) ?? [];
+            return new(
+%s);
+        }
+    }
+}
+""" % (tr, e['table'], desc_cls[3:], short, short, short, parent_field, short, short, parent_param, parent_assign, list_impl,
+       short, cls, desc_cls, code_type, company_arg, desc_code,
+       short, short, cls, cls, '\r\n'.join('                    %s = request.%s,' % (p['name'], p['name']) for p in writable),
+       desc_cls, code_type, company_arg, desc_code, desc_cls, code_type, company_arg, desc_code,
+       short, cls, code_assert, assigns_update, desc_cls, code_type, company_arg, desc_code, cls,
+       short, cls, code_type, desc_code, map_args_described))
+    else:
+      write(os.path.join(OUT['svc'], '%sService.cs' % short), HEADER + """using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;

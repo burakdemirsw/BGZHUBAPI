@@ -3,6 +3,8 @@
 // Elle duzenlemeyin; ozellestirmek icin entity adini MANUAL kumesine ekleyip dosyayi tasiyin.
 // </auto-generated>
 using System;
+using System.Collections.Generic;
+using Wms.Application.DTOs.Common;
 
 namespace Wms.Application.DTOs.Generated
 {
@@ -11,6 +13,8 @@ namespace Wms.Application.DTOs.Generated
         Guid Id,
         string CurrencyCode,
         bool IsActive,
+        string? CurrencyDescription,
+        IReadOnlyList<WmsDescriptionItem> Descriptions,
         Guid CreatedUserId,
         DateTime CreatedDate,
         Guid LastUpdatedUserId,
@@ -18,9 +22,11 @@ namespace Wms.Application.DTOs.Generated
 
     public record CreateCurrencyRequest(
         string CurrencyCode,
-        bool IsActive);
+        bool IsActive,
+        IReadOnlyList<WmsDescriptionItem>? Descriptions);
 
     public record UpdateCurrencyRequest(
         string CurrencyCode,
-        bool IsActive);
+        bool IsActive,
+        IReadOnlyList<WmsDescriptionItem>? Descriptions);
 }

@@ -12,20 +12,23 @@ using Microsoft.EntityFrameworkCore;
 using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
+using Wms.Application.Services;
 using Wms.Application.Services.Generated;
 using Wms.Domain.Entities;
 using Wms.Domain.Exceptions;
 
 namespace Wms.Persistance.Concretes.Services.Generated
 {
-    /// <summary>Barkod tipi (dbo.WmsItemBarcodeTypes) temel CRUD işlemleri.</summary>
+    /// <summary>Barkod tipi (dbo.WmsItemBarcodeTypes) temel CRUD işlemleri. Adı dillere göre dbo.ItemBarcodeTypeDesc'tedir, kayıtla birlikte yazılır.</summary>
     public class ItemBarcodeTypeService : IItemBarcodeTypeService
     {
         private readonly IItemBarcodeTypeRepository _repository;
+        private readonly IWmsDescriptionService _descriptions;
 
-        public ItemBarcodeTypeService(IItemBarcodeTypeRepository repository)
+        public ItemBarcodeTypeService(IItemBarcodeTypeRepository repository, IWmsDescriptionService descriptions)
         {
             _repository = repository;
+            _descriptions = descriptions;
         }
 
         /// <summary>
@@ -42,9 +45,10 @@ namespace Wms.Persistance.Concretes.Services.Generated
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
                 var searchTerm = request.SearchTerm.ToLowerInvariant();
+                var nameRows = _descriptions.Query<WmsItemBarcodeTypeDesc>();
                 query = query.Where(x =>
                     x.BarcodeTypeCode.ToLower().Contains(searchTerm) ||
-                    x.BarcodeTypeDescription.ToLower().Contains(searchTerm));
+                    nameRows.Any(d => d.BarcodeTypeCode == x.BarcodeTypeCode && d.BarcodeTypeDescription.ToLower().Contains(searchTerm)));
             }
 
             var totalCount = await query.CountAsync(cancellationToken);
@@ -52,7 +56,6 @@ namespace Wms.Persistance.Concretes.Services.Generated
             query = request.SortBy?.ToLowerInvariant() switch
             {
                 "barcodetypecode" => request.SortDescending ? query.OrderByDescending(x => x.BarcodeTypeCode) : query.OrderBy(x => x.BarcodeTypeCode),
-                "barcodetypedescription" => request.SortDescending ? query.OrderByDescending(x => x.BarcodeTypeDescription) : query.OrderBy(x => x.BarcodeTypeDescription),
                 "barcodelength" => request.SortDescending ? query.OrderByDescending(x => x.BarcodeLength) : query.OrderBy(x => x.BarcodeLength),
                 "isactive" => request.SortDescending ? query.OrderByDescending(x => x.IsActive) : query.OrderBy(x => x.IsActive),
                 "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
@@ -65,8 +68,10 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 .Take(pageSize)
                 .ToListAsync(cancellationToken);
 
+            var names = await _descriptions.GetAsync<WmsItemBarcodeTypeDesc, string>(null, entities.Select(x => x.BarcodeTypeCode), cancellationToken);
+
             return PagedResult<ItemBarcodeTypeResponse>.Create(
-                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
+                entities.Select(x => MapToResponse(x, names)).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<ItemBarcodeTypeResponse> GetByIdAsync(Guid id)
@@ -75,48 +80,57 @@ namespace Wms.Persistance.Concretes.Services.Generated
             if (entity is null)
                 throw WmsErrors.WmsItemBarcodeTypeNotFound;
 
-            return MapToResponse(entity);
+            return MapToResponse(entity, await _descriptions.GetAsync<WmsItemBarcodeTypeDesc, string>(null, [entity.BarcodeTypeCode]));
         }
 
+        /// <summary>Kaydı ve adlarını tek işlemde yazar (zorunlu dilde ad gerekir); ad tablosu koda bağlı olduğundan önce kayıt yazılır.</summary>
         public async Task<ItemBarcodeTypeResponse> CreateAsync(CreateItemBarcodeTypeRequest request, Guid userId)
         {
-            var now = DateTime.UtcNow;
-            var entity = new WmsItemBarcodeType
+            WmsItemBarcodeType? entity = null;
+            await _descriptions.InTransactionAsync(async ct =>
             {
-                Id = Guid.NewGuid(),
-                BarcodeTypeCode = request.BarcodeTypeCode,
-                BarcodeTypeDescription = request.BarcodeTypeDescription,
-                BarcodeLength = request.BarcodeLength,
-                IsActive = request.IsActive,
-                CreatedUserId = userId,
-                LastUpdatedUserId = userId,
-                CreatedDate = now,
-                UpdatedDate = now
-            };
+                var now = DateTime.UtcNow;
+                entity = new WmsItemBarcodeType
+                {
+                    Id = Guid.NewGuid(),
+                    BarcodeTypeCode = request.BarcodeTypeCode,
+                    BarcodeLength = request.BarcodeLength,
+                    IsActive = request.IsActive,
+                    CreatedUserId = userId,
+                    LastUpdatedUserId = userId,
+                    CreatedDate = now,
+                    UpdatedDate = now
+                };
 
-            await _repository.AddAsync(entity);
-            await _repository.SaveChangesAsync();
+                await _repository.AddAsync(entity);
+                await _repository.SaveChangesAsync();
+                await _descriptions.StageAsync<WmsItemBarcodeTypeDesc, string>(null, entity.BarcodeTypeCode, request.Descriptions ?? [], userId, ct);
+            });
 
-            return MapToResponse(entity);
+            return MapToResponse(entity!, await _descriptions.GetAsync<WmsItemBarcodeTypeDesc, string>(null, [entity!.BarcodeTypeCode]));
         }
 
+        /// <summary>Kaydı günceller; Descriptions verilmişse adları ona eşitler (verilmezse adlar değişmez). Kod değiştirilemez.</summary>
         public async Task UpdateAsync(Guid id, UpdateItemBarcodeTypeRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)
                 throw WmsErrors.WmsItemBarcodeTypeNotFound;
+            if (!string.Equals(entity.BarcodeTypeCode, request.BarcodeTypeCode, StringComparison.Ordinal))
+                throw WmsErrors.DefinitionCodeLocked;
 
             entity.BarcodeTypeCode = request.BarcodeTypeCode;
-            entity.BarcodeTypeDescription = request.BarcodeTypeDescription;
             entity.BarcodeLength = request.BarcodeLength;
             entity.IsActive = request.IsActive;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
 
+            await _descriptions.StageAsync<WmsItemBarcodeTypeDesc, string>(null, entity.BarcodeTypeCode, request.Descriptions, userId);
             _repository.Update(entity);
             await _repository.SaveChangesAsync();
         }
 
+        /// <summary>Kaydı siler; adları veritabanında kayıtla birlikte silinir (ON DELETE CASCADE).</summary>
         public async Task DeleteAsync(Guid id)
         {
             var entity = await _repository.GetByIdAsync(id);
@@ -127,16 +141,20 @@ namespace Wms.Persistance.Concretes.Services.Generated
             await _repository.SaveChangesAsync();
         }
 
-        private static ItemBarcodeTypeResponse MapToResponse(WmsItemBarcodeType entity) =>
-            new(
+        private static ItemBarcodeTypeResponse MapToResponse(WmsItemBarcodeType entity, IReadOnlyDictionary<string, IReadOnlyList<WmsDescriptionItem>> names)
+        {
+            var descriptions = names.GetValueOrDefault(entity.BarcodeTypeCode) ?? [];
+            return new(
                 entity.Id,
                 entity.BarcodeTypeCode,
-                entity.BarcodeTypeDescription,
                 entity.BarcodeLength,
                 entity.IsActive,
+                WmsDescriptionNames.Default(descriptions),
+                descriptions,
                 entity.CreatedUserId,
                 entity.CreatedDate,
                 entity.LastUpdatedUserId,
                 entity.UpdatedDate);
+        }
     }
 }

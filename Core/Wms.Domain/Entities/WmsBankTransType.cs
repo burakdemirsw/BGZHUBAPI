@@ -11,7 +11,6 @@ namespace Wms.Domain.Entities
     public class WmsBankTransType : WmsBaseEntity
     {
         public byte BankTransTypeCode { get; set; }
-        public string BankTransTypeDescription { get; set; } = string.Empty;
         public bool IsActive { get; set; }
     }
 }

@@ -16,7 +16,6 @@ namespace Wms.Persistance.Context.Configurations
             builder.HasKey(e => e.Id);
             builder.Property(e => e.CompanyId).IsRequired();
             builder.Property(e => e.OfficeCode).HasMaxLength(30).IsRequired();
-            builder.Property(e => e.OfficeDescription).HasMaxLength(200).IsRequired();
             builder.Property(e => e.Phone).HasMaxLength(50);
             builder.Property(e => e.Email).HasMaxLength(200);
             builder.Property(e => e.IsActive).IsRequired();

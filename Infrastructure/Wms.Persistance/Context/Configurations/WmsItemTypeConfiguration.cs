@@ -15,7 +15,6 @@ namespace Wms.Persistance.Context.Configurations
             builder.ToTable("WmsItemTypes", "dbo");
             builder.HasKey(e => e.Id);
             builder.Property(e => e.ItemTypeCode).IsRequired();
-            builder.Property(e => e.ItemTypeDescription).HasMaxLength(200).IsRequired();
             builder.Property(e => e.IsActive).IsRequired();
             builder.Property(e => e.CreatedUserId).IsRequired();
             builder.Property(e => e.LastUpdatedUserId).IsRequired();

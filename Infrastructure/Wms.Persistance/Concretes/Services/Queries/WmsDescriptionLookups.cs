@@ -71,13 +71,15 @@ namespace Wms.Persistance.Concretes.Services.Queries
                 .ToListAsync(cancellationToken), r => r.CurrAccTypeCode, r => r.CurrAccTypeDescription);
 
         public static async Task<Dictionary<byte, string>> GetItemTypeDescriptionsAsync(this WmsDbContext context, CancellationToken cancellationToken) =>
-            ToByteMap(await context.Set<WmsItemType>().AsNoTracking()
-                .Select(t => new { t.ItemTypeCode, t.ItemTypeDescription })
+            ToByteMap(await context.Set<WmsItemTypeDesc>().AsNoTracking()
+                .Where(d => d.LangCode == Lang)
+                .Select(d => new { d.ItemTypeCode, d.ItemTypeDescription })
                 .ToListAsync(cancellationToken), r => r.ItemTypeCode, r => r.ItemTypeDescription);
 
         public static async Task<Dictionary<byte, string>> GetCommunicationTypeDescriptionsAsync(this WmsDbContext context, CancellationToken cancellationToken) =>
-            ToByteMap(await context.Set<WmsCommunicationType>().AsNoTracking()
-                .Select(t => new { t.CommunicationTypeCode, t.CommunicationTypeDescription })
+            ToByteMap(await context.Set<WmsCommunicationTypeDesc>().AsNoTracking()
+                .Where(d => d.LangCode == Lang)
+                .Select(d => new { d.CommunicationTypeCode, d.CommunicationTypeDescription })
                 .ToListAsync(cancellationToken), r => r.CommunicationTypeCode, r => r.CommunicationTypeDescription);
 
         public static async Task<Dictionary<string, string>> GetProcessDescriptionsAsync(this WmsDbContext context, CancellationToken cancellationToken) =>
@@ -99,8 +101,9 @@ namespace Wms.Persistance.Concretes.Services.Queries
                 .ToListAsync(cancellationToken), r => r.ShipmentMethodCode, r => r.ShipmentMethodDescription);
 
         public static async Task<Dictionary<string, string>> GetBarcodeTypeDescriptionsAsync(this WmsDbContext context, CancellationToken cancellationToken) =>
-            ToCodeMap(await context.Set<WmsItemBarcodeType>().AsNoTracking()
-                .Select(t => new { t.BarcodeTypeCode, t.BarcodeTypeDescription })
+            ToCodeMap(await context.Set<WmsItemBarcodeTypeDesc>().AsNoTracking()
+                .Where(d => d.LangCode == Lang)
+                .Select(d => new { d.BarcodeTypeCode, d.BarcodeTypeDescription })
                 .ToListAsync(cancellationToken), r => r.BarcodeTypeCode, r => r.BarcodeTypeDescription);
 
         // ══════════════════════════════════════════════════════════════
@@ -154,15 +157,15 @@ namespace Wms.Persistance.Concretes.Services.Queries
         // ══════════════════════════════════════════════════════════════
 
         public static async Task<Dictionary<string, string>> GetOfficeDescriptionsAsync(this WmsDbContext context, Guid companyId, IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>
-            codes.Count == 0 ? EmptyCodeMap() : ToCodeMap(await context.Set<WmsOffice>().AsNoTracking()
-                .Where(o => o.CompanyId == companyId && codes.Contains(o.OfficeCode))
-                .Select(o => new { o.OfficeCode, o.OfficeDescription })
+            codes.Count == 0 ? EmptyCodeMap() : ToCodeMap(await context.Set<WmsOfficeDesc>().AsNoTracking()
+                .Where(d => d.CompanyId == companyId && d.LangCode == Lang && codes.Contains(d.OfficeCode))
+                .Select(d => new { d.OfficeCode, d.OfficeDescription })
                 .ToListAsync(cancellationToken), r => r.OfficeCode, r => r.OfficeDescription);
 
         public static async Task<Dictionary<string, string>> GetWarehouseDescriptionsAsync(this WmsDbContext context, Guid companyId, IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>
-            codes.Count == 0 ? EmptyCodeMap() : ToCodeMap(await context.Set<WmsWarehouse>().AsNoTracking()
-                .Where(w => w.CompanyId == companyId && codes.Contains(w.WarehouseCode))
-                .Select(w => new { w.WarehouseCode, w.WarehouseDescription })
+            codes.Count == 0 ? EmptyCodeMap() : ToCodeMap(await context.Set<WmsWarehouseDesc>().AsNoTracking()
+                .Where(d => d.CompanyId == companyId && d.LangCode == Lang && codes.Contains(d.WarehouseCode))
+                .Select(d => new { d.WarehouseCode, d.WarehouseDescription })
                 .ToListAsync(cancellationToken), r => r.WarehouseCode, r => r.WarehouseDescription);
 
         public static async Task<Dictionary<string, string>> GetStoreDescriptionsAsync(this WmsDbContext context, Guid companyId, IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>

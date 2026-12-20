@@ -12,7 +12,6 @@ namespace Wms.Domain.Entities
     {
         public Guid CompanyId { get; set; }
         public string OfficeCode { get; set; } = string.Empty;
-        public string OfficeDescription { get; set; } = string.Empty;
         public string? Phone { get; set; }
         public string? Email { get; set; }
         public bool IsActive { get; set; }

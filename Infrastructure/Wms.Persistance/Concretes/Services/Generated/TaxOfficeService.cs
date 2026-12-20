@@ -12,20 +12,23 @@ using Microsoft.EntityFrameworkCore;
 using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
+using Wms.Application.Services;
 using Wms.Application.Services.Generated;
 using Wms.Domain.Entities;
 using Wms.Domain.Exceptions;
 
 namespace Wms.Persistance.Concretes.Services.Generated
 {
-    /// <summary>Vergi dairesi (dbo.WmsTaxOffice) temel CRUD işlemleri.</summary>
+    /// <summary>Vergi dairesi (dbo.WmsTaxOffice) temel CRUD işlemleri. Adı dillere göre dbo.TaxOfficeDesc'tedir, kayıtla birlikte yazılır.</summary>
     public class TaxOfficeService : ITaxOfficeService
     {
         private readonly ITaxOfficeRepository _repository;
+        private readonly IWmsDescriptionService _descriptions;
 
-        public TaxOfficeService(ITaxOfficeRepository repository)
+        public TaxOfficeService(ITaxOfficeRepository repository, IWmsDescriptionService descriptions)
         {
             _repository = repository;
+            _descriptions = descriptions;
         }
 
         /// <summary>
@@ -42,9 +45,11 @@ namespace Wms.Persistance.Concretes.Services.Generated
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
                 var searchTerm = request.SearchTerm.ToLowerInvariant();
+                var nameRows = _descriptions.Query<WmsTaxOfficeDesc>();
                 query = query.Where(x =>
                     x.TaxOfficeCode.ToLower().Contains(searchTerm) ||
-                    (x.CityCode != null && x.CityCode.ToLower().Contains(searchTerm)));
+                    (x.CityCode != null && x.CityCode.ToLower().Contains(searchTerm)) ||
+                    nameRows.Any(d => d.TaxOfficeCode == x.TaxOfficeCode && d.TaxOfficeDescription.ToLower().Contains(searchTerm)));
             }
 
             var totalCount = await query.CountAsync(cancellationToken);
@@ -64,8 +69,10 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 .Take(pageSize)
                 .ToListAsync(cancellationToken);
 
+            var names = await _descriptions.GetAsync<WmsTaxOfficeDesc, string>(null, entities.Select(x => x.TaxOfficeCode), cancellationToken);
+
             return PagedResult<TaxOfficeResponse>.Create(
-                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
+                entities.Select(x => MapToResponse(x, names)).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<TaxOfficeResponse> GetByIdAsync(Guid id)
@@ -74,35 +81,44 @@ namespace Wms.Persistance.Concretes.Services.Generated
             if (entity is null)
                 throw WmsErrors.WmsTaxOfficeNotFound;
 
-            return MapToResponse(entity);
+            return MapToResponse(entity, await _descriptions.GetAsync<WmsTaxOfficeDesc, string>(null, [entity.TaxOfficeCode]));
         }
 
+        /// <summary>Kaydı ve adlarını tek işlemde yazar (zorunlu dilde ad gerekir); ad tablosu koda bağlı olduğundan önce kayıt yazılır.</summary>
         public async Task<TaxOfficeResponse> CreateAsync(CreateTaxOfficeRequest request, Guid userId)
         {
-            var now = DateTime.UtcNow;
-            var entity = new WmsTaxOffice
+            WmsTaxOffice? entity = null;
+            await _descriptions.InTransactionAsync(async ct =>
             {
-                Id = Guid.NewGuid(),
-                TaxOfficeCode = request.TaxOfficeCode,
-                CityCode = request.CityCode,
-                IsActive = request.IsActive,
-                CreatedUserId = userId,
-                LastUpdatedUserId = userId,
-                CreatedDate = now,
-                UpdatedDate = now
-            };
+                var now = DateTime.UtcNow;
+                entity = new WmsTaxOffice
+                {
+                    Id = Guid.NewGuid(),
+                    TaxOfficeCode = request.TaxOfficeCode,
+                    CityCode = request.CityCode,
+                    IsActive = request.IsActive,
+                    CreatedUserId = userId,
+                    LastUpdatedUserId = userId,
+                    CreatedDate = now,
+                    UpdatedDate = now
+                };
 
-            await _repository.AddAsync(entity);
-            await _repository.SaveChangesAsync();
+                await _repository.AddAsync(entity);
+                await _repository.SaveChangesAsync();
+                await _descriptions.StageAsync<WmsTaxOfficeDesc, string>(null, entity.TaxOfficeCode, request.Descriptions ?? [], userId, ct);
+            });
 
-            return MapToResponse(entity);
+            return MapToResponse(entity!, await _descriptions.GetAsync<WmsTaxOfficeDesc, string>(null, [entity!.TaxOfficeCode]));
         }
 
+        /// <summary>Kaydı günceller; Descriptions verilmişse adları ona eşitler (verilmezse adlar değişmez). Kod değiştirilemez.</summary>
         public async Task UpdateAsync(Guid id, UpdateTaxOfficeRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)
                 throw WmsErrors.WmsTaxOfficeNotFound;
+            if (!string.Equals(entity.TaxOfficeCode, request.TaxOfficeCode, StringComparison.Ordinal))
+                throw WmsErrors.DefinitionCodeLocked;
 
             entity.TaxOfficeCode = request.TaxOfficeCode;
             entity.CityCode = request.CityCode;
@@ -110,10 +126,12 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
 
+            await _descriptions.StageAsync<WmsTaxOfficeDesc, string>(null, entity.TaxOfficeCode, request.Descriptions, userId);
             _repository.Update(entity);
             await _repository.SaveChangesAsync();
         }
 
+        /// <summary>Kaydı siler; adları veritabanında kayıtla birlikte silinir (ON DELETE CASCADE).</summary>
         public async Task DeleteAsync(Guid id)
         {
             var entity = await _repository.GetByIdAsync(id);
@@ -124,15 +142,20 @@ namespace Wms.Persistance.Concretes.Services.Generated
             await _repository.SaveChangesAsync();
         }
 
-        private static TaxOfficeResponse MapToResponse(WmsTaxOffice entity) =>
-            new(
+        private static TaxOfficeResponse MapToResponse(WmsTaxOffice entity, IReadOnlyDictionary<string, IReadOnlyList<WmsDescriptionItem>> names)
+        {
+            var descriptions = names.GetValueOrDefault(entity.TaxOfficeCode) ?? [];
+            return new(
                 entity.Id,
                 entity.TaxOfficeCode,
                 entity.CityCode,
                 entity.IsActive,
+                WmsDescriptionNames.Default(descriptions),
+                descriptions,
                 entity.CreatedUserId,
                 entity.CreatedDate,
                 entity.LastUpdatedUserId,
                 entity.UpdatedDate);
+        }
     }
 }

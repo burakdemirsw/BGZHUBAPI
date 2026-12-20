@@ -18,7 +18,6 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.OfficeCode).HasMaxLength(30).IsRequired();
             builder.Property(e => e.WarehouseCode).HasMaxLength(30).IsRequired();
             builder.Property(e => e.StoreCode).HasMaxLength(30);
-            builder.Property(e => e.WarehouseDescription).HasMaxLength(200).IsRequired();
             builder.Property(e => e.WarehouseTypeCode).IsRequired();
             builder.Property(e => e.IsDefault).IsRequired();
             builder.Property(e => e.IsActive).IsRequired();

@@ -11,7 +11,6 @@ namespace Wms.Domain.Entities
     public class WmsDebitType : WmsBaseEntity
     {
         public byte DebitTypeCode { get; set; }
-        public string DebitTypeDescription { get; set; } = string.Empty;
         public bool IsActive { get; set; }
     }
 }

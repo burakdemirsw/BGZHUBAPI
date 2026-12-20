@@ -86,6 +86,8 @@ namespace Wms.Persistance
             services.AddScoped<IWmsItemGalleryService, Concretes.Services.Items.WmsItemGalleryService>();
             services.AddScoped<IWmsItemSimilarityService, Concretes.Services.Items.WmsItemSimilarityService>();
             services.AddScoped<IWmsItemTextileCareService, Concretes.Services.Items.WmsItemTextileCareService>();
+            // Tanımların adları (XxxDesc, dillere göre): tanım servisleri adı ana kayıtla birlikte bununla okur / yazar.
+            services.AddScoped<IWmsDescriptionService, Concretes.Services.Descriptions.WmsDescriptionService>();
             services.AddScoped<IWmsItemDefinitionService, Concretes.Services.Items.WmsItemDefinitionService>();
             // Sipariş Takip & İade'nin iade talepleri ve ayarları WMS tablolarını kullanır ama servisleri OrderTracking.Persistance'tadır
             // (AddOrderTrackingServices).

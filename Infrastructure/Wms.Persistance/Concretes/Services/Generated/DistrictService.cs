@@ -12,20 +12,23 @@ using Microsoft.EntityFrameworkCore;
 using Wms.Application.DTOs.Common;
 using Wms.Application.DTOs.Generated;
 using Wms.Application.Repositories.Generated;
+using Wms.Application.Services;
 using Wms.Application.Services.Generated;
 using Wms.Domain.Entities;
 using Wms.Domain.Exceptions;
 
 namespace Wms.Persistance.Concretes.Services.Generated
 {
-    /// <summary>İlçe (dbo.WmsDistrict) temel CRUD işlemleri.</summary>
+    /// <summary>İlçe (dbo.WmsDistrict) temel CRUD işlemleri. Adı dillere göre dbo.DistrictDesc'tedir, kayıtla birlikte yazılır.</summary>
     public class DistrictService : IDistrictService
     {
         private readonly IDistrictRepository _repository;
+        private readonly IWmsDescriptionService _descriptions;
 
-        public DistrictService(IDistrictRepository repository)
+        public DistrictService(IDistrictRepository repository, IWmsDescriptionService descriptions)
         {
             _repository = repository;
+            _descriptions = descriptions;
         }
 
         /// <summary>
@@ -42,9 +45,11 @@ namespace Wms.Persistance.Concretes.Services.Generated
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
                 var searchTerm = request.SearchTerm.ToLowerInvariant();
+                var nameRows = _descriptions.Query<WmsDistrictDesc>();
                 query = query.Where(x =>
                     x.DistrictCode.ToLower().Contains(searchTerm) ||
-                    x.CityCode.ToLower().Contains(searchTerm));
+                    x.CityCode.ToLower().Contains(searchTerm) ||
+                    nameRows.Any(d => d.DistrictCode == x.DistrictCode && d.DistrictDescription.ToLower().Contains(searchTerm)));
             }
 
             var totalCount = await query.CountAsync(cancellationToken);
@@ -64,8 +69,10 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 .Take(pageSize)
                 .ToListAsync(cancellationToken);
 
+            var names = await _descriptions.GetAsync<WmsDistrictDesc, string>(null, entities.Select(x => x.DistrictCode), cancellationToken);
+
             return PagedResult<DistrictResponse>.Create(
-                entities.Select(MapToResponse).ToList(), pageNumber, pageSize, totalCount);
+                entities.Select(x => MapToResponse(x, names)).ToList(), pageNumber, pageSize, totalCount);
         }
 
         public async Task<DistrictResponse> GetByIdAsync(Guid id)
@@ -74,35 +81,44 @@ namespace Wms.Persistance.Concretes.Services.Generated
             if (entity is null)
                 throw WmsErrors.WmsDistrictNotFound;
 
-            return MapToResponse(entity);
+            return MapToResponse(entity, await _descriptions.GetAsync<WmsDistrictDesc, string>(null, [entity.DistrictCode]));
         }
 
+        /// <summary>Kaydı ve adlarını tek işlemde yazar (zorunlu dilde ad gerekir); ad tablosu koda bağlı olduğundan önce kayıt yazılır.</summary>
         public async Task<DistrictResponse> CreateAsync(CreateDistrictRequest request, Guid userId)
         {
-            var now = DateTime.UtcNow;
-            var entity = new WmsDistrict
+            WmsDistrict? entity = null;
+            await _descriptions.InTransactionAsync(async ct =>
             {
-                Id = Guid.NewGuid(),
-                DistrictCode = request.DistrictCode,
-                CityCode = request.CityCode,
-                IsActive = request.IsActive,
-                CreatedUserId = userId,
-                LastUpdatedUserId = userId,
-                CreatedDate = now,
-                UpdatedDate = now
-            };
+                var now = DateTime.UtcNow;
+                entity = new WmsDistrict
+                {
+                    Id = Guid.NewGuid(),
+                    DistrictCode = request.DistrictCode,
+                    CityCode = request.CityCode,
+                    IsActive = request.IsActive,
+                    CreatedUserId = userId,
+                    LastUpdatedUserId = userId,
+                    CreatedDate = now,
+                    UpdatedDate = now
+                };
 
-            await _repository.AddAsync(entity);
-            await _repository.SaveChangesAsync();
+                await _repository.AddAsync(entity);
+                await _repository.SaveChangesAsync();
+                await _descriptions.StageAsync<WmsDistrictDesc, string>(null, entity.DistrictCode, request.Descriptions ?? [], userId, ct);
+            });
 
-            return MapToResponse(entity);
+            return MapToResponse(entity!, await _descriptions.GetAsync<WmsDistrictDesc, string>(null, [entity!.DistrictCode]));
         }
 
+        /// <summary>Kaydı günceller; Descriptions verilmişse adları ona eşitler (verilmezse adlar değişmez). Kod değiştirilemez.</summary>
         public async Task UpdateAsync(Guid id, UpdateDistrictRequest request, Guid userId)
         {
             var entity = await _repository.GetByIdAsync(id);
             if (entity is null)
                 throw WmsErrors.WmsDistrictNotFound;
+            if (!string.Equals(entity.DistrictCode, request.DistrictCode, StringComparison.Ordinal))
+                throw WmsErrors.DefinitionCodeLocked;
 
             entity.DistrictCode = request.DistrictCode;
             entity.CityCode = request.CityCode;
@@ -110,10 +126,12 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
 
+            await _descriptions.StageAsync<WmsDistrictDesc, string>(null, entity.DistrictCode, request.Descriptions, userId);
             _repository.Update(entity);
             await _repository.SaveChangesAsync();
         }
 
+        /// <summary>Kaydı siler; adları veritabanında kayıtla birlikte silinir (ON DELETE CASCADE).</summary>
         public async Task DeleteAsync(Guid id)
         {
             var entity = await _repository.GetByIdAsync(id);
@@ -124,15 +142,20 @@ namespace Wms.Persistance.Concretes.Services.Generated
             await _repository.SaveChangesAsync();
         }
 
-        private static DistrictResponse MapToResponse(WmsDistrict entity) =>
-            new(
+        private static DistrictResponse MapToResponse(WmsDistrict entity, IReadOnlyDictionary<string, IReadOnlyList<WmsDescriptionItem>> names)
+        {
+            var descriptions = names.GetValueOrDefault(entity.DistrictCode) ?? [];
+            return new(
                 entity.Id,
                 entity.DistrictCode,
                 entity.CityCode,
                 entity.IsActive,
+                WmsDescriptionNames.Default(descriptions),
+                descriptions,
                 entity.CreatedUserId,
                 entity.CreatedDate,
                 entity.LastUpdatedUserId,
                 entity.UpdatedDate);
+        }
     }
 }

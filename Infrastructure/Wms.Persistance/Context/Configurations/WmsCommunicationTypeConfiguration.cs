@@ -15,7 +15,6 @@ namespace Wms.Persistance.Context.Configurations
             builder.ToTable("WmsCommunicationTypes", "dbo");
             builder.HasKey(e => e.Id);
             builder.Property(e => e.CommunicationTypeCode).IsRequired();
-            builder.Property(e => e.CommunicationTypeDescription).HasMaxLength(200).IsRequired();
             builder.Property(e => e.IsActive).IsRequired();
             builder.Property(e => e.CreatedUserId).IsRequired();
             builder.Property(e => e.LastUpdatedUserId).IsRequired();

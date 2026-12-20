@@ -1,15 +1,21 @@
 ﻿using System;
+using System.Collections.Generic;
+using Wms.Application.DTOs.Common;
 
 namespace Wms.Application.DTOs.Warehouse
 {
-    /// <summary>Depo yanıt modeli. OfficeDescription ana koddan değil, ofis tablosundan gelir.</summary>
+    /// <summary>
+    /// Depo yanıt modeli. Adlar dillere göre WmsWarehouseDesc / WmsOfficeDesc'tedir: WarehouseDescription ve OfficeDescription TR
+    /// addır, Descriptions deponun bütün dillerdeki adları.
+    /// </summary>
     public record WarehouseResponse(
         Guid Id,
         Guid CompanyId,
         string OfficeCode,
         string? OfficeDescription,
         string WarehouseCode,
-        string WarehouseDescription,
+        string? WarehouseDescription,
+        IReadOnlyList<WmsDescriptionItem> Descriptions,
         byte WarehouseTypeCode,
         bool IsDefault,
         bool IsActive,
@@ -18,20 +24,21 @@ namespace Wms.Application.DTOs.Warehouse
 
     /// <summary>
     /// Depo açma isteği. Depo kodu istekle gelmez: <c>1-{WarehouseTypeCode}-{sıra}</c> biçiminde
-    /// WmsCodeSequences üzerinden üretilir (müşteri kodu ve sipariş numarasıyla aynı desen).
+    /// WmsCodeSequences üzerinden üretilir (müşteri kodu ve sipariş numarasıyla aynı desen). Ad dillere göre gelir; TR zorunlu.
     /// </summary>
     public record CreateWarehouseRequest(
         Guid CompanyId,
         string OfficeCode,
-        string WarehouseDescription,
         byte WarehouseTypeCode,
         bool IsDefault,
-        bool IsActive);
+        bool IsActive,
+        IReadOnlyList<WmsDescriptionItem>? Descriptions);
 
+    /// <summary>Depo güncelleme. Descriptions verilmezse adlar değişmez.</summary>
     public record UpdateWarehouseRequest(
         string OfficeCode,
-        string WarehouseDescription,
         byte WarehouseTypeCode,
         bool IsDefault,
-        bool IsActive);
+        bool IsActive,
+        IReadOnlyList<WmsDescriptionItem>? Descriptions);
 }

@@ -11,7 +11,6 @@ namespace Wms.Domain.Entities
     public class WmsPaymentType : WmsBaseEntity
     {
         public byte PaymentTypeCode { get; set; }
-        public string PaymentTypeDescription { get; set; } = string.Empty;
         public bool IsActive { get; set; }
     }
 }

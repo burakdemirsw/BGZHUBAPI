@@ -11,7 +11,6 @@ namespace Wms.Domain.Entities
     public class WmsItemType : WmsBaseEntity
     {
         public byte ItemTypeCode { get; set; }
-        public string ItemTypeDescription { get; set; } = string.Empty;
         public bool IsActive { get; set; }
     }
 }

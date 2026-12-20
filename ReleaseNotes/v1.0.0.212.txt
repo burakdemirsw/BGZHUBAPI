@@ -1,0 +1,7 @@
+Sürüm 1.0.0.212 - 21.12.2026 02:14
+
+RAFTAKİP - Tanımlar
+- Renk, ülke, bölge, il, ilçe, vergi dairesi, para birimi, parti, ofis, depo, ürün tipi, barkod tipi ve iletişim tipinin adı
+  dillere göre kaydediliyor (Türkçe ad zorunlu); listelerde arama ada da bakıyor. Ofis, depo, ürün tipi, barkod tipi,
+  iletişim tipi ile ödeme ve hareket tiplerinin mevcut adları Türkçe ad olarak korundu.
+- Kaydedilmiş tanımın kodu değiştirilemiyor; başka kod için yeni kayıt açılır.

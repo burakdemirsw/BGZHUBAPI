@@ -380,7 +380,6 @@ BEGIN
         Id                  UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsOffices PRIMARY KEY DEFAULT NEWID(),
         CompanyId           UNIQUEIDENTIFIER NOT NULL,
         OfficeCode          NVARCHAR(30)     NOT NULL,
-        OfficeDescription   NVARCHAR(200)    NOT NULL,
         Phone               NVARCHAR(50)     NULL,
         Email               NVARCHAR(200)    NULL,
         IsActive            BIT              NOT NULL DEFAULT 1,
@@ -392,6 +391,27 @@ BEGIN
         CONSTRAINT FK_WmsOffices_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
         CONSTRAINT FK_WmsOffices_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
         CONSTRAINT FK_WmsOffices_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+END
+GO
+
+-- Ofis adı dillere göre (Nebim cdOfficeDesc); ana tabloda ad kolonu yoktur.
+IF OBJECT_ID(N'dbo.WmsOfficeDesc', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsOfficeDesc
+    (
+        Id                 UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsOfficeDesc PRIMARY KEY DEFAULT NEWID(),
+        CompanyId          UNIQUEIDENTIFIER NOT NULL,
+        OfficeCode         NVARCHAR(30)     NOT NULL,
+        LangCode           NVARCHAR(10)     NOT NULL DEFAULT N'TR',
+        OfficeDescription  NVARCHAR(200)    NOT NULL,
+        CreatedUserId      UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate        DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId  UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate        DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsOfficeDesc UNIQUE (CompanyId, OfficeCode, LangCode),
+        CONSTRAINT FK_WmsOfficeDesc_Offices FOREIGN KEY (CompanyId, OfficeCode) REFERENCES dbo.WmsOffices (CompanyId, OfficeCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsOfficeDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode)
     );
 END
 GO
@@ -425,7 +445,6 @@ BEGIN
         OfficeCode              NVARCHAR(30)     NOT NULL,
         WarehouseCode           NVARCHAR(30)     NOT NULL,
         StoreCode               NVARCHAR(30)      NULL,     -- deponun bağlı olduğu mağaza (dbo.WmsStores)
-        WarehouseDescription    NVARCHAR(200)    NOT NULL,
         WarehouseTypeCode       TINYINT          NOT NULL DEFAULT 1,
         IsDefault               BIT              NOT NULL DEFAULT 0,  -- sipariş aktarımında depo belirtilmezse kullanılır
         IsActive                BIT              NOT NULL DEFAULT 1,
@@ -444,6 +463,27 @@ BEGIN
         CONSTRAINT FK_WmsWarehouses_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
     CREATE INDEX IX_WmsWarehouses_OfficeCode ON dbo.WmsWarehouses (CompanyId, OfficeCode);
+END
+GO
+
+-- Depo adı dillere göre (Nebim cdWarehouseDesc); ana tabloda ad kolonu yoktur.
+IF OBJECT_ID(N'dbo.WmsWarehouseDesc', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsWarehouseDesc
+    (
+        Id                    UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsWarehouseDesc PRIMARY KEY DEFAULT NEWID(),
+        CompanyId             UNIQUEIDENTIFIER NOT NULL,
+        WarehouseCode         NVARCHAR(30)     NOT NULL,
+        LangCode              NVARCHAR(10)     NOT NULL DEFAULT N'TR',
+        WarehouseDescription  NVARCHAR(200)    NOT NULL,
+        CreatedUserId         UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate           DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId     UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate           DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsWarehouseDesc UNIQUE (CompanyId, WarehouseCode, LangCode),
+        CONSTRAINT FK_WmsWarehouseDesc_Warehouses FOREIGN KEY (CompanyId, WarehouseCode) REFERENCES dbo.WmsWarehouses (CompanyId, WarehouseCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsWarehouseDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode)
+    );
 END
 GO
 
@@ -771,7 +811,6 @@ BEGIN
     (
         Id                      UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemTypes PRIMARY KEY DEFAULT NEWID(),
         ItemTypeCode            TINYINT          NOT NULL,
-        ItemTypeDescription     NVARCHAR(200)    NOT NULL,
         IsActive                BIT              NOT NULL DEFAULT 1,
         CreatedUserId           UNIQUEIDENTIFIER NOT NULL,
         CreatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
@@ -780,6 +819,26 @@ BEGIN
         CONSTRAINT UQ_WmsItemTypes_ItemTypeCode UNIQUE (ItemTypeCode),
         CONSTRAINT FK_WmsItemTypes_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
         CONSTRAINT FK_WmsItemTypes_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+END
+GO
+
+-- Ürün tipi adı dillere göre (Nebim bsItemTypeDesc); ana tabloda ad kolonu yoktur.
+IF OBJECT_ID(N'dbo.WmsItemTypeDesc', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsItemTypeDesc
+    (
+        Id                   UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemTypeDesc PRIMARY KEY DEFAULT NEWID(),
+        ItemTypeCode         TINYINT          NOT NULL,
+        LangCode             NVARCHAR(10)     NOT NULL DEFAULT N'TR',
+        ItemTypeDescription  NVARCHAR(200)    NOT NULL,
+        CreatedUserId        UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate          DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId    UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate          DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsItemTypeDesc UNIQUE (ItemTypeCode, LangCode),
+        CONSTRAINT FK_WmsItemTypeDesc_ItemTypes FOREIGN KEY (ItemTypeCode) REFERENCES dbo.WmsItemTypes (ItemTypeCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsItemTypeDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode)
     );
 END
 GO
@@ -1281,7 +1340,6 @@ BEGIN
     (
         Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemBarcodeTypes PRIMARY KEY DEFAULT NEWID(),
         BarcodeTypeCode             NVARCHAR(20)     NOT NULL,
-        BarcodeTypeDescription      NVARCHAR(200)    NOT NULL,
         BarcodeLength               TINYINT          NULL,      -- sabit uzunluklu tiplerde doğrulama için (EAN13 = 13)
         IsActive                    BIT              NOT NULL DEFAULT 1,
         CreatedUserId               UNIQUEIDENTIFIER NOT NULL,
@@ -1291,6 +1349,26 @@ BEGIN
         CONSTRAINT UQ_WmsItemBarcodeTypes_BarcodeTypeCode UNIQUE (BarcodeTypeCode),
         CONSTRAINT FK_WmsItemBarcodeTypes_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
         CONSTRAINT FK_WmsItemBarcodeTypes_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+END
+GO
+
+-- Barkod tipi adı dillere göre (Nebim cdBarcodeTypeDesc); ana tabloda ad kolonu yoktur.
+IF OBJECT_ID(N'dbo.WmsItemBarcodeTypeDesc', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsItemBarcodeTypeDesc
+    (
+        Id                      UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsItemBarcodeTypeDesc PRIMARY KEY DEFAULT NEWID(),
+        BarcodeTypeCode         NVARCHAR(20)     NOT NULL,
+        LangCode                NVARCHAR(10)     NOT NULL DEFAULT N'TR',
+        BarcodeTypeDescription  NVARCHAR(200)    NOT NULL,
+        CreatedUserId           UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId       UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsItemBarcodeTypeDesc UNIQUE (BarcodeTypeCode, LangCode),
+        CONSTRAINT FK_WmsItemBarcodeTypeDesc_ItemBarcodeTypes FOREIGN KEY (BarcodeTypeCode) REFERENCES dbo.WmsItemBarcodeTypes (BarcodeTypeCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsItemBarcodeTypeDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode)
     );
 END
 GO
@@ -1929,7 +2007,6 @@ BEGIN
     (
         Id                              UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsCommunicationTypes PRIMARY KEY DEFAULT NEWID(),
         CommunicationTypeCode           TINYINT          NOT NULL,
-        CommunicationTypeDescription    NVARCHAR(200)    NOT NULL,
         IsActive                        BIT              NOT NULL DEFAULT 1,
         CreatedUserId                   UNIQUEIDENTIFIER NOT NULL,
         CreatedDate                     DATETIME         NOT NULL DEFAULT GETUTCDATE(),
@@ -1938,6 +2015,26 @@ BEGIN
         CONSTRAINT UQ_WmsCommunicationTypes_Code UNIQUE (CommunicationTypeCode),
         CONSTRAINT FK_WmsCommunicationTypes_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
         CONSTRAINT FK_WmsCommunicationTypes_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+END
+GO
+
+-- İletişim tipi adı dillere göre (Nebim cdCommunicationTypeDesc); ana tabloda ad kolonu yoktur.
+IF OBJECT_ID(N'dbo.WmsCommunicationTypeDesc', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsCommunicationTypeDesc
+    (
+        Id                            UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsCommunicationTypeDesc PRIMARY KEY DEFAULT NEWID(),
+        CommunicationTypeCode         TINYINT          NOT NULL,
+        LangCode                      NVARCHAR(10)     NOT NULL DEFAULT N'TR',
+        CommunicationTypeDescription  NVARCHAR(200)    NOT NULL,
+        CreatedUserId                 UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate                   DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId             UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate                   DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsCommunicationTypeDesc UNIQUE (CommunicationTypeCode, LangCode),
+        CONSTRAINT FK_WmsCommunicationTypeDesc_CommunicationTypes FOREIGN KEY (CommunicationTypeCode) REFERENCES dbo.WmsCommunicationTypes (CommunicationTypeCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsCommunicationTypeDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode)
     );
 END
 GO
@@ -5426,13 +5523,32 @@ BEGIN
     (
         Id                       UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsPaymentTypes PRIMARY KEY DEFAULT NEWID(),
         PaymentTypeCode          TINYINT          NOT NULL,
-        PaymentTypeDescription   NVARCHAR(200)    NOT NULL,
         IsActive                 BIT              NOT NULL DEFAULT 1,
         CreatedUserId            UNIQUEIDENTIFIER NOT NULL,
         CreatedDate              DATETIME         NOT NULL DEFAULT GETUTCDATE(),
         LastUpdatedUserId        UNIQUEIDENTIFIER NOT NULL,
         UpdatedDate              DATETIME         NOT NULL DEFAULT GETUTCDATE(),
         CONSTRAINT UQ_WmsPaymentTypes_PaymentTypeCode UNIQUE (PaymentTypeCode)
+    );
+END
+GO
+
+-- Ödeme tipi adı dillere göre (Nebim bsPaymentTypeDesc); ana tabloda ad kolonu yoktur.
+IF OBJECT_ID(N'dbo.WmsPaymentTypeDesc', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsPaymentTypeDesc
+    (
+        Id                      UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsPaymentTypeDesc PRIMARY KEY DEFAULT NEWID(),
+        PaymentTypeCode         TINYINT          NOT NULL,
+        LangCode                NVARCHAR(10)     NOT NULL DEFAULT N'TR',
+        PaymentTypeDescription  NVARCHAR(200)    NOT NULL,
+        CreatedUserId           UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId       UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate             DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsPaymentTypeDesc UNIQUE (PaymentTypeCode, LangCode),
+        CONSTRAINT FK_WmsPaymentTypeDesc_PaymentTypes FOREIGN KEY (PaymentTypeCode) REFERENCES dbo.WmsPaymentTypes (PaymentTypeCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsPaymentTypeDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode)
     );
 END
 GO
@@ -5444,13 +5560,32 @@ BEGIN
     (
         Id                                 UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsCreditCardPaymentTypes PRIMARY KEY DEFAULT NEWID(),
         CreditCardPaymentTypeCode          TINYINT          NOT NULL,
-        CreditCardPaymentTypeDescription   NVARCHAR(200)    NOT NULL,
         IsActive                           BIT              NOT NULL DEFAULT 1,
         CreatedUserId                      UNIQUEIDENTIFIER NOT NULL,
         CreatedDate                        DATETIME         NOT NULL DEFAULT GETUTCDATE(),
         LastUpdatedUserId                  UNIQUEIDENTIFIER NOT NULL,
         UpdatedDate                        DATETIME         NOT NULL DEFAULT GETUTCDATE(),
         CONSTRAINT UQ_WmsCreditCardPaymentTypes_CreditCardPaymentTypeCode UNIQUE (CreditCardPaymentTypeCode)
+    );
+END
+GO
+
+-- Kredi kartı işlem tipi adı dillere göre (Nebim bsCreditCardPaymentTypeDesc); ana tabloda ad kolonu yoktur.
+IF OBJECT_ID(N'dbo.WmsCreditCardPaymentTypeDesc', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsCreditCardPaymentTypeDesc
+    (
+        Id                                UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsCreditCardPaymentTypeDesc PRIMARY KEY DEFAULT NEWID(),
+        CreditCardPaymentTypeCode         TINYINT          NOT NULL,
+        LangCode                          NVARCHAR(10)     NOT NULL DEFAULT N'TR',
+        CreditCardPaymentTypeDescription  NVARCHAR(200)    NOT NULL,
+        CreatedUserId                     UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate                       DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId                 UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate                       DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsCreditCardPaymentTypeDesc UNIQUE (CreditCardPaymentTypeCode, LangCode),
+        CONSTRAINT FK_WmsCreditCardPaymentTypeDesc_CreditCardPaymentTypes FOREIGN KEY (CreditCardPaymentTypeCode) REFERENCES dbo.WmsCreditCardPaymentTypes (CreditCardPaymentTypeCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsCreditCardPaymentTypeDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode)
     );
 END
 GO
@@ -5462,13 +5597,32 @@ BEGIN
     (
         Id                         UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsCashTransTypes PRIMARY KEY DEFAULT NEWID(),
         CashTransTypeCode          TINYINT          NOT NULL,
-        CashTransTypeDescription   NVARCHAR(200)    NOT NULL,
         IsActive                   BIT              NOT NULL DEFAULT 1,
         CreatedUserId              UNIQUEIDENTIFIER NOT NULL,
         CreatedDate                DATETIME         NOT NULL DEFAULT GETUTCDATE(),
         LastUpdatedUserId          UNIQUEIDENTIFIER NOT NULL,
         UpdatedDate                DATETIME         NOT NULL DEFAULT GETUTCDATE(),
         CONSTRAINT UQ_WmsCashTransTypes_CashTransTypeCode UNIQUE (CashTransTypeCode)
+    );
+END
+GO
+
+-- Kasa işlem tipi adı dillere göre (Nebim bsCashTransTypeDesc); ana tabloda ad kolonu yoktur.
+IF OBJECT_ID(N'dbo.WmsCashTransTypeDesc', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsCashTransTypeDesc
+    (
+        Id                        UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsCashTransTypeDesc PRIMARY KEY DEFAULT NEWID(),
+        CashTransTypeCode         TINYINT          NOT NULL,
+        LangCode                  NVARCHAR(10)     NOT NULL DEFAULT N'TR',
+        CashTransTypeDescription  NVARCHAR(200)    NOT NULL,
+        CreatedUserId             UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate               DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId         UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate               DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsCashTransTypeDesc UNIQUE (CashTransTypeCode, LangCode),
+        CONSTRAINT FK_WmsCashTransTypeDesc_CashTransTypes FOREIGN KEY (CashTransTypeCode) REFERENCES dbo.WmsCashTransTypes (CashTransTypeCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsCashTransTypeDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode)
     );
 END
 GO
@@ -5480,13 +5634,32 @@ BEGIN
     (
         Id                         UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsBankTransTypes PRIMARY KEY DEFAULT NEWID(),
         BankTransTypeCode          TINYINT          NOT NULL,
-        BankTransTypeDescription   NVARCHAR(200)    NOT NULL,
         IsActive                   BIT              NOT NULL DEFAULT 1,
         CreatedUserId              UNIQUEIDENTIFIER NOT NULL,
         CreatedDate                DATETIME         NOT NULL DEFAULT GETUTCDATE(),
         LastUpdatedUserId          UNIQUEIDENTIFIER NOT NULL,
         UpdatedDate                DATETIME         NOT NULL DEFAULT GETUTCDATE(),
         CONSTRAINT UQ_WmsBankTransTypes_BankTransTypeCode UNIQUE (BankTransTypeCode)
+    );
+END
+GO
+
+-- Banka işlem tipi adı dillere göre (Nebim bsBankTransTypeDesc); ana tabloda ad kolonu yoktur.
+IF OBJECT_ID(N'dbo.WmsBankTransTypeDesc', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsBankTransTypeDesc
+    (
+        Id                        UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsBankTransTypeDesc PRIMARY KEY DEFAULT NEWID(),
+        BankTransTypeCode         TINYINT          NOT NULL,
+        LangCode                  NVARCHAR(10)     NOT NULL DEFAULT N'TR',
+        BankTransTypeDescription  NVARCHAR(200)    NOT NULL,
+        CreatedUserId             UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate               DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId         UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate               DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsBankTransTypeDesc UNIQUE (BankTransTypeCode, LangCode),
+        CONSTRAINT FK_WmsBankTransTypeDesc_BankTransTypes FOREIGN KEY (BankTransTypeCode) REFERENCES dbo.WmsBankTransTypes (BankTransTypeCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsBankTransTypeDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode)
     );
 END
 GO
@@ -5498,13 +5671,32 @@ BEGIN
     (
         Id                     UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsDebitTypes PRIMARY KEY DEFAULT NEWID(),
         DebitTypeCode          TINYINT          NOT NULL,
-        DebitTypeDescription   NVARCHAR(200)    NOT NULL,
         IsActive               BIT              NOT NULL DEFAULT 1,
         CreatedUserId          UNIQUEIDENTIFIER NOT NULL,
         CreatedDate            DATETIME         NOT NULL DEFAULT GETUTCDATE(),
         LastUpdatedUserId      UNIQUEIDENTIFIER NOT NULL,
         UpdatedDate            DATETIME         NOT NULL DEFAULT GETUTCDATE(),
         CONSTRAINT UQ_WmsDebitTypes_DebitTypeCode UNIQUE (DebitTypeCode)
+    );
+END
+GO
+
+-- Dekont tipi adı dillere göre (Nebim bsDebitTypeDesc); ana tabloda ad kolonu yoktur.
+IF OBJECT_ID(N'dbo.WmsDebitTypeDesc', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsDebitTypeDesc
+    (
+        Id                    UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsDebitTypeDesc PRIMARY KEY DEFAULT NEWID(),
+        DebitTypeCode         TINYINT          NOT NULL,
+        LangCode              NVARCHAR(10)     NOT NULL DEFAULT N'TR',
+        DebitTypeDescription  NVARCHAR(200)    NOT NULL,
+        CreatedUserId         UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate           DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId     UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate           DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsDebitTypeDesc UNIQUE (DebitTypeCode, LangCode),
+        CONSTRAINT FK_WmsDebitTypeDesc_DebitTypes FOREIGN KEY (DebitTypeCode) REFERENCES dbo.WmsDebitTypes (DebitTypeCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsDebitTypeDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode)
     );
 END
 GO
@@ -6196,21 +6388,33 @@ WHEN NOT MATCHED THEN
 -- Her şirket için varsayılan ofis ve depo. Sipariş/fatura/iade ofis ve depo olmadan açılamaz,
 -- bu yüzden kurulumda her şirkete bir merkez ofis + merkez depo tanımlanır.
 MERGE dbo.WmsOffices AS target
-USING (SELECT c.Id AS CompanyId, N'M' AS OfficeCode, N'Merkez Ofis' AS OfficeDescription FROM dbo.Companies c) AS source
+USING (SELECT c.Id AS CompanyId, N'M' AS OfficeCode FROM dbo.Companies c) AS source
 ON target.CompanyId = source.CompanyId AND target.OfficeCode = source.OfficeCode
 WHEN NOT MATCHED THEN
-    INSERT (Id, CreatedUserId, LastUpdatedUserId, CompanyId, OfficeCode, OfficeDescription, IsActive)
-    VALUES (NEWID(), @SystemUserId, @SystemUserId, source.CompanyId, source.OfficeCode, source.OfficeDescription, 1);
+    INSERT (Id, CreatedUserId, LastUpdatedUserId, CompanyId, OfficeCode, IsActive)
+    VALUES (NEWID(), @SystemUserId, @SystemUserId, source.CompanyId, source.OfficeCode, 1);
+
+INSERT INTO dbo.WmsOfficeDesc (CompanyId, OfficeCode, LangCode, OfficeDescription, CreatedUserId, LastUpdatedUserId)
+SELECT o.CompanyId, o.OfficeCode, N'TR', N'Merkez Ofis', @SystemUserId, @SystemUserId
+FROM dbo.WmsOffices o
+WHERE o.OfficeCode = N'M'
+  AND NOT EXISTS (SELECT 1 FROM dbo.WmsOfficeDesc d WHERE d.CompanyId = o.CompanyId AND d.OfficeCode = o.OfficeCode AND d.LangCode = N'TR');
 
 -- Depo kodu cari kodu / sipariş numarasıyla aynı desendedir: 1-{WarehouseTypeCode}-{sıra}.
 -- Kurulumdaki merkez depo bu yüzden 1-1-1'dir; sıra numarası aşağıda WmsCodeSequences'e yazılır.
 MERGE dbo.WmsWarehouses AS target
-USING (SELECT o.CompanyId, o.OfficeCode, N'1-1-1' AS WarehouseCode, N'Merkez Depo' AS WarehouseDescription
+USING (SELECT o.CompanyId, o.OfficeCode, N'1-1-1' AS WarehouseCode
        FROM dbo.WmsOffices o WHERE o.OfficeCode = N'M') AS source
 ON target.CompanyId = source.CompanyId AND target.WarehouseCode = source.WarehouseCode
 WHEN NOT MATCHED THEN
-    INSERT (Id, CreatedUserId, LastUpdatedUserId, CompanyId, OfficeCode, WarehouseCode, WarehouseDescription, WarehouseTypeCode, IsDefault, IsActive)
-    VALUES (NEWID(), @SystemUserId, @SystemUserId, source.CompanyId, source.OfficeCode, source.WarehouseCode, source.WarehouseDescription, 1, 1, 1);
+    INSERT (Id, CreatedUserId, LastUpdatedUserId, CompanyId, OfficeCode, WarehouseCode, WarehouseTypeCode, IsDefault, IsActive)
+    VALUES (NEWID(), @SystemUserId, @SystemUserId, source.CompanyId, source.OfficeCode, source.WarehouseCode, 1, 1, 1);
+
+INSERT INTO dbo.WmsWarehouseDesc (CompanyId, WarehouseCode, LangCode, WarehouseDescription, CreatedUserId, LastUpdatedUserId)
+SELECT w.CompanyId, w.WarehouseCode, N'TR', N'Merkez Depo', @SystemUserId, @SystemUserId
+FROM dbo.WmsWarehouses w
+WHERE w.WarehouseCode = N'1-1-1'
+  AND NOT EXISTS (SELECT 1 FROM dbo.WmsWarehouseDesc d WHERE d.CompanyId = w.CompanyId AND d.WarehouseCode = w.WarehouseCode AND d.LangCode = N'TR');
 
 -- Merkez depo 1. sırayı kullandı; bir sonraki depo 1-1-2 olarak açılsın.
 MERGE dbo.WmsCodeSequences AS target
@@ -6415,43 +6619,34 @@ ON target.CurrAccTypeCode = source.CurrAccTypeCode AND target.LangCode = N'TR'
 WHEN NOT MATCHED THEN
     INSERT (Id, CreatedUserId, LastUpdatedUserId, CurrAccTypeCode, LangCode, CurrAccTypeDescription) VALUES (NEWID(), @SystemUserId, @SystemUserId, source.CurrAccTypeCode, N'TR', source.CurrAccTypeDescription);
 
-MERGE dbo.WmsCommunicationTypes AS target
-USING (VALUES
-    (1, N'E-posta'),
-    (2, N'Cep Telefonu'),
-    (3, N'Sabit Telefon'),
-    (4, N'Faks'),
-    (5, N'Web Sitesi')
-) AS source (CommunicationTypeCode, CommunicationTypeDescription)
-ON target.CommunicationTypeCode = source.CommunicationTypeCode
-WHEN NOT MATCHED THEN
-    INSERT (Id, CreatedUserId, LastUpdatedUserId, CommunicationTypeCode, CommunicationTypeDescription)
-    VALUES (NEWID(), @SystemUserId, @SystemUserId, source.CommunicationTypeCode, source.CommunicationTypeDescription);
+INSERT INTO dbo.WmsCommunicationTypes (CommunicationTypeCode, CreatedUserId, LastUpdatedUserId)
+SELECT s.Code, @SystemUserId, @SystemUserId
+FROM (VALUES (1, N'E-posta'), (2, N'Cep Telefonu'), (3, N'Sabit Telefon'), (4, N'Faks'), (5, N'Web Sitesi')) s (Code, Name)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.WmsCommunicationTypes t WHERE t.CommunicationTypeCode = s.Code);
+INSERT INTO dbo.WmsCommunicationTypeDesc (CommunicationTypeCode, LangCode, CommunicationTypeDescription, CreatedUserId, LastUpdatedUserId)
+SELECT s.Code, N'TR', s.Name, @SystemUserId, @SystemUserId
+FROM (VALUES (1, N'E-posta'), (2, N'Cep Telefonu'), (3, N'Sabit Telefon'), (4, N'Faks'), (5, N'Web Sitesi')) s (Code, Name)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.WmsCommunicationTypeDesc d WHERE d.CommunicationTypeCode = s.Code AND d.LangCode = N'TR');
 
-MERGE dbo.WmsItemTypes AS target
-USING (VALUES
-    (1, N'Ürün'),
-    (2, N'Malzeme'),
-    (3, N'Karma Koli'),
-    (4, N'Hizmet')
-) AS source (ItemTypeCode, ItemTypeDescription)
-ON target.ItemTypeCode = source.ItemTypeCode
-WHEN NOT MATCHED THEN
-    INSERT (Id, CreatedUserId, LastUpdatedUserId, ItemTypeCode, ItemTypeDescription) VALUES (NEWID(), @SystemUserId, @SystemUserId, source.ItemTypeCode, source.ItemTypeDescription);
+INSERT INTO dbo.WmsItemTypes (ItemTypeCode, CreatedUserId, LastUpdatedUserId)
+SELECT s.Code, @SystemUserId, @SystemUserId
+FROM (VALUES (1, N'Ürün'), (2, N'Malzeme'), (3, N'Karma Koli'), (4, N'Hizmet')) s (Code, Name)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.WmsItemTypes t WHERE t.ItemTypeCode = s.Code);
+INSERT INTO dbo.WmsItemTypeDesc (ItemTypeCode, LangCode, ItemTypeDescription, CreatedUserId, LastUpdatedUserId)
+SELECT s.Code, N'TR', s.Name, @SystemUserId, @SystemUserId
+FROM (VALUES (1, N'Ürün'), (2, N'Malzeme'), (3, N'Karma Koli'), (4, N'Hizmet')) s (Code, Name)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.WmsItemTypeDesc d WHERE d.ItemTypeCode = s.Code AND d.LangCode = N'TR');
 
-MERGE dbo.WmsItemBarcodeTypes AS target
-USING (VALUES
-    (N'EAN13',    N'EAN-13',             13),
-    (N'EAN8',     N'EAN-8',              8),
-    (N'UPC',      N'UPC-A',              12),
-    (N'CODE128',  N'Code 128',           NULL),
-    (N'INTERNAL', N'Dahili Barkod',      NULL),
-    (N'MARKET',   N'Pazaryeri Barkodu',  NULL)
-) AS source (BarcodeTypeCode, BarcodeTypeDescription, BarcodeLength)
-ON target.BarcodeTypeCode = source.BarcodeTypeCode
-WHEN NOT MATCHED THEN
-    INSERT (Id, CreatedUserId, LastUpdatedUserId, BarcodeTypeCode, BarcodeTypeDescription, BarcodeLength)
-    VALUES (NEWID(), @SystemUserId, @SystemUserId, source.BarcodeTypeCode, source.BarcodeTypeDescription, source.BarcodeLength);
+INSERT INTO dbo.WmsItemBarcodeTypes (BarcodeTypeCode, BarcodeLength, CreatedUserId, LastUpdatedUserId)
+SELECT s.Code, s.Extra, @SystemUserId, @SystemUserId
+FROM (VALUES (N'EAN13', N'EAN-13', 13), (N'EAN8', N'EAN-8', 8), (N'UPC', N'UPC-A', 12), (N'CODE128', N'Code 128', NULL),
+             (N'INTERNAL', N'Dahili Barkod', NULL), (N'MARKET', N'Pazaryeri Barkodu', NULL)) s (Code, Name, Extra)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.WmsItemBarcodeTypes t WHERE t.BarcodeTypeCode = s.Code);
+INSERT INTO dbo.WmsItemBarcodeTypeDesc (BarcodeTypeCode, LangCode, BarcodeTypeDescription, CreatedUserId, LastUpdatedUserId)
+SELECT s.Code, N'TR', s.Name, @SystemUserId, @SystemUserId
+FROM (VALUES (N'EAN13', N'EAN-13', 13), (N'EAN8', N'EAN-8', 8), (N'UPC', N'UPC-A', 12), (N'CODE128', N'Code 128', NULL),
+             (N'INTERNAL', N'Dahili Barkod', NULL), (N'MARKET', N'Pazaryeri Barkodu', NULL)) s (Code, Name, Extra)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.WmsItemBarcodeTypeDesc d WHERE d.BarcodeTypeCode = s.Code AND d.LangCode = N'TR');
 
 MERGE dbo.WmsPickingTypes AS target
 USING (VALUES
@@ -6952,34 +7147,58 @@ SELECT N'C', N'TR', N'Sayım Fişi', @SystemUserId, @SystemUserId
 WHERE NOT EXISTS (SELECT 1 FROM dbo.WmsInnerProcessDesc WHERE InnerProcessCode = N'C' AND LangCode = N'TR');
 
 -- ── Tahsilat ve cari hareket tipleri (Nebim bsPaymentType, bsCreditCardPaymentType, bsCashTransType, bsBankTransType, bsDebitType) ──
-INSERT INTO dbo.WmsPaymentTypes (PaymentTypeCode, PaymentTypeDescription, CreatedUserId, LastUpdatedUserId)
-SELECT s.Code, s.Name, @SystemUserId, @SystemUserId
+INSERT INTO dbo.WmsPaymentTypes (PaymentTypeCode, CreatedUserId, LastUpdatedUserId)
+SELECT s.Code, @SystemUserId, @SystemUserId
 FROM (VALUES (1, N'Nakit'), (2, N'Kredi Kartı'), (3, N'Hediye Kartı'), (4, N'Havale / EFT'), (5, N'İade Sebebi İle Kapama'), (6, N'Para Üstü'), (7, N'Kredi Çeki'),
              (8, N'Personel Borcuna Kaydetme'), (9, N'Erken Ödeme İndirimi'), (10, N'Alacak Seneti'), (20, N'Alacak Çeki'), (40, N'Borç Seneti'), (50, N'Borç Çeki'),
              (60, N'Sipariş Taksit İadesi Farkı'), (61, N'Fazla Ödemeden Doğan Fark'), (62, N'Avans İle Kapama'), (63, N'Kabul Edilebilir Eksik Ödeme'), (70, N'Diğer')) s (Code, Name)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.WmsPaymentTypes t WHERE t.PaymentTypeCode = s.Code);
+INSERT INTO dbo.WmsPaymentTypeDesc (PaymentTypeCode, LangCode, PaymentTypeDescription, CreatedUserId, LastUpdatedUserId)
+SELECT s.Code, N'TR', s.Name, @SystemUserId, @SystemUserId
+FROM (VALUES (1, N'Nakit'), (2, N'Kredi Kartı'), (3, N'Hediye Kartı'), (4, N'Havale / EFT'), (5, N'İade Sebebi İle Kapama'), (6, N'Para Üstü'), (7, N'Kredi Çeki'),
+             (8, N'Personel Borcuna Kaydetme'), (9, N'Erken Ödeme İndirimi'), (10, N'Alacak Seneti'), (20, N'Alacak Çeki'), (40, N'Borç Seneti'), (50, N'Borç Çeki'),
+             (60, N'Sipariş Taksit İadesi Farkı'), (61, N'Fazla Ödemeden Doğan Fark'), (62, N'Avans İle Kapama'), (63, N'Kabul Edilebilir Eksik Ödeme'), (70, N'Diğer')) s (Code, Name)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.WmsPaymentTypeDesc d WHERE d.PaymentTypeCode = s.Code AND d.LangCode = N'TR');
 
-INSERT INTO dbo.WmsCreditCardPaymentTypes (CreditCardPaymentTypeCode, CreditCardPaymentTypeDescription, CreatedUserId, LastUpdatedUserId)
-SELECT s.Code, s.Name, @SystemUserId, @SystemUserId
+INSERT INTO dbo.WmsCreditCardPaymentTypes (CreditCardPaymentTypeCode, CreatedUserId, LastUpdatedUserId)
+SELECT s.Code, @SystemUserId, @SystemUserId
 FROM (VALUES (1, N'Ödeme'), (2, N'Ödeme İadesi'), (3, N'Alınan Ödeme'), (4, N'Alınan Ödeme İadesi')) s (Code, Name)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.WmsCreditCardPaymentTypes t WHERE t.CreditCardPaymentTypeCode = s.Code);
+INSERT INTO dbo.WmsCreditCardPaymentTypeDesc (CreditCardPaymentTypeCode, LangCode, CreditCardPaymentTypeDescription, CreatedUserId, LastUpdatedUserId)
+SELECT s.Code, N'TR', s.Name, @SystemUserId, @SystemUserId
+FROM (VALUES (1, N'Ödeme'), (2, N'Ödeme İadesi'), (3, N'Alınan Ödeme'), (4, N'Alınan Ödeme İadesi')) s (Code, Name)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.WmsCreditCardPaymentTypeDesc d WHERE d.CreditCardPaymentTypeCode = s.Code AND d.LangCode = N'TR');
 
-INSERT INTO dbo.WmsCashTransTypes (CashTransTypeCode, CashTransTypeDescription, CreatedUserId, LastUpdatedUserId)
-SELECT s.Code, s.Name, @SystemUserId, @SystemUserId
+INSERT INTO dbo.WmsCashTransTypes (CashTransTypeCode, CreatedUserId, LastUpdatedUserId)
+SELECT s.Code, @SystemUserId, @SystemUserId
 FROM (VALUES (1, N'Tahsil'), (2, N'Tediye'), (3, N'Kasalar Arası Virman'), (4, N'Personel'), (5, N'Para Üstü'), (8, N'Kur Farkı'), (10, N'Devir')) s (Code, Name)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.WmsCashTransTypes t WHERE t.CashTransTypeCode = s.Code);
+INSERT INTO dbo.WmsCashTransTypeDesc (CashTransTypeCode, LangCode, CashTransTypeDescription, CreatedUserId, LastUpdatedUserId)
+SELECT s.Code, N'TR', s.Name, @SystemUserId, @SystemUserId
+FROM (VALUES (1, N'Tahsil'), (2, N'Tediye'), (3, N'Kasalar Arası Virman'), (4, N'Personel'), (5, N'Para Üstü'), (8, N'Kur Farkı'), (10, N'Devir')) s (Code, Name)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.WmsCashTransTypeDesc d WHERE d.CashTransTypeCode = s.Code AND d.LangCode = N'TR');
 
-INSERT INTO dbo.WmsBankTransTypes (BankTransTypeCode, BankTransTypeDescription, CreatedUserId, LastUpdatedUserId)
-SELECT s.Code, s.Name, @SystemUserId, @SystemUserId
+INSERT INTO dbo.WmsBankTransTypes (BankTransTypeCode, CreatedUserId, LastUpdatedUserId)
+SELECT s.Code, @SystemUserId, @SystemUserId
 FROM (VALUES (1, N'Açılış'), (2, N'Para Yatırma / Çekme'), (3, N'Virman'), (4, N'Gelen Havale / EFT'), (5, N'Gönderilen Havale / EFT'), (6, N'Personel'),
              (9, N'Kur Farkı'), (10, N'Şirket Kartı İle Ödeme'), (11, N'Şirket Kartına Ödeme')) s (Code, Name)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.WmsBankTransTypes t WHERE t.BankTransTypeCode = s.Code);
+INSERT INTO dbo.WmsBankTransTypeDesc (BankTransTypeCode, LangCode, BankTransTypeDescription, CreatedUserId, LastUpdatedUserId)
+SELECT s.Code, N'TR', s.Name, @SystemUserId, @SystemUserId
+FROM (VALUES (1, N'Açılış'), (2, N'Para Yatırma / Çekme'), (3, N'Virman'), (4, N'Gelen Havale / EFT'), (5, N'Gönderilen Havale / EFT'), (6, N'Personel'),
+             (9, N'Kur Farkı'), (10, N'Şirket Kartı İle Ödeme'), (11, N'Şirket Kartına Ödeme')) s (Code, Name)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.WmsBankTransTypeDesc d WHERE d.BankTransTypeCode = s.Code AND d.LangCode = N'TR');
 
-INSERT INTO dbo.WmsDebitTypes (DebitTypeCode, DebitTypeDescription, CreatedUserId, LastUpdatedUserId)
-SELECT s.Code, s.Name, @SystemUserId, @SystemUserId
+INSERT INTO dbo.WmsDebitTypes (DebitTypeCode, CreatedUserId, LastUpdatedUserId)
+SELECT s.Code, @SystemUserId, @SystemUserId
 FROM (VALUES (1, N'Diğer'), (2, N'Fatura'), (3, N'İade Fatura'), (4, N'Geri Ödeme'), (5, N'Virman'), (6, N'Erken Ödeme İskontosu'), (7, N'Erken Ödeme İskontosu İadesi'),
              (8, N'Kabul Edilebilir Eksik Ödeme Kapatması'), (9, N'Sipariş'), (10, N'İptal Edilen Sipariş'), (11, N'Avukat / İcra')) s (Code, Name)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.WmsDebitTypes t WHERE t.DebitTypeCode = s.Code);
+INSERT INTO dbo.WmsDebitTypeDesc (DebitTypeCode, LangCode, DebitTypeDescription, CreatedUserId, LastUpdatedUserId)
+SELECT s.Code, N'TR', s.Name, @SystemUserId, @SystemUserId
+FROM (VALUES (1, N'Diğer'), (2, N'Fatura'), (3, N'İade Fatura'), (4, N'Geri Ödeme'), (5, N'Virman'), (6, N'Erken Ödeme İskontosu'), (7, N'Erken Ödeme İskontosu İadesi'),
+             (8, N'Kabul Edilebilir Eksik Ödeme Kapatması'), (9, N'Sipariş'), (10, N'İptal Edilen Sipariş'), (11, N'Avukat / İcra')) s (Code, Name)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.WmsDebitTypeDesc d WHERE d.DebitTypeCode = s.Code AND d.LangCode = N'TR');
 
 GO
 

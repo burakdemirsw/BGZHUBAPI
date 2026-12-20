@@ -176,8 +176,8 @@ FROM dbo.WmsOrderLines ol
     LEFT JOIN dbo.WmsOrderLineCurrencies clo ON clo.OrderLineId = ol.OrderLineId AND clo.CurrencyCode = oh.LocalCurrencyCode
     LEFT JOIN dbo.WmsCurrAcc cu ON cu.CompanyId = oh.CompanyId AND cu.CurrAccTypeCode = oh.CurrAccTypeCode AND cu.CurrAccCode = oh.CurrAccCode
     LEFT JOIN dbo.WmsCurrAccDesc cud ON cud.CompanyId = oh.CompanyId AND cud.CurrAccTypeCode = oh.CurrAccTypeCode AND cud.CurrAccCode = oh.CurrAccCode AND cud.LangCode = N'TR'
-    LEFT JOIN dbo.WmsOffices ofc ON ofc.CompanyId = oh.CompanyId AND ofc.OfficeCode = oh.OfficeCode
-    LEFT JOIN dbo.WmsWarehouses whs ON whs.CompanyId = oh.CompanyId AND whs.WarehouseCode = oh.WarehouseCode
+    LEFT JOIN dbo.WmsOfficeDesc ofc ON ofc.CompanyId = oh.CompanyId AND ofc.OfficeCode = oh.OfficeCode AND ofc.LangCode = N'TR'
+    LEFT JOIN dbo.WmsWarehouseDesc whs ON whs.CompanyId = oh.CompanyId AND whs.WarehouseCode = oh.WarehouseCode AND whs.LangCode = N'TR'
     LEFT JOIN dbo.WmsStores str ON str.CompanyId = oh.CompanyId AND str.StoreCode = oh.StoreCode
     LEFT JOIN dbo.WmsOrderTypeDesc otd ON otd.OrderTypeCode = oh.OrderTypeCode AND otd.LangCode = N'TR'
     LEFT JOIN dbo.WmsProcessDesc prd ON prd.ProcessCode = oh.ProcessCode AND prd.LangCode = N'TR'
@@ -318,8 +318,8 @@ FROM dbo.WmsOrders oh
     LEFT JOIN dbo.WmsCurrAccDesc cud ON cud.CompanyId = oh.CompanyId AND cud.CurrAccTypeCode = oh.CurrAccTypeCode AND cud.CurrAccCode = oh.CurrAccCode AND cud.LangCode = N'TR'
     LEFT JOIN dbo.WmsOrderPostalAddresses shp ON shp.OrderHeaderId = oh.OrderHeaderId AND shp.AddressTypeCode = 1
     LEFT JOIN dbo.WmsOrderPostalAddresses bil ON bil.OrderHeaderId = oh.OrderHeaderId AND bil.AddressTypeCode = 2
-    LEFT JOIN dbo.WmsOffices ofc ON ofc.CompanyId = oh.CompanyId AND ofc.OfficeCode = oh.OfficeCode
-    LEFT JOIN dbo.WmsWarehouses whs ON whs.CompanyId = oh.CompanyId AND whs.WarehouseCode = oh.WarehouseCode
+    LEFT JOIN dbo.WmsOfficeDesc ofc ON ofc.CompanyId = oh.CompanyId AND ofc.OfficeCode = oh.OfficeCode AND ofc.LangCode = N'TR'
+    LEFT JOIN dbo.WmsWarehouseDesc whs ON whs.CompanyId = oh.CompanyId AND whs.WarehouseCode = oh.WarehouseCode AND whs.LangCode = N'TR'
     LEFT JOIN dbo.WmsStores str ON str.CompanyId = oh.CompanyId AND str.StoreCode = oh.StoreCode
     LEFT JOIN dbo.WmsOrderTypeDesc otd ON otd.OrderTypeCode = oh.OrderTypeCode AND otd.LangCode = N'TR'
     LEFT JOIN dbo.WmsProcessDesc prd ON prd.ProcessCode = oh.ProcessCode AND prd.LangCode = N'TR'
@@ -429,7 +429,7 @@ SELECT
 FROM dbo.WmsCurrAcc cu
     LEFT JOIN dbo.WmsCurrAccDesc cud ON cud.CompanyId = cu.CompanyId AND cud.CurrAccTypeCode = cu.CurrAccTypeCode AND cud.CurrAccCode = cu.CurrAccCode AND cud.LangCode = N'TR'
     LEFT JOIN dbo.WmsCurrAccTypeDesc ctd ON ctd.CurrAccTypeCode = cu.CurrAccTypeCode AND ctd.LangCode = N'TR'
-    LEFT JOIN dbo.WmsOffices ofc ON ofc.CompanyId = cu.CompanyId AND ofc.OfficeCode = cu.OfficeCode
+    LEFT JOIN dbo.WmsOfficeDesc ofc ON ofc.CompanyId = cu.CompanyId AND ofc.OfficeCode = cu.OfficeCode AND ofc.LangCode = N'TR'
     LEFT JOIN dbo.WmsCurrAccDefault cdf ON cdf.CompanyId = cu.CompanyId AND cdf.CurrAccTypeCode = cu.CurrAccTypeCode AND cdf.CurrAccCode = cu.CurrAccCode
     LEFT JOIN dbo.WmsCurrAccPostalAddresses sha ON sha.PostalAddressId = cdf.ShippingAddressId
     LEFT JOIN dbo.WmsCurrAccPostalAddresses bia ON bia.PostalAddressId = cdf.BillingAddressId
