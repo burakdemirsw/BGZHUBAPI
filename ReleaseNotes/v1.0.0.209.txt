@@ -1,0 +1,6 @@
+Sürüm 1.0.0.209 - 21.12.2026 01:44
+
+RAFTAKİP (WMS) - Depo İşlemleri
+- Stok ekleme, stok çıkarma ve depolar arası transfer fişleri kaydedilebiliyor: fiş kaydedilince depo ve raf stoğuna hemen
+  yazılır; depo eksi stoğa izin vermiyorsa ve bir satırın stoğu yetmiyorsa fişin hiçbir satırı yazılmaz. Fişler numarasıyla
+  listelenir, detayında ürünler ve raf hareketleri görünür.

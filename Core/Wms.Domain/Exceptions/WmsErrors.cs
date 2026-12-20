@@ -137,6 +137,13 @@ namespace Wms.Domain.Exceptions
         public static AppException PackingNotReady => new("WMS_OPERATION_010", "Emrin toplaması bitmedi; paketleme toplama bitince yapılır.", (int)HttpStatusCode.Conflict);
         public static AppException PackingItemNotNeeded(string item) => new("WMS_OPERATION_011", $"{item} bu emirde paketlenmeyi bekleyen bir siparişte yok.", (int)HttpStatusCode.Conflict);
 
+        // ── Depo işlemleri: stok ekleme / çıkarma ve depolar arası transfer fişleri (iç fiş, WmsInnerHeaders) ──
+        public static AppException InnerDocumentInvalidRequest(string detail) => new("WMS_INNERDOC_001", detail, (int)HttpStatusCode.BadRequest);
+        public static AppException InnerDocumentNotFound => new("WMS_INNERDOC_002", "Fiş bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException InnerProcessUnavailable(string code) => new("WMS_INNERDOC_003", $"'{code}' işlem tipi bu fişte kullanılamaz.", (int)HttpStatusCode.BadRequest);
+        public static AppException InnerItemNotFound(string text) => new("WMS_INNERDOC_004", $"'{text}' ile eşleşen ürün bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException InnerVariantNotFound(string item) => new("WMS_INNERDOC_005", $"{item}: bu renk / beden ürünün varyantlarında yok.", (int)HttpStatusCode.BadRequest);
+
         // ── Ürün ve sipariş aktarımını açma / kapatma (RAFTAKİP → Ayarlar) ──
         public static AppException TransferStoreNotFound => new("WMS_TRANSFER_001", "Bu mağazadan aktarım yapılamaz: bağlantı kapatılmış ya da silinmiş olabilir.", (int)HttpStatusCode.NotFound);
         public static AppException TransferStoreNotReady(string store) =>

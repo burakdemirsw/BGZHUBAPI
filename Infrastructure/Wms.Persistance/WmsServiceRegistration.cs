@@ -125,6 +125,7 @@ namespace Wms.Persistance
             services.AddScoped<IWmsShelfOperationService, Concretes.Services.Operations.WmsShelfOperationService>();
             services.AddScoped<IWmsPickingOperationService, Concretes.Services.Operations.WmsPickingOperationService>();
             services.AddScoped<IWmsPackingService, Concretes.Services.Operations.WmsPackingService>();
+            services.AddScoped<IWmsInnerDocumentService, Concretes.Services.Operations.WmsInnerDocumentService>();
 
             // Ürün aktarımı: website/pazaryeri ürün kartları → WMS katalog tabloları (fiyat SATIS / LISTE tiplerine yazılır, stok aktarılmaz).
             services.AddScoped<IWmsItemImportService, Concretes.Services.ItemImport.WmsItemImportService>();

@@ -627,6 +627,13 @@ e-ticaret sitesi sağlayıcıları, iade talepleri, iade kuralları, takip ekran
   - Toplanan ürün raftan sepete taşınır (raf stoğu düşer, depo stoğu durur: rafsız stok); paketlemede sipariş tamamlanınca depo
     stoğundan sevk (`ORD`) olarak düşer. Siparişin emirdeki gözü (`Slot`) sipariş numarası sırasıdır: ayrıştırma rafı / paketleme
     ekranındaki numara. Fatura, kargo etiketi ve kanala "paketlendi" bildirimi henüz yoktur.
+- **Stok ekleme / çıkarma ve depolar arası transfer fiştir (Nebim iç fişi, `InnerHeaders` / `InnerLines`; kullanıcı isteği,
+  2026-12-21): RAFTAKİP → Depo İşlemleri (`IWmsInnerDocumentService`, `api/wms/inner-documents`).** Fiş satırlarıyla tek seferde
+  kaydedilir, tamamlanmış açılır ve aynı işlemde stok motoruna yazılır (giriş / çıkış `INN`, transfer `TRF`: çıkış + giriş
+  satırı); bir satır yetmezse hiçbiri yazılmaz. İşlem tipleri `InnerProcess`'ten gelir (stoğu etkileyen, aktif; `LINK` /
+  `ULINK` açılmaz). Uçlar türe göre ayrıdır (`stock-in` / `stock-out` / `transfers`), yetki menüdendir (`MenuUrls.WmsStockIn` /
+  `WmsStockOut` / `WmsWarehouseTransfers`). Fişin raf hareketi `ShelfTransactions.ReferenceId` = fiş kimliğidir. Kaydedilen fiş
+  değişmez; iptal / ters kayıt henüz yoktur.
 - **Ürün ve sipariş aktarımını şirket kendisi açar / kapatır (kullanıcı isteği, 2026-12-20): RAFTAKİP → Ayarlar (`/wms/settings`,
   `api/wms/transfers`, `IWmsTransferService`, yetki `MenuUrls.WmsSettings`).** Seçim mağaza başına `WmsSyncStates.IsEnabled`'dır
   (EntityType: sipariş 1, ürün 3); **satırı olmayan mağaza kapalıdır**. `WMS_ITEM_SYNC` / `WMS_ORDER_SYNC` işleri platformda açık durur,

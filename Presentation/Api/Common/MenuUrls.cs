@@ -153,6 +153,15 @@ public static class MenuUrls
     /// <summary>RAFTAKİP (WMS) → Paketleme (paketleme masası).</summary>
     public const string WmsPacking = "/wms/packing";
 
+    /// <summary>RAFTAKİP (WMS) → Depo İşlemleri → Stok Ekle (depoya giriş fişi).</summary>
+    public const string WmsStockIn = "/wms/stock-in";
+
+    /// <summary>RAFTAKİP (WMS) → Depo İşlemleri → Stok Çıkart (depodan çıkış fişi).</summary>
+    public const string WmsStockOut = "/wms/stock-out";
+
+    /// <summary>RAFTAKİP (WMS) → Depo İşlemleri → Depolar Arası Transfer.</summary>
+    public const string WmsWarehouseTransfers = "/wms/warehouse-transfers";
+
     /// <summary>RAFTAKİP → WMS Ayarları → Ayarlar: şirketin ürün ve sipariş aktarımını açıp kapatması.</summary>
     public const string WmsSettings = "/wms/settings";
 }

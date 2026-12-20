@@ -139,6 +139,9 @@
 
         /// <summary>Sayım farkı.</summary>
         public const string Count = "CNT";
+
+        /// <summary>İç fişle stok ekleme / çıkarma (Depo İşlemleri; fişin işlem tipi hareketin InnerProcessCode'undadır).</summary>
+        public const string Inner = "INN";
     }
 
     /// <summary>
