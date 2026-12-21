@@ -1,0 +1,7 @@
+Sürüm 1.0.0.215 - 21.12.2026 16:13
+
+Abonelik ve Kredi - Hediye Çeki
+- Sepette hediye çeki kullanılabiliyor: indirim (oran ya da tutar) KDV'den önce düşer, kartla ve havaleyle ödemede geçer;
+  ödeme kaydında ve ödeme mailinde çek kodu yazar. Çek herkese açık ya da tek şirkete özel olur; bir şirket aynı çeki bir kez
+  kullanır, tarih, en az sepet tutarı ve toplam kullanım hakkı denetlenir.
+- Hediye çekleri Lisanslar ekranından açılıp düzenleniyor; kullanılmış çek silinmiyor.

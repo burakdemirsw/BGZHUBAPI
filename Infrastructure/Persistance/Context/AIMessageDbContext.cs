@@ -125,6 +125,7 @@ namespace Persistance.Context
         public DbSet<PlanApp> PlanApps { get; set; }
         public DbSet<PayTrSetting> PayTrSettings { get; set; }
         public DbSet<SubscriptionBankAccount> SubscriptionBankAccounts { get; set; }
+        public DbSet<SubscriptionVoucher> SubscriptionVouchers { get; set; }
         public DbSet<AiCreditSetting> AiCreditSettings { get; set; }
         public DbSet<AiCreditWallet> AiCreditWallets { get; set; }
         public DbSet<AiCreditTransaction> AiCreditTransactions { get; set; }
@@ -2839,6 +2840,22 @@ namespace Persistance.Context
                 entity.Property(e => e.IsActive).HasDefaultValue(true);
             });
 
+            modelBuilder.Entity<SubscriptionVoucher>(entity =>
+            {
+                entity.ToTable("SubscriptionVouchers");
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Code).IsRequired().HasMaxLength(30);
+                entity.Property(e => e.Name).HasMaxLength(200);
+                entity.Property(e => e.DiscountType).IsRequired().HasMaxLength(10);
+                entity.Property(e => e.DiscountValue).HasPrecision(18, 2);
+                entity.Property(e => e.CurrencyCode).IsRequired().HasMaxLength(10);
+                entity.Property(e => e.MinAmount).HasPrecision(18, 2);
+                entity.Property(e => e.StartDate).HasColumnType("date");
+                entity.Property(e => e.EndDate).HasColumnType("date");
+                entity.Property(e => e.IsActive).HasDefaultValue(true);
+                entity.HasIndex(e => e.Code).IsUnique().HasDatabaseName("UX_SubscriptionVouchers_Code");
+            });
+
             modelBuilder.Entity<AiCreditSetting>(entity =>
             {
                 entity.ToTable("AiCreditSettings");
@@ -2926,6 +2943,8 @@ namespace Persistance.Context
                 entity.Property(e => e.AiCreditUsd).HasPrecision(18, 8);
                 entity.Property(e => e.AiCreditMarginPercent).HasPrecision(5, 2);
                 entity.Property(e => e.AiCreditUsdRate).HasPrecision(18, 6);
+                entity.Property(e => e.VoucherCode).HasMaxLength(30);
+                entity.Property(e => e.DiscountAmount).HasPrecision(18, 2);
                 entity.Property(e => e.Currency).IsRequired().HasMaxLength(10).HasDefaultValue("USD");
                 entity.Property(e => e.PaymentMethod).HasMaxLength(50);
                 entity.Property(e => e.PaymentDate).IsRequired();
@@ -2944,8 +2963,15 @@ namespace Persistance.Context
                     .HasForeignKey(e => e.SubscriptionId)
                     .OnDelete(DeleteBehavior.Restrict);
 
+                // Çek silinince ödemede kodu kalır (kullanılmış çek silinmez; yalnız yarım kalan ödemelerin bağı kopar)
+                entity.HasOne<SubscriptionVoucher>()
+                    .WithMany()
+                    .HasForeignKey(e => e.VoucherId)
+                    .OnDelete(DeleteBehavior.SetNull);
+
                 entity.HasIndex(e => e.CompanyId).HasDatabaseName("idx_SubscriptionPayments_CompanyId");
                 entity.HasIndex(e => e.SubscriptionId).HasDatabaseName("idx_SubscriptionPayments_SubscriptionId");
+                entity.HasIndex(e => e.VoucherId).HasDatabaseName("idx_SubscriptionPayments_VoucherId");
                 entity.HasIndex(e => e.IsSuccess).HasDatabaseName("idx_SubscriptionPayments_IsSuccess");
             });
 

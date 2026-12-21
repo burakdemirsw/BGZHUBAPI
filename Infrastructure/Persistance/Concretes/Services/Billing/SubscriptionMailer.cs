@@ -206,7 +206,12 @@ namespace Persistance.Concretes.Services.Billing
             [MailVariables.EndDate] = DateText(subscriptions[0].EndDate)
         };
 
-        private static string DescriptionOf(SubscriptionPaymentEntity payment) => payment.Description ?? "BGZHUB aboneliği";
+        /// <summary>Ödemenin açıklaması; hediye çeki kullanıldıysa kodu da yazılır (tutar indirimli tutardır).</summary>
+        private static string DescriptionOf(SubscriptionPaymentEntity payment)
+        {
+            var description = payment.Description ?? "BGZHUB aboneliği";
+            return string.IsNullOrEmpty(payment.VoucherCode) ? description : $"{description} · Hediye çeki {payment.VoucherCode}";
+        }
 
         private static string AmountText(SubscriptionPaymentEntity payment) =>
             $"{payment.Amount.ToString("N2", Turkish)} {(payment.Currency == "TRY" ? "TL" : payment.Currency)}";

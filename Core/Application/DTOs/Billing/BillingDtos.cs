@@ -108,16 +108,28 @@ public record AssignSubscriptionRequest(
 
 /// <summary>
 /// Sepet: lisanslar (PlanIds + hepsinin ödeme dönemi BillingPeriod), AI kredisi (CreditAmountUsd: yüklenecek tutar, KDV hariç
-/// dolar) ya da ikisi birlikte.
+/// dolar) ya da ikisi birlikte. VoucherCode sepette kullanılan hediye çekidir (Lisanslar &gt; Hediye Çekleri).
 /// </summary>
-public record CheckoutItemRequest(List<Guid>? PlanIds, string? BillingPeriod, decimal? CreditAmountUsd);
+public record CheckoutItemRequest(List<Guid>? PlanIds, string? BillingPeriod, decimal? CreditAmountUsd, string? VoucherCode = null);
 
 /// <summary>Sepetin satırı: lisans ya da AI kredisi. NetAmount satırın KDV hariç TL tutarıdır.</summary>
-public record CheckoutLineResponse(string Name, decimal ListPrice, string? ProductCode, string ListCurrency, decimal NetAmount);
+/// <param name="DiscountAmount">Hediye çekinin bu satıra düşen payı (KDV hariç TL); toplamı CheckoutDiscountResponse.Amount'tur.</param>
+public record CheckoutLineResponse(
+    string Name, decimal ListPrice, string? ProductCode, string ListCurrency, decimal NetAmount, decimal DiscountAmount = 0);
 
-/// <summary>Ödenecek tutarın dökümü; NetAmount, VatAmount ve TotalAmount TL'dir. Credits sepette kredi varsa dolar.</summary>
-/// <param name="ListPrice">Satırların ListCurrency cinsinden toplamı.</param>
+/// <summary>Sepette kullanılan hediye çeki.</summary>
+/// <param name="DiscountType">SubscriptionVoucherTypes.</param>
+/// <param name="DiscountValue">Oranda yüzde, tutarda Currency cinsinden.</param>
+/// <param name="Amount">Sepetten düşen indirim, KDV hariç TL.</param>
+public record CheckoutDiscountResponse(string Code, string DiscountType, decimal DiscountValue, string Currency, bool AppliesToCredit, decimal Amount);
+
+/// <summary>
+/// Ödenecek tutarın dökümü; NetAmount, VatAmount ve TotalAmount TL'dir. NetAmount satırların toplamından hediye çeki düşülmüş
+/// hâlidir. Credits sepette kredi varsa dolar.
+/// </summary>
+/// <param name="ListPrice">Satırların ListCurrency cinsinden toplamı (indirimsiz).</param>
 /// <param name="Lines">Alınan lisanslar ve AI kredisi.</param>
+/// <param name="Discount">Hediye çeki; kullanılmadıysa boş.</param>
 public record CheckoutQuoteResponse(
     string Description,
     decimal ListPrice,
@@ -128,9 +140,11 @@ public record CheckoutQuoteResponse(
     decimal VatAmount,
     decimal TotalAmount,
     IReadOnlyList<CheckoutLineResponse> Lines,
-    decimal? Credits = null);
+    decimal? Credits = null,
+    CheckoutDiscountResponse? Discount = null);
 
-public record StartCheckoutRequest(List<Guid>? PlanIds, string? BillingPeriod, decimal? CreditAmountUsd, string Phone, string Address);
+public record StartCheckoutRequest(
+    List<Guid>? PlanIds, string? BillingPeriod, decimal? CreditAmountUsd, string Phone, string Address, string? VoucherCode = null);
 
 /// <param name="IsSimulation">Deneme ortamı: form açılmaz (IframeUrl boş), sonuç SubscriptionCheckout/simulate ile verilir.</param>
 public record StartCheckoutResponse(Guid PaymentId, string IframeUrl, CheckoutQuoteResponse Quote, bool IsSimulation = false);

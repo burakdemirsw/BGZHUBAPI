@@ -180,6 +180,7 @@ namespace Persistance
             services.AddSingleton<IPayTrClient, PayTrClient>();
             services.AddScoped<IPayTrSettingsService, PayTrSettingsService>();
             services.AddScoped<ISubscriptionBankAccountService, SubscriptionBankAccountService>();
+            services.AddScoped<ISubscriptionVoucherService, SubscriptionVoucherService>();
             services.AddScoped<IAiCreditSettingsService, AiCreditSettingsService>();
             services.AddScoped<IAiCreditService, AiCreditService>();
             services.AddScoped<IAiCreditAdminService, AiCreditAdminService>();

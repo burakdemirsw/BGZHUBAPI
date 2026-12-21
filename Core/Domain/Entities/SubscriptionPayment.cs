@@ -36,8 +36,16 @@ namespace Domain.Entities
         public decimal? AiCreditMarginPercent { get; set; }
         public decimal? AiCreditUsdRate { get; set; }
 
-        // Tahsil edilen Amount'un nasıl bulunduğu: satırların (Items) TL toplamı = NetAmount, + KDV = Amount. ListPrice,
-        // ListCurrency'deki satırların toplamıdır; havaleyle alınan kredide yüklenen TL ve kur 1
+        /// <summary>
+        /// Sepette kullanılan hediye çeki (Lisanslar &gt; Hediye Çekleri); kod ödeme anındaki hâliyle saklanır, çek silinse de
+        /// kalır. DiscountAmount KDV hariç TL indirimdir.
+        /// </summary>
+        public Guid? VoucherId { get; set; }
+        public string? VoucherCode { get; set; }
+        public decimal? DiscountAmount { get; set; }
+
+        // Tahsil edilen Amount'un nasıl bulunduğu: satırların (Items) TL toplamı - DiscountAmount = NetAmount, + KDV = Amount.
+        // ListPrice, ListCurrency'deki satırların toplamıdır (indirimsiz); havaleyle alınan kredide yüklenen TL ve kur 1
         public decimal? ListPrice { get; set; }
         public string? ListCurrency { get; set; }
         public decimal? ExchangeRate { get; set; }

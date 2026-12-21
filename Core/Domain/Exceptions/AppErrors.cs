@@ -470,6 +470,19 @@ namespace Domain.Exceptions
         public static AppException PaymentNotAwaitingApproval => new("BILLING_018", "Bu ödeme onay beklemiyor; sayfayı yenileyip yeniden bakın.", (int)HttpStatusCode.Conflict);
         public static AppException BankAccountInvalid(string message) => new("BILLING_019", message, (int)HttpStatusCode.BadRequest);
 
+        // Hediye çeki (Lisanslar > Hediye Çekleri; sepette kod). Başka şirketin ve pasif çekin kodu da "geçerli değil" der.
+        public static AppException VoucherNotValid => new("BILLING_020", "Bu hediye çeki kodu geçerli değil.", (int)HttpStatusCode.BadRequest);
+        public static AppException VoucherNotStarted(System.DateTime startDate) => new("BILLING_021", $"Bu hediye çeki {startDate:dd.MM.yyyy} tarihinde geçerli olur.", (int)HttpStatusCode.BadRequest);
+        public static AppException VoucherExpired => new("BILLING_022", "Bu hediye çekinin süresi doldu.", (int)HttpStatusCode.BadRequest);
+        public static AppException VoucherUsedUp => new("BILLING_023", "Bu hediye çekinin kullanım hakkı doldu.", (int)HttpStatusCode.BadRequest);
+        public static AppException VoucherAlreadyUsed => new("BILLING_024", "Bu hediye çekini daha önce kullandınız.", (int)HttpStatusCode.BadRequest);
+        public static AppException VoucherMinAmount(string amount) => new("BILLING_025", $"Bu hediye çeki en az {amount} (KDV hariç) tutarındaki sepette geçer.", (int)HttpStatusCode.BadRequest);
+        public static AppException VoucherNoLicence => new("BILLING_026", "Bu hediye çeki yalnız lisanslarda geçer; sepete lisans ekleyin.", (int)HttpStatusCode.BadRequest);
+        public static AppException VoucherCoversCart => new("BILLING_027", "Hediye çeki sepetin tamamını karşılıyor; sepete ürün ekleyin ya da bizimle iletişime geçin.", (int)HttpStatusCode.BadRequest);
+        public static AppException VoucherInvalid(string message) => new("BILLING_028", message, (int)HttpStatusCode.BadRequest);
+        public static AppException VoucherInUse => new("BILLING_029", "Kullanılmış hediye çeki silinemez; satıştan kaldırmak için pasife alın.", (int)HttpStatusCode.Conflict);
+        public static AppException VoucherNotFound => new("BILLING_030", "Hediye çeki bulunamadı; sayfayı yenileyin.", (int)HttpStatusCode.NotFound);
+
         // ── Subscription ──
         public static AppException SubscriptionNotFound => new("SUBSCRIPTION_001", "Abonelik bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException SubscriptionAlreadyActive => new("SUBSCRIPTION_002", "Şirketin zaten aktif bir aboneliği var.", (int)HttpStatusCode.Conflict);

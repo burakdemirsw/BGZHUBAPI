@@ -8,6 +8,7 @@ public record SubscriptionPaymentLineResponse(string? ProductCode, string? Produ
 
 /// <param name="Lines">Alınan ürünler; satır kaydı olmayan ödemede boş liste.</param>
 /// <param name="AwaitsApproval">Müşterinin bildirdiği havale; Sistem Yöneticisi onaylayınca ya da reddedince sonuçlanır.</param>
+/// <param name="VoucherCode">Sepette kullanılan hediye çeki; DiscountAmount düşülen indirimdir (KDV hariç TL).</param>
 public record SubscriptionPaymentResponse(
     Guid Id,
     Guid CompanyId,
@@ -26,7 +27,9 @@ public record SubscriptionPaymentResponse(
     decimal? NetAmount,
     decimal? VatRate,
     List<SubscriptionPaymentLineResponse> Lines,
-    bool AwaitsApproval = false);
+    bool AwaitsApproval = false,
+    string? VoucherCode = null,
+    decimal? DiscountAmount = null);
 
 public record CreateSubscriptionPaymentRequest(
     Guid CompanyId,

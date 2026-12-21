@@ -2780,6 +2780,14 @@ Pazaryeri soruları ve site sohbetleri (ileride sosyal medya) tek listede. Ekran
     (`AI-KREDI`). Biçim ve tekillik `ProductCodes`'tadır (büyük harf, rakam, tire; lisanslar ve kredi arasında tekil); kodsuz
     kaydedilen lisans `LIS-001` biçimli sıradaki kodu alır. Script `Migrations/2026-12-16/AddProductCodes.sql` API açılırken
     çalışır. Yeni satılan ürün türü de kod alır.
+  - **Hediye çeki (kullanıcı isteği, 2026-12-21):** `dbo.SubscriptionVouchers` (Lisanslar &gt; Hediye Çekleri,
+    `SubscriptionVouchersController`, yalnız Sistem Yöneticisi). Müşteri kodu sepette gönderir (`CheckoutItemRequest.VoucherCode`);
+    `ISubscriptionVoucherService.GetUsableAsync` çeki denetler (aktif, tarih, şirkete açık, şirket daha önce kullanmamış, toplam
+    hak), indirimi `SubscriptionVoucherDiscount` hesaplar: oran / tutar KDV'den önce, yalnız lisanslardan (`AppliesToCredit`
+    açıksa krediden de) düşer, satırlara dağıtılır (PayTR sepeti), sepetin tamamını karşılayamaz. Ödeme kaydı `VoucherId`,
+    `VoucherCode`, `DiscountAmount` taşır; satırların (`Items`) tutarı indirimsizdir. Ödenen ve onay bekleyen havale ödemeleri
+    kullanım sayılır, kullanılmış çek silinmez. Script `Migrations/2026-12-21/AddSubscriptionVouchers.sql` API'den önce (BgzHub'da
+    çalıştı). Ayrı kupon / indirim yapısı yazılmaz.
   - Uygulama kodları `AppCodes`'tadır; AI kullanan yeni uygulama `AppCodes.UsesAi`'ye eklenir (kredi alanı ve yükleme ona bakar).
   - Scriptler: `Migrations/2026-12-13/AddAppLicences.sql` API'den önce, `AddAppLicencePlans.sql` (satılan lisanslar) API ve
     client'tan sonra.

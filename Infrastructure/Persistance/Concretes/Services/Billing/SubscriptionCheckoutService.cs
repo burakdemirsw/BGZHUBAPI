@@ -37,6 +37,7 @@ namespace Persistance.Concretes.Services.Billing
         IPayTrClient payTrClient,
         IPayTrSettingsService payTrSettings,
         ISubscriptionBankAccountService bankAccounts,
+        ISubscriptionVoucherService vouchers,
         IClientAppUrlResolver clientAppUrlResolver,
         IOptions<BillingOptions> billingOptions,
         ILogger<SubscriptionCheckoutService> logger) : ISubscriptionCheckoutService
@@ -64,8 +65,12 @@ namespace Persistance.Concretes.Services.Billing
 
         /// <param name="Currency">Lisansların para birimi; yalnız kredi varsa dolar.</param>
         /// <param name="ExchangeRate">Currency'nin TL karşılığı.</param>
+        /// <param name="Voucher">Sepette kullanılan hediye çeki; Rate çekin para biriminin TL karşılığı.</param>
         private sealed record Cart(
-            IReadOnlyList<CartLicence> Licences, string? BillingPeriod, string Currency, decimal ExchangeRate, CartCredit? Credit);
+            IReadOnlyList<CartLicence> Licences, string? BillingPeriod, string Currency, decimal ExchangeRate, CartCredit? Credit,
+            CartVoucher? Voucher = null);
+
+        private sealed record CartVoucher(SubscriptionVoucherTerms Terms, decimal Rate);
 
         /// <inheritdoc />
         public async Task<CheckoutQuoteResponse> GetQuoteAsync(Guid userId, CheckoutItemRequest request, CancellationToken cancellationToken = default)
@@ -188,7 +193,8 @@ namespace Persistance.Concretes.Services.Billing
                 throw AppErrors.SubscriptionPurchaseDenied;
 
             var cart = await ResolveCartAsync(
-                companyId, new CheckoutItemRequest(request.PlanIds, request.BillingPeriod, request.CreditAmountUsd), cancellationToken);
+                companyId, new CheckoutItemRequest(request.PlanIds, request.BillingPeriod, request.CreditAmountUsd, request.VoucherCode),
+                cancellationToken);
             var now = DateTime.Now;
             var quote = BuildQuote(cart);
             await FillCompanyContactAsync(companyId, phone, address, cancellationToken);
@@ -203,6 +209,9 @@ namespace Persistance.Concretes.Services.Billing
                 AiCreditUsd = cart.Credit?.Quote.CreditUsd,
                 AiCreditMarginPercent = cart.Credit?.Quote.MarginPercent,
                 AiCreditUsdRate = cart.Credit?.Quote.UsdRate,
+                VoucherId = cart.Voucher?.Terms.Id,
+                VoucherCode = quote.Discount?.Code,
+                DiscountAmount = quote.Discount?.Amount,
                 Description = quote.Description,
                 ListPrice = quote.ListPrice,
                 ListCurrency = quote.ListCurrency,
@@ -459,7 +468,20 @@ namespace Persistance.Concretes.Services.Billing
                 var price = SubscriptionLifecycleService.PriceOf(p, request.BillingPeriod!);
                 return new CartLicence(p, price, Math.Round(price * rate, 2, MidpointRounding.AwayFromZero));
             }).ToList();
-            return new Cart(licences, hasLicence ? request.BillingPeriod : null, currency, rate, credit);
+            var voucher = await ResolveVoucherAsync(companyId, request.VoucherCode, currency, rate, cancellationToken);
+            return new Cart(licences, hasLicence ? request.BillingPeriod : null, currency, rate, credit, voucher);
+        }
+
+        /// <summary>Sepetteki hediye çeki ve para biriminin TL kuru; kod yazılmadıysa boş, kullanılamıyorsa nedeniyle hata.</summary>
+        private async Task<CartVoucher?> ResolveVoucherAsync(
+            Guid companyId, string? code, string cartCurrency, decimal cartRate, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(code))
+                return null;
+            var terms = await vouchers.GetUsableAsync(companyId, code, cancellationToken);
+            var currency = terms.CurrencyCode.Trim().ToUpperInvariant();
+            var rate = currency == cartCurrency ? cartRate : await GetExchangeRateAsync(currency, cancellationToken);
+            return new CartVoucher(terms, rate);
         }
 
         private async Task<CartCredit> ResolveCreditAsync(Guid companyId, List<Plan> cartPlans, decimal amountUsd, CancellationToken cancellationToken)
@@ -527,16 +549,27 @@ namespace Persistance.Concretes.Services.Billing
                     credit.Quote.AmountTry));
             }
 
+            // Hediye çeki KDV'den önce düşer; lisans satırları baştadır, kredi satırı (varsa) sondadır
+            CheckoutDiscountResponse? discount = null;
+            if (cart.Voucher is { } voucher)
+            {
+                var eligible = lines.Select((_, index) => index < cart.Licences.Count || voucher.Terms.AppliesToCredit).ToList();
+                (lines, discount) = SubscriptionVoucherDiscount.Apply(lines, eligible, voucher.Terms, voucher.Rate);
+            }
+
             var vatRate = billingOptions.Value.VatRate;
-            var net = lines.Sum(l => l.NetAmount);
+            var net = lines.Sum(l => l.NetAmount) - (discount?.Amount ?? 0);
             var vat = Math.Round(net * vatRate / 100, 2, MidpointRounding.AwayFromZero);
             return new CheckoutQuoteResponse(
                 BillingText.CartDescription(cart.Licences.Select(l => l.Plan.Name).ToList(), cart.BillingPeriod, cart.Credit?.Quote.Credits),
                 lines.Where(l => l.ListCurrency == cart.Currency).Sum(l => l.ListPrice),
-                cart.Currency, cart.ExchangeRate, net, vatRate, vat, net + vat, lines, cart.Credit?.Quote.Credits);
+                cart.Currency, cart.ExchangeRate, net, vatRate, vat, net + vat, lines, cart.Credit?.Quote.Credits, discount);
         }
 
-        /// <summary>PayTR formunda görünen satırlar, KDV dahil; yuvarlama farkı son satıra yazılır, toplam ödenecek tutara eşit olur.</summary>
+        /// <summary>
+        /// PayTR formunda görünen satırlar, KDV dahil ve hediye çeki düşülmüş; yuvarlama farkı son satıra yazılır, toplam ödenecek
+        /// tutara eşit olur.
+        /// </summary>
         private static List<PayTrBasketItem> BuildBasket(CheckoutQuoteResponse quote)
         {
             var basket = new List<PayTrBasketItem>();
@@ -546,7 +579,10 @@ namespace Persistance.Concretes.Services.Billing
                 var line = quote.Lines[i];
                 var amount = i == quote.Lines.Count - 1
                     ? remaining
-                    : Math.Round(line.NetAmount * (100 + quote.VatRate) / 100, 2, MidpointRounding.AwayFromZero);
+                    : Math.Round((line.NetAmount - line.DiscountAmount) * (100 + quote.VatRate) / 100, 2, MidpointRounding.AwayFromZero);
+                // Çekle tamamı düşen satır PayTR'ye gönderilmez (0 TL'lik satır kabul edilmez)
+                if (amount <= 0)
+                    continue;
                 remaining -= amount;
                 basket.Add(new PayTrBasketItem($"{line.ProductCode} {line.Name}".Trim(), amount, 1));
             }
@@ -578,6 +614,8 @@ namespace Persistance.Concretes.Services.Billing
                 .OrderBy(i => i.PlanId is null).ThenBy(i => i.ProductName)
                 .Select(i => new SubscriptionPaymentLineResponse(i.ProductCode, i.ProductName, i.NetAmount))
                 .ToList(),
-            SubscriptionPaymentMethods.AwaitsApproval(StatusOf(p), p.PaymentMethod));
+            SubscriptionPaymentMethods.AwaitsApproval(StatusOf(p), p.PaymentMethod),
+            p.VoucherCode,
+            p.DiscountAmount);
     }
 }
