@@ -6,8 +6,8 @@ using Extension.Application.DTOs.Marketplace;
 namespace Extension.Application.Services.Marketplace;
 
 /// <summary>
-/// Shopify'da tek siparişi müşterinin gördüğü numarasıyla okuma ve iptal etme. Siteye ulaşılamazsa istisna fırlatır; sipariş
-/// bulunamamış gibi davranılmaz.
+/// Shopify'da tek siparişi müşterinin gördüğü numarasıyla okuma, iptal etme ve sohbetten ödemesi beklenen sipariş açma. Siteye
+/// ulaşılamazsa istisna fırlatır; sipariş bulunamamış gibi davranılmaz.
 /// </summary>
 public interface IShopifyOrderService
 {
@@ -39,4 +39,22 @@ public interface IShopifyOrderService
 
     /// <summary>Bağlantının sipariş değiştirme (<c>write_orders</c>) izni var mı?</summary>
     Task<bool> CanWriteOrdersAsync(Guid companyId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Bağlantının API sürümünde sipariş açma (<c>orderCreate</c>) var mı? Eski sürümde yoktur. Sürüm okunamazsa null (sipariş
+    /// açılırken anlaşılır).
+    /// </summary>
+    Task<bool?> SupportsOrderCreateAsync(Guid companyId, CancellationToken cancellationToken = default);
+
+    /// <summary>Telefonu (+905XXXXXXXXX), yoksa e-postası bu olan müşterinin kimliği (gid); bulunamazsa null.</summary>
+    Task<string?> FindCustomerIdAsync(Guid companyId, string phone, string? email, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ödemesi beklenen siparişi açar: stok düşer, müşteriye Shopify'dan e-posta gitmez. Shopify kabul etmezse
+    /// <see cref="ShopifyRequestRejectedException"/> (sipariş açılmamıştır); bağlantı koparsa öteki istisnalar (açılmış olabilir).
+    /// </summary>
+    Task<ShopifyCreatedOrder> CreateOrderAsync(Guid companyId, ShopifyOrderCreateRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Siparişin ödeme durumu, kimliğiyle (gid); sipariş yoksa null.</summary>
+    Task<ShopifyOrderPaymentState?> GetOrderPaymentStateAsync(Guid companyId, string orderId, CancellationToken cancellationToken = default);
 }

@@ -133,8 +133,9 @@ public record StorefrontCancelStatusNameResponse(string Code, string SiteName);
 /// listeler. NeedsOrderSetup: sipariş alma kapalı gelir, açılmadan önce sitede hazırlık ister. CanPayByCard: sepet sitenin ödeme
 /// sayfasına taşınır. CanReadMemberOrders: siparişler yalnız telefonla bulunur; değilse sipariş numarası da istenir ve sitede
 /// verilen sipariş sepet hatırlatmasından önce görülmez. CanNameOrderSource: sipariş kaynağına yeni ad yazılabilir.
-/// CanWriteOrders: sipariş sohbette tamamlanıp siteye yazılır (havale, kapıda ödeme); değilse (Shopify) sohbetteki sepet yalnız
-/// sitenin ödeme sayfasına taşınır, sipariş kaynağı, kargo ücreti ve telefon doğrulaması o sitede yoktur. CanTrackOrders: müşteri
+/// CanWriteOrders: sipariş sohbette tamamlanıp siteye yazılır (havale, kapıda ödeme); değilse sohbetteki sepet yalnız sitenin ödeme
+/// sayfasına taşınır, sipariş kaynağı, kargo ücreti ve telefon doğrulaması o sitede yoktur. CanRemindCarts: sepet hatırlatması
+/// yapılabilir (sipariş siteye yazılıyor ve sitenin ödeme sayfasında verilen sipariş görülebiliyor; Shopify'da görülemez). CanTrackOrders: müşteri
 /// siparişinin durumunu sohbetten sorabilir (sitenin siparişi okunabiliyor); iptal ve iade / değişim talebi de buna bağlıdır.
 /// CanReturnOrder: iade / değişim talebi açılabilir (Sipariş Takip &amp; İade o altyapıda çalışıyor).
 /// CanUseCombinations: sitede tanımlı kombinler okunabiliyor; sohbetten sipariş alınması gerekmez. HasCatalog: sitenin ürünleri
@@ -154,6 +155,7 @@ public record StorefrontPlatformResponse(
     bool CanNameOrderSource,
     bool HasSizeFinder,
     bool CanWriteOrders,
+    bool CanRemindCarts,
     bool CanTrackOrders,
     bool CanUseCombinations,
     bool CanReturnOrder,

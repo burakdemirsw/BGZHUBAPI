@@ -43,6 +43,12 @@ public interface IStorefrontOrderGateway
     bool SupportsSiteCheckout { get; }
 
     /// <summary>
+    /// Mağaza ödeme ayarını kaydetmediyse yalnız sitenin ödeme sayfası açıktır; siteye sipariş yazan yöntemleri (havale, kapıda
+    /// ödeme) mağaza kendisi açar. Sipariş yazma sonradan eklenen platformda (Shopify) açık sohbetlerin yöntemleri değişmesin diye.
+    /// </summary>
+    bool PrefersSiteCheckout => false;
+
+    /// <summary>
     /// Siparişin kaynağına sitede hiç kullanılmamış bir ad da yazılabilir. False ise kaynak yalnız sitenin kendi listesinden
     /// (<see cref="GetOrderSourcesAsync"/>) seçilir; listede olmayan ad yok sayılır.
     /// </summary>

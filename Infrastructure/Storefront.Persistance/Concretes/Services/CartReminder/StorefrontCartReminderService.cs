@@ -96,8 +96,8 @@ public class StorefrontCartReminderService(
 
         if (await blockedPhoneService.FindAsync(widget.CompanyId, phone, cancellationToken) is not null)
             return await SkipAsync(cart, phone, "Numara engelli.");
-        // Siparişin yalnız sitenin ödeme sayfasında verildiği platformda (Shopify) siparişini vermiş müşteri bilinmez; ayar ekranında da kapalıdır.
-        if (!StorefrontPaymentRules.WritesOrders(gateway))
+        // Sitenin ödeme sayfasında verilen sipariş görülemeyen platformda (Shopify) siparişini vermiş müşteri bilinmez; ayar ekranında da kapalıdır.
+        if (!StorefrontPaymentRules.CanRemindCarts(gateway))
             return await SkipAsync(cart, phone, "Sipariş sitenin ödeme sayfasında verilir; verilip verilmediği bilinmiyor.");
 
         var lines = await GetAvailableLinesAsync(widget, cart, cancellationToken);

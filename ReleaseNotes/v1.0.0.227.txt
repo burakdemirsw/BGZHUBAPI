@@ -1,0 +1,8 @@
+Sürüm 1.0.0.227 - 22.12.2026 00:12
+
+Web Sitesi AI Asistanı
+- Shopify sitelerinde havale / EFT ve kapıda ödemeyle verilen sohbet siparişi Shopify'a yazılıyor: sipariş "ödeme
+  bekliyor" olarak, seçilen ödeme yöntemi, kargo ve kapıda ödeme ücreti, kupon indirimi ve sohbet asistanı etiketiyle
+  açılır; müşteri telefonuyla ya da e-postasıyla Shopify'da bulunur, yoksa açılır. Yöntemler ilk açılışta kapalıdır,
+  açarken bağlantının sipariş yazma izni kontrol edilir. Kartla ödeme eskisi gibi Shopify'ın ödeme sayfasındadır.
+- Sohbetten verilen Shopify siparişi sohbetten iptal edilebiliyor.

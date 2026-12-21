@@ -201,7 +201,7 @@ public static class StorefrontServiceRegistration
         // platformda ve "Sohbetten sipariş al" kapalıyken asistan ürün danışmanıdır: sepet ve sipariş sunulmaz.
         services.AddScoped<IStorefrontOrderGateway, TicimaxStorefrontOrderGateway>();
         services.AddScoped<IStorefrontOrderGateway, IkasStorefrontOrderGateway>();
-        // Shopify: siteye sipariş yazılmaz, sohbetteki sepet sitenin ödeme sayfasına taşınır.
+        // Shopify: havale ve kapıda ödemede sipariş Shopify'a yazılır, kartla ödemede sepet sitenin ödeme sayfasına taşınır.
         services.AddScoped<IStorefrontOrderGateway, ShopifyStorefrontOrderGateway>();
         services.AddScoped<StorefrontGatewayRequestLog>();
         services.AddScoped<StorefrontSourceFeatures>();

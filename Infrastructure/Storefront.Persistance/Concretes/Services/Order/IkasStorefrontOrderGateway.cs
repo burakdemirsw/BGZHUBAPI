@@ -404,7 +404,7 @@ public class IkasStorefrontOrderGateway(
     private async Task<IkasCreateOrderAddress> ToAddressAsync(Guid companyId, StorefrontGatewayOrder order, CancellationToken cancellationToken)
     {
         var address = order.ShippingAddress;
-        var (firstName, lastName) = SplitRecipient(address.RecipientName, order.Customer);
+        var (firstName, lastName) = StorefrontGatewayRules.SplitRecipient(address.RecipientName, order.Customer);
         return new IkasCreateOrderAddress(
             firstName,
             lastName,
@@ -414,16 +414,6 @@ public class IkasStorefrontOrderGateway(
             address.City,
             address.District,
             await GetRegionAsync(companyId, address.City, address.District, cancellationToken));
-    }
-
-    /// <summary>ikas adres için ad ve soyadı ayrı ister; tek kelimelik alıcıda soyadı müşterininkidir.</summary>
-    private static (string FirstName, string LastName) SplitRecipient(string recipientName, StorefrontGatewayCustomer customer)
-    {
-        var name = recipientName.Trim();
-        var space = name.LastIndexOf(' ');
-        return name.Length == 0 ? (customer.FirstName, customer.LastName)
-            : space < 0 ? (name, customer.LastName)
-            : (name[..space].TrimEnd(), name[(space + 1)..]);
     }
 
     private async Task<IkasAddressRegion> GetRegionAsync(Guid companyId, string city, string district, CancellationToken cancellationToken)

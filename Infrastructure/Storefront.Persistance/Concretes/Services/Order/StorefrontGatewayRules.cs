@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Storefront.Application.DTOs.Order;
 using Storefront.Persistance.Concretes.Services.Common;
 
 namespace Storefront.Persistance.Concretes.Services.Order;
@@ -18,4 +19,17 @@ internal static class StorefrontGatewayRules
     /// <summary>Sohbetten yalnız yurt içine sipariş verilir; ülkesi yazılmamış adres yurt içi sayılır.</summary>
     public static bool IsDomestic(string? country)
         => StorefrontSearchText.Normalize(country ?? string.Empty).Trim() is "" or "turkiye" or "turkey" or "tr" or "tur" or "turkiye cumhuriyeti";
+
+    /// <summary>
+    /// Adresin alıcısı ad ve soyad olarak (site adres için ikisini ayrı ister). Son kelime soyaddır; tek kelimelik alıcıda soyadı,
+    /// alıcı boşsa ikisi de müşterininkidir.
+    /// </summary>
+    public static (string FirstName, string LastName) SplitRecipient(string recipientName, StorefrontGatewayCustomer customer)
+    {
+        var name = recipientName.Trim();
+        var space = name.LastIndexOf(' ');
+        return name.Length == 0 ? (customer.FirstName, customer.LastName)
+            : space < 0 ? (name, customer.LastName)
+            : (name[..space].TrimEnd(), name[(space + 1)..]);
+    }
 }

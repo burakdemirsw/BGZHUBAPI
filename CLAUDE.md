@@ -1582,7 +1582,7 @@ Sistem Yöneticisi'ne atanır (menü script'i `Wms/2026-12-14/MergeOrderTracking
 - **DB**: `AddDbContextPool` kullanılır. Yük testinde `ConnectionStrings:DefaultConnection` içine `Max Pool Size` (örn. 300) eklenmesi ve `MaxConcurrentChats` ile uyumlu tutulması gerekir.
 
 ### Site Chatbotu — Storefront uygulaması (2026-12-12)
-E-ticaret sitesine (Ticimax; ikas'ta sipariş alma kapalı gelir, bkz. "ikas ve ürün danışmanı"; Shopify'da sipariş sitenin ödeme sayfasında verilir, bkz. "Shopify") script ile gömülen müşteri sohbeti: ürün bilgisi, firmanın ön bilgileriyle
+E-ticaret sitesine (Ticimax; ikas'ta sipariş alma kapalı gelir, bkz. "ikas ve ürün danışmanı"; Shopify'da kartla ödemede sipariş sitenin ödeme sayfasında verilir, havale / kapıda ödemede Shopify'a yazılır, bkz. "Shopify") script ile gömülen müşteri sohbeti: ürün bilgisi, firmanın ön bilgileriyle
 cevap, sohbet içinde butonlu kartlarla sepet / müşteri / adres onayı ve sipariş. **Ayrı uygulamadır**: WMS gibi kendi üç projesi
 (`Core/Storefront.Domain`, `Core/Storefront.Application`, `Infrastructure/Storefront.Persistance`) ve kendi bağlamı
 (`StorefrontDbContext`, aynı veritabanı) vardır; AI sohbet (`Conversations` / `Messages`) ve WMS tablolarını kullanmaz
@@ -2642,31 +2642,42 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   - Gerçek mağazada ilk sipariş açıldı (2026-12-14); ödeme durumu yanlıştı (yukarıda), düzeltmeden sonraki ilk siparişte ikas
     panelinden ödeme durumu, ödeme yöntemi, toplam, kargo satırı ve adres kontrol edilir. Sipariş ikas'ta API'ye bağlı özel
     uygulamanın satış kanalıyla görünür, gönderilen `salesChannelId` geçerli olmaz.
-- **Shopify** (2026-12-16, 1. aşama; ürün okuma gerçek mağazada denendi, sohbet ve sepet denenmedi): ürün danışmanı + sepeti sitenin sepetine taşıma. **Sipariş
-  sohbette yazılmaz**; müşteri sepetini sohbette hazırlar, "Siparişi tamamla" ürünleri Shopify'ın sepetine ekleyip sitenin ödeme
-  sayfasını açar (adres, ödeme, kargo ücreti orada).
+- **Shopify** (2026-12-16, 1. aşama; ürün okuma gerçek mağazada denendi, sohbet ve sepet denenmedi): ürün danışmanı + sepeti sitenin sepetine taşıma.
+  Kartla ödemede müşteri sepetini sohbette hazırlar, "Siparişi tamamla" ürünleri Shopify'ın sepetine ekleyip sitenin ödeme
+  sayfasını açar (adres, ödeme, kargo ücreti orada). **Havale / EFT ve kapıda ödemede sipariş sohbette verilir ve Shopify'a yazılır**
+  (2026-12-22, kullanıcı kararı; gerçek mağazada denenmedi).
   - Ürün okuma: `ShopifyStorefrontCatalogProvider` → `IShopifyService.ExecuteGraphQlAsync` (Admin GraphQL). Sorgu maliyeti 1000
     puanı geçmesin diye istek başına 50 ürün (100 varyant + 20 görsel, 171 puan; 7.141 ürün ~1,5 dk) okunur, sayfa (100) birkaç istekle dolar; sonraki sayfanın
     imleci sağlayıcı örneğinde tutulur (tarama sayfaları sırayla, tek kapsamda okur; imleç yoksa baştan yürür). Kısıtlamada
     (`Throttled` / 429) 2-4-8-16 sn bekleyip yeniden dener. Ürün aktif ve Online Store'da yayımlıysa (`onlineStoreUrl`) satıştadır,
     adresi `/products/{handle}`, kimlikler GID'in sayısal kısmı (widget sepete bu varyant numarasıyla ekler). KDV oranı 0 döner.
     İzin: `read_products`, `read_inventory`.
-  - `ShopifyStorefrontOrderGateway` yalnız sitenin ödeme sayfasıdır: `SupportsSiteCheckout` açık, sipariş yazmaz
-    (`CreateOrderAsync` → `STOREFRONT_240`), üye / adres / sipariş okumaz, varsayılan kapalı (`IsEnabledByDefault`).
-    `StorefrontPaymentRules.WritesOrders(gateway)` false'tur: kartla ödeme yöntemi kendiliğinden açık gelir ve adı "Sitenin ödeme
-    sayfasında öde" olur, ödeme kartı her zaman ilk adımdır (müşteri formu, telefon doğrulama, adres sorulmaz). Asistan kargo ücreti
-    kuralını almaz, sepet hatırlatması gönderilmez (siparişin verildiği bilinmez; `SkipAsync`).
-  - Panel: `StorefrontPlatformResponse.CanWriteOrders` (sipariş sohbette yazılır) Shopify'da false (`CanReturnOrder` 2026-12-21'den
-    beri true: Sipariş Takip & İade Shopify'da çalışır); ayar ekranı sipariş kaynağı, kargo ücreti, telefon doğrulama, sepet hatırlatmasını gizler,
-    "sitenizde olmayan ayarlar"da listeler. `SaveAsync` sipariş durumunu sorgulanamayan sitede kapalı kaydeder, açık istenirse
-    `STOREFRONT_241`.
+  - `ShopifyStorefrontOrderGateway`: `SupportsSiteCheckout` açık, varsayılan kapalı (`IsEnabledByDefault`), üye / kayıtlı adres
+    okumaz. Havale (`Havale / EFT`), kapıda nakit / kartla (`Kapıda Ödeme (Nakit)` / `(Kredi Kartı)`) yazılır; adlar Sipariş Takip
+    & İade ve E-Ticaret SMS'in tanıdığı sözcükleri taşır. Sipariş `IShopifyOrderService.CreateOrderAsync` → Admin GraphQL `orderCreate`
+    (izin `write_orders`; girdi tipi `OrderCreateOrderInput` bağlantının API sürümünde yoksa açılırken `STOREFRONT_274`):
+    `financialStatus: PENDING`, `taxesIncluded: true` (vergi satırı gönderilmez, katalogda KDV 0), satırda `requiresShipping: true`
+    (varsayılanı false), kargo + kapıda ödeme ücreti `shippingLines`, kupon `discountCode.itemFixedDiscountCode`, ödeme adı bekleyen
+    `SALE` işlemiyle (`gateway`), kaynak etiket (`tags`, varsayılan "Sohbet asistanı"; `AcceptsNewOrderSource`), stok
+    `DECREMENT_OBEYING_POLICY`, Shopify müşteriye mail atmaz. Müşteri telefonla, yoksa e-postayla aranır (`FindCustomerIdAsync`,
+    8 sn), bulunursa `toAssociate`, bulunmazsa `toUpsert`; Shopify müşteriyi ya da ödeme satırını reddederse onlarsız bir kez daha
+    gönderilir. Adres: ilçe `city`, il `provinceCode` (`TR-34`, plaka; bilinmezse `city` "ilçe / il"). Toplam farkı (> 0,05) ya da
+    ödenmiş görünen sipariş `Warning` olur. Havale takibi `GetOrderStateAsync` (`displayFinancialStatus` / `displayFulfillmentStatus`).
+  - Shopify sipariş yazmayı sonradan aldığı için `PrefersSiteCheckout` açıktır (`StorefrontPaymentRules.IsEnabled`): ödeme ayarı
+    kaydedilmemiş mağazada yalnız kartla ödeme ("Sitenin ödeme sayfasında öde") açık, havale ve kapıda ödeme kapalı gelir; mağaza
+    Ödeme Yöntemleri'nden açar (`EnsureReadyAsync` izni ve API sürümünü denetler). Asistan kargo ücreti kuralını yalnız sunulan
+    yöntemlerden biri siparişi yazıyorsa alır. Sepet hatırlatması gönderilmez (`StorefrontPaymentRules.CanRemindCarts`: sitenin ödeme
+    sayfasında verilen sipariş görülemez, kartla ödeyen müşteriye de giderdi; `SkipAsync`).
+  - Panel: `StorefrontPlatformResponse.CanWriteOrders` Shopify'da true, `CanRemindCarts` false (`CanReturnOrder` 2026-12-21'den
+    beri true: Sipariş Takip & İade Shopify'da çalışır); ayar ekranı sepet hatırlatmasını gizler, "sitenizde olmayan ayarlar"da
+    listeler. `SaveAsync` sipariş durumunu sorgulanamayan sitede kapalı kaydeder, açık istenirse `STOREFRONT_241`.
   - **Sipariş durumu ve iptali sohbette vardır** (2026-12-17, gerçek mağazada denenmedi): sipariş `IShopifyOrderService` ile numarasından
     okunur (`ShopifyOrderTrackingProvider`), telefonla aranamaz. İzin: `read_orders`, hemen iptalde `write_orders`; 60 günden eski
-    sipariş için `read_all_orders`. Başka uygulamanın / pazaryerinin yazdığı sipariş (`IsFromOwnStore` false) iptal edilmez.
+    sipariş için `read_all_orders`. Başka uygulamanın / pazaryerinin yazdığı sipariş (`IsFromOwnStore` false) iptal edilmez; sohbetten
+    yazılan sipariş (kimliği `StorefrontOrders.ExternalOrderId`'de) bağlantının uygulamasından görünse de iptal edilir.
   - Widget: `SITE_CARTS`'ta Shopify satırı (`window.Shopify.shop`): `cart.js` / `cart/add.js` / `cart/change.js`, kök
     `Shopify.routes.root`; ödeme sayfası `{kök}checkout`. Tema sepet simgesini yenilemez, açık `/cart` sayfası yenilenir.
-  - Sipariş yazma (taslak sipariş, havale / kapıda ödeme) Shopify'da kullanıcı kararı bekliyor. Sipariş Takip & İade Shopify'da açıldı
-    (2026-12-21, kullanıcı kararı; bkz. Sipariş Takip & İade).
+  - Sipariş Takip & İade Shopify'da açıldı (2026-12-21, kullanıcı kararı; bkz. Sipariş Takip & İade).
 - **Durum**: Faz 1 (tablolar + uçlar), Faz 2 (AI cevabı, ürün dizini, ürün / sepet kartları, mağaza bilgileri), Faz 3
   (sohbette sipariş tamamlama, Ticimax üye / adres / sipariş yazma), Faz 4 (widget script'i) ve Faz 5 (panel ekranları,
   ödeme eşlemesi uçları, menü) tamam. Sonraki faz: Raf Takip'te uçtan uca test. Kural: fiyat ve stok her zaman Ticimax'ten okunur, modelden alınmaz;

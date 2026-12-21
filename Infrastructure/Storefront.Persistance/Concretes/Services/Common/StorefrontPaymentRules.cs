@@ -23,25 +23,35 @@ internal static class StorefrontPaymentRules
     ];
 
     /// <summary>
-    /// Platforma sohbetten sipariş yazılabiliyor (havale ya da kapıda ödeme sunulabiliyor). Yazılamayan platformda (Shopify) sohbetteki
-    /// sepet yalnız sitenin ödeme sayfasına taşınır; ödeme yöntemlerini, kargoyu ve kuponu site sunar.
+    /// Platforma sohbetten sipariş yazılabiliyor (havale ya da kapıda ödeme sunulabiliyor). Yazılamayan platformda sohbetteki sepet
+    /// yalnız sitenin ödeme sayfasına taşınır; ödeme yöntemlerini, kargoyu ve kuponu site sunar.
     /// </summary>
     public static bool WritesOrders(IStorefrontOrderGateway gateway)
         => gateway.UsesPlatformCodes || OrderWritingMethods.Any(code => gateway.GetDefaultPaymentType(code) is not null);
 
     /// <summary>
-    /// Ayarı hiç kaydedilmemiş yöntem açık sayılır; kartla ödeme ise mağaza açana kadar kapalıdır. Siteye sipariş yazılamayan
-    /// platformda tek yol sitenin ödeme sayfası olduğu için o da açık başlar.
+    /// Sepet hatırlatması yapılabilir: sohbetten sipariş yazılıyor ve ziyaretçinin sitenin ödeme sayfasında verdiği sipariş (varsa)
+    /// görülebiliyor. Görülemeyen platformda (Shopify) siparişini sitede vermiş müşteriye hatırlatma gidebilirdi.
     /// </summary>
-    public static bool IsEnabled(string code, StorefrontPaymentMethodMapping? mapping, IStorefrontOrderGateway gateway)
-        => mapping?.IsEnabled ?? (!IsSiteCheckout(code) || !WritesOrders(gateway));
+    public static bool CanRemindCarts(IStorefrontOrderGateway gateway)
+        => WritesOrders(gateway) && (!gateway.SupportsSiteCheckout || gateway.CanReadMemberOrders);
 
     /// <summary>
-    /// Yöntemin ziyaretçiye görünen adı. Siteye sipariş yazılamayan platformda sitenin ödeme sayfası her yöntemi (kart, kapıda ödeme,
-    /// havale) kendisi sunar; "kartla ödeme" denmez.
+    /// Ayarı hiç kaydedilmemiş yöntem açık sayılır; kartla ödeme ise mağaza açana kadar kapalıdır. Siteye sipariş yazılamayan
+    /// platformda tek yol sitenin ödeme sayfası olduğu için o da açık başlar. Sitenin ödeme sayfasını öne alan platformda
+    /// (<see cref="IStorefrontOrderGateway.PrefersSiteCheckout"/>) tersidir: ödeme sayfası açık, havale ve kapıda ödeme kapalı başlar.
+    /// </summary>
+    public static bool IsEnabled(string code, StorefrontPaymentMethodMapping? mapping, IStorefrontOrderGateway gateway)
+        => mapping?.IsEnabled ?? (IsSiteCheckout(code)
+            ? !WritesOrders(gateway) || gateway.PrefersSiteCheckout
+            : !gateway.PrefersSiteCheckout);
+
+    /// <summary>
+    /// Yöntemin ziyaretçiye görünen adı. Siteye sipariş yazılamayan ya da sitenin ödeme sayfasını öne alan platformda ödeme sayfası
+    /// her yöntemi (kart, kapıda ödeme, havale) kendisi sunar; "kartla ödeme" denmez.
     /// </summary>
     public static string Name(StorefrontPaymentMethod method, IStorefrontOrderGateway gateway)
-        => IsSiteCheckout(method.Code) && !WritesOrders(gateway) ? SiteCheckoutOnlyName : method.Description;
+        => IsSiteCheckout(method.Code) && (!WritesOrders(gateway) || gateway.PrefersSiteCheckout) ? SiteCheckoutOnlyName : method.Description;
 
     private const string SiteCheckoutOnlyName = "Sitenin ödeme sayfasında öde";
 

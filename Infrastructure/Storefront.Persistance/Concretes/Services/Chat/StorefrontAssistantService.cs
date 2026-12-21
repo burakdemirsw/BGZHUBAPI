@@ -137,7 +137,6 @@ public class StorefrontAssistantService(
         {
             var orderGateway = await gatewayResolver.FindForOrderingAsync(widget, cancellationToken);
             turn.CanOrder = orderGateway is not null;
-            turn.WritesOrders = orderGateway is not null && StorefrontPaymentRules.WritesOrders(orderGateway);
             if (await IsCostLimitReachedAsync(widget, session, cancellationToken))
                 return new StorefrontAssistantReply(turn.CanOrder ? CostLimitText : AdvisorCostLimitText, [], IsAnswered: false);
 
@@ -348,8 +347,8 @@ public class StorefrontAssistantService(
         var cashOnDeliveryRules = paymentMethods.Select(StorefrontCashOnDeliveryRules.Describe).OfType<string>().ToList();
         if (cashOnDeliveryRules.Count > 0)
             builder.AppendLine($"- Kapıda ödeme ücreti ve üst limiti: {string.Join(" ", cashOnDeliveryRules)} Ücret sorulursa yalnız bunu esas al (mağaza bilgilerinde farklı yazsa da); ücret sipariş özetinde toplama kendiliğinden eklenir. Limiti aşan sepette kapıda ödeme sözü verme, diğer ödeme yöntemlerini söyle.");
-        // Siparişi sitenin kendi ödeme sayfasında veren platformda (Shopify) kargo ücretini site hesaplar.
-        if (turn.WritesOrders && StorefrontShippingFeeRules.Describe(widget) is { } shippingFee)
+        // Sitenin ödeme sayfasında verilen siparişin kargo ücretini site hesaplar; ücret yalnız sohbette yazılan siparişe eklenir.
+        if (paymentMethods.Any(p => !StorefrontPaymentRules.IsSiteCheckout(p.Code)) && StorefrontShippingFeeRules.Describe(widget) is { } shippingFee)
             builder.AppendLine($"- Sohbetten verilen siparişin kargo ücreti: {shippingFee} Kargo ücreti sorulursa yalnız bunu esas al (mağaza bilgilerinde farklı yazsa da); ücret sipariş özetinde toplama kendiliğinden eklenir.");
         if (paymentMethods.Any(p => p.Code == StorefrontCodes.PaymentMethods.CardOnline))
             builder.AppendLine("- Kartla ödeme sitenin kendi ödeme sayfasında yapılır: ziyaretçi \"Siparişi tamamla\"dan sonra kartı seçince sepetindeki ürünler sitedeki sepetine eklenir ve ödeme sayfası açılır; siparişini orada verir. Üye girişi yaptıysa ürünler üyeliğindeki sepete eklenir. Taksit ve kart kampanyalarını ödeme sayfasında göreceğini söyle, kendin bilgi verme. Orada verilen siparişi ve ödemeyi sohbette görmezsin: alındı ya da alınmadı deme.");
@@ -1324,8 +1323,6 @@ public class StorefrontAssistantService(
         public bool HasProducts { get; set; }
         /// <summary>Sohbetten sipariş alınabiliyor; değilse asistan yalnız ürün danışmanıdır.</summary>
         public bool CanOrder { get; set; }
-        /// <summary>Sipariş sohbette siteye yazılır; değilse (Shopify) sepet sitenin sepetine taşınır, sipariş sitede verilir.</summary>
-        public bool WritesOrders { get; set; }
         /// <summary>Mağaza "gelince haber ver" özelliğini açmış.</summary>
         public bool CanAlertStock { get; set; }
         public bool CanAlertPrice { get; set; }

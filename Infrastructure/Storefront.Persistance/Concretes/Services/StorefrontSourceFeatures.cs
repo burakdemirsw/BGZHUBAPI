@@ -63,6 +63,7 @@ public sealed class StorefrontSourceFeatures(
         CanNameOrderSource: gateway is { AcceptsNewOrderSource: true },
         HasSizeFinder: StorefrontCodes.SourceProviders.WithSizeFinder.Contains(code, StringComparer.OrdinalIgnoreCase),
         CanWriteOrders: gateway is not null && StorefrontPaymentRules.WritesOrders(gateway),
+        CanRemindCarts: gateway is not null && StorefrontPaymentRules.CanRemindCarts(gateway),
         CanTrackOrders: CanTrackOrders(code),
         CanUseCombinations: combinationReaders.Any(r => IsSame(r.ProviderCode, code)),
         CanReturnOrder: OrderTrackingProviderCodes.IsSupported(code),
