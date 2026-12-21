@@ -154,6 +154,7 @@
     <EmbeddedResource Include="Migrations\Storefront\2026-12-18\AddStorefrontSizeAdviceEnabled.sql" LogicalName="StorefrontSizeAdviceEnabled.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-18\AddStorefrontTestMode.sql" LogicalName="StorefrontTestMode.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-18\AddStorefrontComplaintRecord.sql" LogicalName="StorefrontComplaintRecord.Fields.sql" />
+    <EmbeddedResource Include="Migrations\Storefront\2026-12-22\AddStorefrontProductAlertEmail.sql" LogicalName="StorefrontProductAlertEmail.Fields.sql" />
     <EmbeddedResource Include="Migrations\2026-12-15\AddUserSessions.sql" LogicalName="UserSessions.Tables.sql" />
     <!-- Kartla ödemenin deneme ortamı (Lisanslar > Kartla Ödeme) -->
     <EmbeddedResource Include="Migrations\2026-12-16\AddPayTrSimulation.sql" LogicalName="PayTrSimulation.Fields.sql" />

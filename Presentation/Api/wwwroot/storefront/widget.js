@@ -158,10 +158,12 @@
  *   açılır). İstek ve sonuç
  *   sohbette kalır; ziyaretçi sorusuna oradan devam eder. Düğme sohbet düğmesiyle birlikte görünür / gizlenir.
  * - Gelince haber ver: asistan stokta olmayan ürün için "stock_alert" kartını gösterir; ziyaretçi bedeni seçip düğmeye basınca
- *   (create_stock_alert) ürün yeniden satışa girdiğinde numarasına SMS gider. Numara sohbetin başında girildiyse kartta maskeli
- *   yazar, girilmediyse kartta istenir. Kaydedilen istek aynı kartla (isRegistered) onaylanır.
+ *   (create_stock_alert) ürün yeniden satışa girdiğinde haber gider. Yolu mağazanın ayarıdır (card.channel): sms (numarasına
+ *   SMS; numara sohbetin başında girildiyse kartta maskeli yazar, girilmediyse kartta istenir), email (kartta e-posta adresi
+ *   istenir) ya da both (ziyaretçi kartta "SMS ile" / "E-postayla" seçer). Kaydedilen istek aynı kartla (isRegistered; e-postayla
+ *   kaydedildiyse maskedEmail) onaylanır.
  * - Fiyatı düşünce haber ver: aynı düzendeki "price_alert" kartı (create_price_alert); ürünün güncel fiyatını gösterir, fiyat
- *   düşünce SMS gider.
+ *   düşünce aynı yolla haber gider.
  * - Sipariş durumu: ayarda açıksa siparişini soran ziyaretçiye "order_lookup" kartı gelir; düğmesi telefonuna SMS kodu
  *   gönderir (request_order_code), kod "order_code" kartına girilir (verify_order_code), siparişler "order_status" kartında
  *   gösterilir. Yalnız doğrulanan numaranın siparişleri döner; kartta ad, adres ve telefon yoktur. Mağaza telefonla doğrulamayı
@@ -3520,6 +3522,8 @@ label.sf-star:hover { transform: scale(1.12); }
   /** Bu sayfada girilen ad soyad ve telefon: yeni sohbette alanlara hazır gelir (tarayıcıda saklanmaz). */
   let lastName = '';
   let lastPhone = '';
+  /** Ürün haberi için yazılan son e-posta adresi; aynı sohbetteki sonraki haber kartında hazır gelir. */
+  let lastEmail = '';
 
   /**
    * İlk cevaptan sonra telefonu ister; ziyaretçi girmeden de yazabilir. Cevabın başı görünsün diye forma kaydırılmaz. Bu sohbette
@@ -5192,6 +5196,71 @@ label.sf-star:hover { transform: scale(1.12); }
     return field('Cep telefonu', phone);
   }
 
+  /** Ürün haberinin yolu (mağazanın ayarı): sms, email ya da both (ziyaretçi seçer); kartta yoksa SMS. */
+  const alertChannelOf = (card) => (card.channel === 'email' || card.channel === 'both' ? card.channel : 'sms');
+
+  /** Gönderilen formda haber SMS ile mi gidecek; değilse e-postayla. */
+  function alertUsesSms(card, values) {
+    const channel = alertChannelOf(card);
+    return channel === 'sms' || (channel === 'both' && values.alertChannel !== 'email');
+  }
+
+  /** Kartın girişi: haberin nereye gideceği. when: "Ürün yeniden satışa girince" gibi. */
+  function alertIntro(card, when) {
+    const channel = alertChannelOf(card);
+    if (channel === 'email') return `${when} e-posta adresinize bir kez haber göndeririz.`;
+    if (channel === 'both') return `${when} size bir kez SMS ya da e-postayla haber veririz.`;
+    return card.maskedPhone ? `${when} ${card.maskedPhone} numarasına bir kez SMS göndeririz.` : `${when} telefonunuza bir kez SMS göndeririz.`;
+  }
+
+  /** Kaydedilen isteğin özeti: e-postayla kaydedildiyse maskeli adres, değilse numara. */
+  function alertDoneText(card, when) {
+    return card.maskedEmail
+      ? `${when} ${card.maskedEmail} adresine bir kez e-posta gönderilir.`
+      : `${when} ${card.maskedPhone || 'telefonunuza'} numarasına bir kez SMS gönderilir.`;
+  }
+
+  /**
+   * Haberin gideceği numara ya da adres. İkisi de açıksa ziyaretçi seçer (alertChannel); seçilmeyenin alanı gizlenir. SMS'te
+   * sohbetin başında girilen numara yeniden sorulmaz.
+   */
+  function alertContactFields(card) {
+    const channel = alertChannelOf(card);
+    const emailField = () => field('E-posta', input('email', lastEmail, { type: 'email', inputmode: 'email', autocomplete: 'email', maxlength: 150 }));
+    if (channel === 'sms') return alertPhoneField(card);
+    if (channel === 'email') return emailField();
+
+    const phone = alertPhoneField(card);
+    const email = emailField();
+    const startsWithEmail = !!lastEmail && !card.maskedPhone;
+    const group = optionGroup('Nasıl haber verelim?', 'alertChannel', [
+      { value: 'sms', name: 'SMS ile', description: card.maskedPhone ? `${card.maskedPhone} numarasına` : null, checked: !startsWithEmail },
+      { value: 'email', name: 'E-postayla', checked: startsWithEmail },
+    ]);
+    const sync = (value) => {
+      if (phone) phone.hidden = value === 'email';
+      email.hidden = value !== 'email';
+    };
+    group.addEventListener('change', (e) => { if (e.target && e.target.name === 'alertChannel') sync(e.target.value); });
+    sync(startsWithEmail ? 'email' : 'sms');
+    return [group, phone, email];
+  }
+
+  /** Numara / adres zorunluluğu: yalnız seçilen yolun alanı (bilinen numara sorulmaz). */
+  function alertContactRequired(card) {
+    return [
+      card.maskedPhone ? null : { name: 'phone', label: 'Cep telefonu', when: (v) => alertUsesSms(card, v) },
+      alertChannelOf(card) === 'sms' ? null : { name: 'email', label: 'E-posta', when: (v) => !alertUsesSms(card, v) },
+    ].filter(Boolean);
+  }
+
+  /** İsteğe giden numara ya da adres; e-posta aynı sohbette sonraki kartta hazır gelir. */
+  function alertContactPayload(card, values) {
+    if (alertUsesSms(card, values)) return { phone: values.phone || null };
+    lastEmail = values.email;
+    return { email: values.email };
+  }
+
   const stockAlertCard = (card) => stockAlertForm(card, null);
 
   /**
@@ -5205,14 +5274,14 @@ label.sf-star:hover { transform: scale(1.12); }
       return el('div', { class: 'sf-card' },
         el('div', { class: 'sf-card-title' }, icon('check'), 'Gelince haber vereceğiz'),
         stockAlertLine(card, single && single.label),
-        el('div', { class: 'sf-muted' }, `Ürün yeniden satışa girince ${card.maskedPhone || 'telefonunuza'} numarasına bir kez SMS gönderilir.`));
+        el('div', { class: 'sf-muted' }, alertDoneText(card, 'Ürün yeniden satışa girince')));
     }
 
     return formCard({
       title: onSubmit ? null : 'Gelince haber ver',
       icon: 'bell',
       submit: onSubmit,
-      intro: card.maskedPhone ? `Ürün yeniden satışa girince ${card.maskedPhone} numarasına bir kez SMS göndeririz.` : 'Ürün yeniden satışa girince telefonunuza bir kez SMS göndeririz.',
+      intro: alertIntro(card, 'Ürün yeniden satışa girince'),
       body: () => {
         const parts = [stockAlertLine(card, single && single.label)];
         if (!single) {
@@ -5220,16 +5289,16 @@ label.sf-star:hover { transform: scale(1.12); }
             el('option', { value: '' }, 'Seçin'),
             variants.map((variant) => el('option', { value: variant.variantId }, variant.label)))));
         }
-        parts.push(alertPhoneField(card), privacyNotice());
+        parts.push(alertContactFields(card), privacyNotice());
         return parts;
       },
       required: [
         single ? null : { name: 'variantId', message: 'Lütfen beklediğiniz seçeneği seçin.' },
-        card.maskedPhone ? null : { name: 'phone', label: 'Cep telefonu' },
+        ...alertContactRequired(card),
       ].filter(Boolean),
       submitLabel: 'Gelince haber ver',
       action: 'create_stock_alert',
-      payload: (v) => ({ productId: card.productId, variantId: single ? single.variantId : v.variantId, phone: v.phone || null }),
+      payload: (v) => Object.assign({ productId: card.productId, variantId: single ? single.variantId : v.variantId }, alertContactPayload(card, v)),
     });
   }
 
@@ -5240,18 +5309,18 @@ label.sf-star:hover { transform: scale(1.12); }
       return el('div', { class: 'sf-card' },
         el('div', { class: 'sf-card-title' }, icon('check'), 'Fiyatı düşünce haber vereceğiz'),
         line,
-        el('div', { class: 'sf-muted' }, `Ürünün fiyatı düşerse ${card.maskedPhone || 'telefonunuza'} numarasına bir kez SMS gönderilir.`));
+        el('div', { class: 'sf-muted' }, alertDoneText(card, 'Ürünün fiyatı düşerse')));
     }
 
     return formCard({
       title: 'Fiyatı düşünce haber ver',
       icon: 'bell',
-      intro: `Ürünün fiyatı düşerse ${card.maskedPhone ? `${card.maskedPhone} numarasına` : 'telefonunuza'} bir kez SMS göndeririz.`,
-      body: () => [line, alertPhoneField(card), privacyNotice()],
-      required: card.maskedPhone ? [] : [{ name: 'phone', label: 'Cep telefonu' }],
+      intro: alertIntro(card, 'Ürünün fiyatı düşerse'),
+      body: () => [line, alertContactFields(card), privacyNotice()],
+      required: alertContactRequired(card),
       submitLabel: 'Fiyatı düşünce haber ver',
       action: 'create_price_alert',
-      payload: (v) => ({ productId: card.productId, phone: v.phone || null }),
+      payload: (v) => Object.assign({ productId: card.productId }, alertContactPayload(card, v)),
     });
   }
 
@@ -5920,13 +5989,13 @@ svg { width: 18px; height: 18px; }
 
   /**
    * "Gelince Haber Ver" penceresi (config.isStockAlertInChat kapalı): mağaza istiyorsa ve bilinmiyorsa ad soyad ve telefon, sonra
-   * tükenen seçenek (numara bilinmiyorsa SMS için telefon da), yerinde onay. Sohbet açılmaz, sohbete bir şey yazılmaz.
+   * tükenen seçenek (numara bilinmiyorsa SMS için telefon da; mağaza e-postayı açtıysa e-posta adresi), yerinde onay. Sohbet açılmaz, sohbete bir şey yazılmaz.
    */
   async function openStockAlertWindow(productId, opener) {
     const { body, show, showContact } = pageWindowBody(PAGE_TOOLS.stock_alert.gate);
     const showError = (e) => show(el('div', { class: 'sf-card' }, e.message), null);
     let form = null;
-    const showForm = () => show(form, form.elements.namedItem('variantId') || form.elements.namedItem('phone'));
+    const showForm = () => show(form, form.elements.namedItem('variantId') || form.elements.namedItem('phone') || form.elements.namedItem('email'));
     const submitVariant = submitting('Kaydediliyor…', async (payload) => {
       let page;
       try {

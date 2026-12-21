@@ -104,7 +104,7 @@ public class StorefrontWidget : BaseEntity
     /// "sitedeki stok - kritik stok"tur; 0 ise stoğun tamamı satılır.
     /// </summary>
     public int CriticalStock { get; set; }
-    /// <summary>"Gelince haber ver": asistan stokta olmayan ürün için SMS isteği alır (varsayılan kapalı).</summary>
+    /// <summary>"Gelince haber ver": asistan stokta olmayan ürün için haber isteği alır (varsayılan kapalı).</summary>
     public bool IsStockAlertEnabled { get; set; }
     /// <summary>
     /// "Gelince haber ver" sitenin ürün sayfasında kendi düğmesiyle de görünür (varsayılan açık); kapalıyken yalnız sohbette sunulur.
@@ -112,7 +112,7 @@ public class StorefrontWidget : BaseEntity
     public bool IsStockAlertPageButtonEnabled { get; set; } = true;
     /// <summary>
     /// Ürün sayfasındaki "Gelince Haber Ver" düğmesi bedenleri göstermeden önce ad soyad ve telefon ister (varsayılan açık). Kapalıyken
-    /// bedenler doğrudan gelir; haber SMS'i için telefonu kart sorar.
+    /// bedenler doğrudan gelir; haberin gideceği telefonu ya da e-postayı kart sorar.
     /// </summary>
     public bool IsStockAlertContactRequired { get; set; } = true;
     /// <summary>
@@ -122,11 +122,17 @@ public class StorefrontWidget : BaseEntity
     public bool IsStockAlertInChat { get; set; } = true;
     /// <summary>
     /// Asistanın haber SMS'lerinin gideceği terminal (şirketin NetGSM / Telsam eklentisi). "Gelince haber ver", "fiyatı düşünce
-    /// haber ver", havale takibi ve sepet hatırlatmasının SMS'i ortak kullanır; biri açıkken zorunludur.
+    /// haber ver", havale takibi ve sepet hatırlatmasının SMS'i ortak kullanır; biri açıkken zorunludur (haber verme yalnız SMS yolu
+    /// açıkken: <see cref="ProductAlertChannel"/>).
     /// </summary>
     public Guid? StockAlertSmsCompanyExtensionId { get; set; }
-    /// <summary>"Fiyatı düşünce haber ver": asistan ürünün fiyatını bekleyen ziyaretçinin SMS isteğini alır (varsayılan kapalı).</summary>
+    /// <summary>"Fiyatı düşünce haber ver": asistan ürünün fiyatını bekleyen ziyaretçinin haber isteğini alır (varsayılan kapalı).</summary>
     public bool IsPriceAlertEnabled { get; set; }
+    /// <summary>
+    /// "Gelince haber ver" ve "fiyatı düşünce haber ver" ziyaretçiye nasıl gider (StorefrontProductAlertChannels): sms (varsayılan),
+    /// email (SMS terminali gerekmez) ya da both (ziyaretçi kartta seçer).
+    /// </summary>
+    public string ProductAlertChannel { get; set; } = StorefrontProductAlertChannels.Sms;
     /// <summary>Havale takibi: sohbetten havaleyle verilen siparişin ödemesi bildirilir, gecikirse hatırlatılır (varsayılan kapalı).</summary>
     public bool IsTransferFollowUpEnabled { get; set; }
     /// <summary>Havale takibinde sohbete yazılan mesaj SMS ile de gönderilsin.</summary>

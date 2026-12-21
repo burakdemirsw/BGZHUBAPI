@@ -17,8 +17,8 @@ namespace Storefront.Persistance.Concretes.Services.ProductAlert;
 
 /// <inheritdoc />
 /// <remarks>
-/// İki türün dönemle ilgili istekleri (dönemde bırakılan, SMS'i dönemde ya da siparişin sayılabileceği süre içinde giden, bugün
-/// bekleyen) küçük satırlar olarak okunur, sayılar bellekte çıkarılır. Sipariş, haber SMS'i giden telefonla eşleşen sohbetlere
+/// İki türün dönemle ilgili istekleri (dönemde bırakılan, haberi dönemde ya da siparişin sayılabileceği süre içinde giden, bugün
+/// bekleyen) küçük satırlar olarak okunur, sayılar bellekte çıkarılır. Sipariş, haberin istendiği ve SMS'in gittiği telefonla eşleşen sohbetlere
 /// bakılarak bulunur: sohbette verilen sipariş (<see cref="StorefrontOrder"/>) ya da sitede verilip sohbete bağlanan sipariş
 /// (<see cref="StorefrontAttributedOrder"/>, telefon ya da üyelik aynı). Sitede verilip hiçbir sohbetle eşleşmeyen sipariş görülmez.
 /// </remarks>
@@ -60,7 +60,7 @@ public class StorefrontProductAlertReportService(
 
         var totals = new StorefrontProductAlertReportTotals(
             requested.Count,
-            requested.Select(a => a.Phone).Distinct().Count(),
+            requested.Select(a => a.Contact).Distinct().Count(),
             sent.Count,
             sent.Count == 0 ? null : (long)Math.Round(sent.Average(a => (a.SentDate!.Value - a.CreatedDate).TotalSeconds)),
             orders.Count,
@@ -107,13 +107,13 @@ public class StorefrontProductAlertReportService(
                     || a.StatusCode == Statuses.Sending),
                 tracking: false)
             .Select(a => new AlertRow(
-                type, a.CompanyExtensionId, a.ExternalProductId, a.ProductName, a.Phone, a.SessionId, a.StatusCode, a.CreatedDate, a.SentDate))
+                type, a.CompanyExtensionId, a.ExternalProductId, a.ProductName, a.Phone, a.Email, a.SessionId, a.StatusCode, a.CreatedDate, a.SentDate))
             .ToListAsync(cancellationToken);
 
     /// <summary>
-    /// Haber SMS'i giden müşterinin, SMS'ten sonraki <see cref="OrderWindowDays"/> günde verdiği ve günü dönemde olan siparişleri.
-    /// Müşteri telefonundan tanınır: SMS'in gittiği numarayla yazdığı (ya da doğruladığı) sohbetlerin siparişleri. Sipariş, ondan
-    /// önceki son haberin türüne yazılır.
+    /// Haberi (SMS ya da e-posta) giden müşterinin, haberden sonraki <see cref="OrderWindowDays"/> günde verdiği ve günü dönemde olan
+    /// siparişleri. Müşteri haberi istediği sohbetten, SMS'te ayrıca telefonundan tanınır: SMS'in gittiği numarayla yazdığı (ya da
+    /// doğruladığı) sohbetlerin siparişleri. Sipariş, ondan önceki son haberin türüne yazılır.
     /// </summary>
     private async Task<List<OrderRow>> ReadOrdersAfterSmsAsync(
         Guid companyId, Range range, List<AlertRow> smsAlerts, CancellationToken cancellationToken)
@@ -121,7 +121,7 @@ public class StorefrontProductAlertReportService(
         if (smsAlerts.Count == 0)
             return [];
 
-        var phones = smsAlerts.Select(a => a.Phone).Distinct().ToList();
+        var phones = smsAlerts.Where(a => a.Phone != null).Select(a => a.Phone!).Distinct().ToList();
         var sessionPhones = (await sessionRepository
                 .GetWhere(s => s.CompanyId == companyId
                     && ((s.VisitorPhone != null && phones.Contains(s.VisitorPhone))
@@ -130,8 +130,8 @@ public class StorefrontProductAlertReportService(
                 .Select(s => new { s.Id, s.VisitorPhone, s.VerifiedPhone })
                 .ToListAsync(cancellationToken))
             .SelectMany(s => new[] { (s.Id, Phone: s.VisitorPhone), (s.Id, Phone: s.VerifiedPhone) })
-            .Concat(smsAlerts.Select(a => (Id: a.SessionId, Phone: (string?)a.Phone)))
             .Where(s => s.Phone is not null && phones.Contains(s.Phone))
+            .Concat(smsAlerts.Select(a => (Id: a.SessionId, Phone: (string?)a.Contact)))
             .Distinct()
             .ToLookup(s => s.Id, s => s.Phone!);
         var sessionIds = sessionPhones.Select(g => g.Key).ToList();
@@ -154,7 +154,7 @@ public class StorefrontProductAlertReportService(
             .Select(o => new { o.Id, o.SessionId, o.CreatedDate, Amount = o.GrandTotal })
             .ToListAsync(cancellationToken);
 
-        var smsByPhone = smsAlerts.ToLookup(a => a.Phone);
+        var smsByPhone = smsAlerts.ToLookup(a => a.Contact);
         return siteOrders
             .DistinctBy(o => o.OrderNumber, StringComparer.OrdinalIgnoreCase)
             .Select(o => (o.SessionId, o.CreatedDate, o.Amount))
@@ -182,7 +182,7 @@ public class StorefrontProductAlertReportService(
                 g.Key,
                 ProductName = g.MaxBy(a => a.CreatedDate)!.ProductName,
                 Requests = g.Count(),
-                People = g.Select(a => a.Phone).Distinct().Count(),
+                People = g.Select(a => a.Contact).Distinct().Count(),
                 Sent = g.Count(a => a.StatusCode == Statuses.Sent),
                 Waiting = g.Count(a => a.IsWaiting),
                 LastRequestDate = g.Max(a => a.CreatedDate),
@@ -226,7 +226,8 @@ public class StorefrontProductAlertReportService(
         Guid CompanyExtensionId,
         string ExternalProductId,
         string ProductName,
-        string Phone,
+        string? Phone,
+        string? Email,
         Guid SessionId,
         byte StatusCode,
         DateTime CreatedDate,
@@ -235,6 +236,8 @@ public class StorefrontProductAlertReportService(
         /// <summary>SMS'i o an gönderilen istek de henüz haber almamış sayılır.</summary>
         public bool IsWaiting => StatusCode is Statuses.Waiting or Statuses.Sending;
         public bool IsSent => StatusCode == Statuses.Sent && SentDate is not null;
+        /// <summary>İsteyen kişi: numarası ya da adresi.</summary>
+        public string Contact => Phone ?? Email ?? string.Empty;
         public (string Type, Guid CompanyExtensionId, string ExternalProductId) ProductKey => (Type, CompanyExtensionId, ExternalProductId);
     }
 

@@ -10,7 +10,8 @@ internal sealed class StorefrontStockAlertConfiguration : IEntityTypeConfigurati
     {
         entity.ToTable("StorefrontStockAlerts", "dbo");
         entity.HasKey(e => e.Id);
-        entity.Property(e => e.Phone).HasMaxLength(10).IsRequired();
+        entity.Property(e => e.Phone).HasMaxLength(10);
+        entity.Property(e => e.Email).HasMaxLength(150);
         entity.Property(e => e.ExternalProductId).HasMaxLength(50).IsRequired();
         entity.Property(e => e.ExternalVariantId).HasMaxLength(50).IsRequired();
         entity.Property(e => e.ProductName).HasMaxLength(300).IsRequired();

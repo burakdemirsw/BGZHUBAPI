@@ -28,6 +28,7 @@ using Storefront.Persistance.Concretes.Services.Delivery;
 using Storefront.Persistance.Concretes.Services.Lead;
 using Storefront.Persistance.Concretes.Services.OperatorRequest;
 using Storefront.Persistance.Concretes.Services.OrderStatus;
+using Storefront.Persistance.Concretes.Services.ProductAlert;
 using Storefront.Persistance.Concretes.Services.SizeAdvice;
 using Storefront.Persistance.Concretes.Services.TryOn;
 using OrderVerifyMethods = Domain.Enums.OrderVerifyMethods;
@@ -328,11 +329,12 @@ public class StorefrontAssistantService(
             builder.AppendLine(StorefrontCombinationTool.Rule(turn.CanOrder, SearchProductsTool, ShowProductsTool));
         if (turn.CanEstimateDelivery)
             builder.AppendLine(StorefrontDeliveryEstimateTool.Rule);
+        var alertChannel = StorefrontProductAlertRules.ChannelPhrase(turn.Widget);
         builder.AppendLine(turn.CanAlertStock
-            ? $"- Stokta olmayan ürünün ya da bedenin yeniden gelip gelmeyeceğini bilmezsin; geleceğine dair söz verme, tarih söyleme. Ziyaretçi bunu sorarsa, gelince haber verilmesini isterse ya da istediği beden / renk stokta yoksa {ShowStockAlertTool} ile \"gelince haber ver\" kartını göster ve gelirse telefonuna SMS ile haber verileceğini söyle; isterse benzer ürün de öner. İstek yalnız karttaki düğmeyle kaydedilir: \"kaydettim\" deme, telefon numarası isteme. Geçmişteki notta haber isteği kaydedildi yazıyorsa aynı ürün için kartı yeniden gösterme."
+            ? $"- Stokta olmayan ürünün ya da bedenin yeniden gelip gelmeyeceğini bilmezsin; geleceğine dair söz verme, tarih söyleme. Ziyaretçi bunu sorarsa, gelince haber verilmesini isterse ya da istediği beden / renk stokta yoksa {ShowStockAlertTool} ile \"gelince haber ver\" kartını göster ve gelirse {alertChannel} haber verileceğini söyle; isterse benzer ürün de öner. İstek yalnız karttaki düğmeyle kaydedilir: \"kaydettim\" deme, telefon numarası ya da e-posta adresi isteme (kartta yazılır). Geçmişteki notta haber isteği kaydedildi yazıyorsa aynı ürün için kartı yeniden gösterme."
             : "- Stokta olmayan ürünün yeniden gelip gelmeyeceğini bilmezsin; geleceğine dair söz verme, haber vereceğini söyleme.");
         if (turn.CanAlertPrice)
-            builder.AppendLine($"- Ziyaretçi stoktaki bir ürünü pahalı bulursa, indirime girip girmeyeceğini sorarsa ya da fiyatı düşünce haber verilmesini isterse indirim olup olmayacağını bilmediğini söyle ve {ShowPriceAlertTool} ile \"fiyatı düşünce haber ver\" kartını göster: fiyat düşerse telefonuna SMS gider. İndirim olacağını, ne zaman ya da ne kadar olacağını söyleme. İstek yalnız karttaki düğmeyle kaydedilir: \"kaydettim\" deme, telefon numarası isteme. Kartı kendiliğinden her üründe önerme; geçmişteki notta fiyat isteği kaydedildi yazıyorsa aynı ürün için yeniden gösterme.");
+            builder.AppendLine($"- Ziyaretçi stoktaki bir ürünü pahalı bulursa, indirime girip girmeyeceğini sorarsa ya da fiyatı düşünce haber verilmesini isterse indirim olup olmayacağını bilmediğini söyle ve {ShowPriceAlertTool} ile \"fiyatı düşünce haber ver\" kartını göster: fiyat düşerse {alertChannel} haber verilir. İndirim olacağını, ne zaman ya da ne kadar olacağını söyleme. İstek yalnız karttaki düğmeyle kaydedilir: \"kaydettim\" deme, telefon numarası ya da e-posta adresi isteme (kartta yazılır). Kartı kendiliğinden her üründe önerme; geçmişteki notta fiyat isteği kaydedildi yazıyorsa aynı ürün için yeniden gösterme.");
         if (turn.CanOrder)
             AppendOrderRules(builder, session, turn.CanShowOrderStatus);
         else
@@ -632,7 +634,7 @@ public class StorefrontAssistantService(
                         notes.Add(DescribeStockAlert(card));
                         break;
                     case StorefrontCodes.CardTypes.PriceAlert:
-                        notes.Add($"{(IsTrue(card, "isRegistered") ? "ziyaretçinin fiyat isteği kaydedildi, fiyat düşünce SMS gidecek" : "fiyatı düşünce haber ver kartı gösterildi")}: {GetString(card, "productName")} (product_id: {GetString(card, "productId")})");
+                        notes.Add($"{(IsTrue(card, "isRegistered") ? "ziyaretçinin fiyat isteği kaydedildi, fiyat düşünce haber verilecek" : "fiyatı düşünce haber ver kartı gösterildi")}: {GetString(card, "productName")} (product_id: {GetString(card, "productId")})");
                         break;
                     case StorefrontCodes.CardTypes.OrderLookup:
                         notes.Add(IsTrue(card, "isVerified")
@@ -705,7 +707,7 @@ public class StorefrontAssistantService(
             _ => "sipariş oluşturulamadı; ziyaretçi sepet kartındaki \"Siparişi tamamla\" ile tekrar deneyebilir",
         };
 
-    /// <summary>Telefon maskeli de olsa nota yazılmaz.</summary>
+    /// <summary>Telefon ya da e-posta maskeli de olsa nota yazılmaz.</summary>
     private static string DescribeStockAlert(JsonElement card)
     {
         var product = $"{GetString(card, "productName")} (product_id: {GetString(card, "productId")})";
@@ -715,7 +717,7 @@ public class StorefrontAssistantService(
         var label = card.TryGetProperty("variants", out var variants) && variants.ValueKind == JsonValueKind.Array && variants.GetArrayLength() > 0
             ? GetString(variants[0], "label")
             : null;
-        return $"ziyaretçinin haber isteği kaydedildi, gelince SMS gidecek: {product} {label}".TrimEnd();
+        return $"ziyaretçinin haber isteği kaydedildi, gelince haber verilecek: {product} {label}".TrimEnd();
     }
 
     private static string DescribeOrderStatus(JsonElement card)
@@ -847,7 +849,7 @@ public class StorefrontAssistantService(
     private static readonly OpenAiTool ShowStockAlertToolDefinition = new()
     {
         Name = ShowStockAlertTool,
-        Description = "Stokta olmayan ürün ya da beden için \"gelince haber ver\" kartını gösterir; ziyaretçi bedeni seçip düğmeye basarsa ürün gelince SMS alır.",
+        Description = "Stokta olmayan ürün ya da beden için \"gelince haber ver\" kartını gösterir; ziyaretçi bedeni seçip düğmeye basarsa ürün gelince haber alır (SMS ya da e-posta, mağazanın ayarına göre).",
         Parameters = new OpenAiFunctionParameters
         {
             Properties = new Dictionary<string, OpenAiPropertyDefinition>
@@ -891,7 +893,7 @@ public class StorefrontAssistantService(
     private static readonly OpenAiTool ShowPriceAlertToolDefinition = new()
     {
         Name = ShowPriceAlertTool,
-        Description = "Stoktaki ürün için \"fiyatı düşünce haber ver\" kartını gösterir; ziyaretçi düğmeye basarsa ürünün fiyatı düşünce SMS alır.",
+        Description = "Stoktaki ürün için \"fiyatı düşünce haber ver\" kartını gösterir; ziyaretçi düğmeye basarsa ürünün fiyatı düşünce haber alır (SMS ya da e-posta, mağazanın ayarına göre).",
         Parameters = new OpenAiFunctionParameters
         {
             Properties = new Dictionary<string, OpenAiPropertyDefinition>

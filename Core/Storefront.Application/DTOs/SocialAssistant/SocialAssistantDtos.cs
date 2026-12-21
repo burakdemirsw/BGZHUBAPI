@@ -66,6 +66,8 @@ public sealed record SocialAssistantFeatures(
 /// Seçili sitenin Web Sitesi AI Asistanı'nda hazır olanlar (özellik açık olsa da bunlar yoksa çalışmaz). HasStorefront: sitenin Web
 /// Sitesi AI Asistanı kaydı var. HasDeliveryEstimate: teslim süreleri ve gönderilen il yazılmış. HasProductPairs: birlikte alınan
 /// ürünler çıkarılmış. HasCoupon: kupon kodu yazılmış. HasAlertSms / HasOrderSms: haber ve doğrulama SMS terminalleri seçili.
+/// AlertChannel: haber verme (gelince / fiyat) orada nasıl gider (StorefrontProductAlertChannels: sms / email / both); haber
+/// gönderilemiyorsa (yalnız SMS ve terminal yok) null.
 /// ReturnKindName: talebin adı ("İade", "Değişim", "İade / değişim").
 /// PrivacyNoticeUrl: oradaki aydınlatma metni. HasTryOn: orada tahmini görsel açık; TryOnPhotoRequired: görsel yalnız müşterinin
 /// fotoğrafında hazırlanır (ölçülere göre model yok). HasOrdering: orada sohbetten sipariş açık (satış çalışma şekli).
@@ -81,7 +83,8 @@ public sealed record SocialAssistantSharedSettings(
     string? PrivacyNoticeUrl,
     bool HasTryOn = false,
     bool TryOnPhotoRequired = false,
-    bool HasOrdering = false);
+    bool HasOrdering = false,
+    string? AlertChannel = null);
 
 /// <summary>Ürünlerin okunabileceği site. CanUseCombinations: sitede tanımlı kombinler okunabiliyor.</summary>
 public sealed record SocialAssistantSiteOption(Guid CompanyExtensionId, string Code, string Name, bool CanUseCombinations);

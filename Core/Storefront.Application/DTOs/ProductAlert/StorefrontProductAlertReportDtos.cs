@@ -10,9 +10,9 @@ namespace Storefront.Application.DTOs.ProductAlert;
 public record StorefrontProductAlertReportRequest(DateTime? StartDate = null, DateTime? EndDate = null);
 
 /// <summary>
-/// Dönemin özeti. Requests dönemde bırakılan haber istekleri, People onlardaki farklı telefon. Sent dönemde giden haber SMS'i
-/// (SMS'in gittiği güne göre); AverageWaitSeconds bu SMS'lerin istekten SMS'e geçen ortalama süresi (SMS yoksa null). Orders /
-/// Revenue haber SMS'i giden müşterinin, SMS'ten sonraki <see cref="StorefrontProductAlertReportResponse.OrderWindowDays"/> günde
+/// Dönemin özeti. Requests dönemde bırakılan haber istekleri, People onlardaki farklı telefon / e-posta. Sent dönemde giden haber
+/// (SMS ya da e-posta; gittiği güne göre); AverageWaitSeconds bu haberlerin istekten habere geçen ortalama süresi (yoksa null).
+/// Orders / Revenue haberi giden müşterinin, haberden sonraki <see cref="StorefrontProductAlertReportResponse.OrderWindowDays"/> günde
 /// verdiği siparişler (sipariş günü dönemde): sohbette verilen ya da sitede verilip sohbetle eşleşen sipariş; ön sipariş, iptal ve
 /// iade sayılmaz, bir sipariş bir kez sayılır. WaitingNow / WaitingProducts dönemden bağımsızdır: bugün haber bekleyen istek ve ürün.
 /// </summary>

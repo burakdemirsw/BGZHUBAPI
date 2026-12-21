@@ -168,7 +168,9 @@ public static class StorefrontErrors
     public static AppException StockAlertSmsTerminalRequired => new("STOREFRONT_074", "Haber SMS'lerinin gideceği terminali seçin; açık bir NetGSM ya da Telsam eklentisi gerekir.", (int)HttpStatusCode.BadRequest);
     public static AppException StockAlertUnavailable => new("STOREFRONT_154", "Haber verme isteği şu anda alınamıyor.", (int)HttpStatusCode.BadRequest);
     public static AppException StockAlertAlreadyInStock => new("STOREFRONT_155", "Seçtiğiniz ürün şu anda stokta; beklemeden alabilirsiniz.", (int)HttpStatusCode.Conflict);
-    public static AppException StockAlertLimitReached(int max) => new("STOREFRONT_156", $"Bir numara aynı anda en fazla {max} ürün için haber bekleyebilir.", (int)HttpStatusCode.Conflict);
+    public static AppException StockAlertLimitReached(int max) => new("STOREFRONT_156", $"Bir numara ya da e-posta adresi aynı anda en fazla {max} ürün için haber bekleyebilir.", (int)HttpStatusCode.Conflict);
+    /// <summary>Panel: "Gelince haber ver" / "Fiyatı düşünce haber ver"in yöntemi sms, email ya da both olmalı.</summary>
+    public static AppException ProductAlertChannelInvalid => new("STOREFRONT_278", "Haber verme yöntemi geçersiz.", (int)HttpStatusCode.BadRequest);
 
     // ── Sipariş durumu ──
     public static AppException OrderStatusSmsTerminalRequired => new("STOREFRONT_075", "Sipariş durumu için doğrulama kodunu gönderecek SMS terminalini seçin; açık bir NetGSM ya da Telsam eklentisi gerekir.", (int)HttpStatusCode.BadRequest);

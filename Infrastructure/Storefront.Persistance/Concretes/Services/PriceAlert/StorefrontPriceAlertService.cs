@@ -23,12 +23,12 @@ public class StorefrontPriceAlertService(
 {
     /// <inheritdoc />
     public bool IsEnabled(StorefrontWidget widget)
-        => widget.IsPriceAlertEnabled && widget.StockAlertSmsCompanyExtensionId is not null;
+        => widget.IsPriceAlertEnabled && Rules.Channel(widget) is not null;
 
     /// <inheritdoc />
     public StorefrontPriceAlertCard? CreateCard(StorefrontWidget widget, StorefrontChatSession session, StorefrontCatalogProductModel product)
         => StorefrontPriceRules.Current(product) is { } price
-            ? ToCard(widget, product, price, Rules.SessionPhone(session), isRegistered: false)
+            ? ToCard(widget, product, price, new StorefrontAlertContact(Rules.CardPhone(widget, session), null), isRegistered: false)
             : null;
 
     /// <inheritdoc />
@@ -40,27 +40,28 @@ public class StorefrontPriceAlertService(
         if (string.IsNullOrWhiteSpace(request.ProductId))
             throw StorefrontErrors.ProductNotFound;
 
-        var phone = Rules.SessionPhone(session) ?? StorefrontContactRules.NormalizeMobile(request.Phone);
+        var contact = Rules.ResolveContact(widget, session, request.Phone, request.Email);
         var product = await productService.GetProductAsync(widget, request.ProductId, cancellationToken);
         if (product is not { IsActive: true })
             throw StorefrontErrors.ProductNotFound;
         if (StorefrontPriceRules.Current(product) is not { } price || StorefrontPriceRules.Lowest(product) is not { } lowest)
             throw StorefrontErrors.PriceAlertOutOfStock;
 
-        await SaveAsync(widget, session, product, lowest, phone, cancellationToken);
+        await SaveAsync(widget, session, product, lowest, contact, cancellationToken);
 
         return new StorefrontActionResult(
-            "Kaydettim. Ürünün fiyatı düşerse size SMS ile haber vereceğiz.",
-            ToCard(widget, product, price, phone, isRegistered: true));
+            $"Kaydettim. Ürünün fiyatı düşerse size {Rules.ContactPhrase(contact)} haber vereceğiz.",
+            ToCard(widget, product, price, contact, isRegistered: true));
     }
 
     private async Task SaveAsync(
         StorefrontWidget widget, StorefrontChatSession session, StorefrontCatalogProductModel product, StorefrontProductPrice lowest,
-        string phone, CancellationToken cancellationToken)
+        StorefrontAlertContact contact, CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow;
         var waiting = await alertRepository
-            .GetWhere(a => a.CompanyExtensionId == widget.CompanyExtensionId && a.Phone == phone && a.StatusCode == Statuses.Waiting)
+            .GetWhere(a => a.CompanyExtensionId == widget.CompanyExtensionId && a.Phone == contact.Phone && a.Email == contact.Email
+                && a.StatusCode == Statuses.Waiting)
             .ToListAsync(cancellationToken);
 
         var existing = waiting.FirstOrDefault(a => a.ExternalProductId == product.ExternalProductId);
@@ -83,7 +84,8 @@ public class StorefrontPriceAlertService(
                 CompanyId = widget.CompanyId,
                 CompanyExtensionId = widget.CompanyExtensionId,
                 SessionId = session.Id,
-                Phone = phone,
+                Phone = contact.Phone,
+                Email = contact.Email,
                 ExternalProductId = product.ExternalProductId,
                 ProductName = Rules.Truncate(product.Name, Rules.MaxProductNameLength),
                 BasePrice = lowest.Amount,
@@ -99,7 +101,7 @@ public class StorefrontPriceAlertService(
     }
 
     private static StorefrontPriceAlertCard ToCard(
-        StorefrontWidget widget, StorefrontCatalogProductModel product, StorefrontProductPrice price, string? phone, bool isRegistered)
+        StorefrontWidget widget, StorefrontCatalogProductModel product, StorefrontProductPrice price, StorefrontAlertContact contact, bool isRegistered)
         => new(
             product.ExternalProductId,
             product.Name,
@@ -107,6 +109,8 @@ public class StorefrontPriceAlertService(
             StorefrontDomainRules.ResolveSiteUrl(product.ProductUrl, widget.AllowedDomains),
             price.Amount,
             price.CurrencyCode,
-            phone is null ? null : StorefrontContactRules.MaskMobile(phone),
-            isRegistered);
+            Rules.MaskPhone(contact.Phone),
+            isRegistered,
+            Rules.CardChannel(widget),
+            Rules.MaskEmail(contact.Email));
 }

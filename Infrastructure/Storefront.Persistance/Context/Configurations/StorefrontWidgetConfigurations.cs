@@ -32,6 +32,7 @@ internal sealed class StorefrontWidgetConfiguration : IEntityTypeConfiguration<S
         entity.Property(e => e.OperatorWaitMessage).HasMaxLength(300);
         entity.Property(e => e.VisibilityMode).HasMaxLength(10).IsRequired();
         entity.Property(e => e.OrderCancelMode).HasMaxLength(20).IsRequired();
+        entity.Property(e => e.ProductAlertChannel).HasMaxLength(10).IsRequired();
         entity.Property(e => e.OrderStatusVerifyMethod).HasMaxLength(10).IsRequired();
         entity.Property(e => e.OrderCancelStatusCodes).HasMaxLength(400);
         entity.Property(e => e.MaxAiCostPerChat).HasPrecision(9, 2);

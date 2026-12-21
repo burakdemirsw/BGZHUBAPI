@@ -90,6 +90,7 @@ namespace Persistance.Concretes.Services.Settings
             "StorefrontSizeAdviceEnabled.Fields.sql",
             "StorefrontTestMode.Fields.sql",
             "StorefrontComplaintRecord.Fields.sql",
+            "StorefrontProductAlertEmail.Fields.sql",
             "UserSessions.Tables.sql",
             "PayTrSimulation.Fields.sql",
             "ProductCodes.Fields.sql",

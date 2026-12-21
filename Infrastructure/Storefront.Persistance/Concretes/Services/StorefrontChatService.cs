@@ -25,6 +25,7 @@ using Storefront.Persistance.Concretes.Services.Chat;
 using Storefront.Persistance.Concretes.Services.Checkout;
 using Storefront.Persistance.Concretes.Services.Common;
 using Storefront.Persistance.Concretes.Services.Delivery;
+using Storefront.Persistance.Concretes.Services.ProductAlert;
 
 namespace Storefront.Persistance.Concretes.Services;
 
@@ -144,6 +145,7 @@ public class StorefrontChatService(
             HasOrderTrackingPage: shortcuts.Any(s => s.Type == StorefrontCodes.ShortcutTypes.OrderTracking),
             CanAlertStock: stockAlertService.IsEnabled(widget),
             CanAlertPrice: priceAlertService.IsEnabled(widget),
+            IsAlertSmsOnly: StorefrontProductAlertRules.Channel(widget) == StorefrontProductAlertChannels.Sms,
             IsExchangeOnly: widget is { IsOrderReturnEnabled: false, IsOrderExchangeEnabled: true },
             CanTryOn: await tryOnService.IsEnabledAsync(widget, cancellationToken),
             CanAdviseSize: sizeAdviceService.IsEnabled(widget)));
@@ -387,7 +389,7 @@ public class StorefrontChatService(
         if (await blockedPhoneService.FindAsync(widget.CompanyId, request.Phone, cancellationToken) is not null)
             throw StorefrontErrors.VisitorNotAllowed;
         return new StorefrontStockAlertPageResponse(Result: await stockAlertService.RegisterPageAsync(
-            widget, session, request.ProductId, request.VariantId, request.Phone, cancellationToken));
+            widget, session, request.ProductId, request.VariantId, request.Phone, request.Email, cancellationToken));
     }
 
     /// <inheritdoc />

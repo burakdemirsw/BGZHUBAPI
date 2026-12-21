@@ -2,7 +2,7 @@ namespace Storefront.Domain.Entities;
 
 /// <summary>
 /// dbo.StorefrontStockAlerts — ziyaretçinin "gelince haber ver" kaydı: stokta olmayan varyant yeniden satılabilir olunca
-/// numaraya bir kez SMS gider.
+/// numaraya bir kez SMS ya da adrese bir kez e-posta gider.
 /// </summary>
 public class StorefrontStockAlert : StorefrontProductAlert
 {

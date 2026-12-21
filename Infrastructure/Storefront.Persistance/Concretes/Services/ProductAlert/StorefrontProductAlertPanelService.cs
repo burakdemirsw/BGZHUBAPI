@@ -103,7 +103,8 @@ public class StorefrontProductAlertPanelService(
                     price?.SentPrice,
                     price?.CurrencyCode,
                     names.GetValueOrDefault(a.SessionId),
-                    "0" + a.Phone,
+                    a.Phone is null ? null : "0" + a.Phone,
+                    a.Email,
                     StatusName(a.StatusCode),
                     a.ErrorMessage,
                     a.CreatedDate,
@@ -132,7 +133,7 @@ public class StorefrontProductAlertPanelService(
                 g.Key.CompanyExtensionId,
                 g.Key.ExternalProductId,
                 ProductName = g.Max(a => a.ProductName),
-                PersonCount = g.Select(a => a.Phone).Distinct().Count(),
+                PersonCount = g.Select(a => a.Phone ?? a.Email).Distinct().Count(),
                 FirstRequestDate = g.Min(a => a.CreatedDate),
                 LastRequestDate = g.Max(a => a.CreatedDate),
             })
@@ -184,7 +185,7 @@ public class StorefrontProductAlertPanelService(
                 g.Key.CompanyExtensionId,
                 g.Key.ExternalProductId,
                 g.Key.VariantLabel,
-                PersonCount = g.Select(a => a.Phone).Distinct().Count(),
+                PersonCount = g.Select(a => a.Phone ?? a.Email).Distinct().Count(),
             })
             .ToListAsync(cancellationToken);
         return rows.ToLookup(
@@ -216,7 +217,8 @@ public class StorefrontProductAlertPanelService(
         var customers = customerRepository.GetAll(tracking: false);
         return query.Where(a =>
             a.ProductName.Contains(term)
-            || (hasDigits && a.Phone.Contains(digits))
+            || (hasDigits && a.Phone != null && a.Phone.Contains(digits))
+            || (a.Email != null && a.Email.Contains(term))
             || sessions.Any(s => s.Id == a.SessionId
                 && ((s.VisitorName != null && s.VisitorName.Contains(term))
                     || customers.Any(c => c.Id == s.CustomerId && (c.FirstName + " " + c.LastName).Contains(term)))));

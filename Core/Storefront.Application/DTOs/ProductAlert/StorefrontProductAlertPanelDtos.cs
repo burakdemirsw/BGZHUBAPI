@@ -15,9 +15,9 @@ public static class StorefrontProductAlertTypes
 /// <summary>Panelde görünen durum.</summary>
 public static class StorefrontProductAlertPanelStatuses
 {
-    /// <summary>Haber bekleniyor; süzgeçte SMS'i o an gönderilenler de buradadır.</summary>
+    /// <summary>Haber bekleniyor; süzgeçte haberi o an gönderilenler de buradadır.</summary>
     public const string Waiting = "waiting";
-    /// <summary>SMS şu an gönderiliyor (yalnız satırda döner).</summary>
+    /// <summary>Haber (SMS / e-posta) şu an gönderiliyor (yalnız satırda döner).</summary>
     public const string Sending = "sending";
     public const string Sent = "sent";
     public const string Failed = "failed";
@@ -26,8 +26,8 @@ public static class StorefrontProductAlertPanelStatuses
 }
 
 /// <summary>
-/// Panel: ziyaretçilerin haber istekleri. Type: <see cref="StorefrontProductAlertTypes"/>. Search: ürün adı, telefon, müşteri
-/// adı. Status: <see cref="StorefrontProductAlertPanelStatuses"/>, boş hepsi. Tarihler isteğin bırakıldığı güne göredir
+/// Panel: ziyaretçilerin haber istekleri. Type: <see cref="StorefrontProductAlertTypes"/>. Search: ürün adı, telefon, e-posta,
+/// müşteri adı. Status: <see cref="StorefrontProductAlertPanelStatuses"/>, boş hepsi. Tarihler isteğin bırakıldığı güne göredir
 /// (Türkiye, bitiş dahil).
 /// </summary>
 public record StorefrontProductAlertListRequest(
@@ -40,8 +40,9 @@ public record StorefrontProductAlertListRequest(
     DateTime? EndDate = null);
 
 /// <summary>
-/// Listedeki istek. VariantLabel yalnız stok haberinde; BasePrice (istek anındaki fiyat), SentPrice (SMS'te yazılan fiyat) ve
-/// CurrencyCode yalnız fiyat haberinde dolar. ErrorMessage son SMS denemesinin hatasıdır.
+/// Listedeki istek. VariantLabel yalnız stok haberinde; BasePrice (istek anındaki fiyat), SentPrice (SMS'te / e-postada yazılan
+/// fiyat) ve CurrencyCode yalnız fiyat haberinde dolar. Haber SMS ile gidecekse CustomerPhone ("05321234567"), e-postayla
+/// gidecekse CustomerEmail doludur. ErrorMessage son gönderim denemesinin hatasıdır.
 /// </summary>
 public record StorefrontProductAlertListItemResponse(
     Guid Id,
@@ -54,7 +55,8 @@ public record StorefrontProductAlertListItemResponse(
     decimal? SentPrice,
     string? CurrencyCode,
     string? CustomerName,
-    string CustomerPhone,
+    string? CustomerPhone,
+    string? CustomerEmail,
     string Status,
     string? ErrorMessage,
     DateTime CreatedDate,
@@ -82,7 +84,7 @@ public record StorefrontProductAlertProductListRequest(
 public record StorefrontProductAlertVariantResponse(string? Label, int PersonCount);
 
 /// <summary>
-/// Haber beklenen ürün. PersonCount farklı numara sayısıdır. Variants yalnız stok haberinde dolar. TotalStock, MinPrice ve
+/// Haber beklenen ürün. PersonCount farklı numara / e-posta sayısıdır. Variants yalnız stok haberinde dolar. TotalStock, MinPrice ve
 /// IsActive son taramadaki değerlerdir; ürün dizinde yoksa null döner.
 /// </summary>
 public record StorefrontProductAlertProductResponse(

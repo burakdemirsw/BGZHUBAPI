@@ -67,10 +67,10 @@ public sealed record StorefrontCombinationPageResponse(StorefrontCombinationCard
 /// <summary>
 /// Ürün sayfasındaki "Gelince Haber Ver" penceresi (mağaza müşteriyi sohbete aktarmıyorsa; sohbete yazılmaz). VariantId verilmezse bu
 /// ürünün tükenen seçenekleri istenir (oturum gerekmez); verilirse SessionToken'la istek kaydedilir. Phone: oturumda telefon yoksa
-/// SMS'in gideceği numara.
+/// SMS'in gideceği numara; Email: haber e-postayla gidecekse adres (kart Channel'ına göre, bkz. StorefrontChatActionRequest).
 /// </summary>
 public sealed record StorefrontStockAlertPageRequest(
-    string PublicKey, string? ProductId, string? VariantId = null, string? Phone = null, string? SessionToken = null);
+    string PublicKey, string? ProductId, string? VariantId = null, string? Phone = null, string? SessionToken = null, string? Email = null);
 
 /// <summary>
 /// Form: tükenen seçenekler (MaskedPhone oturumdaki numara, yoksa pencere sorar); düğme kapalıysa, ürün yoksa ya da bütün seçenekleri

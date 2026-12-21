@@ -1,0 +1,9 @@
+Sürüm 1.0.0.235 - 22.12.2026 02:19
+
+Web Sitesi AI Asistanı - Gelince Haber Ver ve Fiyatı Düşünce Haber Ver
+- Haber artık e-postayla da gönderilebiliyor; SMS zorunlu değil. Mağaza SMS, e-posta ya da "müşteri seçsin" yolunu seçer.
+  Yalnız e-posta seçilirse SMS bağlantısı (NetGSM / Telsam) gerekmez.
+- E-postada ürünün görseli, adı, beklenen seçenek ya da yeni fiyatı ve ürüne giden düğme yer alır; gönderen adı sitenizin
+  adıdır.
+- Yol sonradan değişse de önceden telefonla bırakılan istekler SMS ile, e-postayla bırakılanlar e-postayla gönderilir.
+- Sosyal Medya AI Asistanı da sitedeki ayara göre telefon ya da e-posta adresi sorar.

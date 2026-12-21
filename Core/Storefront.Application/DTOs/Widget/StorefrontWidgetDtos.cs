@@ -90,7 +90,8 @@ public record StorefrontWidgetResponse(
     bool IsTryOnInChat = true,
     bool IsTestMode = false,
     bool IsComplaintRecordEnabled = true,
-    string OrderStatusVerifyMethod = global::Domain.Enums.OrderVerifyMethods.Sms);
+    string OrderStatusVerifyMethod = global::Domain.Enums.OrderVerifyMethods.Sms,
+    string ProductAlertChannel = global::Storefront.Domain.Constants.StorefrontProductAlertChannels.Sms);
 
 /// <summary>
 /// Widget'ın bağlanabileceği e-ticaret eklentisi. CanOrder: sohbetten sipariş alınabiliyor; değilse asistan ürün danışmanıdır
@@ -219,6 +220,8 @@ public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name
 /// yazılır, TransferReminderHours (1-168) saat içinde gelmezse bir kez hatırlatılır; IsTransferSmsEnabled: bu mesajlar SMS ile
 /// de gider. Verilmeyen ayar korunur. SMS gönderen bir özellik istekte açılıyorsa StockAlertSmsCompanyExtensionId (ortak SMS
 /// terminali) zorunludur. Havale takibi açılırken sohbette havale / EFT sunulduğu denetlenir.
+/// ProductAlertChannel (StorefrontProductAlertChannels): gelince haber ve fiyat haberi nasıl gider; sms (varsayılan), email ya da
+/// both (ziyaretçi seçer). Yalnız email'de haber verme SMS terminali istemez. Verilmezse korunur.
 /// IsPhoneVerificationEnabled: siparişten önce telefon SMS koduyla doğrulanır; açılırken şirketin açık SMS terminali aranır.
 /// IsOrderStatusEnabled: asistan, siparişinin kendisine ait olduğunu doğrulayan ziyaretçiye siparişlerinin durumunu gösterir.
 /// OrderStatusVerifyMethod: nasıl doğrulanır (Domain.Enums.OrderVerifyMethods): sms (SMS kodu), phone (sipariş numarası + siparişteki
@@ -364,4 +367,5 @@ public record SaveStorefrontWidgetRequest(
     bool? IsTryOnInChat = null,
     bool? IsTestMode = null,
     bool? IsComplaintRecordEnabled = null,
-    string? OrderStatusVerifyMethod = null);
+    string? OrderStatusVerifyMethod = null,
+    string? ProductAlertChannel = null);

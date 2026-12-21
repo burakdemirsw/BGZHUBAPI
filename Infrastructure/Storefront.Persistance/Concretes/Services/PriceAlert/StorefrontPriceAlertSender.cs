@@ -66,15 +66,17 @@ public class StorefrontPriceAlertSender(
         var stopped = (await subscriptionGate.GetStoppedCompanyIdsAsync(AppCodes.StorefrontAssistant, cancellationToken)).ToList();
         var alerts = alertRepository.GetWhere(
             a => a.StatusCode == Statuses.Waiting && (a.NextTryDate == null || a.NextTryDate <= now) && !stopped.Contains(a.CompanyId), tracking: false);
-        var widgets = widgetRepository.GetWhere(w => w.IsActive && w.IsPriceAlertEnabled && w.StockAlertSmsCompanyExtensionId != null, tracking: false);
+        var widgets = widgetRepository.GetWhere(w => w.IsActive && w.IsPriceAlertEnabled, tracking: false);
         var products = productRepository.GetWhere(p => p.IsActive, tracking: false);
 
         var rows = await (
                 from a in alerts
                 join w in widgets on new { a.CompanyId, a.CompanyExtensionId } equals new { w.CompanyId, w.CompanyExtensionId }
                 join p in products on new { a.CompanyExtensionId, a.ExternalProductId } equals new { p.CompanyExtensionId, p.ExternalProductId }
-                // Dizindeki fiyat yalnız ön elemedir; haber siteden okunan fiyatla verilir.
+                // Dizindeki fiyat yalnız ön elemedir; haber siteden okunan fiyatla verilir. E-postalı kayıt her zaman, numaralı kayıt SMS
+                // terminali seçiliyken gider.
                 where (a.CheckedDate == null || p.LastSyncedDate > a.CheckedDate) && p.MinPrice < a.BasePrice
+                    && (a.Email != null || w.StockAlertSmsCompanyExtensionId != null)
                 orderby a.CreatedDate
                 select new DueProduct(w.Id, a.CompanyExtensionId, p.ExternalProductId, p.LastSyncedDate))
             .Take(MaxRowsPerRun)
@@ -83,24 +85,27 @@ public class StorefrontPriceAlertSender(
         return rows.Distinct().Take(MaxProductsPerRun).ToList();
     }
 
-    /// <summary>Ürünü siteden okur; fiyatı beklediğinden ucuz olan ziyaretçilere SMS gönderir, diğerlerini bekletir.</summary>
+    /// <summary>
+    /// Ürünü siteden okur; fiyatı beklediğinden ucuz olan ziyaretçilere haber (SMS ya da e-posta) gönderir, diğerlerini bekletir. SMS
+    /// terminali kapalıysa numaralı kayıtlar bekler, e-postalılar gider.
+    /// </summary>
     private async Task<int> ProcessProductAsync(DueProduct due, int minDropPercent, CancellationToken cancellationToken)
     {
         var widget = await widgetRepository.GetWhere(w => w.Id == due.WidgetId, tracking: false).FirstAsync(cancellationToken);
-        if (await dispatcher.FindProviderCodeAsync(widget, cancellationToken) is not { } providerCode)
-        {
-            await dispatcher.PostponeAsync(due.CompanyExtensionId, due.ProductId, cancellationToken);
+        var providerCode = await dispatcher.FindProviderCodeAsync(widget, cancellationToken);
+
+        var now = DateTime.UtcNow;
+        var alerts = await dispatcher.HoldUnsendableAsync(
+            await alertRepository
+                .GetWhere(a => a.CompanyExtensionId == due.CompanyExtensionId && a.ExternalProductId == due.ProductId
+                    && a.StatusCode == Statuses.Waiting && (a.NextTryDate == null || a.NextTryDate <= now))
+                .ToListAsync(cancellationToken),
+            providerCode, cancellationToken);
+        if (alerts.Count == 0)
             return 0;
-        }
 
         var product = await productService.GetProductAsync(widget, due.ProductId, cancellationToken);
         var price = product is null ? null : StorefrontPriceRules.Current(product);
-
-        var now = DateTime.UtcNow;
-        var alerts = await alertRepository
-            .GetWhere(a => a.CompanyExtensionId == due.CompanyExtensionId && a.ExternalProductId == due.ProductId
-                && a.StatusCode == Statuses.Waiting && (a.NextTryDate == null || a.NextTryDate <= now))
-            .ToListAsync(cancellationToken);
 
         var dropped = alerts
             .Where(a => price is not null && StorefrontPriceRules.IsDropped(a.BasePrice, a.CurrencyCode, price, minDropPercent))
@@ -127,14 +132,24 @@ public class StorefrontPriceAlertSender(
     }
 
     /// <summary>
-    /// "ornek.com: Takip ettiğiniz Saten Elbise ürününün fiyatı düştü: 999,90 TL. https://ornek.com/saten-elbise". Eski fiyat
-    /// yazılmaz: sitenin indirimden önceki fiyatı olarak gösterdiği tutarla çelişebilir.
+    /// SMS: "ornek.com: Takip ettiğiniz Saten Elbise ürününün fiyatı düştü: 999,90 TL. https://ornek.com/saten-elbise". E-posta aynı
+    /// bilgiyi görselli ve düğmeli yazar. Eski fiyat yazılmaz: sitenin indirimden önceki fiyatı olarak gösterdiği tutarla çelişebilir.
     /// </summary>
-    internal static string BuildMessage(StorefrontWidget widget, StorefrontCatalogProductModel product, StorefrontProductPrice price)
+    internal static StorefrontProductAlertMessage BuildMessage(StorefrontWidget widget, StorefrontCatalogProductModel product, StorefrontProductPrice price)
     {
         var url = StorefrontDomainRules.ResolveSiteUrl(product.ProductUrl, widget.AllowedDomains);
-        return $"{Rules.SiteName(widget)}: Takip ettiğiniz {Rules.SmsProductName(product.Name)} ürününün fiyatı düştü: "
-            + $"{Rules.PriceText(price.Amount, price.CurrencyCode)}.{(url is null ? null : $" {url}")}";
+        var site = Rules.SiteName(widget);
+        var priceText = Rules.PriceText(price.Amount, price.CurrencyCode);
+        var sms = $"{site}: Takip ettiğiniz {Rules.SmsProductName(product.Name)} ürününün fiyatı düştü: {priceText}.{(url is null ? null : $" {url}")}";
+        var mail = new StorefrontProductAlertMail(
+            site,
+            $"{site}: Takip ettiğiniz ürünün fiyatı düştü",
+            "Takip ettiğiniz ürünün fiyatı düştü",
+            product.Name.Trim(),
+            $"Yeni fiyatı: {priceText}",
+            StorefrontDomainRules.ResolveSiteUrl(product.ImageUrl, widget.AllowedDomains),
+            url);
+        return new StorefrontProductAlertMessage(sms, mail);
     }
 
     /// <summary>Ucuzlamış görünen ürün; SyncedDate dizindeki son güncellemesidir.</summary>

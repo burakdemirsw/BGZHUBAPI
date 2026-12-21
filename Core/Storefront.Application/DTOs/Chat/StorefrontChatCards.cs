@@ -90,8 +90,10 @@ public sealed record StorefrontLeadFormCard(string? Topic, string? FullName, str
 
 /// <summary>
 /// "Gelince haber ver" kartı (action: create_stock_alert, productId + variantId). Variants stokta olmayan seçeneklerdir.
-/// MaskedPhone SMS'in gideceği numaradır ("0532 *** ** 67"); oturumda telefon yoksa boştur ve karttan istenir (phone).
-/// IsRegistered: istek kaydedildi; kart onay olarak gösterilir ve Variants yalnız beklenen seçeneği taşır.
+/// Channel (StorefrontProductAlertChannels): haber nasıl gider; sms → numara (phone), email → e-posta (email) istenir, both →
+/// ziyaretçi seçer ve yalnız seçtiğini gönderir. MaskedPhone SMS'in gideceği numaradır ("0532 *** ** 67"); oturumda telefon yoksa ya
+/// da SMS yolu kapalıysa boştur ve karttan istenir. IsRegistered: istek kaydedildi; kart onay olarak gösterilir, Variants yalnız
+/// beklenen seçeneği taşır ve MaskedPhone ya da MaskedEmail ("a***@ornek.com") haberin gideceği yerdir.
 /// </summary>
 public sealed record StorefrontStockAlertCard(
     string ProductId,
@@ -100,14 +102,16 @@ public sealed record StorefrontStockAlertCard(
     string? ProductUrl,
     IReadOnlyList<StorefrontStockAlertCardVariant> Variants,
     string? MaskedPhone,
-    bool IsRegistered) : StorefrontChatCard;
+    bool IsRegistered,
+    string Channel = StorefrontProductAlertChannels.Sms,
+    string? MaskedEmail = null) : StorefrontChatCard;
 
 /// <summary>Beklenebilecek seçenek; seçeneği olmayan üründe Label boştur.</summary>
 public sealed record StorefrontStockAlertCardVariant(string VariantId, string Label);
 
 /// <summary>
 /// "Fiyatı düşünce haber ver" kartı (action: create_price_alert, productId). Price kart oluşturulurken ürünün en düşük satış
-/// fiyatıdır. MaskedPhone ve IsRegistered <see cref="StorefrontStockAlertCard"/>'taki gibidir.
+/// fiyatıdır. Channel, MaskedPhone, MaskedEmail ve IsRegistered <see cref="StorefrontStockAlertCard"/>'taki gibidir.
 /// </summary>
 public sealed record StorefrontPriceAlertCard(
     string ProductId,
@@ -117,7 +121,9 @@ public sealed record StorefrontPriceAlertCard(
     decimal Price,
     string CurrencyCode,
     string? MaskedPhone,
-    bool IsRegistered) : StorefrontChatCard;
+    bool IsRegistered,
+    string Channel = StorefrontProductAlertChannels.Sms,
+    string? MaskedEmail = null) : StorefrontChatCard;
 
 /// <summary>
 /// Sipariş durumu için telefon kartı (action: request_order_code, phone + orderNumber). MaskedPhone oturumdaki numaradır

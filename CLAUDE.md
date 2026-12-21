@@ -1924,10 +1924,20 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     aralıklı taranır; `IkasStorefrontCatalogProvider` ürün okuyucusunu (`IStorefrontProductLookupProvider`) Akıllı Uyarılar için
     zaten uygular. Bildirim gönderen yeni platform = `IStorefrontProductLookupProvider` + işleyen.
 - **Gelince haber ver** (`Migrations/Storefront/2026-12-13/AddStorefrontStockAlerts.sql`, API'den önce; `Services/StockAlert`):
-  stokta olmayan varyant yeniden satışa girince ziyaretçiye **yalnız SMS** gider. Ayar widget'tadır (`IsStockAlertEnabled`,
-  varsayılan kapalı; açıkken `StockAlertSmsCompanyExtensionId` zorunlu: NetGSM / Telsam bağlantısı, `STOREFRONT_074`). Asistan
-  `show_stock_alert` aracıyla `stock_alert` kartını gösterir, isteği kaydedemez; kayıt karttaki düğmeyledir (`create_stock_alert`,
-  sipariş alınmayan platformda da çalışır). Numara oturumdandır, yoksa karttan istenir; numara başına en fazla 10 bekleyiş, 90 gün.
+  stokta olmayan varyant yeniden satışa girince ziyaretçiye haber gider. Ayar widget'tadır (`IsStockAlertEnabled`, varsayılan
+  kapalı). Asistan `show_stock_alert` aracıyla `stock_alert` kartını gösterir, isteği kaydedemez; kayıt karttaki düğmeyledir
+  (`create_stock_alert`, sipariş alınmayan platformda da çalışır). Numara oturumdandır, yoksa karttan istenir; numara / adres başına
+  en fazla 10 bekleyiş, 90 gün.
+  - **Haber SMS ya da e-postayla gider, SMS zorunlu değildir (kullanıcı isteği, 2026-12-22):** yol `ProductAlertChannel`'dır
+    (`StorefrontProductAlertChannels`: `sms` varsayılan, `email`, `both` = ziyaretçi kartta seçer; geçersiz `STOREFRONT_278`).
+    SMS terminali (`StockAlertSmsCompanyExtensionId`, NetGSM / Telsam, `STOREFRONT_074`) yalnız SMS yolu açıkken istenir. Kayıtta
+    `Phone` ya da `Email`'den biri doludur (`CK_*_Contact`, `Migrations/Storefront/2026-12-22/AddStorefrontProductAlertEmail.sql`,
+    API açılırken kurar). Yolu çalışma anında `StorefrontProductAlertRules.Channel` verir (terminal yoksa SMS'siz); yol değişse de
+    bekleyen telefonlu kayıt SMS'le, adresli kayıt e-postayla gider, terminal kapanınca telefonlu kayıt bekletilir.
+  - **E-posta platformun varsayılan mail hesabından gider (`IMailSettingService.SendFromDefaultAsync`), gönderen adı sitenin adıdır;
+    BGZHUB adı ve bağlantısı yazılmaz.** Metin ve HTML `StorefrontProductAlertMessage`'dadır (ürün görseli, adı, "Ürüne git").
+    Adres loga yazılmaz; panelde tam, sohbette maskeli (`maskedEmail`) görünür. Sosyal Medya AI Asistanı da aynı yolu kullanır
+    (adresi mesajla sorar).
   - **Haberi ürün bildirimi (webhook) gönderir:** `StorefrontProductNoticeWorker` ürünü dizine yazınca
     `IStorefrontStockAlertSender.SendForProductAsync`'i hemen çağırır (bildirimden ~15 sn sonra). **Saat sınırı ve zamanlanmış işi
     yoktur** (kullanıcı kararı, 2026-12-14; `STOREFRONT_STOCK_ALERT` kaldırıldı, `RemoveStorefrontStockAlertJob.sql`). Aynı
@@ -1937,17 +1947,17 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   - Ürün sayfasındaki düğmeden de başlar (bkz. "Ürün sayfasındaki düğme"): `create_stock_alert` + `IsProductPage` kayıt açmaz,
     tükenen seçeneklerin kartını gösterir.
   - Kayıt gönderimden önce koşullu güncellemeyle üstlenilir (`Waiting` → `Sending`, `StorefrontProductAlertDispatcher`):
-    bildirim ve iş aynı anda çalışsa da SMS bir kez gider.
+    bildirim ve iş aynı anda çalışsa da SMS / e-posta bir kez gider.
   - Durum gönderimden önce `Sending` yazılır; yarıda kalan gönderim tekrarlanmaz. Hata 10 dk arayla 3 kez denenir. SMS'te
     sağlayıcı kodu açıkça verilir: terminaller `santral` kategorisindedir, kodsuz `SendSmsAsync` onları bulmaz.
   - Süre, numara sınırı ve gönderim sırası fiyat haberiyle ortaktır (`Services/ProductAlert`: `StorefrontProductAlertRules`,
     `StorefrontProductAlertDispatcher`); yeni bir "haber ver" türü de bunları kullanır.
 - **Fiyatı düşünce haber ver** (`Migrations/Storefront/2026-12-13/AddStorefrontPriceAlerts.sql`, API'den önce;
-  `Services/PriceAlert`): satıştaki ürünün fiyatı düşünce ziyaretçiye **yalnız SMS** gider. Ayar `IsPriceAlertEnabled` (varsayılan
-  kapalı), terminal gelince haberle ortaktır. Araç `show_price_alert`, kart `price_alert`, kayıt `create_price_alert`.
+  `Services/PriceAlert`): satıştaki ürünün fiyatı düşünce ziyaretçiye haber gider. Ayar `IsPriceAlertEnabled` (varsayılan
+  kapalı); yol (`ProductAlertChannel`) ve terminal gelince haberle ortaktır. Araç `show_price_alert`, kart `price_alert`, kayıt `create_price_alert`.
   - Taban, kayıt anında satıştaki bütün seçeneklerin en düşük fiyatıdır; haber, satın alınabilen en düşük fiyat tabandan en az
     `MinDropPercent` (iş ayarı, %1) aşağı inince bir kez gider. Böylece stoğa dönen ucuz beden indirim sayılmaz. Eski fiyat
-    SMS'e yazılmaz. İş `STOREFRONT_PRICE_ALERT`; dizin ürün bildirimiyle ya da taramayla güncellenince çalışır, ayrı webhook yoktur.
+    SMS'e / e-postaya yazılmaz. İş `STOREFRONT_PRICE_ALERT`; dizin ürün bildirimiyle ya da taramayla güncellenince çalışır, ayrı webhook yoktur.
 - **Havale takibi** (`Migrations/Storefront/2026-12-13/AddStorefrontTransferFollowUps.sql`, API'den önce;
   `Services/TransferFollowUp`): sohbetten havaleyle verilen siparişin ödemesi sitede onaylanınca sohbete (her saat) ve
   `IsTransferSmsEnabled` ise SMS'e "ödemeniz alındı" yazılır. Ayar `IsTransferFollowUpEnabled` (varsayılan kapalı); yalnız ayar
@@ -2611,13 +2621,14 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   2026-12-15 – 2026-12-18 arası Siparişler'in sekmesiydi, kullanıcı isteğiyle yeniden ayrıldı): `StorefrontProductAlertsController`
   (`IStorefrontProductAlertPanelService`) `StorefrontStockAlerts` ve `StorefrontPriceAlerts` kayıtlarını döner; tür istekte
   `type` (`stock` / `price`). `POST list` istekler ve durum sayıları (`waiting` / `sent` / `failed` / `expired`; `sending`
-  bekleyenle sayılır), `POST products` yalnız bekleyenlerin ürün özeti (kişi = farklı numara, en çok beklenen önce). Stok ve
+  bekleyenle sayılır), `POST products` yalnız bekleyenlerin ürün özeti (kişi = farklı numara / adres, en çok beklenen önce). Stok ve
   fiyat dizindeki son taramanındır (`StorefrontProductAlertCatalogReader`). Menü: `Migrations/Storefront/2026-12-14/AddStorefrontProductAlertsMenu.sql`;
   `2026-12-18/SplitStorefrontProductAlertsMenu.sql` menüyü yeniden açar (client + API yayınından hemen sonra elle).
   - **Rapor** (`POST report`, `IStorefrontProductAlertReportService`; iki tür birlikte, dönem Türkiye günü, varsayılan son 30 gün):
     dönemde bırakılan istek ve farklı telefon, dönemde giden haber SMS'i ve istekten SMS'e ortalama süre, SMS'ten sonra gelen sipariş
     ve ciro, bugün bekleyen istek / ürün, tür başına aynı sayılar, dönemin isteklerinin bugünkü durumu, günlük istek / SMS, en çok
-    istenen 10 ürün. **Sipariş telefonla bulunur:** haber SMS'i giden numarayla yazılan (ya da doğrulanan) sohbetlerin, SMS'ten sonraki
+    istenen 10 ürün ("SMS" sayıları e-postayla gidenleri de sayar; e-postalı istekte sipariş yalnız isteğin kendi sohbetinden bulunur).
+    **Sipariş telefonla bulunur:** haber SMS'i giden numarayla yazılan (ya da doğrulanan) sohbetlerin, SMS'ten sonraki
     `StorefrontAttributionCodes.WindowDays` günde verilen siparişleri (sohbette verilen `StorefrontOrders` ya da sitede verilip sohbete
     bağlanan `StorefrontAttributedOrders`; sitedekinde ön sipariş / iptal / iade sayılmaz); sohbetle eşleşmeyen site siparişi görülmez.
 - **Sipariş kaynağını firma seçer, varsayılanı "BGZHUB"dur** (`StorefrontWidgets.OrderSourceName`, boşsa

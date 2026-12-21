@@ -20,7 +20,8 @@ internal sealed record StorefrontWelcomeFeatures(
     bool CanAlertPrice,
     bool IsExchangeOnly = false,
     bool CanTryOn = false,
-    bool CanAdviseSize = true);
+    bool CanAdviseSize = true,
+    bool IsAlertSmsOnly = true);
 
 /// <summary>
 /// Mağaza açılış mesajı yazmadıysa sohbetin ilk mesajı: asistanın o mağazada yapabildiklerini sayar. Yalnız açık olan
@@ -75,9 +76,10 @@ internal static class StorefrontWelcomeMessage
         else if (features.HasOrderTrackingPage)
             yield return "Sipariş takibine yönlendiririm";
 
+        // Haber e-postayla da gidiyorsa yol yazılmaz ("e-postayla" satırı 36 karakteri geçer).
         if (features.CanAlertStock)
-            yield return "Ürün gelince SMS ile haber veririm";
+            yield return features.IsAlertSmsOnly ? "Ürün gelince SMS ile haber veririm" : "Ürün gelince size haber veririm";
         if (features.CanAlertPrice)
-            yield return "Fiyatı düşünce SMS ile haber veririm";
+            yield return features.IsAlertSmsOnly ? "Fiyatı düşünce SMS ile haber veririm" : "Fiyatı düşünce size haber veririm";
     }
 }

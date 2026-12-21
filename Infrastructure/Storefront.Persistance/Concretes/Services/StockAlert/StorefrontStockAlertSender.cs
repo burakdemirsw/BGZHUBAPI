@@ -76,15 +76,17 @@ public class StorefrontStockAlertSender(
         var stopped = (await subscriptionGate.GetStoppedCompanyIdsAsync(AppCodes.StorefrontAssistant, cancellationToken)).ToList();
         var alerts = candidates.Where(
             a => a.StatusCode == Statuses.Waiting && a.ExpireDate > now && (a.NextTryDate == null || a.NextTryDate <= now) && !stopped.Contains(a.CompanyId));
-        var widgets = widgetRepository.GetWhere(w => w.IsActive && w.IsStockAlertEnabled && w.StockAlertSmsCompanyExtensionId != null, tracking: false);
+        var widgets = widgetRepository.GetWhere(w => w.IsActive && w.IsStockAlertEnabled, tracking: false);
         var products = productRepository.GetWhere(p => p.IsActive, tracking: false);
 
         var rows = await (
                 from a in alerts
                 join w in widgets on new { a.CompanyId, a.CompanyExtensionId } equals new { w.CompanyId, w.CompanyExtensionId }
                 join p in products on new { a.CompanyExtensionId, a.ExternalProductId } equals new { p.CompanyExtensionId, p.ExternalProductId }
-                // Kritik stok yalnız sohbetteki satışı sınırlar; SMS siteye götürür, sitede 1 adet olması yeter.
+                // Kritik stok yalnız sohbetteki satışı sınırlar; haber siteye götürür, sitede 1 adet olması yeter. E-postalı kayıt her
+                // zaman, numaralı kayıt SMS terminali seçiliyken gider (ayar sonradan değişse de istek kaydedildiği yoldan gider).
                 where (a.CheckedDate == null || p.LastSyncedDate > a.CheckedDate) && (p.MaxVariantStock ?? p.TotalStock) > 0
+                    && (a.Email != null || w.StockAlertSmsCompanyExtensionId != null)
                 orderby a.CreatedDate
                 select new DueProduct(w.Id, a.CompanyExtensionId, p.ExternalProductId, p.LastSyncedDate))
             .Take(MaxRowsPerRun)
@@ -93,26 +95,29 @@ public class StorefrontStockAlertSender(
         return rows.Distinct().Take(MaxProductsPerRun).ToList();
     }
 
-    /// <summary>Ürünü siteden okur; beklenen varyantı stokta olan ziyaretçilere SMS gönderir, diğerlerini bekletir.</summary>
+    /// <summary>
+    /// Ürünü siteden okur; beklenen varyantı stokta olan ziyaretçilere haber (SMS ya da e-posta) gönderir, diğerlerini bekletir. SMS
+    /// terminali kapalıysa numaralı kayıtlar bekler, e-postalılar gider.
+    /// </summary>
     private async Task<int> ProcessProductAsync(DueProduct due, CancellationToken cancellationToken)
     {
         var widget = await widgetRepository.GetWhere(w => w.Id == due.WidgetId, tracking: false).FirstAsync(cancellationToken);
-        if (await dispatcher.FindProviderCodeAsync(widget, cancellationToken) is not { } providerCode)
-        {
-            await dispatcher.PostponeAsync(due.CompanyExtensionId, due.ProductId, cancellationToken);
+        var providerCode = await dispatcher.FindProviderCodeAsync(widget, cancellationToken);
+
+        var now = DateTime.UtcNow;
+        var alerts = await dispatcher.HoldUnsendableAsync(
+            await alertRepository
+                .GetWhere(a => a.CompanyExtensionId == widget.CompanyExtensionId && a.ExternalProductId == due.ProductId
+                    && a.StatusCode == Statuses.Waiting && (a.NextTryDate == null || a.NextTryDate <= now))
+                .ToListAsync(cancellationToken),
+            providerCode, cancellationToken);
+        if (alerts.Count == 0)
             return 0;
-        }
 
         var product = await productService.GetSiteProductAsync(widget, due.ProductId, cancellationToken);
         var available = product is { IsActive: true }
             ? product.ActiveVariants.Where(v => v.IsAvailable).Select(v => v.ExternalVariantId).ToHashSet(StringComparer.Ordinal)
             : [];
-
-        var now = DateTime.UtcNow;
-        var alerts = await alertRepository
-            .GetWhere(a => a.CompanyExtensionId == widget.CompanyExtensionId && a.ExternalProductId == due.ProductId
-                && a.StatusCode == Statuses.Waiting && (a.NextTryDate == null || a.NextTryDate <= now))
-            .ToListAsync(cancellationToken);
 
         foreach (var alert in alerts.Where(a => !available.Contains(a.ExternalVariantId)))
         {
@@ -123,8 +128,8 @@ public class StorefrontStockAlertSender(
         await alertRepository.SaveChangesAsync();
 
         var sent = 0;
-        // Aynı kişi ürünün birkaç bedenini bekliyorsa tek SMS gider.
-        foreach (var group in alerts.Where(a => available.Contains(a.ExternalVariantId)).GroupBy(a => a.Phone))
+        // Aynı kişi ürünün birkaç bedenini bekliyorsa tek haber gider.
+        foreach (var group in alerts.Where(a => available.Contains(a.ExternalVariantId)).GroupBy(a => (a.Phone, a.Email)))
         {
             cancellationToken.ThrowIfCancellationRequested();
             IReadOnlyList<StorefrontStockAlert> waiting = [.. group];
@@ -136,12 +141,26 @@ public class StorefrontStockAlertSender(
         return sent;
     }
 
-    /// <summary>"ornek.com: Beklediğiniz Saten Elbise (Siyah / M) yeniden stokta. https://ornek.com/saten-elbise"</summary>
-    internal static string BuildMessage(StorefrontWidget widget, StorefrontCatalogProductModel product, IReadOnlyList<StorefrontStockAlert> alerts)
+    /// <summary>
+    /// SMS: "ornek.com: Beklediğiniz Saten Elbise (Siyah / M) yeniden stokta. https://ornek.com/saten-elbise". E-posta aynı bilgiyi
+    /// görselli ve düğmeli yazar.
+    /// </summary>
+    internal static StorefrontProductAlertMessage BuildMessage(
+        StorefrontWidget widget, StorefrontCatalogProductModel product, IReadOnlyList<StorefrontStockAlert> alerts)
     {
         var labels = string.Join(", ", alerts.Select(a => a.VariantLabel).Where(l => !string.IsNullOrWhiteSpace(l)));
         var url = StorefrontDomainRules.ResolveSiteUrl(product.ProductUrl, widget.AllowedDomains);
-        return $"{Rules.SiteName(widget)}: Beklediğiniz {Rules.SmsProductName(product.Name)}{(labels.Length > 0 ? $" ({labels})" : null)} yeniden stokta.{(url is null ? null : $" {url}")}";
+        var site = Rules.SiteName(widget);
+        var sms = $"{site}: Beklediğiniz {Rules.SmsProductName(product.Name)}{(labels.Length > 0 ? $" ({labels})" : null)} yeniden stokta.{(url is null ? null : $" {url}")}";
+        var mail = new StorefrontProductAlertMail(
+            site,
+            $"{site}: Beklediğiniz ürün yeniden stokta",
+            "Beklediğiniz ürün yeniden stokta",
+            product.Name.Trim(),
+            labels.Length > 0 ? $"Beklediğiniz seçenek: {labels}" : null,
+            StorefrontDomainRules.ResolveSiteUrl(product.ImageUrl, widget.AllowedDomains),
+            url);
+        return new StorefrontProductAlertMessage(sms, mail);
     }
 
     /// <summary>Stoka girmiş görünen ürün; SyncedDate dizindeki son güncellemesidir.</summary>

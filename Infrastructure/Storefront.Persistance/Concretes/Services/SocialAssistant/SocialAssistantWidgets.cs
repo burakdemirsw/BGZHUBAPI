@@ -11,6 +11,7 @@ using Storefront.Domain.Entities;
 using Storefront.Persistance.Concretes.Services.Delivery;
 using Storefront.Persistance.Concretes.Services.Geography;
 using Storefront.Persistance.Concretes.Services.OrderStatus;
+using Storefront.Persistance.Concretes.Services.ProductAlert;
 
 namespace Storefront.Persistance.Concretes.Services.SocialAssistant;
 
@@ -76,9 +77,11 @@ internal static class SocialAssistantWidgets
             widget.CouponDiscountType = storefront.CouponDiscountType;
             widget.CouponMinCartTotal = storefront.CouponMinCartTotal;
         }
-        if ((setting.IsStockAlertEnabled || setting.IsPriceAlertEnabled) && storefront.StockAlertSmsCompanyExtensionId is { } alertSms)
+        // Haber sitedeki yolla gider: SMS terminali seçiliyse SMS, e-posta açıksa e-posta da (terminal o zaman gerekmez).
+        if ((setting.IsStockAlertEnabled || setting.IsPriceAlertEnabled) && StorefrontProductAlertRules.Channel(storefront) is not null)
         {
-            widget.StockAlertSmsCompanyExtensionId = alertSms;
+            widget.StockAlertSmsCompanyExtensionId = storefront.StockAlertSmsCompanyExtensionId;
+            widget.ProductAlertChannel = storefront.ProductAlertChannel;
             widget.IsStockAlertEnabled = setting.IsStockAlertEnabled;
             widget.IsPriceAlertEnabled = setting.IsPriceAlertEnabled;
         }
@@ -155,6 +158,7 @@ internal static class SocialAssistantWidgets
             storefront?.PrivacyNoticeUrl,
             storefront?.IsTryOnEnabled ?? false,
             storefront?.IsTryOnPhotoRequired ?? false,
-            HasOrdering(storefront));
+            HasOrdering(storefront),
+            storefront is null ? null : StorefrontProductAlertRules.Channel(storefront));
     }
 }

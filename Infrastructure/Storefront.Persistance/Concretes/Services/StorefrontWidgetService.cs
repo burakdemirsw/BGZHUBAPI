@@ -196,15 +196,20 @@ public partial class StorefrontWidgetService(
         var canTrackOrders = StorefrontSourceFeatures.CanTrackOrders(source.Code);
         if (!canTrackOrders && request.IsOrderStatusEnabled == true)
             throw StorefrontErrors.OrderStatusNotSupported(StorefrontCodes.SourceProviders.NameOf(source.Code));
-        var needsAlertTerminal = NeedsAlertTerminal(request);
-        if (needsAlertTerminal
-            && !(await GetSmsTerminalsAsync(companyId, cancellationToken))
-                .Any(t => t.CompanyExtensionId == request.StockAlertSmsCompanyExtensionId && t.IsEnabled))
-            throw StorefrontErrors.StockAlertSmsTerminalRequired;
         var now = DateTime.UtcNow;
         var widget = await widgetRepository
             .GetWhere(w => w.CompanyId == companyId)
             .FirstOrDefaultAsync(cancellationToken);
+
+        // Haber yalnız e-postayla gidiyorsa SMS terminali istenmez; sepet / havale SMS'i açıksa yine istenir.
+        var productAlertChannel = request.ProductAlertChannel is null
+            ? StorefrontProductAlertChannels.Normalize(widget?.ProductAlertChannel) ?? StorefrontProductAlertChannels.Sms
+            : StorefrontProductAlertChannels.Normalize(request.ProductAlertChannel) ?? throw StorefrontErrors.ProductAlertChannelInvalid;
+        var needsAlertTerminal = NeedsAlertTerminal(request, productAlertChannel);
+        if (needsAlertTerminal
+            && !(await GetSmsTerminalsAsync(companyId, cancellationToken))
+                .Any(t => t.CompanyExtensionId == request.StockAlertSmsCompanyExtensionId && t.IsEnabled))
+            throw StorefrontErrors.StockAlertSmsTerminalRequired;
 
         // Telefon numarasıyla doğrulamada SMS gönderilmez; terminal yalnız SMS yolu açıkken zorunludur.
         var orderVerifyMethod = request.OrderStatusVerifyMethod is null
@@ -307,6 +312,7 @@ public partial class StorefrontWidgetService(
         widget.CriticalStock = request.CriticalStock ?? widget.CriticalStock;
         widget.IsStockAlertEnabled = request.IsStockAlertEnabled ?? widget.IsStockAlertEnabled;
         widget.IsPriceAlertEnabled = request.IsPriceAlertEnabled ?? widget.IsPriceAlertEnabled;
+        widget.ProductAlertChannel = productAlertChannel;
         widget.IsTransferFollowUpEnabled = request.IsTransferFollowUpEnabled ?? widget.IsTransferFollowUpEnabled;
         widget.IsTransferSmsEnabled = request.IsTransferSmsEnabled ?? widget.IsTransferSmsEnabled;
         widget.TransferReminderHours = request.TransferReminderHours ?? widget.TransferReminderHours;
@@ -446,10 +452,13 @@ public partial class StorefrontWidgetService(
         => await referenceRepository.GetUserCompanyIdAsync(userId, cancellationToken)
             ?? throw StorefrontErrors.CompanyNotResolved;
 
-    /// <summary>İstekte haber SMS'i gönderen bir özellik açık mı; hepsi aynı terminali kullanır.</summary>
-    private static bool NeedsAlertTerminal(SaveStorefrontWidgetRequest request)
-        => request.IsStockAlertEnabled == true
-            || request.IsPriceAlertEnabled == true
+    /// <summary>
+    /// İstekte haber SMS'i gönderen bir özellik açık mı; hepsi aynı terminali kullanır. Gelince / fiyat haberi yalnız SMS
+    /// yolu açıkken (sms, both) terminal ister.
+    /// </summary>
+    private static bool NeedsAlertTerminal(SaveStorefrontWidgetRequest request, string productAlertChannel)
+        => ((request.IsStockAlertEnabled == true || request.IsPriceAlertEnabled == true)
+                && StorefrontProductAlertChannels.AllowsSms(productAlertChannel))
             || request.IsCartReminderEnabled == true
             || request is { IsTransferFollowUpEnabled: true, IsTransferSmsEnabled: true };
 
@@ -599,7 +608,8 @@ public partial class StorefrontWidgetService(
         w.IsTryOnInChat,
         w.IsTestMode,
         w.IsComplaintRecordEnabled,
-        OrderVerifyMethods.Normalize(w.OrderStatusVerifyMethod) ?? OrderVerifyMethods.Sms);
+        OrderVerifyMethods.Normalize(w.OrderStatusVerifyMethod) ?? OrderVerifyMethods.Sms,
+        StorefrontProductAlertChannels.Normalize(w.ProductAlertChannel) ?? StorefrontProductAlertChannels.Sms);
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexColorRegex();
