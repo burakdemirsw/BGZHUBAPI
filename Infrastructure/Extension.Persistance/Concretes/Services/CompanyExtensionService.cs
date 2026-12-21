@@ -829,7 +829,8 @@ namespace Extension.Persistance.Concretes.Services
                 entity.IsActive,
                 entity.CreatedDate,
                 entity.UpdatedDate,
-                typeCodes);
+                typeCodes,
+                ExtensionConnectionTestCodes.IsTestable(entity.Code));
         }
 
         private static string? NormalizeMention(string? mention)

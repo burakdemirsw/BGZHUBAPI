@@ -4,6 +4,10 @@ using System.Collections.Generic;
 namespace Extension.Application.DTOs.Company;
 
 /// <param name="TypeCodes">Bağlantı tiplerinin kodları (dbo.ExtensionTypes), tip sırasıyla.</param>
+/// <param name="IsConnectionTestRequired">
+/// Eklentinin bağlantı testi var mı (ERP, web sitesi, pazaryeri). Şirkette henüz açılmamış eklentide de bilinsin diye
+/// tanımda da döner; şirket kaydındaki aynı alanla aynıdır.
+/// </param>
 public record ExtensionDefinitionResponse(
     Guid Id,
     string Code,
@@ -15,7 +19,8 @@ public record ExtensionDefinitionResponse(
     bool IsActive,
     DateTime CreatedDate,
     DateTime UpdatedDate,
-    IReadOnlyList<string> TypeCodes);
+    IReadOnlyList<string> TypeCodes,
+    bool IsConnectionTestRequired = false);
 
 /// <param name="TypeCodes">Bağlantı tipleri; boşsa eklenti tipsiz açılır.</param>
 public record CreateExtensionDefinitionRequest(
