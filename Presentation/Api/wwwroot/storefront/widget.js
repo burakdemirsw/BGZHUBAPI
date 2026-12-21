@@ -2187,7 +2187,8 @@ label.sf-star:hover { transform: scale(1.12); }
 
   function render(config) {
     if (destroyed || !document.body || ui) return;
-    host = document.createElement('div');
+    // div değil: içi Shadow DOM'da olan kutu sitenin gözünde boştur, Shopify temaları (Dawn) div:empty'yi gizler.
+    host = document.createElement('bgz-storefront-chat');
     host.setAttribute('data-storefront-chat', '');
     if (!host.attachShadow) return;
     const shadow = host.attachShadow({ mode: 'open' });
@@ -5723,7 +5724,7 @@ label.sf-star:hover { transform: scale(1.12); }
    * sıfırlayabilir. Düğmeler yan yana durur, sığmayan alt satıra geçer.
    */
   const PAGE_TOOLS_CSS = `
-:host { clear: both; }
+:host { display: block; clear: both; }
 :host([hidden]) { display: none !important; }
 .sf-place { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 0; }
 button {
@@ -5782,7 +5783,8 @@ svg { width: 18px; height: 18px; }
     };
     const buttons = names.map((name) => pageToolButton(name, open));
 
-    const node = document.createElement('div');
+    // div değil (sohbet kutusundaki gibi): Shopify temalarının div:empty kuralı düğmeleri gizler.
+    const node = document.createElement('bgz-storefront-tools');
     node.setAttribute('data-storefront-tools', '');
     node.hidden = host.style.display === 'none';
     const style = document.createElement('style');

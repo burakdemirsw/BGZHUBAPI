@@ -1,0 +1,5 @@
+Sürüm 1.0.0.229 - 22.12.2026 00:22
+
+Web Sitesi AI Asistanı
+- Shopify sitelerinde kurulum kodu eklendiği hâlde sohbet düğmesinin sitede görünmemesi düzeltildi; Shopify'ın hazır
+  temaları sohbeti boş bir alan sanıp gizliyordu.
