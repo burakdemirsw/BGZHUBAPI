@@ -1,0 +1,5 @@
+Sürüm 1.0.0.233 - 22.12.2026 01:43
+
+AI Kullanımı
+- Kullanım raporu harcanan AI kredisini de veriyor: toplamda, uygulama, ekran, gün ve şirket bazında. Kredi, kullanımın
+  Kredi Ayarları'ndaki oranla karşılığıdır; şirket kullanıcısı da görür, maliyet yine yalnız Sistem Yöneticisi'ne döner.

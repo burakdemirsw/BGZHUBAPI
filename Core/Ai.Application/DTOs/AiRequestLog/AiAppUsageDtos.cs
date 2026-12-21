@@ -15,7 +15,8 @@ public record AiAppUsageReportRequest(
 
 /// <summary>
 /// Kullanım toplamı. Maliyet alanları yalnız Sistem Yöneticisi'ne dolu gelir, diğer kullanıcılara null döner.
-/// LocalCost: logda kayıtlı yerel para karşılığının toplamı (raporun LocalCurrencyCode'u).
+/// LocalCost: logda kayıtlı yerel para karşılığının toplamı (raporun LocalCurrencyCode'u). Credits: harcamanın AI kredisi
+/// karşılığı (Kredi Ayarları'ndaki oranla, AiCreditCalculator.SpentCredits); herkese döner, maliyet sayılmaz.
 /// </summary>
 public record AiAppUsageTotals(
     int RequestCount,
@@ -24,7 +25,8 @@ public record AiAppUsageTotals(
     long OutputTokens,
     long TotalTokens,
     decimal? CostUsd,
-    decimal? LocalCost);
+    decimal? LocalCost,
+    decimal Credits);
 
 /// <summary>Uygulamanın içinde AI'ı kullanan ekran / iş (AiRequestSources).</summary>
 public record AiAppUsageSourceResponse(string Source, AiAppUsageTotals Totals);
@@ -35,8 +37,8 @@ public record AiAppUsageAppResponse(
     AiAppUsageTotals Totals,
     IReadOnlyList<AiAppUsageSourceResponse> Sources);
 
-/// <summary>Bir günün uygulama bazında kullanımı (yalnız kullanımı olan uygulamalar).</summary>
-public record AiAppUsageDayAppResponse(string AppCode, int RequestCount, long TotalTokens);
+/// <summary>Bir günün uygulama bazında kullanımı (yalnız kullanımı olan uygulamalar). Credits: harcanan AI kredisi.</summary>
+public record AiAppUsageDayAppResponse(string AppCode, int RequestCount, long TotalTokens, decimal Credits);
 
 public record AiAppUsageDayResponse(DateOnly Date, IReadOnlyList<AiAppUsageDayAppResponse> Apps);
 

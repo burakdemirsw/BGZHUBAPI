@@ -13,6 +13,7 @@ using Application.Repositories;
 using Application.Services;
 using Microsoft.EntityFrameworkCore;
 using Persistance.Concretes.Services.Billing;
+using AiCreditSetting = Domain.Entities.AiCreditSetting;
 
 namespace Ai.Persistance.Concretes.Services
 {
@@ -57,6 +58,8 @@ namespace Ai.Persistance.Concretes.Services
             // Şirket dökümü seçimden bağımsızdır: Sistem Yöneticisi'nde bütün şirketler okunur, seçim bellekte uygulanır.
             var rows = await ReadRowsAsync(isSystemAdmin ? null : companyId, startDate, endDate, cancellationToken);
             var selected = companyId is { } id ? rows.Where(r => r.CompanyId == id).ToList() : rows;
+            // Krediden isteğin dolar maliyeti düşülür (AiRequestLogService); harcanan kredi aynı orandan çıkar
+            var credit = await creditSettingsService.GetAsync(cancellationToken);
 
             return new AiAppUsageReportResponse(
                 startDate,
@@ -64,10 +67,10 @@ namespace Ai.Persistance.Concretes.Services
                 isSystemAdmin,
                 isSystemAdmin ? companyId : null,
                 CurrencyCodes.LocalCurrencyCode,
-                Sum(selected, isSystemAdmin),
-                ToApps(selected, isSystemAdmin),
-                ToDays(selected),
-                isSystemAdmin ? await ToCompaniesAsync(rows, cancellationToken) : []);
+                Sum(selected, isSystemAdmin, credit),
+                ToApps(selected, isSystemAdmin, credit),
+                ToDays(selected, credit),
+                isSystemAdmin ? await ToCompaniesAsync(rows, credit, cancellationToken) : []);
         }
 
         /// <inheritdoc />
@@ -146,34 +149,40 @@ namespace Ai.Persistance.Concretes.Services
                 .ToList();
         }
 
-        private static AiAppUsageTotals Sum(IReadOnlyCollection<UsageRow> rows, bool includeCost) => new(
+        /// <summary>Harcanan kredi: dolar maliyeti önce toplanır, sonra krediye çevrilir (satır satır yuvarlama birikmesin).</summary>
+        private static decimal CreditsOf(IEnumerable<UsageRow> rows, AiCreditSetting credit) =>
+            AiCreditCalculator.SpentCredits(rows.Sum(r => r.CostUsd), credit);
+
+        private static AiAppUsageTotals Sum(IReadOnlyCollection<UsageRow> rows, bool includeCost, AiCreditSetting credit) => new(
             rows.Sum(r => r.RequestCount),
             rows.Sum(r => r.FailedCount),
             rows.Sum(r => r.InputTokens),
             rows.Sum(r => r.OutputTokens),
             rows.Sum(r => r.TotalTokens),
             includeCost ? rows.Sum(r => r.CostUsd) : null,
-            includeCost ? rows.Sum(r => r.LocalCost) : null);
+            includeCost ? rows.Sum(r => r.LocalCost) : null,
+            CreditsOf(rows, credit));
 
-        private static List<AiAppUsageAppResponse> ToApps(IReadOnlyCollection<UsageRow> rows, bool includeCost) => rows
+        private static List<AiAppUsageAppResponse> ToApps(IReadOnlyCollection<UsageRow> rows, bool includeCost, AiCreditSetting credit) => rows
             .GroupBy(r => r.AppCode)
             .Select(app => new AiAppUsageAppResponse(
                 app.Key,
-                Sum(app.ToList(), includeCost),
+                Sum(app.ToList(), includeCost, credit),
                 app.GroupBy(r => r.Source ?? string.Empty)
-                    .Select(source => new AiAppUsageSourceResponse(source.Key, Sum(source.ToList(), includeCost)))
+                    .Select(source => new AiAppUsageSourceResponse(source.Key, Sum(source.ToList(), includeCost, credit)))
                     .OrderByDescending(s => s.Totals.TotalTokens)
                     .ToList()))
             .OrderByDescending(a => a.Totals.TotalTokens)
             .ToList();
 
-        private static List<AiAppUsageDayResponse> ToDays(IReadOnlyCollection<UsageRow> rows) => rows
+        private static List<AiAppUsageDayResponse> ToDays(IReadOnlyCollection<UsageRow> rows, AiCreditSetting credit) => rows
             .GroupBy(r => r.Day)
             .OrderBy(day => day.Key)
-            .Select(day => new AiAppUsageDayResponse(DateOnly.FromDateTime(day.Key), ToAppCounts(day)))
+            .Select(day => new AiAppUsageDayResponse(DateOnly.FromDateTime(day.Key), ToAppCounts(day, credit)))
             .ToList();
 
-        private async Task<List<AiAppUsageCompanyResponse>> ToCompaniesAsync(IReadOnlyCollection<UsageRow> rows, CancellationToken cancellationToken)
+        private async Task<List<AiAppUsageCompanyResponse>> ToCompaniesAsync(
+            IReadOnlyCollection<UsageRow> rows, AiCreditSetting credit, CancellationToken cancellationToken)
         {
             var companyIds = rows.Select(r => r.CompanyId).Distinct().ToList();
             if (companyIds.Count == 0)
@@ -189,16 +198,16 @@ namespace Ai.Persistance.Concretes.Services
                 .Select(company => new AiAppUsageCompanyResponse(
                     company.Key,
                     names.GetValueOrDefault(company.Key, "Silinmiş şirket"),
-                    Sum(company.ToList(), includeCost: true),
+                    Sum(company.ToList(), includeCost: true, credit),
                     DateOnly.FromDateTime(company.Max(r => r.Day)),
-                    ToAppCounts(company)))
+                    ToAppCounts(company, credit)))
                 .OrderByDescending(c => c.Totals.TotalTokens)
                 .ToList();
         }
 
-        private static List<AiAppUsageDayAppResponse> ToAppCounts(IEnumerable<UsageRow> rows) => rows
+        private static List<AiAppUsageDayAppResponse> ToAppCounts(IEnumerable<UsageRow> rows, AiCreditSetting credit) => rows
             .GroupBy(r => r.AppCode)
-            .Select(app => new AiAppUsageDayAppResponse(app.Key, app.Sum(r => r.RequestCount), app.Sum(r => r.TotalTokens)))
+            .Select(app => new AiAppUsageDayAppResponse(app.Key, app.Sum(r => r.RequestCount), app.Sum(r => r.TotalTokens), CreditsOf(app, credit)))
             .OrderByDescending(a => a.TotalTokens)
             .ToList();
     }
