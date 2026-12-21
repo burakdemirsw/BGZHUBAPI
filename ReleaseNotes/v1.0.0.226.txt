@@ -1,0 +1,5 @@
+Sürüm 1.0.0.226 - 21.12.2026 23:09
+
+Web Sitesi AI Asistanı - Ürünler
+- Ürün listesi her ürünün resimle aramadaki durumunu (tarandı, sırada, görseli açılamadı, görseli yok) ve kaç görselinden
+  kaçının tarandığını veriyor; liste bu duruma göre süzülebiliyor, sayfanın başı için durumların ürün sayıları da geliyor.

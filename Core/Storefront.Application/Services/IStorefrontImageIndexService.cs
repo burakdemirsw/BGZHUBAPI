@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Storefront.Application.DTOs.Catalog;
+using Storefront.Domain.Entities;
 
 namespace Storefront.Application.Services;
 
@@ -20,4 +22,17 @@ public interface IStorefrontImageIndexService
 
     /// <summary>Panel: eklentinin görsel tarama durumu.</summary>
     Task<StorefrontImageIndexStatusResponse> GetStatusAsync(Guid companyExtensionId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Panel → Ürünler: satıştaki ürünleri resimle aramadaki durumuna göre süzer (StorefrontProductImageStates); bilinmeyen
+    /// durum süzmez.
+    /// </summary>
+    IQueryable<StorefrontCatalogProduct> WhereImageState(IQueryable<StorefrontCatalogProduct> products, string state);
+
+    /// <summary>Panel → Ürünler: satıştaki ürünlerin resimle aramadaki durumlarına göre sayısı.</summary>
+    Task<StorefrontProductImageCountsResponse> CountByImageStateAsync(IQueryable<StorefrontCatalogProduct> products, CancellationToken cancellationToken = default);
+
+    /// <summary>Panel → Ürünler: ürünlerin görsel taraması, ürün kimliğine göre; görseli olmayan ürün "none" döner.</summary>
+    Task<IReadOnlyDictionary<string, StorefrontProductImageScanResponse>> GetProductScansAsync(
+        Guid companyExtensionId, IReadOnlyCollection<string> externalProductIds, CancellationToken cancellationToken = default);
 }

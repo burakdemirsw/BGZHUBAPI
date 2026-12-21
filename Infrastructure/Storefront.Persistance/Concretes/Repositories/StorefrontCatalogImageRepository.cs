@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -156,6 +157,78 @@ public class StorefrontCatalogImageRepository(StorefrontDbContext context) : ISt
 
         return new StorefrontImageIndexStatusResponse(isEnabled, total, indexedCount, total - indexedCount - failedCount, failedCount, lastIndexedDate);
     }
+
+    /// <inheritdoc />
+    public IQueryable<StorefrontCatalogProduct> WhereImageState(IQueryable<StorefrontCatalogProduct> products, string state, string modelVersion)
+    {
+        // Durum sayımıyla (GetStatusAsync) aynı ayrım: taranan, defalarca açılamayan, kalanı sırada.
+        var images = Images.Where(i => i.StatusCode != StorefrontCodes.ImageStatuses.Removed);
+        var indexed = images.Where(IsIndexed(modelVersion));
+        var failed = images.Where(IsFailed);
+        var pending = images.Where(IsWaiting(modelVersion));
+        var active = products.Where(p => p.IsActive);
+
+        return state switch
+        {
+            StorefrontProductImageStates.Indexed => active.Where(p =>
+                indexed.Any(i => i.CompanyExtensionId == p.CompanyExtensionId && i.ExternalProductId == p.ExternalProductId)),
+            StorefrontProductImageStates.Pending => active.Where(p =>
+                !indexed.Any(i => i.CompanyExtensionId == p.CompanyExtensionId && i.ExternalProductId == p.ExternalProductId)
+                && pending.Any(i => i.CompanyExtensionId == p.CompanyExtensionId && i.ExternalProductId == p.ExternalProductId)),
+            StorefrontProductImageStates.Failed => active.Where(p =>
+                !indexed.Any(i => i.CompanyExtensionId == p.CompanyExtensionId && i.ExternalProductId == p.ExternalProductId)
+                && !pending.Any(i => i.CompanyExtensionId == p.CompanyExtensionId && i.ExternalProductId == p.ExternalProductId)
+                && failed.Any(i => i.CompanyExtensionId == p.CompanyExtensionId && i.ExternalProductId == p.ExternalProductId)),
+            StorefrontProductImageStates.None => active.Where(p =>
+                !images.Any(i => i.CompanyExtensionId == p.CompanyExtensionId && i.ExternalProductId == p.ExternalProductId)),
+            _ => products,
+        };
+    }
+
+    /// <inheritdoc />
+    public async Task<Dictionary<string, StorefrontProductImageScanResponse>> GetProductScansAsync(
+        Guid companyExtensionId, IReadOnlyCollection<string> externalProductIds, string modelVersion, CancellationToken cancellationToken = default)
+    {
+        var ids = externalProductIds.Distinct().ToList();
+        if (ids.Count == 0)
+            return new Dictionary<string, StorefrontProductImageScanResponse>(StringComparer.OrdinalIgnoreCase);
+
+        var rows = await Images
+            .Where(i => i.CompanyExtensionId == companyExtensionId && ids.Contains(i.ExternalProductId)
+                && i.StatusCode != StorefrontCodes.ImageStatuses.Removed)
+            .GroupBy(i => i.ExternalProductId)
+            .Select(g => new
+            {
+                ProductId = g.Key,
+                Total = g.Count(),
+                Indexed = g.Count(i => i.StatusCode == StorefrontCodes.ImageStatuses.Indexed && i.ModelVersion == modelVersion),
+                Failed = g.Count(i => i.StatusCode == StorefrontCodes.ImageStatuses.Failed && i.AttemptCount >= StorefrontImageRules.MaxAttempts),
+            })
+            .ToListAsync(cancellationToken);
+
+        return rows.ToDictionary(
+            r => r.ProductId,
+            r => new StorefrontProductImageScanResponse(
+                r.Indexed > 0 ? StorefrontProductImageStates.Indexed
+                    : r.Total > r.Failed ? StorefrontProductImageStates.Pending
+                    : StorefrontProductImageStates.Failed,
+                r.Total,
+                r.Indexed),
+            StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static Expression<Func<StorefrontCatalogImage, bool>> IsIndexed(string modelVersion)
+        => i => i.StatusCode == StorefrontCodes.ImageStatuses.Indexed && i.ModelVersion == modelVersion;
+
+    /// <summary>Defalarca denenip bırakılan görsel.</summary>
+    private static readonly Expression<Func<StorefrontCatalogImage, bool>> IsFailed
+        = i => i.StatusCode == StorefrontCodes.ImageStatuses.Failed && i.AttemptCount >= StorefrontImageRules.MaxAttempts;
+
+    /// <summary>Taranmayı (ya da yeniden denenmeyi) bekleyen görsel; kaldırılanlar çağıranda ayrılır.</summary>
+    private static Expression<Func<StorefrontCatalogImage, bool>> IsWaiting(string modelVersion)
+        => i => i.StatusCode == StorefrontCodes.ImageStatuses.Pending
+            || (i.StatusCode == StorefrontCodes.ImageStatuses.Indexed && i.ModelVersion != modelVersion)
+            || (i.StatusCode == StorefrontCodes.ImageStatuses.Failed && i.AttemptCount < StorefrontImageRules.MaxAttempts);
 
     /// <summary>Hiç taranmamış, başka modelle taranmış ya da yeniden deneme zamanı gelmiş görseller.</summary>
     private static IQueryable<ImageOfProduct> WherePending(IQueryable<ImageOfProduct> images, string modelVersion)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Storefront.Application.DTOs.Catalog;
@@ -39,4 +40,14 @@ public interface IStorefrontCatalogImageRepository
 
     /// <summary>Satıştaki ürünlerin görsel sayıları (IsEnabled çağıranca doldurulur).</summary>
     Task<StorefrontImageIndexStatusResponse> GetStatusAsync(Guid companyExtensionId, string modelVersion, bool isEnabled, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Satıştaki ürünleri resimle aramadaki durumuna göre süzer (StorefrontProductImageStates); satıştan kalkan ürün hiçbir
+    /// duruma girmez. Sorgu çalıştırılmaz, ürün sorgusuna eklenir.
+    /// </summary>
+    IQueryable<StorefrontCatalogProduct> WhereImageState(IQueryable<StorefrontCatalogProduct> products, string state, string modelVersion);
+
+    /// <summary>Ürünlerin görsel taraması, ürün kimliğine göre; görseli olmayan ürün sözlükte yer almaz.</summary>
+    Task<Dictionary<string, StorefrontProductImageScanResponse>> GetProductScansAsync(
+        Guid companyExtensionId, IReadOnlyCollection<string> externalProductIds, string modelVersion, CancellationToken cancellationToken = default);
 }

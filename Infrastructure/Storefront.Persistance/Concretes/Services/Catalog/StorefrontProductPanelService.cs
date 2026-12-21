@@ -19,7 +19,8 @@ public class StorefrontProductPanelService(
     IStorefrontReferenceRepository referenceRepository,
     IStorefrontRepository<StorefrontWidget> widgetRepository,
     IStorefrontRepository<StorefrontCatalogProduct> productRepository,
-    IStorefrontCatalogService catalogService) : IStorefrontProductPanelService
+    IStorefrontCatalogService catalogService,
+    IStorefrontImageIndexService imageIndexService) : IStorefrontProductPanelService
 {
     private const int MaxPageSize = 100;
     /// <summary>Kategori / marka süzgecinde gönderilen en fazla seçenek.</summary>
@@ -43,8 +44,13 @@ public class StorefrontProductPanelService(
         var page = Math.Max(1, request.Page);
         var siteProducts = productRepository.GetWhere(
             p => p.CompanyId == companyId && p.CompanyExtensionId == widget.CompanyExtensionId, tracking: false);
+        var status = await catalogService.GetStatusAsync(userId, cancellationToken);
+        // Resimle arama sunucuda kapalıysa görseller taranmaz: ürünlerde durum gösterilmez, süzgeç yok sayılır.
+        var hasImageSearch = status?.ImageIndex?.IsEnabled == true;
 
         var query = ApplyFilters(siteProducts, request);
+        if (hasImageSearch && !string.IsNullOrWhiteSpace(request.ImageState))
+            query = imageIndexService.WhereImageState(query, request.ImageState.Trim().ToLowerInvariant());
         var totalCount = await query.CountAsync(cancellationToken);
         var rows = await query
             .OrderBy(p => p.Name)
@@ -65,18 +71,28 @@ public class StorefrontProductPanelService(
                 p.IsActive,
                 p.LastSyncedDate))
             .ToListAsync(cancellationToken);
+        // Satıştan kalkan ürünün görselleri taranmaz (taranmışların vektörü silinir); durumu gösterilmez.
+        var scans = hasImageSearch
+            ? await imageIndexService.GetProductScansAsync(
+                widget.CompanyExtensionId, rows.Where(p => p.IsActive).Select(p => p.ExternalProductId).ToList(), cancellationToken)
+            : null;
         // Dizinde adres siteye göredir ("/urun-adi-123"); panelde açılabilmesi için mağazanın alan adı eklenir.
         var items = rows
-            .Select(p => p with { ProductUrl = StorefrontDomainRules.ResolveSiteUrl(p.ProductUrl, widget.AllowedDomains) })
+            .Select(p => p with
+            {
+                ProductUrl = StorefrontDomainRules.ResolveSiteUrl(p.ProductUrl, widget.AllowedDomains),
+                ImageScan = p.IsActive ? scans?.GetValueOrDefault(p.ExternalProductId) : null,
+            })
             .ToList();
 
         return new StorefrontProductListResponse(
             items,
             totalCount,
             await GetCountsAsync(siteProducts, cancellationToken),
-            await catalogService.GetStatusAsync(userId, cancellationToken),
+            status,
             await GetOptionsAsync(siteProducts, p => p.Category, cancellationToken),
-            await GetOptionsAsync(siteProducts, p => p.Brand, cancellationToken));
+            await GetOptionsAsync(siteProducts, p => p.Brand, cancellationToken),
+            hasImageSearch ? await imageIndexService.CountByImageStateAsync(siteProducts, cancellationToken) : null);
     }
 
     private static IQueryable<StorefrontCatalogProduct> ApplyFilters(IQueryable<StorefrontCatalogProduct> query, StorefrontProductListRequest request)

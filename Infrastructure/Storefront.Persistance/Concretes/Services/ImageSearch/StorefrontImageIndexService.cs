@@ -11,6 +11,7 @@ using Application.DTOs.BackgroundJobs;
 using Application.Services;
 using Application.Services.BackgroundJobs;
 using Domain.Enums;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Storefront.Application.DTOs.Catalog;
@@ -120,6 +121,30 @@ public class StorefrontImageIndexService(
         // Bekleyen görsel olması taramanın sürdüğünü göstermez: iş kapatılmış ya da hata alıyor olabilir.
         var job = await backgroundJobService.GetByCodeAsync(BackgroundJobCodes.StorefrontImageIndex, cancellationToken);
         return status with { IsJobEnabled = job.IsEnabled, HasJobError = job.LastRunStatus == (byte)BackgroundJobRunStatus.Error };
+    }
+
+    /// <inheritdoc />
+    public IQueryable<StorefrontCatalogProduct> WhereImageState(IQueryable<StorefrontCatalogProduct> products, string state)
+        => imageRepository.WhereImageState(products, state, embeddingService.ModelVersion);
+
+    /// <inheritdoc />
+    public async Task<StorefrontProductImageCountsResponse> CountByImageStateAsync(IQueryable<StorefrontCatalogProduct> products, CancellationToken cancellationToken = default)
+    {
+        var indexed = await WhereImageState(products, StorefrontProductImageStates.Indexed).CountAsync(cancellationToken);
+        var pending = await WhereImageState(products, StorefrontProductImageStates.Pending).CountAsync(cancellationToken);
+        var failed = await WhereImageState(products, StorefrontProductImageStates.Failed).CountAsync(cancellationToken);
+        var none = await WhereImageState(products, StorefrontProductImageStates.None).CountAsync(cancellationToken);
+        return new StorefrontProductImageCountsResponse(indexed, pending, failed, none);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<string, StorefrontProductImageScanResponse>> GetProductScansAsync(
+        Guid companyExtensionId, IReadOnlyCollection<string> externalProductIds, CancellationToken cancellationToken = default)
+    {
+        var scans = await imageRepository.GetProductScansAsync(companyExtensionId, externalProductIds, embeddingService.ModelVersion, cancellationToken);
+        foreach (var productId in externalProductIds.Where(id => !scans.ContainsKey(id)))
+            scans[productId] = new StorefrontProductImageScanResponse(StorefrontProductImageStates.None, 0, 0);
+        return scans;
     }
 
     private async Task<int> IndexBatchAsync(List<StorefrontCatalogImage> images, string collection, int parallelism, CancellationToken cancellationToken)
