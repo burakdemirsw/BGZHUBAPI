@@ -29,7 +29,10 @@ internal static class IkasMcpTableBuilder
         return rows.Count == 0 ? null : new IkasMcpTable(rows, list.TotalCount);
     }
 
-    /// <summary>İlk işlemin kayıtları: sayfalı yanıtta <c>data</c> dizisi, diğerlerinde dizinin kendisi.</summary>
+    /// <summary>
+    /// İlk işlemin kayıtları: İkas'ın sayfalı yanıtında <c>data</c> dizisi, Shopify'da <c>nodes</c> / <c>edges[].node</c>, diğerlerinde
+    /// dizinin kendisi. Shopify'ın sohbet araçları da bu tabloyu kullanır.
+    /// </summary>
     private static (List<JsonElement> Items, int? TotalCount)? FindList(JsonElement data)
     {
         if (data.ValueKind != JsonValueKind.Object)
@@ -46,6 +49,15 @@ internal static class IkasMcpTableBuilder
                 int? totalCount = operation.Value.TryGetProperty("count", out var count) && count.TryGetInt32(out var value) ? value : null;
                 return ([.. items.EnumerateArray()], totalCount);
             }
+
+            // Shopify bağlantısı (connection): kayıtlar nodes dizisinde ya da edges[].node'da; toplam sayı dönmez.
+            if (operation.Value.ValueKind == JsonValueKind.Object
+                && operation.Value.TryGetProperty("nodes", out var nodes) && nodes.ValueKind == JsonValueKind.Array)
+                return ([.. nodes.EnumerateArray()], null);
+
+            if (operation.Value.ValueKind == JsonValueKind.Object
+                && operation.Value.TryGetProperty("edges", out var edges) && edges.ValueKind == JsonValueKind.Array)
+                return ([.. edges.EnumerateArray().Select(edge => edge.ValueKind == JsonValueKind.Object && edge.TryGetProperty("node", out var node) ? node : edge)], null);
         }
 
         return null;

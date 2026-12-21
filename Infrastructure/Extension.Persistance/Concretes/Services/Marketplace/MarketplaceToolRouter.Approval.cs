@@ -37,7 +37,13 @@ public partial class MarketplaceToolRouter
         [IkasUpdateStocksTool] = Validated<IkasStockChangeRequest>(IkasService.ValidateStockChange),
         [IkasUpdatePricesTool] = Validated<IkasPriceChangeRequest>(IkasService.ValidatePriceChange),
         [IkasFulfillOrderTool] = Validated<IkasFulfillOrderRequest>(IkasService.ValidateFulfillRequest),
-        [IkasUpdatePackageStatusTool] = Validated<IkasUpdatePackageStatusRequest>(request => IkasService.ValidatePackageStatusRequest(request))
+        [IkasUpdatePackageStatusTool] = Validated<IkasUpdatePackageStatusRequest>(request => IkasService.ValidatePackageStatusRequest(request)),
+        [ShopifyRunApiChangeTool] = (_, argumentsJson, _) => Task.FromResult(
+            _shopifyAdminApiService.FindChangeError(DeserializeOrDefault<ShopifyAdminApiRequest>(argumentsJson) ?? new ShopifyAdminApiRequest())),
+        [ShopifyUpdateStocksTool] = Validated<ShopifyStockChangeRequest>(ShopifyChatService.ValidateStockChange),
+        [ShopifyUpdatePricesTool] = Validated<ShopifyPriceChangeRequest>(ShopifyChatService.ValidatePriceChange),
+        [ShopifyFulfillOrderTool] = Validated<ShopifyFulfillOrderRequest>(ShopifyChatService.ValidateFulfillRequest),
+        [ShopifyUpdateFulfillmentTool] = Validated<ShopifyUpdateFulfillmentRequest>(ShopifyChatService.ValidateFulfillmentUpdate)
     };
 
     /// <inheritdoc />

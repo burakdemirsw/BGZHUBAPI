@@ -144,70 +144,57 @@ public static class MarketplaceOrderCardMapper
     // Shopify
     // ══════════════════════════════════════════════════════════════
 
-    public static MarketplaceOrderCard ToOrderCard(this ShopifyOrder order)
+    /// <summary>
+    /// AI Sohbet'in Shopify sipariş kaydını (detay ve liste, <c>IShopifyChatService</c>) ortak modele çevirir. İptal edilen
+    /// siparişin durumu CANCELLED yazılır; Shopify iptalde gönderi durumunu değiştirmez.
+    /// </summary>
+    public static MarketplaceOrderCard ToOrderCard(this ShopifyChatOrder order)
     {
         ArgumentNullException.ThrowIfNull(order);
 
-        var fulfillmentTracking = order.Fulfillments?
-            .SelectMany(f => f.TrackingInfo ?? [])
-            .FirstOrDefault();
-
-        var lineItems = order.LineItems?.Edges?
-            .Select(e => e.Node)
-            .Where(node => node is not null)
-            .Select(node => node!.ToOrderItem())
-            .ToList() ?? [];
-
         return new MarketplaceOrderCard(
             Provider: "shopify",
-            OrderNumber: order.Name ?? order.Number?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+            OrderNumber: order.Name ?? string.Empty,
             OrderId: order.Id,
-            OrderDate: ParseDate(order.CreatedAt ?? order.ProcessedAt),
-            Status: order.DisplayFulfillmentStatus,
-            PaymentStatus: order.DisplayFinancialStatus,
-            TotalPrice: ParseDecimal(order.TotalPriceSet?.ShopMoney?.Amount),
-            Currency: order.CurrencyCode ?? order.TotalPriceSet?.ShopMoney?.CurrencyCode,
-            CustomerName: order.Customer?.DisplayName
-                ?? string.Join(" ", new[] { order.Customer?.FirstName, order.Customer?.LastName }.Where(p => !string.IsNullOrWhiteSpace(p))),
-            CustomerEmail: order.Email ?? order.Customer?.DefaultEmailAddress?.EmailAddress ?? order.Customer?.Email,
-            CustomerPhone: order.Phone ?? order.Customer?.Phone,
-            CargoCompany: fulfillmentTracking?.Company,
-            CargoTrackingNumber: fulfillmentTracking?.Number,
-            CargoTrackingUrl: fulfillmentTracking?.Url,
+            OrderDate: order.CreatedAt?.UtcDateTime,
+            Status: order.CancelledAt is null ? order.FulfillmentStatus : "CANCELLED",
+            PaymentStatus: order.FinancialStatus,
+            TotalPrice: order.Total,
+            Currency: order.Currency,
+            CustomerName: order.CustomerName,
+            CustomerEmail: order.Email,
+            CustomerPhone: order.Phone,
+            CargoCompany: order.CargoCompany,
+            CargoTrackingNumber: order.TrackingNumber,
+            CargoTrackingUrl: order.TrackingUrl,
             ShippingAddress: order.ShippingAddress?.ToOrderAddress(),
             BillingAddress: order.BillingAddress?.ToOrderAddress(),
-            Items: lineItems,
+            Items: order.Items?.Select(item => item.ToOrderItem()).ToList() ?? [],
             Note: order.Note);
     }
 
-    private static MarketplaceOrderAddress ToOrderAddress(this ShopifyAddress address) => new(
-        FullName: address.Name ?? string.Join(" ", new[] { address.FirstName, address.LastName }.Where(p => !string.IsNullOrWhiteSpace(p))),
-        AddressLine: string.Join(" ", new[] { address.Address1, address.Address2 }.Where(p => !string.IsNullOrWhiteSpace(p))),
-        District: address.Province,
+    private static MarketplaceOrderAddress ToOrderAddress(this ShopifyChatOrderAddress address) => new(
+        FullName: address.FullName,
+        AddressLine: address.Address,
+        District: address.District,
         City: address.City,
-        PostalCode: address.Zip,
-        CountryCode: address.CountryCodeV2,
+        PostalCode: address.PostalCode,
+        CountryCode: address.CountryCode,
         Phone: address.Phone);
 
-    private static MarketplaceOrderItem ToOrderItem(this ShopifyLineItem item)
+    private static MarketplaceOrderItem ToOrderItem(this ShopifyChatOrderLine item)
     {
-        var unitPrice = ParseDecimal(item.DiscountedUnitPriceSet?.ShopMoney?.Amount ?? item.OriginalUnitPriceSet?.ShopMoney?.Amount);
-        var quantity = item.Quantity ?? 0;
+        // İade / çıkarılan ürün kalan adetle gösterilir.
+        var quantity = item.CurrentQuantity ?? item.Quantity;
 
         return new MarketplaceOrderItem(
-            Name: item.Title ?? item.Name,
-            Sku: item.Sku ?? item.Variant?.Sku,
-            Barcode: item.Variant?.Barcode,
+            Name: item.Name,
+            Sku: item.Sku,
+            Barcode: item.Barcode,
             Quantity: quantity,
-            UnitPrice: unitPrice,
-            TotalPrice: unitPrice.HasValue ? unitPrice.Value * quantity : null);
+            UnitPrice: item.UnitPrice,
+            TotalPrice: item.UnitPrice * quantity);
     }
-
-    private static decimal? ParseDecimal(string? value)
-        => decimal.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out var result) ? result : null;
-
-    private static DateTime? ParseDate(string? value)
-        => DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var result) ? result : null;
 
     // ══════════════════════════════════════════════════════════════
     // Ikas

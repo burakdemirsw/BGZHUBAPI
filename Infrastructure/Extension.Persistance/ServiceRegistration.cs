@@ -138,6 +138,8 @@ namespace Extension.Persistance
             services.AddScoped<McpHttpClient>();
             services.AddScoped<IIkasMcpService, IkasMcpService>();
             services.AddScoped<IShopifyService, ShopifyService>();
+            services.AddScoped<IShopifyChatService, ShopifyChatService>();
+            services.AddScoped<IShopifyAdminApiService, ShopifyAdminApiService>();
             services.AddScoped<IShopifyOrderService, ShopifyOrderService>();
             services.AddScoped<IShopifyCheckoutService, ShopifyCheckoutService>();
             services.AddScoped<IShopifyCouponService, ShopifyCouponService>();

@@ -229,8 +229,12 @@ internal static class AiChatRenderPayloadBuilder
                         .Select(o => o.ToOrderCard()).ToList();
 
                 case "shopify_get_orders":
-                    var shopifyOrder = JsonSerializer.Deserialize<ShopifyOrder>(responseJson, MarketplaceJsonOptions);
-                    return shopifyOrder is null ? null : [shopifyOrder.ToOrderCard()];
+                    var shopifyOrder = JsonSerializer.Deserialize<ShopifyChatOrder>(responseJson, MarketplaceJsonOptions);
+                    return shopifyOrder is { Id: not null } ? [shopifyOrder.ToOrderCard()] : null;
+
+                case "shopify_get_order_list":
+                    return JsonSerializer.Deserialize<ShopifyChatOrderPage>(responseJson, MarketplaceJsonOptions)?
+                        .Orders?.Select(o => o.ToOrderCard()).ToList();
 
                 case "ticimax_get_order_by_order_id":
                 case "ticimax_get_order_by_order_number":

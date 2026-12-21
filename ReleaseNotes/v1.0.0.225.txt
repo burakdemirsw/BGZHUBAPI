@@ -1,0 +1,11 @@
+Sürüm 1.0.0.225 - 21.12.2026 22:37
+
+AI Sohbet - Shopify
+- Shopify mağazası ikas kadar yönetilebiliyor: tek sipariş numarasıyla açılıyor (ürünleri, kargosu ve takip numarasıyla),
+  sipariş listesi kart olarak geliyor, dönemin satış özeti (ciro, ödeme / kargo durumu, kanal, ödeme ve kargo yöntemi,
+  kupon, etiket, en çok satan ürünler, kargoya verilmeyi bekleyen ödenmiş siparişler) çıkarılabiliyor.
+- Sohbetten stok ve fiyat güncellenebiliyor, sipariş kargoya verilebiliyor, kargo takip bilgisi ve teslim durumu
+  değiştirilebiliyor. Her değişiklik önce özetlenip onay istiyor; bu işler Araç İzinleri'nden açılana kadar kapalı.
+- Hazır işlerin yapmadığı Shopify işlemleri de sohbetten okunabiliyor ve (onayla) yapılabiliyor; ödeme, abonelik ve erişim
+  anahtarıyla ilgili işlemler yapılamıyor.
+- Tek siparişin kartında ürünler artık görünüyor (önceden boş geliyordu).

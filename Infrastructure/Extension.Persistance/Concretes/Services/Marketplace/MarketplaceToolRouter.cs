@@ -122,6 +122,8 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
     private readonly IIkasService _ikasService;
     private readonly IIkasMcpService _ikasMcpService;
     private readonly IShopifyService _shopifyService;
+    private readonly IShopifyChatService _shopifyChatService;
+    private readonly IShopifyAdminApiService _shopifyAdminApiService;
     private readonly IHepsiburadaService _hepsiburadaService;
     private readonly ICicekSepetiService _cicekSepetiService;
     private readonly IModanisaService _modanisaService;
@@ -149,6 +151,8 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         IIkasService ikasService,
         IIkasMcpService ikasMcpService,
         IShopifyService shopifyService,
+        IShopifyChatService shopifyChatService,
+        IShopifyAdminApiService shopifyAdminApiService,
         IHepsiburadaService hepsiburadaService,
         ICicekSepetiService cicekSepetiService,
         IModanisaService modanisaService,
@@ -169,6 +173,8 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         _ikasService = ikasService;
         _ikasMcpService = ikasMcpService;
         _shopifyService = shopifyService;
+        _shopifyChatService = shopifyChatService;
+        _shopifyAdminApiService = shopifyAdminApiService;
         _hepsiburadaService = hepsiburadaService;
         _cicekSepetiService = cicekSepetiService;
         _modanisaService = modanisaService;
@@ -186,6 +192,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
             CreateIkasMcpToolSet(),
             CreateHepsiburadaToolSet(),
             CreateShopifyToolSet(),
+            CreateShopifyApiToolSet(),
             CreateTrendyolToolSet(),
             CreateBeymenToolSet(),
             CreateBoynerToolSet(),
@@ -836,18 +843,7 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         }
 
         if (toolName.Equals(ShopifyGetOrdersTool, StringComparison.OrdinalIgnoreCase))
-        {
-            var query = DeserializeOrDefault<ShopifyOrderQuery>(payload) ?? new ShopifyOrderQuery();
-            if (string.IsNullOrWhiteSpace(query.OrderId))
-                return MarketplaceToolResult.Fail("shopify", ShopifyGetOrdersTool, "orderId zorunludur.");
-
-            var order = await _shopifyService.GetOrdersAsync(companyId, query, cancellationToken);
-            return MarketplaceToolResult.Ok(
-                "shopify",
-                ShopifyGetOrdersTool,
-                JsonSerializer.Serialize(order),
-                order is null ? 0 : 1);
-        }
+            return await ExecuteShopifyOrderAsync(companyId, payload, cancellationToken);
 
         if (toolName.Equals(HepsiburadaGetOrdersTool, StringComparison.OrdinalIgnoreCase))
         {
@@ -1291,15 +1287,19 @@ public partial class MarketplaceToolRouter : IMarketplaceToolRouter
         {
             Type = "function",
             Name = ShopifyGetOrdersTool,
-            Description = "Shopify'da orderId ile tek sipariş çeker (select). Gerekli ayarlar: shop, access_token, api_version.",
+            Description = "Shopify'da tek siparişin bütün detayını çeker: ürünler (barkod, SKU, adet, birim fiyat), tutarlar (ara toplam, kargo, "
+                + "vergi, indirim, iade), ödeme ve gönderi durumu, ödeme yolu, kargo yöntemi, indirim kodları, teslimat ve fatura adresi, "
+                + "müşteri, not, etiketler ve gönderiler (kargo firması, takip numarası, kargodaki durum). \"#1001 numaralı sipariş\" gibi "
+                + "sorularda orderNumber ile çağır; birden çok sipariş için shopify_get_order_list kullan. Gerekli ayarlar: shop, access_token, api_version.",
             Parameters = new OpenAiFunctionParameters
             {
                 Type = "object",
                 Properties = new Dictionary<string, OpenAiPropertyDefinition>
                 {
-                    ["orderId"] = new() { Type = "string", Description = "Shopify GraphQL Order ID (zorunlu). Örn: gid://shopify/Order/123456789" }
+                    ["orderNumber"] = new() { Type = "string", Description = "Sipariş numarası, ör. 1001 ya da #1001." },
+                    ["orderId"] = new() { Type = "string", Description = "Shopify sipariş kimliği (orderNumber yoksa), ör. gid://shopify/Order/123456789." }
                 },
-                Required = ["orderId"]
+                Required = []
             }
         };
 
