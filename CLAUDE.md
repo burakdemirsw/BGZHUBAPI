@@ -3622,7 +3622,7 @@ sipariş sayımı da saymaz) net ciroya girmez, `AwaitingPayment…`'ta ayrı to
 | `trendyol` | `seller_id`, `api_key`, `api_secret` | — |
 | `shopify` | `shop`, `access_token`, `api_version` | — |
 | `boyner` | `seller_id`, `client_id`/`api_key`, `client_secret`/`api_secret` | `base_url`, `user_agent` |
-| `beymen` | `api_key`, `api_secret` | `siteurl` (varsayılan `https://partner-api.beymen.com/`), `seller_id` (Beymen satıcı numarası; bilgi, istekte gönderilmez) |
+| `beymen` | `api_key`, `api_secret` | `siteurl` (varsayılan `https://partner-api.beymen.com/`) |
 | `idefix` | `vendor_id`, `api_key`, `api_secret` | `pim_base_url` (varsayılan `https://merchantapi.idefix.com/pim`), `oms_base_url` (varsayılan `https://merchantapi.idefix.com/oms`) |
 | `hepsiburada` | `seller_id`, `api_key`, `user_agent` | `order_base_url`, `oms_base_url`, `catalog_base_url`, `listing_base_url`, `asktoseller_base_url` |
 | `ticimax` | `siteurl`, `web_service_code` | — |

@@ -27,7 +27,9 @@ public sealed class BoynerProductResponse
 
 public sealed class BoynerProduct
 {
+    /// <summary>Boyner kimliği sayı olarak gönderir; metin gelirse de okunur.</summary>
     [JsonPropertyName("id")]
+    [JsonConverter(typeof(NumberOrStringJsonConverter))]
     public string? Id { get; set; }
 
     [JsonPropertyName("barcode")]

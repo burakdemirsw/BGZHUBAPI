@@ -1,0 +1,5 @@
+Sürüm 1.0.0.232 - 22.12.2026 01:21
+
+Eklenti Ayarları - Boyner
+- Boyner bağlantı testi doğru bilgilerle de "bağlantı kurulamadı" diyordu; düzeltildi. Test geçince Boyner'in ürün ve
+  sipariş bilgileri yeniden okunabiliyor.
