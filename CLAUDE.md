@@ -998,7 +998,7 @@ takip no — ürün satırı ve tutar **dönmez**),
 bulunur ve KDV satırın `KdvOrani`'yla eklenir (yuvarlama en sonda),
 KDV hariç değerler `UnitPriceExcludingVat` / `TotalAmountExcludingVat` alanlarında da döner; her satır iade için
 `ClaimedQuantity` (iptal edilmemiş taleplere girmiş adet) ve `ReturnableQuantity` (yeni talepte seçilebilecek kalan adet) taşır;
-`order/verify` de aynı şekli döner;
+`order/verify` / `order/verify-phone` bu şekli `Order` alanında, erişim anahtarıyla döner (`OrderTrackingVerifiedResponse`);
 fatura kesilmişse `InvoiceNumber` / `InvoiceDate` / `InvoiceUrl` (`FaturaUrl`, boşsa `EFaturaUrl`) de döner;
 ödeme tipi iki alanla döner: `PaymentTypeCode` iade sınıfı — `OrderTrackingPaymentTypeCodes`: `CCPayment` / `BankPayment` / `GiftCodePayment` —
 ve `ProviderPaymentTypeCode` sağlayıcının kendi sayısal kodu (ikas'ta null); kod→ad/sınıf eşlemesi Ticimax'ta
@@ -1008,6 +1008,18 @@ ve `ProviderPaymentTypeCode` sağlayıcının kendi sayısal kodu (ikas'ta null)
 `POST return-claim` (iade talebi aç; kargo gönderisi de denenir, sonucu yanıtta), `POST return-claims` (siparişin talepleri),
 `POST return-claims/detail` (tüm detay: kod açıklamaları + kargo + satırlar),
 `POST cargo-companies`, `POST return-claims/cargos` (açılmış gönderiler).
+
+**Sipariş erişim anahtarı (2026-12-22; güvenlik açığı kapatıldı):** müşteri sayfasının siparişe özel uçları yalnız doğrulanmış
+siparişte çalışır. `order/verify` (SMS kodu) ve `order/verify-phone` (siparişteki telefon, son 10 hane; sipariş başına 5 yanlışta
+15 dk kilit, IP başına dakikada 10) detayla birlikte rastgele bir anahtar döner (`IOrderTrackingAccessService.Issue`, bellekte
+2 saat, şirket + site + sipariş no'ya bağlı). Anahtar `X-Order-Access` başlığıyla gelir (`OrderTrackingAccessHeader`), gövdede
+taşınmaz; şu uçlar `Ensure` ile ister, yoksa / geçersizse **403 `ORDERTRACK_020`** (401 değil: panelin oturumunu kapatır):
+`order/detail`, `order/return-cargo-tracking`, `return-claim`, `return-claims`, `return-claims/detail`, `return-claims/cargos`,
+`promotions`, `return-claim/exchange-options`. Açık kalanlar bilerek açıktır: `brand`, `order` (özet), doğrulama uçları, katalog
+listeleri, `return-claim/options`, `usage`, `link/*` (bağlantı anahtarı zaten erişimdir). Siparişe özel yeni müşteri ucu da
+`[FromHeader(Name = OrderTrackingAccessHeader.Name)]` + `Ensure` ile yazılır. Anahtar sunucu belleğindedir: API yeniden başlayınca
+müşteri yeniden doğrular. `order/dev-access` yalnız Development ortamında doğrulamasız anahtar verir (yerel geliştirme kısayolu),
+canlıda 404'tür.
 
 Eski WMS'e aktarım ucu (yetki ister): `POST return-claims/by-company` — şirketin taleplerini
 `return-claims/detail` ile aynı tüm-detay şeklinde döner (`IWmsReturnClaimService.GetDetailByCompanyAsync`; belge numarası verilirse

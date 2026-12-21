@@ -104,5 +104,17 @@ namespace OrderTracking.Application.Services
             string orderNumber,
             string key,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// SMS kodu yerine telefonla doğrulama: müşterinin yazdığı numara siparişin teslimat telefonuyla (son 10 hane)
+        /// uyuşursa siparişin tüm bilgilerini döner. Numara uyuşmazsa <c>AppErrors.OrderTrackingPhoneMismatch</c>; aynı
+        /// siparişe kısa sürede çok yanlış numara girilince <c>AppErrors.OrderTrackingPhoneAttemptsExceeded</c> fırlatılır.
+        /// </summary>
+        Task<OrderTrackingDetailResponse> VerifyByPhoneAsync(
+            Guid companyId,
+            Guid extensionId,
+            string orderNumber,
+            string phone,
+            CancellationToken cancellationToken = default);
     }
 }

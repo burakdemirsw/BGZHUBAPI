@@ -83,6 +83,8 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy(StorefrontChatController.BackgroundRateLimitPolicyName, httpContext => LimitPerIp(httpContext, 600));
     options.AddPolicy(StorefrontChatController.SizeAdviceRateLimitPolicyName, httpContext => LimitPerIp(httpContext, 60));
     options.AddPolicy(OrderTrackingController.UsageRateLimitPolicyName, httpContext => LimitPerIp(httpContext, 60));
+    // Sipariş takipte telefonla doğrulama: numara denemesi yapılamasın
+    options.AddPolicy(OrderTrackingController.PhoneVerifyRateLimitPolicyName, httpContext => LimitPerIp(httpContext, 10));
     options.AddPolicy(OrderTrackingPromotionController.RateLimitPolicyName, httpContext => LimitPerIp(httpContext, 60));
     // API belgesinin girişi: şifre denemesi yapılamasın
     options.AddPolicy(ApiDocsAccess.RateLimitPolicyName, httpContext => LimitPerIp(httpContext, 10));

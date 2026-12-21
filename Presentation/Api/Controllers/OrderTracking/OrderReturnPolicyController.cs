@@ -8,6 +8,7 @@ using Api.Common;
 using Api.Common.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using OrderTracking.Application.DTOs;
 using OrderTracking.Application.DTOs.Return;
 using OrderTracking.Application.Services;
 
@@ -33,6 +34,7 @@ public class OrderReturnPolicyController : ControllerBase
     private readonly IWmsReturnClaimGiftVoucherService _giftVoucherService;
     private readonly IOrderTrackingSiteSelectionService _siteSelectionService;
     private readonly IOrderTrackingLinkService _orderTrackingLinkService;
+    private readonly IOrderTrackingAccessService _accessService;
 
     public OrderReturnPolicyController(
         IWmsReturnClaimPolicyService policyService,
@@ -40,7 +42,8 @@ public class OrderReturnPolicyController : ControllerBase
         IWmsReturnClaimExchangeService exchangeService,
         IWmsReturnClaimGiftVoucherService giftVoucherService,
         IOrderTrackingSiteSelectionService siteSelectionService,
-        IOrderTrackingLinkService orderTrackingLinkService)
+        IOrderTrackingLinkService orderTrackingLinkService,
+        IOrderTrackingAccessService accessService)
     {
         _policyService = policyService;
         _resolutionService = resolutionService;
@@ -48,6 +51,7 @@ public class OrderReturnPolicyController : ControllerBase
         _giftVoucherService = giftVoucherService;
         _siteSelectionService = siteSelectionService;
         _orderTrackingLinkService = orderTrackingLinkService;
+        _accessService = accessService;
     }
 
     private Guid CurrentUserId =>
@@ -64,13 +68,15 @@ public class OrderReturnPolicyController : ControllerBase
         return Ok(ApiResponse<WmsReturnClaimOptionsResponse>.Success(data));
     }
 
-    /// <summary>Seçilen sipariş satırlarının yerine istenebilecek beden / renkler; siteden anlık okunur.</summary>
+    /// <summary>Seçilen sipariş satırlarının yerine istenebilecek beden / renkler; siteden anlık okunur. Doğrulama anahtarı ister.</summary>
     [AllowAnonymous]
     [HttpPost("return-claim/exchange-options")]
     public async Task<ActionResult<ApiResponse<List<WmsExchangeLineOptionsResponse>>>> GetExchangeOptionsAsync(
         [FromBody] WmsExchangeOptionsRequest request,
+        [FromHeader(Name = OrderTrackingAccessHeader.Name)] string? accessToken,
         CancellationToken cancellationToken)
     {
+        _accessService.Ensure(accessToken, request.CompanyId, request.ExtensionId, request.OrderNo);
         await _siteSelectionService.EnsureInUseAsync(request.CompanyId, request.ExtensionId, cancellationToken);
 
         var data = await _exchangeService.GetOptionsAsync(

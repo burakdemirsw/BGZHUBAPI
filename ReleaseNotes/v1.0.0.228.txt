@@ -1,0 +1,10 @@
+Sürüm 1.0.0.228 - 22.12.2026 00:16
+
+Sipariş Takip & İade
+- Müşteri sipariş sayfasında siparişin kendisine ait olduğunu SMS kodu beklemeden, siparişteki telefon numarasını
+  yazarak da doğrulayabiliyor; numara uyuşursa sipariş detayı açılıyor. Aynı siparişe 5 kez yanlış numara yazılırsa
+  telefonla doğrulama 15 dakika kapanıyor, SMS kodu çalışmaya devam ediyor.
+- Güvenlik açığı kapatıldı: müşteri sipariş sayfasında siparişin detayı, iade talepleri, iade kargo hareketleri, değişim
+  seçenekleri, kampanyalar ve iade talebi açma artık yalnız sipariş doğrulandıktan (SMS kodu ya da telefon) sonra
+  çalışıyor; önceden sipariş numarasını bilen biri doğrulama yapmadan bu bilgilere ulaşabiliyordu. Doğrulama 2 saat
+  geçerli; sunucu yeniden başlarsa müşteri yeniden doğrular.

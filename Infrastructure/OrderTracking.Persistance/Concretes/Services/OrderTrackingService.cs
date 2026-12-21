@@ -14,6 +14,7 @@ using Extension.Application.DTOs.Verification;
 using Extension.Application.Services;
 using Extension.Application.Services.Cargo;
 using Extension.Application.Services.Sms;
+using Microsoft.Extensions.Caching.Memory;
 using OrderTracking.Application.DTOs;
 using OrderTracking.Application.DTOs.Return;
 using OrderTracking.Application.Services;
@@ -30,6 +31,17 @@ namespace OrderTracking.Persistance.Concretes.Services
         /// <summary>Şirket ayarı tanımlı değilse sipariş tarihinden itibaren iade talebi süresi (gün).</summary>
         private const int DefaultReturnClaimRequestDayLimit = 30;
 
+        /// <summary>Telefonla doğrulamada karşılaştırılan hane sayısı: alan kodlu numara (5xx xxx xx xx), ülke kodu ve baştaki 0 sayılmaz.</summary>
+        private const int PhoneCompareDigits = 10;
+
+        /// <summary>
+        /// Aynı siparişe bu kadar yanlış numara girilince telefonla doğrulama <see cref="PhoneAttemptWindow"/> boyunca kapanır.
+        /// Ekranda numaranın son dört hanesi görünebildiği için sınır olmadan kalan haneler denenebilirdi. SMS kodu çalışmaya devam eder.
+        /// </summary>
+        private const int PhoneAttemptLimit = 5;
+
+        private static readonly TimeSpan PhoneAttemptWindow = TimeSpan.FromMinutes(15);
+
         /// <summary>Şirket internetten iade talebi almıyorsa müşteriye gösterilen gerekçe.</summary>
         private const string ReturnRequestDisabledReason =
             "Bu mağaza internetten iade talebi almıyor. İade için mağazayla iletişime geçebilirsiniz.";
@@ -45,6 +57,7 @@ namespace OrderTracking.Persistance.Concretes.Services
         private readonly ICargoSenderService _cargoSenderService;
         private readonly IOrderReturnClaimQuantityService _returnClaimQuantityService;
         private readonly IWmsReturnClaimExcludedProductService _excludedProductService;
+        private readonly IMemoryCache _cache;
 
         public OrderTrackingService(
             IOrderTrackingOrderReader orderReader,
@@ -53,7 +66,8 @@ namespace OrderTracking.Persistance.Concretes.Services
             ICompanySettingService companySettingService,
             ICargoSenderService cargoSenderService,
             IOrderReturnClaimQuantityService returnClaimQuantityService,
-            IWmsReturnClaimExcludedProductService excludedProductService)
+            IWmsReturnClaimExcludedProductService excludedProductService,
+            IMemoryCache cache)
         {
             _orderReader = orderReader;
             _verificationCodeService = verificationCodeService;
@@ -62,6 +76,7 @@ namespace OrderTracking.Persistance.Concretes.Services
             _cargoSenderService = cargoSenderService;
             _returnClaimQuantityService = returnClaimQuantityService;
             _excludedProductService = excludedProductService;
+            _cache = cache;
         }
 
         /// <summary>
@@ -201,6 +216,54 @@ namespace OrderTracking.Persistance.Concretes.Services
 
             return MapToDetail(order, returnEligibility);
         }
+
+        /// <summary>
+        /// SMS kodu yerine telefonla doğrulama: yazılan numara siparişin teslimat telefonuyla (doğrulama SMS'inin gittiği numara)
+        /// son 10 hanesinden karşılaştırılır; "0532…", "+90 532…" ve "532…" aynı numaradır. Yanlış numaralar sipariş başına
+        /// sayılır (sunucu belleğinde); sınır dolunca sayaç süresi bitene kadar numara karşılaştırılmaz.
+        /// </summary>
+        public async Task<OrderTrackingDetailResponse> VerifyByPhoneAsync(
+            Guid companyId,
+            Guid extensionId,
+            string orderNumber,
+            string phone,
+            CancellationToken cancellationToken = default)
+        {
+            var entered = PhoneDigits(phone);
+            if (entered.Length < PhoneCompareDigits)
+                throw AppErrors.OrderTrackingPhoneInvalid;
+
+            var attemptKey = $"order-tracking-phone:{companyId:N}:{extensionId:N}:{orderNumber.Trim().ToUpperInvariant()}";
+            var failedAttempts = _cache.TryGetValue(attemptKey, out int failed) ? failed : 0;
+            if (failedAttempts >= PhoneAttemptLimit)
+                throw AppErrors.OrderTrackingPhoneAttemptsExceeded;
+
+            var order = await _orderReader.ReadAsync(companyId, extensionId, orderNumber, cancellationToken);
+
+            var orderPhone = PhoneDigits(order.DeliveryAddress?.Phone);
+            if (orderPhone.Length == 0)
+                throw AppErrors.OrderTrackingPhoneNotFound;
+
+            if (!string.Equals(PhoneTail(entered), PhoneTail(orderPhone), StringComparison.Ordinal))
+            {
+                failedAttempts++;
+                _cache.Set(attemptKey, failedAttempts, PhoneAttemptWindow);
+                throw failedAttempts >= PhoneAttemptLimit
+                    ? AppErrors.OrderTrackingPhoneAttemptsExceeded
+                    : AppErrors.OrderTrackingPhoneMismatch;
+            }
+
+            _cache.Remove(attemptKey);
+            var returnEligibility = await ResolveReturnEligibilityAsync(companyId, extensionId, order, cancellationToken);
+
+            return MapToDetail(order, returnEligibility);
+        }
+
+        private static string PhoneDigits(string? phone) =>
+            new((phone ?? string.Empty).Where(char.IsDigit).ToArray());
+
+        private static string PhoneTail(string digits) =>
+            digits.Length > PhoneCompareDigits ? digits[^PhoneCompareDigits..] : digits;
 
         /// <summary>
         /// İade gönderisinin hareketleri: gönderi firmaya giden referans numarasıyla sorgulanır; müşteriye

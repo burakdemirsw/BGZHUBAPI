@@ -9,6 +9,7 @@ using Application.DTOs.Common;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Hosting;
 using System.Collections.Generic;
 using OrderTracking.Application.DTOs;
 using OrderTracking.Application.DTOs.Return;
@@ -27,6 +28,10 @@ namespace Api.Controllers.OrderTracking;
 ///
 /// Müşteri panelinin siparişle çalışan uçları önce sitenin uygulamada kullanıldığını denetler
 /// (<see cref="IOrderTrackingSiteSelectionService"/>); <c>link/*</c> uçları denetlemez, gönderilmiş bağlantı çalışır.
+///
+/// Siparişin bilgisini döndüren ya da siparişe iş yapan müşteri uçları (detay, iade talepleri, iade açma, iade kargosu) doğrulama
+/// anahtarı ister (<see cref="OrderTrackingAccessHeader.Name"/> başlığı, <see cref="IOrderTrackingAccessService"/>): anahtar SMS
+/// kodu ya da telefonla doğrulamada verilir. Sorgulama özeti (<c>order</c>), doğrulama ve şirket bazlı listeler anahtar istemez.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [AppAccessRequired("ORDER_TRACKING")]
@@ -36,6 +41,9 @@ namespace Api.Controllers.OrderTracking;
 public class OrderTrackingController : ControllerBase
 {
     public const string UsageRateLimitPolicyName = "order-tracking-usage";
+
+    /// <summary>Telefonla doğrulama: numara denemesi yapılamasın diye IP başına sınır (sipariş başına sınır serviste).</summary>
+    public const string PhoneVerifyRateLimitPolicyName = "order-tracking-phone-verify";
 
     private readonly IOrderTrackingService _orderTrackingService;
     private readonly IWmsReturnCatalogService _returnCatalogService;
@@ -48,6 +56,8 @@ public class OrderTrackingController : ControllerBase
     private readonly IWmsOrderTrackingPanelSettingService _panelSettingService;
     private readonly IWmsReturnClaimReportService _returnClaimReportService;
     private readonly IWmsReturnClaimListService _returnClaimListService;
+    private readonly IOrderTrackingAccessService _accessService;
+    private readonly IHostEnvironment _environment;
 
     public OrderTrackingController(
         IOrderTrackingService orderTrackingService,
@@ -60,7 +70,9 @@ public class OrderTrackingController : ControllerBase
         IOrderTrackingUsageService usageService,
         IWmsOrderTrackingPanelSettingService panelSettingService,
         IWmsReturnClaimReportService returnClaimReportService,
-        IWmsReturnClaimListService returnClaimListService)
+        IWmsReturnClaimListService returnClaimListService,
+        IOrderTrackingAccessService accessService,
+        IHostEnvironment environment)
     {
         _orderTrackingService = orderTrackingService;
         _returnCatalogService = returnCatalogService;
@@ -73,6 +85,8 @@ public class OrderTrackingController : ControllerBase
         _panelSettingService = panelSettingService;
         _returnClaimReportService = returnClaimReportService;
         _returnClaimListService = returnClaimListService;
+        _accessService = accessService;
+        _environment = environment;
     }
 
     /// <summary>Bağlantıyı açan personel; token'da kullanıcı yoksa boş kalır.</summary>
@@ -114,14 +128,16 @@ public class OrderTrackingController : ControllerBase
     }
 
     /// <summary>
-    /// Sipariş detayı: tutarlar, teslimat adresi ve ürün satırları.
+    /// Sipariş detayı: tutarlar, teslimat adresi ve ürün satırları. Doğrulama anahtarı ister (sayfadaki yenileme).
     /// </summary>
     [AllowAnonymous]
     [HttpPost("order/detail")]
     public async Task<ActionResult<ApiResponse<OrderTrackingDetailResponse>>> GetOrderDetailAsync(
         [FromBody] OrderTrackingOrderRequest request,
+        [FromHeader(Name = OrderTrackingAccessHeader.Name)] string? accessToken,
         CancellationToken cancellationToken)
     {
+        _accessService.Ensure(accessToken, request.CompanyId, request.ExtensionId, request.OrderNo);
         await _siteSelectionService.EnsureInUseAsync(request.CompanyId, request.ExtensionId, cancellationToken);
 
         var data = await _orderTrackingService.GetOrderDetailAsync(
@@ -134,14 +150,16 @@ public class OrderTrackingController : ControllerBase
     /// Siparişin iade taleplerine açılmış iade kargolarının hareketleri (en yeni gönderi önce).
     /// Hareket sorgusu yalnızca DHL (MNG) için vardır; başka firmada hareket listesi boştur
     /// (<c>IsTrackingSupported</c> false). Firma sorgusu hata verirse uç yine başarılı döner, ilgili
-    /// gönderide <c>IsQueryFailed</c> true olur.
+    /// gönderide <c>IsQueryFailed</c> true olur. Doğrulama anahtarı ister.
     /// </summary>
     [AllowAnonymous]
     [HttpPost("order/return-cargo-tracking")]
     public async Task<ActionResult<ApiResponse<List<OrderTrackingCargoTrackResponse>>>> GetReturnCargoTrackingAsync(
         [FromBody] OrderTrackingOrderRequest request,
+        [FromHeader(Name = OrderTrackingAccessHeader.Name)] string? accessToken,
         CancellationToken cancellationToken)
     {
+        _accessService.Ensure(accessToken, request.CompanyId, request.ExtensionId, request.OrderNo);
         await _siteSelectionService.EnsureInUseAsync(request.CompanyId, request.ExtensionId, cancellationToken);
 
         var references = await _returnClaimCargoService.GetOpenCargoReferencesByOrderAsync(
@@ -171,20 +189,72 @@ public class OrderTrackingController : ControllerBase
     }
 
     /// <summary>
-    /// Müşterinin girdiği kodu doğrular; doğruysa siparişin detayını (tutarlar, adres, ürünler) döner.
+    /// Müşterinin girdiği kodu doğrular; doğruysa siparişin detayını (tutarlar, adres, ürünler) ve siparişin öteki uçları için
+    /// erişim anahtarını döner.
     /// </summary>
     [AllowAnonymous]
     [HttpPost("order/verify")]
-    public async Task<ActionResult<ApiResponse<OrderTrackingDetailResponse>>> VerifyAsync(
+    public async Task<ActionResult<ApiResponse<OrderTrackingVerifiedResponse>>> VerifyAsync(
         [FromBody] VerifyOrderTrackingRequest request,
         CancellationToken cancellationToken)
     {
         await _siteSelectionService.EnsureInUseAsync(request.CompanyId, request.ExtensionId, cancellationToken);
 
-        var data = await _orderTrackingService.VerifyAsync(
+        var order = await _orderTrackingService.VerifyAsync(
             request.CompanyId, request.ExtensionId, request.OrderNo, request.Key, cancellationToken);
 
-        return Ok(ApiResponse<OrderTrackingDetailResponse>.Success(data));
+        return Ok(ApiResponse<OrderTrackingVerifiedResponse>.Success(
+            Verified(order, request.CompanyId, request.ExtensionId, request.OrderNo)));
+    }
+
+    /// <summary>
+    /// SMS kodu yerine telefonla doğrulama: müşterinin yazdığı numara siparişteki telefonla uyuşursa siparişin detayını ve
+    /// erişim anahtarını döner. SMS gönderilmez. Yanlış numaralar sipariş başına ve IP başına sınırlıdır.
+    /// </summary>
+    [AllowAnonymous]
+    [EnableRateLimiting(PhoneVerifyRateLimitPolicyName)]
+    [HttpPost("order/verify-phone")]
+    public async Task<ActionResult<ApiResponse<OrderTrackingVerifiedResponse>>> VerifyByPhoneAsync(
+        [FromBody] VerifyOrderTrackingPhoneRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _siteSelectionService.EnsureInUseAsync(request.CompanyId, request.ExtensionId, cancellationToken);
+
+        var order = await _orderTrackingService.VerifyByPhoneAsync(
+            request.CompanyId, request.ExtensionId, request.OrderNo, request.Phone, cancellationToken);
+
+        return Ok(ApiResponse<OrderTrackingVerifiedResponse>.Success(
+            Verified(order, request.CompanyId, request.ExtensionId, request.OrderNo)));
+    }
+
+    /// <summary>
+    /// Yalnız geliştirme ortamında (yerel API): doğrulama yapmadan siparişin detayını ve erişim anahtarını döner; sayfanın
+    /// localhost'taki "SMS Göndermeden Devam Et" kısayolu içindir. Canlıda (Production) 404 döner.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("order/dev-access")]
+    public async Task<ActionResult<ApiResponse<OrderTrackingVerifiedResponse>>> GetDevAccessAsync(
+        [FromBody] OrderTrackingOrderRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!_environment.IsDevelopment())
+            return NotFound(ApiResponse<OrderTrackingVerifiedResponse>.NotFound("Bulunamadı."));
+
+        await _siteSelectionService.EnsureInUseAsync(request.CompanyId, request.ExtensionId, cancellationToken);
+
+        var order = await _orderTrackingService.GetOrderDetailAsync(
+            request.CompanyId, request.ExtensionId, request.OrderNo, cancellationToken);
+
+        return Ok(ApiResponse<OrderTrackingVerifiedResponse>.Success(
+            Verified(order, request.CompanyId, request.ExtensionId, request.OrderNo)));
+    }
+
+    /// <summary>Doğrulanan siparişin detayı + erişim anahtarı; anahtar istekteki sipariş numarasına bağlanır (sayfa onu gönderir).</summary>
+    private OrderTrackingVerifiedResponse Verified(
+        OrderTrackingDetailResponse order, Guid companyId, Guid extensionId, string orderNo)
+    {
+        var access = _accessService.Issue(companyId, extensionId, orderNo);
+        return new OrderTrackingVerifiedResponse(order, access.Token, access.ExpireDate);
     }
 
     /// <summary>
@@ -242,13 +312,16 @@ public class OrderTrackingController : ControllerBase
     /// <summary>
     /// Siparişe iade talebi açar. Aynı sipariş için iptal edilmemiş bir talep varsa yenisi açılmaz.
     /// Yanıt: takip kodu ve paketin hangi kargoya, hangi müşteri numarasıyla, hangi tarihe kadar verileceği.
+    /// Doğrulama anahtarı ister.
     /// </summary>
     [AllowAnonymous]
     [HttpPost("return-claim")]
     public async Task<ActionResult<ApiResponse<WmsReturnClaimResultResponse>>> CreateReturnClaimAsync(
         [FromBody] CreateWmsReturnClaimRequest request,
+        [FromHeader(Name = OrderTrackingAccessHeader.Name)] string? accessToken,
         CancellationToken cancellationToken)
     {
+        _accessService.Ensure(accessToken, request.CompanyId, request.ExtensionId, request.OrderNo);
         await _siteSelectionService.EnsureInUseAsync(request.CompanyId, request.ExtensionId, cancellationToken);
 
         var data = await _returnClaimService.CreateAsync(
@@ -259,14 +332,16 @@ public class OrderTrackingController : ControllerBase
     }
 
     /// <summary>
-    /// Siparişe açılmış iade taleplerini ürün satırlarıyla listeler (en yeni önce).
+    /// Siparişe açılmış iade taleplerini ürün satırlarıyla listeler (en yeni önce). Doğrulama anahtarı ister.
     /// </summary>
     [AllowAnonymous]
     [HttpPost("return-claims")]
     public async Task<ActionResult<ApiResponse<List<WmsReturnClaimListResponse>>>> GetReturnClaimsAsync(
         [FromBody] OrderTrackingOrderRequest request,
+        [FromHeader(Name = OrderTrackingAccessHeader.Name)] string? accessToken,
         CancellationToken cancellationToken)
     {
+        _accessService.Ensure(accessToken, request.CompanyId, request.ExtensionId, request.OrderNo);
         await _siteSelectionService.EnsureInUseAsync(request.CompanyId, request.ExtensionId, cancellationToken);
 
         var data = await _returnClaimService.GetByOrderAsync(
@@ -276,14 +351,16 @@ public class OrderTrackingController : ControllerBase
     }
 
     /// <summary>
-    /// Siparişin iade taleplerini tüm detayıyla döner (kod açıklamaları, kargo bilgisi, ürün satırları).
+    /// Siparişin iade taleplerini tüm detayıyla döner (kod açıklamaları, kargo bilgisi, ürün satırları). Doğrulama anahtarı ister.
     /// </summary>
     [AllowAnonymous]
     [HttpPost("return-claims/detail")]
     public async Task<ActionResult<ApiResponse<List<WmsReturnClaimDetailResponse>>>> GetReturnClaimDetailsAsync(
         [FromBody] OrderTrackingOrderRequest request,
+        [FromHeader(Name = OrderTrackingAccessHeader.Name)] string? accessToken,
         CancellationToken cancellationToken)
     {
+        _accessService.Ensure(accessToken, request.CompanyId, request.ExtensionId, request.OrderNo);
         await _siteSelectionService.EnsureInUseAsync(request.CompanyId, request.ExtensionId, cancellationToken);
 
         var data = await _returnClaimService.GetDetailByOrderAsync(
@@ -293,14 +370,16 @@ public class OrderTrackingController : ControllerBase
     }
 
     /// <summary>
-    /// Siparişin iade taleplerine açılmış kargo gönderileri (en yeniden eskiye).
+    /// Siparişin iade taleplerine açılmış kargo gönderileri (en yeniden eskiye). Doğrulama anahtarı ister.
     /// </summary>
     [AllowAnonymous]
     [HttpPost("return-claims/cargos")]
     public async Task<ActionResult<ApiResponse<List<WmsReturnClaimCargoResponse>>>> GetReturnClaimCargosAsync(
         [FromBody] OrderTrackingOrderRequest request,
+        [FromHeader(Name = OrderTrackingAccessHeader.Name)] string? accessToken,
         CancellationToken cancellationToken)
     {
+        _accessService.Ensure(accessToken, request.CompanyId, request.ExtensionId, request.OrderNo);
         await _siteSelectionService.EnsureInUseAsync(request.CompanyId, request.ExtensionId, cancellationToken);
 
         var data = await _returnClaimCargoService.GetByOrderAsync(

@@ -745,6 +745,19 @@ namespace Domain.Exceptions
         /// <summary>Site siparişin iade durumunu (etiketini) değiştirmedi.</summary>
         public static AppException OrderTrackingSiteOrderUpdateRejected(string siteName, string? reason) => new("ORDERTRACK_016", $"{siteName} siparişi güncellemedi.{(string.IsNullOrWhiteSpace(reason) ? string.Empty : $" Sitenin cevabı: {reason.Trim()}")}", (int)HttpStatusCode.BadGateway);
 
+        // ── Telefonla doğrulama (SMS kodu yerine siparişin telefonu yazılır) ──
+        public static AppException OrderTrackingPhoneInvalid => new("ORDERTRACK_017", "Telefon numarası en az 10 haneli olmalıdır.", (int)HttpStatusCode.BadRequest);
+        public static AppException OrderTrackingPhoneMismatch => new("ORDERTRACK_018", "Telefon numarası siparişteki numarayla uyuşmuyor.", (int)HttpStatusCode.BadRequest);
+
+        /// <summary>Aynı siparişe kısa sürede çok yanlış numara girildi; bir süre telefonla doğrulama kapalıdır (SMS kodu çalışır).</summary>
+        public static AppException OrderTrackingPhoneAttemptsExceeded => new("ORDERTRACK_019", "Çok fazla yanlış telefon numarası girildi, lütfen bir süre sonra tekrar deneyin.", (int)HttpStatusCode.TooManyRequests);
+
+        /// <summary>
+        /// Müşteri sayfasının siparişle çalışan ucuna doğrulama anahtarı gelmedi, başka siparişin anahtarı geldi ya da süresi doldu.
+        /// 401 değil 403'tür: 401 panelde oturumu kapatır.
+        /// </summary>
+        public static AppException OrderTrackingAccessRequired => new("ORDERTRACK_020", "Sipariş doğrulanmadı ya da doğrulamanın süresi doldu; siparişi yeniden doğrulayın.", (int)HttpStatusCode.Forbidden);
+
         // ── Müşteri doğrulama kodu (SMS) ──
         public static AppException VerificationCodeNotFound => new("VERIFICATION_001", "Doğrulama kodu bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException VerificationCodeInvalid => new("VERIFICATION_002", "Doğrulama kodu geçersiz veya artık kullanılamaz.", (int)HttpStatusCode.BadRequest);

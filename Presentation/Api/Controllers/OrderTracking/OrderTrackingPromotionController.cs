@@ -26,25 +26,33 @@ public class OrderTrackingPromotionController : ControllerBase
     private readonly IWmsOrderTrackingPromotionService _promotionService;
     private readonly IOrderTrackingSiteSelectionService _siteSelectionService;
     private readonly IOrderTrackingLinkService _orderTrackingLinkService;
+    private readonly IOrderTrackingAccessService _accessService;
 
     public OrderTrackingPromotionController(
         IWmsOrderTrackingPromotionService promotionService,
         IOrderTrackingSiteSelectionService siteSelectionService,
-        IOrderTrackingLinkService orderTrackingLinkService)
+        IOrderTrackingLinkService orderTrackingLinkService,
+        IOrderTrackingAccessService accessService)
     {
         _promotionService = promotionService;
         _siteSelectionService = siteSelectionService;
         _orderTrackingLinkService = orderTrackingLinkService;
+        _accessService = accessService;
     }
 
-    /// <summary>Siparişin sayfasında gösterilecek kampanya şeridi ve ürünler; siparişteki ürünler önerilmez.</summary>
+    /// <summary>
+    /// Siparişin sayfasında gösterilecek kampanya şeridi ve ürünler; siparişteki ürünler önerilmez. Doğrulama anahtarı ister
+    /// (öneriler siparişin içeriğine göre seçilir).
+    /// </summary>
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicyName)]
     [HttpPost("promotions")]
     public async Task<ActionResult<ApiResponse<WmsOrderTrackingPromotionsResponse>>> GetAsync(
         [FromBody] OrderTrackingOrderRequest request,
+        [FromHeader(Name = OrderTrackingAccessHeader.Name)] string? accessToken,
         CancellationToken cancellationToken)
     {
+        _accessService.Ensure(accessToken, request.CompanyId, request.ExtensionId, request.OrderNo);
         await _siteSelectionService.EnsureInUseAsync(request.CompanyId, request.ExtensionId, cancellationToken);
 
         var data = await _promotionService.GetForOrderAsync(
