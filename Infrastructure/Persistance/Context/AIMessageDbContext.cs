@@ -1058,6 +1058,7 @@ namespace Persistance.Context
                 entity.Property(e => e.LogoUrl).HasMaxLength(500);
                 entity.Property(e => e.Address).HasMaxLength(500);
                 entity.Property(e => e.PostalCode).HasMaxLength(20);
+                entity.Property(e => e.LoginFlowCode).HasMaxLength(50);
                 entity.Property(e => e.Country).HasMaxLength(100);
                 entity.Property(e => e.City).HasMaxLength(100);
                 entity.Property(e => e.District).HasMaxLength(100);

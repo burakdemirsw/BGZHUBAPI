@@ -27,6 +27,13 @@ namespace Domain.Entities
 
         public bool IsBlocked { get; set; }
 
+        /// <summary>
+        /// Şirkete özel giriş akışı (örn. <c>instagram_review</c>: Meta incelemecisi girişte Eklenti Ayarları'na, Instagram
+        /// bağlanınca Sohbetler'e gider). Ekranı yoktur, yalnız veritabanından verilir; boşsa giriş her zamanki gibidir.
+        /// Kodun anlamı client'tadır (<c>constants/login-flows.ts</c>), girişte <c>AuthResponse.LoginFlow</c> ile gider.
+        /// </summary>
+        public string? LoginFlowCode { get; set; }
+
         // Navigation
         // Sohbet ve AI iliskileri Ai.Domain katmaninda yasar; Domain oraya bagimli olamayacagi icin navigation tutulmaz.
         public virtual ICollection<CompanySetting> CompanySettings { get; set; } = [];

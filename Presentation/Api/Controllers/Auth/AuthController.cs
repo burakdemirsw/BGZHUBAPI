@@ -42,7 +42,7 @@ public class AuthController : ControllerBase
         var result = await _authService.LoginAsync(request.Email, request.Password, request.ApplicationCode);
 
         var data = result.Session is { } session
-            ? MapAuthResponse(session.User, session.Token, session.Token.RefreshToken)
+            ? MapAuthResponse(session.User, session.Token, session.Token.RefreshToken, session.LoginFlow)
             : AuthResponse.TwoFactorRequired(result.TwoFactor!);
         return Ok(ApiResponse<AuthResponse>.Success(data));
     }
@@ -59,7 +59,7 @@ public class AuthController : ControllerBase
 
         var session = await _authService.CompleteTwoFactorLoginAsync(request.ChallengeId, request.Code);
 
-        var data = MapAuthResponse(session.User, session.Token, session.Token.RefreshToken);
+        var data = MapAuthResponse(session.User, session.Token, session.Token.RefreshToken, session.LoginFlow);
         return Ok(ApiResponse<AuthResponse>.Success(data));
     }
 
@@ -144,7 +144,7 @@ public class AuthController : ControllerBase
         return Ok(ApiResponse<AuthResponse>.Success(data));
     }
 
-    private static AuthResponse MapAuthResponse(User user, Token token, string refreshToken)
+    private static AuthResponse MapAuthResponse(User user, Token token, string refreshToken, string? loginFlow = null)
     {
         return new AuthResponse(
             user.Id,
@@ -154,7 +154,8 @@ public class AuthController : ControllerBase
             token.Expiration,
             user.Name,
             user.LastName,
-            user.LastLoginDate);
+            user.LastLoginDate,
+            LoginFlow: loginFlow);
     }
 }
 
@@ -188,8 +189,10 @@ public record AuthResponse(
     string Name,
     string LastName,
     DateTime LastLoginDate,
-    TwoFactorChallengeResponse? TwoFactor = null)
+    TwoFactorChallengeResponse? TwoFactor = null,
+    string? LoginFlow = null)
 {
+    // LoginFlow: şirkete özel giriş akışı (Companies.LoginFlowCode); client girişten sonra açılacak sayfayı ondan seçer.
     /// <summary>Oturum açılmadı, e-postadaki kod bekleniyor: yalnız <see cref="TwoFactor"/> doludur, kullanıcı bilgisi dönmez.</summary>
     public static AuthResponse TwoFactorRequired(TwoFactorChallengeResponse challenge) => new(
         Guid.Empty, null, string.Empty, string.Empty, default, string.Empty, string.Empty, default, challenge);

@@ -17,5 +17,6 @@ public sealed record TwoFactorChallengeResponse(Guid ChallengeId, string MaskedE
 /// </summary>
 public sealed record LoginResult(LoginSession? Session, TwoFactorChallengeResponse? TwoFactor);
 
-/// <summary>Açılmış oturum.</summary>
-public sealed record LoginSession(Domain.Entities.Token Token, Domain.Entities.User User, Domain.Entities.Subscription? Subscription);
+/// <summary>Açılmış oturum. LoginFlow: şirkete özel giriş akışının kodu (<c>Companies.LoginFlowCode</c>); çoğu şirkette boştur.</summary>
+public sealed record LoginSession(
+    Domain.Entities.Token Token, Domain.Entities.User User, Domain.Entities.Subscription? Subscription, string? LoginFlow = null);

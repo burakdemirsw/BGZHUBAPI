@@ -179,10 +179,13 @@ namespace Persistance.Concretes.Services
             await _userRepository.SaveChangesAsync();
 
             var subscription = await GetActiveSubscriptionOrDefaultAsync(user.CompanyId);
+            var loginFlow = user.CompanyId is { } companyId
+                ? await _companyRepository.GetWhere(c => c.Id == companyId, tracking: false).Select(c => c.LoginFlowCode).FirstOrDefaultAsync()
+                : null;
 
             // En sonda: giriş yarıda kalırsa diğer cihazın oturumu kapanmasın
             await _userSessions.StartAsync(user.Id, sessionId);
-            return new LoginSession(token, user, subscription);
+            return new LoginSession(token, user, subscription, loginFlow);
         }
 
         public async Task<(Token token, User user)> RegisterAsync(User user, string password, string? applicationCode = null)
