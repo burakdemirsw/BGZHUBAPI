@@ -94,6 +94,7 @@
     <EmbeddedResource Include="Migrations\Wms\2026-12-14\AddReturnClaimOrderStatusSettings.sql" LogicalName="ReturnClaimOrderStatus.Tables.sql" />
     <EmbeddedResource Include="Migrations\Wms\2026-12-14\AddReturnClaimSmsSwitches.sql" LogicalName="ReturnClaimSmsSwitches.Settings.sql" />
     <EmbeddedResource Include="Migrations\Wms\2026-12-22\AddOrderVerifyMethodSetting.sql" LogicalName="OrderVerifyMethod.Settings.sql" />
+    <EmbeddedResource Include="Migrations\Wms\2026-12-22\AddOrderTrackingPanelThemeSetting.sql" LogicalName="OrderTrackingPanelTheme.Settings.sql" />
     <EmbeddedResource Include="Migrations\Wms\2026-12-14\AddOrderTrackingPromotions.sql" LogicalName="OrderTrackingPromotions.Tables.sql" />
     <EmbeddedResource Include="Migrations\Wms\2026-12-16\AddReturnClaimExcludedProducts.sql" LogicalName="ReturnClaimExcludedProducts.Tables.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-14\AddStorefrontOrderCancellations.sql" LogicalName="StorefrontOrderCancellations.Tables.sql" />

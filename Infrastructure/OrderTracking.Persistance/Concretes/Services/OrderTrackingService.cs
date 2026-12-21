@@ -352,7 +352,8 @@ namespace OrderTracking.Persistance.Concretes.Services
                         item,
                         returnEligibility.ClaimedQuantities.GetValueOrDefault(item.LineId),
                         !returnEligibility.ExcludedLineIds.Contains(item.LineId)))
-                    .ToList());
+                    .ToList(),
+                OrderTrackingProgress.From(order));
 
         /// <summary>Teslimat adresi; açık adres metni taşınmaz, yalnızca il/ilçe/semt döner.</summary>
         private static OrderTrackingAddressResponse? MapAddress(OrderTrackingProviderAddress? address) =>

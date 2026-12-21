@@ -182,7 +182,8 @@ namespace OrderTracking.Persistance.Concretes.Services.Queries
                 promotion,
                 company.GetBool(CompanySettingKeys.ReturnClaimRequiresDelivery, false),
                 excludedProducts,
-                OrderVerifyMethods.Normalize(Text(WmsOrderTrackingSettingKeys.OrderVerifyMethod)) ?? OrderVerifyMethods.Both);
+                OrderVerifyMethods.Normalize(Text(WmsOrderTrackingSettingKeys.OrderVerifyMethod)) ?? OrderVerifyMethods.Both,
+                OrderTrackingPanelThemes.Normalize(Text(WmsOrderTrackingSettingKeys.PanelTheme)) ?? OrderTrackingPanelThemes.Classic);
         }
 
         // ── Kayıt ──
@@ -302,10 +303,21 @@ namespace OrderTracking.Persistance.Concretes.Services.Queries
                         OrderVerifyMethods.Both)
                 ];
 
+            List<PanelValue> theme = request.Theme is null
+                ? []
+                :
+                [
+                    new(WmsOrderTrackingSettingKeys.PanelTheme, "Tasarım",
+                        OrderTrackingPanelThemes.Normalize(request.Theme)
+                            ?? throw WmsErrors.OrderTrackingPanelSettingInvalid("Tasarım geçersiz."),
+                        OrderTrackingPanelThemes.Classic)
+                ];
+
             return
             [
                 ..smsSwitches,
                 ..verifyMethod,
+                ..theme,
                 TextValue(WmsOrderTrackingSettingKeys.BrandName, "Marka adı", request.BrandName, MaxBrandNameLength),
                 new(WmsOrderTrackingSettingKeys.LogoUrl, "Logo adresi",
                     NormalizeUrl("Logo adresi", request.LogoUrl, isHttpsOnly: false)),

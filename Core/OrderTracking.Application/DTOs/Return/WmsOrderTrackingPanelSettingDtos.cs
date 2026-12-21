@@ -19,6 +19,7 @@ public sealed record WmsOrderTrackingPanelSettingsRequest(Guid CompanyId);
 /// </param>
 /// <param name="ReturnExcludedProducts">İade talebi açılamayan ürünler (stok kodu / barkod ve ürün adında geçen kelime).</param>
 /// <param name="VerifyMethod">Müşterinin siparişini nasıl doğrulayacağı (Domain.Enums.OrderVerifyMethods: both / sms / phone).</param>
+/// <param name="Theme">Müşteri sayfasının tasarımı (Wms.Domain.Enums.OrderTrackingPanelThemes); kaydedilmediyse classic.</param>
 public sealed record WmsOrderTrackingPanelSettingsResponse(
     string CompanyName,
     string? BrandName,
@@ -43,7 +44,8 @@ public sealed record WmsOrderTrackingPanelSettingsResponse(
     WmsOrderTrackingPromotionDto Promotion,
     bool ReturnRequiresDelivery,
     WmsReturnClaimExcludedProductsDto ReturnExcludedProducts,
-    string VerifyMethod);
+    string VerifyMethod,
+    string Theme);
 
 /// <summary>Ekranın bütün alanları birlikte kaydedilir; boş metin varsayılana döner.</summary>
 /// <param name="OrderStatusSettings">Site bazındaki sipariş durumu ayarları; null ise dokunulmaz.</param>
@@ -52,6 +54,7 @@ public sealed record WmsOrderTrackingPanelSettingsResponse(
 /// <param name="ReturnRequiresDelivery">İade talebi yalnız teslim edilen siparişe mi açılır; null ise dokunulmaz.</param>
 /// <param name="ReturnExcludedProducts">İade talebi açılamayan ürünler; null ise dokunulmaz.</param>
 /// <param name="VerifyMethod">Doğrulama yöntemi (both / sms / phone); null ise dokunulmaz.</param>
+/// <param name="Theme">Müşteri sayfasının tasarımı (classic / route / receipt / showcase); null ise dokunulmaz.</param>
 public sealed record SaveWmsOrderTrackingPanelSettingsRequest(
     Guid CompanyId,
     string? BrandName,
@@ -75,7 +78,8 @@ public sealed record SaveWmsOrderTrackingPanelSettingsRequest(
     WmsReturnClaimSmsEnabledDto? SmsEnabled = null,
     bool? ReturnRequiresDelivery = null,
     WmsReturnClaimExcludedProductsDto? ReturnExcludedProducts = null,
-    string? VerifyMethod = null);
+    string? VerifyMethod = null,
+    string? Theme = null);
 
 /// <summary>İade talebi SMS metinleri; {claimNumber}, {orderNumber}, {brandName}, {note} ve {cargoCode} yer tutucularını taşır.</summary>
 public sealed record WmsReturnClaimSmsTemplatesDto(string? Created, string? Approved, string? Rejected);

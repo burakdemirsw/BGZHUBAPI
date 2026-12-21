@@ -74,7 +74,8 @@ namespace OrderTracking.Persistance.Concretes.Services.Queries
                 companySettings.GetBool(CompanySettingKeys.ReturnClaimRequestEnabled, true),
                 Math.Max(0, companySettings.GetInt(
                     CompanySettingKeys.VerificationCodeResendIntervalSeconds, DefaultResendSeconds)),
-                OrderVerifyMethods.Normalize(Read(values, WmsOrderTrackingSettingKeys.OrderVerifyMethod)) ?? OrderVerifyMethods.Both);
+                OrderVerifyMethods.Normalize(Read(values, WmsOrderTrackingSettingKeys.OrderVerifyMethod)) ?? OrderVerifyMethods.Both,
+                OrderTrackingPanelThemes.Normalize(Read(values, WmsOrderTrackingSettingKeys.PanelTheme)) ?? OrderTrackingPanelThemes.Classic);
         }
 
         private static string? Read(System.Collections.Generic.IDictionary<string, string?> values, string key) =>

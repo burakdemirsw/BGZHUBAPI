@@ -15,6 +15,9 @@
         /// <summary>Müşteri sayfasının vurgu rengi (#RRGGBB); boşsa uygulamanın rengi kullanılır.</summary>
         public const string AccentColor = "accent_color";
 
+        /// <summary>Müşteri sayfasının tasarımı (<see cref="OrderTrackingPanelThemes"/>); boşsa Klasik.</summary>
+        public const string PanelTheme = "panel_theme";
+
         /// <summary>Sorgulama ekranının başlığı; boşsa sayfanın kendi metni yazar.</summary>
         public const string SearchTitle = "search_title";
 

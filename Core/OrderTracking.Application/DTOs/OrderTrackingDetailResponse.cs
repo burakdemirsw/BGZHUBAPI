@@ -21,6 +21,9 @@ namespace OrderTracking.Application.DTOs;
 /// kapıda ödeme gibi tüm ek kalemler dahildir (sağlayıcının kendi genel toplamı okunur). Bu yüzden
 /// ekranda <paramref name="CargoAmount"/> ile toplanmaz — kargo ücreti yalnızca bilgi amaçlı döner.
 /// KDV hariç ürün toplamı <paramref name="TotalAmountExcludingVat"/>'tadır.
+///
+/// <paramref name="Progress"/> siparişin aşamasıdır (<see cref="OrderTrackingProgress"/>: received / preparing / shipped /
+/// delivered); iptal ya da iade edilen siparişte null. Müşteri sayfasının Rota tasarımı aşama çizgisini bununla çizer.
 /// </summary>
 public sealed record OrderTrackingDetailResponse(
     string OrderNumber,
@@ -45,4 +48,5 @@ public sealed record OrderTrackingDetailResponse(
     string? PaymentTypeName,
     string? OrderNote,
     OrderTrackingAddressResponse? DeliveryAddress,
-    List<OrderTrackingItemResponse> Items);
+    List<OrderTrackingItemResponse> Items,
+    string? Progress = null);

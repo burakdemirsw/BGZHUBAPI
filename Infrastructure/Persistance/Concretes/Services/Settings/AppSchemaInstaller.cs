@@ -29,6 +29,7 @@ namespace Persistance.Concretes.Services.Settings
             "ReturnClaimOrderStatus.Tables.sql",
             "ReturnClaimSmsSwitches.Settings.sql",
             "OrderVerifyMethod.Settings.sql",
+            "OrderTrackingPanelTheme.Settings.sql",
             "OrderTrackingPromotions.Tables.sql",
             "ReturnClaimExcludedProducts.Tables.sql",
             "StorefrontOrderCancel.Fields.sql",

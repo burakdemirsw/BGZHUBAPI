@@ -11,6 +11,7 @@ namespace OrderTracking.Application.DTOs.Return;
 /// Müşterinin siparişini nasıl doğrulayacağı (Domain.Enums.OrderVerifyMethods): both (müşteri seçer), sms, phone. Doğrulama uçları
 /// da uygular.
 /// </param>
+/// <param name="Theme">Sayfanın tasarımı (Wms.Domain.Enums.OrderTrackingPanelThemes): classic, route, receipt, showcase.</param>
 public sealed record WmsOrderTrackingBrandResponse(
     Guid CompanyId,
     string BrandName,
@@ -25,4 +26,5 @@ public sealed record WmsOrderTrackingBrandResponse(
     string? PrivacyNoticeUrl,
     bool IsReturnRequestEnabled,
     int VerificationResendSeconds,
-    string VerifyMethod);
+    string VerifyMethod,
+    string Theme);

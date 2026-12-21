@@ -1,0 +1,6 @@
+Sürüm 1.0.0.234 - 22.12.2026 02:10
+
+Sipariş Takip & İade
+- Müşteri sayfasının tasarımı (Klasik, Rota, Fiş, Vitrin) mağazanın ayarı olarak saklanıyor; seçilmezse Klasik.
+- Sipariş bilgisinde siparişin aşaması da geliyor (Alındı, Hazırlanıyor, Kargoda, Teslim edildi); Rota tasarımı aşama
+  çizgisini bununla gösteriyor. Kargo numarası verilen sipariş Kargoda sayılıyor.
