@@ -44,11 +44,12 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
             _policyService = policyService;
             _orderTrackingService = orderTrackingService;
             _companyAccessService = companyAccessService;
-            _providers = providers.ToDictionary(p => p.ProviderCode, StringComparer.OrdinalIgnoreCase);
+            // Kod Normalize ile eşlenir: ikas'ın kayıtlı kodu "İkas"tır, OrdinalIgnoreCase "İ"yi "i" saymaz.
+            _providers = providers.ToDictionary(p => OrderTrackingProviderCodes.Normalize(p.ProviderCode), StringComparer.Ordinal);
         }
 
         /// <inheritdoc />
-        public bool IsSupported(string extensionCode) => _providers.ContainsKey(extensionCode);
+        public bool IsSupported(string extensionCode) => _providers.ContainsKey(OrderTrackingProviderCodes.Normalize(extensionCode));
 
         /// <inheritdoc />
         public decimal CalculateAmount(decimal refundAmount, int bonusPercent) =>
@@ -114,7 +115,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
             DateTime validUntil,
             CancellationToken cancellationToken)
         {
-            if (!_providers.TryGetValue(claim.ExtensionCode, out var provider))
+            if (!_providers.TryGetValue(OrderTrackingProviderCodes.Normalize(claim.ExtensionCode), out var provider))
                 throw WmsErrors.ReturnClaimGiftVoucherInvalid(
                     "Bu sitede hediye çeki buradan açılamıyor. Çeki sitenizin panelinden açıp kodunu yazın.");
 

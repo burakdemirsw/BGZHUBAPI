@@ -30,6 +30,12 @@ public partial class IkasService
             () => ListSiteProductsAsync(companyId, null, NormalizePage(page), Math.Clamp(limit, 1, MaxProductPageLimit), cancellationToken));
 
     /// <inheritdoc />
+    public Task<IkasSiteProductPage> GetNewestSiteProductsAsync(Guid companyId, int limit, CancellationToken cancellationToken = default)
+        => ExecuteWithLogContextAsync(companyId, "ikas_get_newest_site_products",
+            () => ListSiteProductsAsync(
+                companyId, null, 1, Math.Clamp(limit, 1, MaxProductPageLimit), cancellationToken, IkasGraphQlQueries.ListNewestSiteProductsQuery));
+
+    /// <inheritdoc />
     public Task<IkasSiteProduct?> GetSiteProductAsync(Guid companyId, string productId, CancellationToken cancellationToken = default)
         => ExecuteWithLogContextAsync(companyId, "ikas_get_site_product", async () =>
         {
@@ -38,7 +44,7 @@ public partial class IkasService
         });
 
     private async Task<IkasSiteProductPage> ListSiteProductsAsync(
-        Guid companyId, string? productId, int page, int limit, CancellationToken cancellationToken)
+        Guid companyId, string? productId, int page, int limit, CancellationToken cancellationToken, string? query = null)
     {
         var site = await GetSiteInfoAsync(companyId, cancellationToken);
         var variables = new
@@ -48,7 +54,7 @@ public partial class IkasService
             withDescription = productId is not null,
         };
         var response = await RunGraphQlQueryAsync<IkasGraphQlResponse<IkasSiteProductData>>(
-            companyId, IkasGraphQlQueries.ListSiteProductsQuery, variables, cancellationToken);
+            companyId, query ?? IkasGraphQlQueries.ListSiteProductsQuery, variables, cancellationToken);
 
         // Okunamayan cevap "ürün yok" sayılmaz: çağıran bütün ürünleri satıştan kalkmış sanmasın.
         var result = response?.Data?.ListProduct ?? throw AppErrors.IkasSiteProductsUnreadable;

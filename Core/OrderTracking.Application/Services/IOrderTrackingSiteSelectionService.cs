@@ -21,7 +21,7 @@ namespace OrderTracking.Application.Services
 
         /// <summary>
         /// Site uygulamada kapatılmışsa <c>AppErrors.OrderTrackingSiteNotInUse</c>, uygulama o sitede hiç çalışmıyorsa
-        /// (Shopify) <c>AppErrors.OrderTrackingProviderNotSupported</c>, extension yoksa
+        /// <c>AppErrors.OrderTrackingProviderNotSupported</c>, extension yoksa
         /// <c>AppErrors.OrderTrackingExtensionNotFound</c> fırlatır.
         /// </summary>
         Task EnsureInUseAsync(Guid companyId, Guid extensionId, CancellationToken cancellationToken = default);

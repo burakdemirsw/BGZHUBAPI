@@ -100,6 +100,11 @@ public interface IIkasService
     Task<IkasSiteProductPage> GetSiteProductsAsync(Guid companyId, int page, int limit, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// <see cref="GetSiteProductsAsync"/> gibi, ama en son eklenen ürün önce (yalnız ilk sayfa; öneri listeleri için).
+    /// </summary>
+    Task<IkasSiteProductPage> GetNewestSiteProductsAsync(Guid companyId, int limit, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Tek ürünü web sitesindeki hâliyle, açıklamasıyla birlikte getirir; bulunamazsa null.
     /// </summary>
     Task<IkasSiteProduct?> GetSiteProductAsync(Guid companyId, string productId, CancellationToken cancellationToken = default);

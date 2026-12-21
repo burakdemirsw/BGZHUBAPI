@@ -1,0 +1,16 @@
+Sürüm 1.0.0.222 - 21.12.2026 22:18
+
+Sipariş Takip & İade
+- Shopify sitelerinde de kullanılıyor: müşteri siparişini takip edip iade / değişim talebi açabiliyor, sipariş bağlantısı
+  gönderilebiliyor. Kartla ödenen siparişte iade karta, havale ve kapıda ödemede müşterinin hesabına yapılıyor.
+- Değişim: ikas sitelerinde müşteriye değişim seçenekleri artık gösteriliyor (önceden hiç çıkmıyordu); Shopify'da da müşteri
+  aynı fiyattaki beden / rengi seçebiliyor. Değişim siparişini ikas ve Shopify'da mağaza kendi panelinden açıyor.
+- Hediye çeki ikas ve Shopify sitelerinde de tek düğmeyle açılıyor: çek siparişin müşterisine özel, bir kez kullanılıyor, kodu
+  müşteriye SMS ile gidiyor.
+- Sipariş sayfasında önerilen ürünler ikas ve Shopify sitelerinde de gösteriliyor (benzer, indirimdeki ya da en yeni ürünler).
+- Shopify'da iade talebinin adımı siparişe etiket olarak yazılabiliyor (İade Talebi Alındı, Kısmi İade Talebi, İade Onaylandı,
+  İade Reddedildi); Ayarlar → Sipariş Durumu'ndan açılıyor.
+- İade raporundaki iade oranı Shopify sitelerinde de hesaplanıyor.
+
+Web Sitesi AI Asistanı
+- Shopify sitelerinde de müşteri sohbetten iade / değişim talebi açabiliyor (Sipariş Takip & İade'de site kullanılıyorsa).

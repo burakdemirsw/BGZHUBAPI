@@ -12,13 +12,30 @@ using OrderTracking.Application.Services;
 namespace OrderTracking.Persistance.Concretes.Services.Providers
 {
     /// <summary>
-    /// Shopify siparişini (<see cref="ShopifySiteOrder"/>) sipariş takip modeline çevirir. Bugün yalnız Web Sitesi AI Asistanı'nın
-    /// sipariş durumu ve iptali okur; Sipariş Takip &amp; İade Shopify'da açılmaz (<see cref="OrderTrackingProviderCodes.Supported"/>).
+    /// Shopify siparişini (<see cref="ShopifySiteOrder"/>) sipariş takip modeline çevirir: Sipariş Takip &amp; İade'nin takip ekranı,
+    /// sipariş bağlantısı ve iade talebi ile Web Sitesi AI Asistanı'nın sipariş durumu ve iptali okur.
     /// </summary>
     public sealed class ShopifyOrderTrackingProvider : IOrderTrackingOrderProvider
     {
         /// <summary>Kapıda ödemenin ödeme yöntemi adında geçen yazılar; Shopify ödeme türünü kodla vermez, adı mağaza yazar.</summary>
         private static readonly string[] CashOnDeliveryNames = ["cash on delivery", "(cod)", "kapıda", "kapida"];
+
+        /// <summary>Havale / EFT gibi elle alınan ödemenin adında geçen yazılar (mağazanın yazdığı ad); iade hesaba yapılır.</summary>
+        private static readonly string[] BankPaymentNames = ["bank deposit", "money order", "havale", "eft", "banka", "nakit", "cash"];
+
+        /// <summary>Mağazanın panelde "ödendi" diye işaretlediği sipariş.</summary>
+        private const string ManualGateway = "manual";
+
+        private const string GiftCardGateway = "gift_card";
+
+        /// <summary>Shopify'ın kendi ödeme kodlarının müşteriye gösterilen adı; mağazanın yazdığı adlar olduğu gibi gösterilir.</summary>
+        private static readonly Dictionary<string, string> GatewayNames = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["shopify_payments"] = "Kredi Kartı",
+            [GiftCardGateway] = "Hediye Kartı",
+            [ManualGateway] = "Elle Girilen Ödeme",
+            ["bogus"] = "Deneme Ödemesi",
+        };
 
         private static readonly Dictionary<string, (OrderTrackingOrderState State, string Name)> Statuses = new(StringComparer.Ordinal)
         {
@@ -38,10 +55,12 @@ namespace OrderTracking.Persistance.Concretes.Services.Providers
         private static readonly (OrderTrackingOrderState State, string Name) UnknownStatus = (OrderTrackingOrderState.InProgress, "İşleniyor");
 
         private readonly IShopifyOrderService _orderService;
+        private readonly IShopifyOrderDetailService _orderDetailService;
 
-        public ShopifyOrderTrackingProvider(IShopifyOrderService orderService)
+        public ShopifyOrderTrackingProvider(IShopifyOrderService orderService, IShopifyOrderDetailService orderDetailService)
         {
             _orderService = orderService;
+            _orderDetailService = orderDetailService;
         }
 
         /// <inheritdoc />
@@ -54,12 +73,19 @@ namespace OrderTracking.Persistance.Concretes.Services.Providers
             CancellationToken cancellationToken = default)
             => await _orderService.FindOrderAsync(companyId, orderNumber, cancellationToken) is { } order ? Map(order) : null;
 
+        /// <inheritdoc />
+        public Task<int?> CountOrdersAsync(
+            Guid companyId,
+            DateTime startUtc,
+            DateTime endUtc,
+            CancellationToken cancellationToken = default)
+            => _orderDetailService.CountOrdersAsync(companyId, startUtc, endUtc, cancellationToken);
+
         private static OrderTrackingProviderOrder Map(ShopifySiteOrder order)
         {
             var statusKey = ShopifyOrderStatusKeys.Resolve(order);
             var (state, statusName) = Statuses.GetValueOrDefault(statusKey, UnknownStatus);
             var package = order.MainPackage;
-            var paymentName = order.PaymentNames.Count == 0 ? null : string.Join(", ", order.PaymentNames);
 
             return new OrderTrackingProviderOrder(
                 order.Number,
@@ -79,13 +105,40 @@ namespace OrderTracking.Persistance.Concretes.Services.Providers
                 (double)(order.Total - order.TaxTotal - order.ShippingTotal),
                 (double)order.TaxTotal,
                 (double)order.ShippingTotal,
-                paymentName is null ? null : new OrderTrackingProviderPayment(null, null, paymentName),
+                MapPayment(order),
                 IsCashOnDelivery(order) ? new OrderTrackingCashOnDelivery(null, order.Total) : null,
                 order.Note,
                 MapAddress(order),
                 order.Lines.Select(line => MapItem(line, state)).ToList(),
                 StatusKey: statusKey);
         }
+
+        private static OrderTrackingProviderPayment? MapPayment(ShopifySiteOrder order)
+        {
+            if (order.PaymentNames.Count == 0)
+                return null;
+
+            var name = string.Join(", ", order.PaymentNames.Select(n => GatewayNames.GetValueOrDefault(n, n)).Distinct());
+            return new OrderTrackingProviderPayment(ResolvePaymentType(order), null, name);
+        }
+
+        /// <summary>
+        /// İadenin nereye yapılacağı: kapıda, havale ya da elle girilen ödemede hesaba (IBAN), yalnız hediye kartıyla ödenen
+        /// siparişte hediye kartına, öteki ödeme sağlayıcılarında (Shopify Payments, iyzico, PayTR…) karta.
+        /// </summary>
+        private static string ResolvePaymentType(ShopifySiteOrder order)
+        {
+            if (IsCashOnDelivery(order) || order.PaymentNames.Any(IsBankPayment))
+                return OrderTrackingPaymentTypeCodes.Bank;
+
+            return order.PaymentNames.All(name => string.Equals(name, GiftCardGateway, StringComparison.OrdinalIgnoreCase))
+                ? OrderTrackingPaymentTypeCodes.GiftCode
+                : OrderTrackingPaymentTypeCodes.CreditCard;
+        }
+
+        private static bool IsBankPayment(string name) =>
+            string.Equals(name, ManualGateway, StringComparison.OrdinalIgnoreCase)
+            || BankPaymentNames.Any(part => name.Contains(part, StringComparison.OrdinalIgnoreCase));
 
         private static bool IsCashOnDelivery(ShopifySiteOrder order) =>
             order.PaymentNames.Any(name => CashOnDeliveryNames.Any(part => name.Contains(part, StringComparison.OrdinalIgnoreCase)));

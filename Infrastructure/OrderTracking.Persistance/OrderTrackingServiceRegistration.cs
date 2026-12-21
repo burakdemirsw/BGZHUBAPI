@@ -24,19 +24,26 @@ public static class OrderTrackingServiceRegistration
         // için IOrderTrackingOrderProvider eklenir ve kodu OrderTrackingProviderCodes.Supported'a yazılır.
         services.AddScoped<IOrderTrackingOrderProvider, TicimaxOrderTrackingProvider>();
         services.AddScoped<IOrderTrackingOrderProvider, IkasOrderTrackingProvider>();
-        // Shopify: yalnız Web Sitesi AI Asistanı okur (sipariş durumu ve iptal); uygulama bu sitede açılmaz.
         services.AddScoped<IOrderTrackingOrderProvider, ShopifyOrderTrackingProvider>();
         services.AddScoped<IOrderTrackingOrderReader, OrderTrackingOrderReader>();
         services.AddScoped<IOrderTrackingService, OrderTrackingService>();
-        // İade talebinin sitedeki sipariş durumuna yazılması; durumu değiştirilebilen her site için bir sağlayıcı.
+        // İade talebinin sitedeki sipariş durumuna yazılması; durumu değiştirilebilen her site için bir sağlayıcı (Shopify'da
+        // sipariş etiketi). ikas'ın API'si siparişin durumunu değiştirmediği için ikas'ta yoktur.
         services.AddScoped<IOrderReturnStatusProvider, TicimaxOrderReturnStatusProvider>();
-        // İade yerine değişim siparişi ve hediye çeki; arayüzü uygulamayan sitede mağaza kaydı kendi panelinden açar.
+        services.AddScoped<IOrderReturnStatusProvider, ShopifyOrderReturnStatusProvider>();
+        // İade yerine değişim siparişi ve hediye çeki; arayüzü uygulamayan sitede mağaza kaydı kendi panelinden açar. Değişim
+        // siparişini yalnız Ticimax'ta biz açarız; ikas ve Shopify'da müşteri seçeneği seçer, siparişi mağaza açar.
         services.AddScoped<IOrderExchangeProvider, TicimaxOrderExchangeProvider>();
         services.AddScoped<IOrderExchangeProvider, IkasOrderExchangeProvider>();
+        services.AddScoped<IOrderExchangeProvider, ShopifyOrderExchangeProvider>();
         services.AddScoped<IOrderGiftVoucherProvider, TicimaxOrderGiftVoucherProvider>();
+        services.AddScoped<IOrderGiftVoucherProvider, IkasOrderGiftVoucherProvider>();
+        services.AddScoped<IOrderGiftVoucherProvider, ShopifyOrderGiftVoucherProvider>();
         services.AddScoped<IOrderReturnStatusService, OrderReturnStatusService>();
         // Müşterinin sipariş sayfasında önerilen ürünler; arayüzü uygulamayan sitede ürün önerilmez.
         services.AddScoped<IOrderRecommendationProvider, TicimaxOrderRecommendationProvider>();
+        services.AddScoped<IOrderRecommendationProvider, IkasOrderRecommendationProvider>();
+        services.AddScoped<IOrderRecommendationProvider, ShopifyOrderRecommendationProvider>();
         services.AddScoped<IOrderRecommendationService, OrderRecommendationService>();
         // Siparişi kargoya bildirmek için sağlayıcıdan okunan durum / kapıda ödeme / alıcı bilgisi.
         services.AddScoped<IOrderShipmentSourceService, OrderShipmentSourceService>();

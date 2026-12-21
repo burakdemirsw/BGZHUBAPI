@@ -59,7 +59,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Queries
                 .FirstOrDefaultAsync(cancellationToken)
                 ?? throw AppErrors.OrderTrackingExtensionNotFound;
 
-            // Siparişi yalnız site sohbetinde okunan sitede (Shopify) takip sayfası ve iade talebi yoktur.
+            // Siparişi yalnız site sohbetinde okunan sitede takip sayfası ve iade talebi yoktur.
             if (!OrderTrackingProviderCodes.IsSupported(extensionCode))
                 throw AppErrors.OrderTrackingProviderNotSupported(OrderTrackingProviderCodes.Normalize(extensionCode));
 

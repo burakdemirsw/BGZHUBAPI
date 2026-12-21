@@ -736,6 +736,15 @@ namespace Domain.Exceptions
         public static AppException OrderReturnRejected(string reason) => new(OrderReturnRejectedCode, reason, (int)HttpStatusCode.BadRequest);
         public const string OrderReturnRejectedCode = "ORDERTRACK_013";
 
+        /// <summary>Sitedeki sipariş bir müşteri kaydına bağlı değil: kişiye özel çek / kupon açılamaz.</summary>
+        public static AppException OrderTrackingOrderCustomerMissing(string siteName) => new("ORDERTRACK_014", $"Siparişin {siteName} sitesinde bağlı olduğu müşteri kaydı bulunamadı; bu işlemi sitenizin kendi panelinden yapın.", (int)HttpStatusCode.Conflict);
+
+        /// <summary>Site hediye çekini (kupon / indirim kodu) açmadı ya da istenen tutarla açmadı; müşteriye kod gitmez.</summary>
+        public static AppException OrderTrackingGiftVoucherRejected(string siteName, string? reason) => new("ORDERTRACK_015", $"Hediye çeki {siteName} sitesinde açılamadı, müşteriye kod gönderilmedi.{(string.IsNullOrWhiteSpace(reason) ? string.Empty : $" Sitenin cevabı: {reason.Trim()}")} Çeki sitenizin panelinden açıp kodunu yazabilirsiniz.", (int)HttpStatusCode.BadGateway);
+
+        /// <summary>Site siparişin iade durumunu (etiketini) değiştirmedi.</summary>
+        public static AppException OrderTrackingSiteOrderUpdateRejected(string siteName, string? reason) => new("ORDERTRACK_016", $"{siteName} siparişi güncellemedi.{(string.IsNullOrWhiteSpace(reason) ? string.Empty : $" Sitenin cevabı: {reason.Trim()}")}", (int)HttpStatusCode.BadGateway);
+
         // ── Müşteri doğrulama kodu (SMS) ──
         public static AppException VerificationCodeNotFound => new("VERIFICATION_001", "Doğrulama kodu bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException VerificationCodeInvalid => new("VERIFICATION_002", "Doğrulama kodu geçersiz veya artık kullanılamaz.", (int)HttpStatusCode.BadRequest);

@@ -1060,8 +1060,15 @@ Ekran: Ayarlar → Sipariş Durumu (`panel-settings` → `orderStatusSettings`, 
 edilir ya da silinirse ve siparişin iptal / ret dışında başka talebi yoksa sipariş önceki durumuna döner (ayar sonradan kapatılmış
 olsa da); başka geçerli talebi olan siparişte ret de durumu değiştirmez.
 - Sözleşme `IOrderReturnStatusService` (OrderTracking), site başına `IOrderReturnStatusProvider`: seçilebilen durumları (`Statuses`) ve
-  öneriyi (`SuggestedRule`) o verir, kural WMS'ten `IOrderReturnStatusRuleReader` ile okunur. Sağlayıcısı olmayan sitede (ikas)
-  liste boştur, ayar açılamaz. Yeni site yalnız sağlayıcı yazılarak eklenir.
+  öneriyi (`SuggestedRule`) o verir, kural WMS'ten `IOrderReturnStatusRuleReader` ile okunur. Sağlayıcısı olmayan sitede (ikas:
+  Admin API'si siparişin durumunu / etiketini değiştiren işlem vermiyor, 2026-12-21 bakıldı) liste boştur, ayar açılamaz. Yeni site
+  yalnız sağlayıcı yazılarak eklenir.
+- Shopify (`ShopifyOrderReturnStatusProvider`, 2026-12-21): Shopify'da mağazanın tanımladığı sipariş durumu yoktur, adım siparişin
+  **etiketine** yazılır (`tagsAdd` / `tagsRemove`, izin `write_orders`). Kodlar `return_requested`, `partial_return_requested`
+  (talep açılınca), `return_approved`, `return_rejected`; etiketler "İade Talebi Alındı", "Kısmi İade Talebi", "İade Onaylandı",
+  "İade Reddedildi". Aynı anda tek iade etiketi durur (yenisi eklenince öteki iade etiketleri kalkar), mağazanın kendi etiketine
+  dokunulmaz. İptal edilmiş ya da parası iade edilmiş sipariş değiştirilmez; talep kalkınca talep / onay etiketleri silinir, ret
+  etiketi kalır. Okuma ve yazma `IShopifyOrderDetailService`'tedir; reddedilen istek `ORDERTRACK_016`.
 - Ticimax (`TicimaxOrderReturnStatusProvider`): talep açılınca yalnız iade durumları (11, 16, 12, 13, 17, 9), sonuçlanınca bunlara ek
   7, 6, 18, 2, 4, 5 seçilir; iptal / silme seçtirilmez. Öneri 11 "İade Talebi Alındı" + 16 "Kısmi İade Talebi". İptal edilmiş ya da
   iadesi bitmiş sipariş değiştirilmez, mağazanın sitede değiştirdiği durum geri alınmaz, önceki durum Ticimax'ın durum geçmişinden
@@ -1076,12 +1083,18 @@ olsa da); başka geçerli talebi olan siparişte ret de durumu değiştirmez.
 `POST return-claim/options`'tan öğrenir; kurallar talep açılırken sunucuda yeniden denetlenir.
 - **Değişim**: müşteri satırın yerine istediği beden / rengi seçer (`return-claim/exchange-options`, `link/exchange-options`). Seçenekler
   siteden anlık okunur: aynı ürün kartının satıştaki, stoktaki ve **aynı fiyattaki** seçenekleri. Sözleşme `IOrderExchangeProvider`
-  (OrderTracking); Ticimax ve ikas seçenek verir, siparişi yalnız `CanCreateOrder` olan site (Ticimax) açar, diğerinde mağaza kendi
-  açtığı siparişin numarasını yazar. Siparişi hiçbir zaman API kendiliğinden açmaz: personel `return-claims/exchange-order`'ı çağırır.
+  (OrderTracking); Ticimax, ikas ve Shopify seçenek verir (Shopify: `IShopifyOrderDetailService.GetLineProductsAsync` +
+  `IShopifySiteProductService.GetByIdsAsync`, izin `read_products`), siparişi yalnız `CanCreateOrder` olan site (Ticimax) açar,
+  diğerinde mağaza kendi açtığı siparişin numarasını yazar. Sağlayıcı kodu `OrderTrackingProviderCodes.Normalize` ile eşlenir
+  (ikas'ın kayıtlı kodu `İkas`; 2026-12-21'e kadar eşleşmediği için ikas'ta değişim hiç sunulmuyordu). Siparişi hiçbir zaman API kendiliğinden açmaz: personel `return-claims/exchange-order`'ı çağırır.
   Stok o anda yeniden okunur; sipariş notundaki `İade talebi: {talep no}.` işareti siteden aranır, varsa ikincisi açılmaz. Sipariş eski
   fiyatla, ödenmiş ve kargo ücretsiz yazılır.
-- **Hediye çeki**: `IOrderGiftVoucherProvider` (yalnız Ticimax; ikas'ta kod elle yazılır). Talep onaylanınca personel
+- **Hediye çeki**: `IOrderGiftVoucherProvider` (Ticimax; ikas ve Shopify 2026-12-21). Talep onaylanınca personel
   `return-claims/gift-voucher` ile açar; tutar ürünlerin toplamı + kuraldaki yüzdedir, personel değiştirebilir. Kod müşteriye SMS ile gider.
+  ikas / Shopify'da çek siparişin müşterisine özel, bir kez kullanılan tutar indirimidir (`IIkasCouponService` / `IShopifyCouponService`,
+  ayar `OrderGiftVoucherCoupons`: kod `IADE…`, panelde "İade Hediye Çeki", en az tutar yok, indirimli üründe ve kampanyayla birlikte
+  geçer); indirimi siteden doğrulanmayan kod müşteriye gitmez. Siparişin müşteri kaydı yoksa `ORDERTRACK_014`, site reddederse
+  `ORDERTRACK_015`. İzinler: ikas kampanya düzenleme; Shopify `write_discounts` + `read_customers`.
 - **Fotoğraf**: istekte base64, satır başına en çok 3; `IImageNormalizer` 1600 px JPEG'e çevirir. Talep silinince dosyalar da silinir.
   Dosya yüklenemezse talep yine açılır.
 - **Otomatik onay**: `WmsReturnClaimAutoApprovalMatcher`; boş koşul "fark etmez", **bilinmeyen değer koşulu sağlamaz** (talep personele
@@ -1100,10 +1113,12 @@ süresi) ve `return-claims/report/rate` (iade oranı; sipariş sayısı siteden 
 nedeni satırında döner). Client `/otp/reports`. Günler Türkiye saatiyledir, iptal edilen talep orana girmez. Kolonlar
 `AddReturnClaimReportFields.sql` (gömülü): satırda ürün / beden / tutar, belgede `DecidedDate` (onay ya da ret anı); önceki taleplerde
 boştur. Yeni menü kayıtları `AddOrderTrackingFeatureMenus.sql` iledir ve elle çalıştırılır.
-Uygulama **Ticimax** ve **ikas** sitelerinde kullanılır (`OrderTrackingProviderCodes.Supported`); **Shopify** siparişi yalnız okunur
-(`Readable`: Web Sitesi AI Asistanı'nda sipariş durumu ve iptal), sitelerde seçilemez ve iade talebi alınmaz. `IOrderTrackingOrderReader`
+Uygulama **Ticimax**, **ikas** ve **Shopify** sitelerinde kullanılır (`OrderTrackingProviderCodes.Supported`; Shopify 2026-12-21,
+kullanıcı kararı, gerçek mağazada denenmedi). Yalnız okunan site (`Readable`, Web Sitesi AI Asistanı'nda sipariş durumu ve iptal)
+bugün yoktur. `IOrderTrackingOrderReader`
 extension'ı doğrular ve siparişi koduna göre bir `IOrderTrackingOrderProvider`'dan (`OrderTracking.Persistance/Concretes/Services/Providers/`:
-`TicimaxOrderTrackingProvider` → `ITicimaxService`, `IkasOrderTrackingProvider` → `IIkasService.GetOrderByOrderNumberAsync`) sağlayıcıdan
+`TicimaxOrderTrackingProvider` → `ITicimaxService`, `IkasOrderTrackingProvider` → `IIkasService.GetOrderByOrderNumberAsync`,
+`ShopifyOrderTrackingProvider` → `IShopifyOrderService.FindOrderAsync`) sağlayıcıdan
 bağımsız `OrderTrackingProviderOrder` olarak okur; `OrderTrackingService` (takip ekranı, iade kuralları, maskeleme, SMS) ve
 `OrderShipmentSourceService` (sipariş gönderisi) yalnızca bu modeli kullanır. Yeni sağlayıcı: provider sınıfı + DI kaydı + `Supported`'a (yalnız okunacaksa `Readable`'a) kod.
 `ExtensionDefinitions.Code` Türkçe büyük harfle yazılmış olabilir (ikas'ın kodu `İkas`): veritabanı `Turkish_CI_AS` olduğu için SQL'de
@@ -1114,6 +1129,12 @@ ReturnRequested (kapıda ödemeli siparişte kalan ürünlere yeni talep açıla
 `status` CANCELLED / REFUNDED / DRAFT önce, sonra `orderPackageStatus` (UNFULFILLED → Received, DELIVERED → Delivered); kısmi iptalde
 sipariş kapanmaz, iptal / iade (talebi) olan satırın iade edilebilir adedi 0'dır. ikas satır fiyatı birim ve KDV dahildir
 (`finalPrice`), KDV hariç tutar satırın `taxValue` oranından geri hesaplanır; ikas görsel adresi ve fatura tarihi / adresi vermez (boş döner).
+Shopify: iptal tarihi → Cancelled, ödeme REFUNDED → Refunded, gönderilmemiş → Received, bütün gönderiler teslimse Delivered
+(`ShopifyOrderStatusKeys`). Ödeme tipini Shopify kodla vermez: kapıda, havale / EFT ya da elle girilen (`manual`) ödeme hesaba (IBAN),
+yalnız `gift_card` hediye kartına, öteki ödeme sağlayıcıları (Shopify Payments, iyzico, PayTR…) karta iade sayılır (adından). Fatura
+bilgisi yoktur. İade oranı raporunun sipariş sayısı `ordersCount`'tur (kesin değilse sayılmaz). İzinler: `read_orders` (60 günden eskisi
+için `read_all_orders`), değişim ve öneri için `read_products`, hediye çeki için `write_discounts` + `read_customers`, sipariş etiketi için
+`write_orders`.
 `CanRequestReturn` iki koşulla hesaplanır (`OrderTrackingService.EvaluateReturnEligibility`): sipariş Received, Cancelled ya da Refunded olmamalı (sipariş henüz hazırlanmaya başlamamışsa, iptal ya da iade edilmişse iade edilecek bir şey yoktur; kapıda ödemede ve şirket `return_claim_requires_delivery` ayarını açtıysa — Ayarlar → Müşteri paneli, "Yalnız teslim edilen siparişe" — her ödeme tipinde sipariş Delivered ya da ReturnRequested olmalı; Web Sitesi AI Asistanı'nın İade düğmesi de bu ayara bakar) **ve** sipariş tarihinden bu yana şirket ayarındaki gün sayısı geçmemiş olmalıdır (`CompanySettings` → `return_claim_request_day_limit`, varsayılan 30, 0 = sınırsız; talep açıldıktan sonraki geçerlilik süresi ayrı ayardır: `return_claim_valid_day_limit`). Kargo takip numarası koşulu yoktur. Siparişin iade edilebilir tüm adetleri talep edilmişse de sipariş iadeye kapanır
 ("Siparişteki tüm ürünler için iade talebi oluşturulmuş."). Engel varsa gerekçeler müşteriye gösterilmek üzere `ReturnBlockReasons` (metin listesi) ile hem özet hem detay yanıtında döner; `CanRequestReturn` true ise liste boştur.
 **İade edilemeyen ürünler** (Ayarlar → İade Talebi; `dbo.WmsReturnClaimExcludedProducts`, `IWmsReturnClaimExcludedProductService`,
@@ -1210,8 +1231,11 @@ sitesine gizli gömerse site trafiği açılış sayılmasın.
 (`IWmsOrderTrackingPromotionService`, `dbo.WmsOrderTrackingPromotions`; gömülü script `AddOrderTrackingPromotions.sql`, CHECK'e
 `banner_click` / `product_click` de eklenir). Ayar `panel-settings` → `promotion` ile okunur / kaydedilir; istekte yoksa dokunulmaz.
 Müşteri sayfası `POST order-tracking/promotions` (bağlantıda `link/promotions`) ile sipariş bilgisinden ayrı okur: siteye giden istek
-yavaş ya da hatalıysa siparişi bekletmez, boş döner. Ürünleri site bazlı `IOrderRecommendationProvider` (Extension) seçer, bugün yalnız
-Ticimax: aynı kategoriden (`related`), indirimdeki ya da en yeni; siparişteki, stokta olmayan ve görselsiz ürün önerilmez. Ürün
+yavaş ya da hatalıysa siparişi bekletmez, boş döner. Ürünleri site bazlı `IOrderRecommendationProvider` (Extension) seçer: Ticimax,
+ikas ve Shopify (2026-12-21): aynı kategoriden (`related`), indirimdeki ya da en yeni; siparişteki, stokta olmayan ve görselsiz ürün
+önerilmez. ikas'ta sitenin en yeni 100 ürünü okunur (`IIkasService.GetNewestSiteProductsAsync`), kategori ve indirim onların içinden
+seçilir; Shopify'da kategori yerine ürünün türü (Product type) kullanılır (`IShopifySiteProductService.GetNewestAsync`, izin
+`read_products`), ürün Online Store'da yayında değilse önerilmez. Ortak kurallar `OrderRecommendationCandidates`'tadır. Ürün
 listesi 30 dk, siparişin önerisi 10 dk önbellektedir. Yeni site yalnız sağlayıcı yazılarak eklenir.
 
 **Müşteri paneli ayarları (2026-12-13; menüdeki adı "Ayarlar")** — `POST order-tracking/panel-settings` `{companyId}` okur, `…/panel-settings/save`
@@ -2056,7 +2080,8 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   siparişinin ürünlerini, nedenini ve fotoğrafını sohbetteki `return_form` kartında seçer, talep Sipariş Takip & İade'de açılır.
   Sipariş durumunun alt ayarıdır; `IsOrderReturnEnabled` varsayılan kapalıdır. Şirketin Sipariş Takip & İade lisansı yoksa
   (`STOREFRONT_191`) ya da site orada kullanılmıyorsa (`STOREFRONT_192`) açılamaz. Sohbetten sipariş alınmayan sitede de çalışır.
-  Sipariş Takip & İade'de kullanılamayan altyapıda (Shopify) yoktur: panelde `CanReturnOrder` false, açık istenirse `STOREFRONT_254`.
+  Sipariş Takip & İade'de kullanılamayan altyapıda yoktur (bugün Ticimax, ikas ve Shopify'da vardır): panelde `CanReturnOrder` false,
+  açık istenirse `STOREFRONT_254`.
   - **İade ve değişim ayrı ayarlardır:** `IsOrderReturnEnabled` değişim dışındaki işlemler (para iadesi, hediye çeki…),
     `IsOrderExchangeEnabled` değişim (`Migrations/Storefront/2026-12-15/AddStorefrontOrderExchange.sql`, gömülü; kolon ilk
     eklenirken iade ayarının değerini alır). Değişimi işlemin kodu belirler (`OrderReturnFormAction.IsExchange`); formda yalnız açık
@@ -2631,8 +2656,8 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     `StorefrontPaymentRules.WritesOrders(gateway)` false'tur: kartla ödeme yöntemi kendiliğinden açık gelir ve adı "Sitenin ödeme
     sayfasında öde" olur, ödeme kartı her zaman ilk adımdır (müşteri formu, telefon doğrulama, adres sorulmaz). Asistan kargo ücreti
     kuralını almaz, sepet hatırlatması gönderilmez (siparişin verildiği bilinmez; `SkipAsync`).
-  - Panel: `StorefrontPlatformResponse.CanWriteOrders` (sipariş sohbette yazılır) ve `CanReturnOrder` (iade / değişim talebi)
-    Shopify'da false; ayar ekranı sipariş kaynağı, kargo ücreti, telefon doğrulama, sepet hatırlatması, iade ve değişimi gizler,
+  - Panel: `StorefrontPlatformResponse.CanWriteOrders` (sipariş sohbette yazılır) Shopify'da false (`CanReturnOrder` 2026-12-21'den
+    beri true: Sipariş Takip & İade Shopify'da çalışır); ayar ekranı sipariş kaynağı, kargo ücreti, telefon doğrulama, sepet hatırlatmasını gizler,
     "sitenizde olmayan ayarlar"da listeler. `SaveAsync` sipariş durumunu sorgulanamayan sitede kapalı kaydeder, açık istenirse
     `STOREFRONT_241`.
   - **Sipariş durumu ve iptali sohbette vardır** (2026-12-17, gerçek mağazada denenmedi): sipariş `IShopifyOrderService` ile numarasından
@@ -2640,7 +2665,8 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     sipariş için `read_all_orders`. Başka uygulamanın / pazaryerinin yazdığı sipariş (`IsFromOwnStore` false) iptal edilmez.
   - Widget: `SITE_CARTS`'ta Shopify satırı (`window.Shopify.shop`): `cart.js` / `cart/add.js` / `cart/change.js`, kök
     `Shopify.routes.root`; ödeme sayfası `{kök}checkout`. Tema sepet simgesini yenilemez, açık `/cart` sayfası yenilenir.
-  - Sipariş yazma (taslak sipariş, havale / kapıda ödeme) ve Sipariş Takip & İade'de Shopify kullanıcı kararı bekliyor.
+  - Sipariş yazma (taslak sipariş, havale / kapıda ödeme) Shopify'da kullanıcı kararı bekliyor. Sipariş Takip & İade Shopify'da açıldı
+    (2026-12-21, kullanıcı kararı; bkz. Sipariş Takip & İade).
 - **Durum**: Faz 1 (tablolar + uçlar), Faz 2 (AI cevabı, ürün dizini, ürün / sepet kartları, mağaza bilgileri), Faz 3
   (sohbette sipariş tamamlama, Ticimax üye / adres / sipariş yazma), Faz 4 (widget script'i) ve Faz 5 (panel ekranları,
   ödeme eşlemesi uçları, menü) tamam. Sonraki faz: Raf Takip'te uçtan uca test. Kural: fiyat ve stok her zaman Ticimax'ten okunur, modelden alınmaz;

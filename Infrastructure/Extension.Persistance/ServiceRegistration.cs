@@ -141,6 +141,8 @@ namespace Extension.Persistance
             services.AddScoped<IShopifyOrderService, ShopifyOrderService>();
             services.AddScoped<IShopifyCheckoutService, ShopifyCheckoutService>();
             services.AddScoped<IShopifyCouponService, ShopifyCouponService>();
+            services.AddScoped<IShopifyOrderDetailService, ShopifyOrderDetailService>();
+            services.AddScoped<IShopifySiteProductService, ShopifySiteProductService>();
             services.AddScoped<IHepsiburadaService, HepsiburadaService>();
             services.AddScoped<ICicekSepetiService, CicekSepetiService>();
             services.AddScoped<IModanisaService, ModanisaService>();

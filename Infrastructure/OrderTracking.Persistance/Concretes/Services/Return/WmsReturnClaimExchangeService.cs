@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.Services;
+using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using OrderTracking.Application.DTOs;
 using OrderTracking.Application.DTOs.Return;
@@ -39,15 +40,16 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
             _policyService = policyService;
             _orderTrackingService = orderTrackingService;
             _companyAccessService = companyAccessService;
-            _providers = providers.ToDictionary(p => p.ProviderCode, StringComparer.OrdinalIgnoreCase);
+            // Kod Normalize ile eşlenir: ikas'ın kayıtlı kodu "İkas"tır, OrdinalIgnoreCase "İ"yi "i" saymaz.
+            _providers = providers.ToDictionary(p => OrderTrackingProviderCodes.Normalize(p.ProviderCode), StringComparer.Ordinal);
         }
 
         /// <inheritdoc />
-        public bool IsSupported(string extensionCode) => _providers.ContainsKey(extensionCode);
+        public bool IsSupported(string extensionCode) => FindProvider(extensionCode) is not null;
 
         /// <inheritdoc />
         public bool CanCreateOrder(string extensionCode) =>
-            _providers.GetValueOrDefault(extensionCode) is { CanCreateOrder: true };
+            FindProvider(extensionCode) is { CanCreateOrder: true };
 
         /// <inheritdoc />
         public async Task<List<WmsExchangeLineOptionsResponse>> GetOptionsAsync(
@@ -64,8 +66,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
                 .Where(e => e.Id == extensionId)
                 .Select(e => e.Code)
                 .FirstOrDefaultAsync(cancellationToken);
-            if (extensionCode is null
-                || !_providers.TryGetValue(extensionCode, out var provider)
+            if (FindProvider(extensionCode) is not { } provider
                 || !(await _policyService.ReadAsync(companyId, cancellationToken)).IsExchangeEnabled)
                 return [];
 
@@ -105,7 +106,8 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
             if (lines.FirstOrDefault(line => string.IsNullOrWhiteSpace(line.VariantId)) is { } missing)
                 throw WmsErrors.ReturnClaimExchangeVariantRequired(missing.ProductName);
 
-            var options = (await _providers[extensionCode].GetOptionsAsync(
+            var provider = FindProvider(extensionCode) ?? throw AppErrors.OrderTrackingProviderNotSupported(extensionCode);
+            var options = (await provider.GetOptionsAsync(
                     companyId, orderNumber, lines.Select(l => l.LineId).Distinct().ToList(), cancellationToken))
                 .ToDictionary(o => o.LineId, o => o.Variants, StringComparer.Ordinal);
 
@@ -160,7 +162,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
 
         private async Task<OrderExchangeOrderResult> CreateSiteOrderAsync(WmsReturnClaim claim, CancellationToken cancellationToken)
         {
-            if (_providers.GetValueOrDefault(claim.ExtensionCode) is not { CanCreateOrder: true } provider)
+            if (FindProvider(claim.ExtensionCode) is not { CanCreateOrder: true } provider)
                 throw WmsErrors.ReturnClaimExchangeOrderInvalid(
                     "Bu sitede sipariş buradan açılamıyor. Siparişi sitenizin panelinden açıp numarasını yazın.");
 
@@ -181,6 +183,9 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
                     lines.Select(l => new OrderExchangeOrderLine(l.ExternalClaimLineId!, l.ExchangeVariantId!, l.Quantity)).ToList()),
                 cancellationToken);
         }
+
+        private IOrderExchangeProvider FindProvider(string extensionCode) =>
+            _providers.GetValueOrDefault(OrderTrackingProviderCodes.Normalize(extensionCode));
 
         private static void EnsureCanHaveOrder(WmsReturnClaim claim)
         {

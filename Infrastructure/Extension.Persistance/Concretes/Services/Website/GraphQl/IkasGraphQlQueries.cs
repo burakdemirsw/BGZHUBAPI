@@ -134,6 +134,10 @@ internal static class IkasGraphQlQueries
         }
         """;
 
+    /// <summary><see cref="ListSiteProductsQuery"/>, en son eklenen ürün önce (taramada değil, tek sayfalık listede kullanılır).</summary>
+    public static readonly string ListNewestSiteProductsQuery =
+        ListSiteProductsQuery.Replace("sort: \"createdAt\"", "sort: \"-createdAt\"", StringComparison.Ordinal);
+
     // listProduct varyant tip/değer adlarını taşımadığı için adlar ayrıca çözülür.
     public const string ListVariantTypesQuery = """
         query ($id: StringFilterInput) {

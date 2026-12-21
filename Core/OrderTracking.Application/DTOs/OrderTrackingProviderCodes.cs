@@ -16,13 +16,13 @@ public static class OrderTrackingProviderCodes
     public const string Shopify = "shopify";
 
     /// <summary>Sipariş Takip &amp; İade'nin (takip ekranı, sipariş bağlantısı, iade talebi) çalıştığı sağlayıcılar.</summary>
-    public static readonly string[] Supported = [Ticimax, Ikas];
+    public static readonly string[] Supported = [Ticimax, Ikas, Shopify];
 
     /// <summary>
-    /// Siparişi okunabilen bütün sağlayıcılar. Shopify'ın siparişi yalnız site sohbetindeki sipariş durumu ve iptali için
-    /// okunur; Sipariş Takip &amp; İade o sitede çalışmaz.
+    /// Siparişi okunabilen bütün sağlayıcılar (site sohbetindeki sipariş durumu ve iptali). Yalnız okunan, Sipariş Takip &amp;
+    /// İade'nin çalışmadığı bir site eklenirse buraya yazılır; bugün hepsi <see cref="Supported"/>'dadır.
     /// </summary>
-    public static readonly string[] Readable = [.. Supported, Shopify];
+    public static readonly string[] Readable = [.. Supported];
 
     public static bool IsSupported(string? code) => Supported.Contains(Normalize(code), StringComparer.Ordinal);
 

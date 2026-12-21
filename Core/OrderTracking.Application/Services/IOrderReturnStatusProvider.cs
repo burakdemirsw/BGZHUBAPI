@@ -8,7 +8,8 @@ namespace OrderTracking.Application.Services
 {
     /// <summary>
     /// İade talebini e-ticaret sitesindeki siparişin durumuna yazan sağlayıcı. Sipariş durumu değiştirilebilen her site
-    /// (şimdilik yalnız Ticimax) bu arayüzü uygular ve DI'a kaydedilir; uygulamayan sitede sipariş durumu değişmez.
+    /// (Ticimax: sipariş durumu; Shopify: sipariş etiketi) bu arayüzü uygular ve DI'a kaydedilir; uygulamayan sitede (ikas:
+    /// API'si siparişin durumunu / etiketini değiştirmiyor) sipariş durumu değişmez.
     /// Hangi adımda hangi duruma geçileceğini şirketin kuralı söyler (<see cref="OrderReturnStatusRule"/>).
     /// </summary>
     public interface IOrderReturnStatusProvider
