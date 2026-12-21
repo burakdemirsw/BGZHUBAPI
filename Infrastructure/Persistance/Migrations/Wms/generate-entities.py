@@ -25,6 +25,8 @@ IRREGULAR = {
     'WmsShelves': 'WmsShelf',
     # Tanim tablosu WmsItemAttribute ile cakismasin diye: bu tablo urun-oznitelik bagidir.
     'WmsItemAttributes': 'WmsItemAttributeAssignment',
+    # Ayni sebeple: tanim tablosu WmsCurrAccAttribute (Nebim cdCurrAccAttribute), bu tablo cari-oznitelik bagidir.
+    'WmsCurrAccAttributes': 'WmsCurrAccAttributeAssignment',
     'WmsPivotingShelves': 'WmsPivotingShelf',
     'WmsIntegrationInbox': 'WmsIntegrationInbox',
     'WmsStock': 'WmsStock',

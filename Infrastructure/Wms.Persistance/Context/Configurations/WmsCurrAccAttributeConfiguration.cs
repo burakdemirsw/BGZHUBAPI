@@ -12,17 +12,16 @@ namespace Wms.Persistance.Context.Configurations
     {
         public void Configure(EntityTypeBuilder<WmsCurrAccAttribute> builder)
         {
-            builder.ToTable("WmsCurrAccAttributes", "dbo");
+            builder.ToTable("WmsCurrAccAttribute", "dbo");
             builder.HasKey(e => e.Id);
             builder.Property(e => e.CompanyId).IsRequired();
             builder.Property(e => e.CurrAccTypeCode).IsRequired();
-            builder.Property(e => e.CurrAccCode).HasMaxLength(30).IsRequired();
             builder.Property(e => e.AttributeTypeCode).HasMaxLength(30).IsRequired();
-            builder.Property(e => e.AttributeCode).HasMaxLength(100);
-            builder.Property(e => e.AttributeValue).HasMaxLength(500).IsRequired();
+            builder.Property(e => e.AttributeCode).HasMaxLength(100).IsRequired();
+            builder.Property(e => e.IsActive).IsRequired();
             builder.Property(e => e.CreatedUserId).IsRequired();
             builder.Property(e => e.LastUpdatedUserId).IsRequired();
-            builder.HasIndex(e => new { e.CompanyId, e.CurrAccTypeCode, e.CurrAccCode, e.AttributeTypeCode }).IsUnique();
+            builder.HasIndex(e => new { e.CompanyId, e.CurrAccTypeCode, e.AttributeTypeCode, e.AttributeCode }).IsUnique();
         }
     }
 }

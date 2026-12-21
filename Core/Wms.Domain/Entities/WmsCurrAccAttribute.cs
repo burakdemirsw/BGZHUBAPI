@@ -7,14 +7,13 @@ using Wms.Domain.Entities.Common;
 
 namespace Wms.Domain.Entities
 {
-    /// <summary>dbo.WmsCurrAccAttributes</summary>
+    /// <summary>dbo.WmsCurrAccAttribute</summary>
     public class WmsCurrAccAttribute : WmsBaseEntity
     {
         public Guid CompanyId { get; set; }
         public byte CurrAccTypeCode { get; set; }
-        public string CurrAccCode { get; set; } = string.Empty;
         public string AttributeTypeCode { get; set; } = string.Empty;
-        public string? AttributeCode { get; set; }
-        public string AttributeValue { get; set; } = string.Empty;
+        public string AttributeCode { get; set; } = string.Empty;
+        public bool IsActive { get; set; }
     }
 }

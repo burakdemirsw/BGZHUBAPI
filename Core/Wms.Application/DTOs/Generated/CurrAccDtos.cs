@@ -28,6 +28,13 @@ namespace Wms.Application.DTOs.Generated
         string SourceProvider,
         string? ExternalCurrAccId,
         bool IsActive,
+        short? PaymentTerm,
+        decimal? CreditLimit,
+        string? BasePriceCode,
+        bool IsSubjectToEShipment,
+        string? MersisNum,
+        bool IsVIP,
+        string? IBAN,
         Guid CreatedUserId,
         DateTime CreatedDate,
         Guid LastUpdatedUserId,
@@ -51,7 +58,14 @@ namespace Wms.Application.DTOs.Generated
         bool IsSendAdvertMail,
         string SourceProvider,
         string? ExternalCurrAccId,
-        bool IsActive);
+        bool IsActive,
+        short? PaymentTerm,
+        decimal? CreditLimit,
+        string? BasePriceCode,
+        bool IsSubjectToEShipment,
+        string? MersisNum,
+        bool IsVIP,
+        string? IBAN);
 
     public record UpdateCurrAccRequest(
         byte CurrAccTypeCode,
@@ -70,5 +84,12 @@ namespace Wms.Application.DTOs.Generated
         bool IsSendAdvertMail,
         string SourceProvider,
         string? ExternalCurrAccId,
-        bool IsActive);
+        bool IsActive,
+        short? PaymentTerm,
+        decimal? CreditLimit,
+        string? BasePriceCode,
+        bool IsSubjectToEShipment,
+        string? MersisNum,
+        bool IsVIP,
+        string? IBAN);
 }

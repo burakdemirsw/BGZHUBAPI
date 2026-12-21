@@ -67,8 +67,14 @@ namespace Wms.Domain.Exceptions
         /// <summary>Cari hesap bulunamadı.</summary>
         public static AppException WmsCurrAccNotFound => new("WMS_CURRACC_001", "Cari hesap bulunamadı.", (int)HttpStatusCode.NotFound);
 
+        /// <summary>Cari öznitelik değeri bulunamadı.</summary>
+        public static AppException WmsCurrAccAttributeNotFound => new("WMS_CURRACCATTRIBUTE_001", "Cari öznitelik değeri bulunamadı.", (int)HttpStatusCode.NotFound);
+
         /// <summary>Cari özniteliği bulunamadı.</summary>
-        public static AppException WmsCurrAccAttributeNotFound => new("WMS_CURRACCATTRIBUTE_001", "Cari özniteliği bulunamadı.", (int)HttpStatusCode.NotFound);
+        public static AppException WmsCurrAccAttributeAssignmentNotFound => new("WMS_CURRACCATTRIBUTEASSIGNMENT_001", "Cari özniteliği bulunamadı.", (int)HttpStatusCode.NotFound);
+
+        /// <summary>Cari öznitelik değeri açıklaması bulunamadı.</summary>
+        public static AppException WmsCurrAccAttributeDescNotFound => new("WMS_CURRACCATTRIBUTEDESC_001", "Cari öznitelik değeri açıklaması bulunamadı.", (int)HttpStatusCode.NotFound);
 
         /// <summary>Cari öznitelik tipi bulunamadı.</summary>
         public static AppException WmsCurrAccAttributeTypeNotFound => new("WMS_CURRACCATTRIBUTETYPE_001", "Cari öznitelik tipi bulunamadı.", (int)HttpStatusCode.NotFound);

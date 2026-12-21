@@ -1885,6 +1885,10 @@ BEGIN
         PaymentTerm                 SMALLINT         NULL,  -- varsayılan vade (gün)
         CreditLimit                 MONEY            NULL,  -- kredi limiti; boşsa sınır yok
         BasePriceCode               NVARCHAR(30)     NULL,  -- cariye uygulanan fiyat tipi
+        IsSubjectToEShipment        BIT              NOT NULL DEFAULT 0,  -- e-irsaliye mükellefi
+        MersisNum                   NVARCHAR(20)     NULL,  -- MERSİS numarası
+        IsVIP                       BIT              NOT NULL DEFAULT 0,  -- VIP müşteri
+        IBAN                        NVARCHAR(34)     NULL,  -- carinin IBAN'ı (Nebim'de 30; uluslararası en uzun IBAN 34)
         CreatedUserId               UNIQUEIDENTIFIER NOT NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
         LastUpdatedUserId           UNIQUEIDENTIFIER NOT NULL,
@@ -1974,6 +1978,55 @@ BEGIN
 END
 GO
 
+-- Cari özellik değerleri kataloğu (Nebim cdCurrAccAttribute): Segment → A, B, C ...
+IF OBJECT_ID(N'dbo.WmsCurrAccAttribute', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsCurrAccAttribute
+    (
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsCurrAccAttribute PRIMARY KEY DEFAULT NEWID(),
+        CompanyId                   UNIQUEIDENTIFIER NOT NULL,
+        CurrAccTypeCode             TINYINT          NOT NULL,
+        AttributeTypeCode           NVARCHAR(30)     NOT NULL,
+        AttributeCode               NVARCHAR(100)    NOT NULL,
+        IsActive                    BIT              NOT NULL DEFAULT 1,
+        CreatedUserId               UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsCurrAccAttribute UNIQUE (CompanyId, CurrAccTypeCode, AttributeTypeCode, AttributeCode),
+        CONSTRAINT FK_WmsCurrAccAttribute_Type FOREIGN KEY (CompanyId, CurrAccTypeCode, AttributeTypeCode) REFERENCES dbo.WmsCurrAccAttributeType (CompanyId, CurrAccTypeCode, AttributeTypeCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsCurrAccAttribute_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsCurrAccAttribute_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsCurrAccAttribute_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+END
+GO
+
+-- Cari özellik değerinin adı, dil başına (Nebim cdCurrAccAttributeDesc).
+IF OBJECT_ID(N'dbo.WmsCurrAccAttributeDesc', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WmsCurrAccAttributeDesc
+    (
+        Id                          UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsCurrAccAttributeDesc PRIMARY KEY DEFAULT NEWID(),
+        CompanyId                   UNIQUEIDENTIFIER NOT NULL,
+        CurrAccTypeCode             TINYINT          NOT NULL,
+        AttributeTypeCode           NVARCHAR(30)     NOT NULL,
+        AttributeCode               NVARCHAR(100)    NOT NULL,
+        LangCode                    NVARCHAR(10)     NOT NULL DEFAULT N'TR',
+        AttributeDescription        NVARCHAR(100)    NOT NULL,
+        CreatedUserId               UNIQUEIDENTIFIER NOT NULL,
+        CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        LastUpdatedUserId           UNIQUEIDENTIFIER NOT NULL,
+        UpdatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
+        CONSTRAINT UQ_WmsCurrAccAttributeDesc UNIQUE (CompanyId, CurrAccTypeCode, AttributeTypeCode, AttributeCode, LangCode),
+        CONSTRAINT FK_WmsCurrAccAttributeDesc_Attribute FOREIGN KEY (CompanyId, CurrAccTypeCode, AttributeTypeCode, AttributeCode) REFERENCES dbo.WmsCurrAccAttribute (CompanyId, CurrAccTypeCode, AttributeTypeCode, AttributeCode) ON DELETE CASCADE,
+        CONSTRAINT FK_WmsCurrAccAttributeDesc_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_WmsCurrAccAttributeDesc_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_WmsCurrAccAttributeDesc_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+    );
+END
+GO
+
 -- Carinin özellik değerleri (Nebim prCurrAccAttribute): her cari + özellik tipi için tek değer.
 IF OBJECT_ID(N'dbo.WmsCurrAccAttributes', N'U') IS NULL
 BEGIN
@@ -1984,7 +2037,7 @@ BEGIN
         CurrAccTypeCode             TINYINT          NOT NULL,
         CurrAccCode                 NVARCHAR(30)     NOT NULL,
         AttributeTypeCode           NVARCHAR(30)     NOT NULL,
-        AttributeCode               NVARCHAR(100)    NULL,
+        AttributeCode               NVARCHAR(100)    NULL,      -- WmsCurrAccAttribute kataloğundaki değer; boşsa serbest değer
         AttributeValue              NVARCHAR(500)    NOT NULL,
         CreatedUserId               UNIQUEIDENTIFIER NOT NULL,
         CreatedDate                 DATETIME         NOT NULL DEFAULT GETUTCDATE(),
@@ -1993,10 +2046,12 @@ BEGIN
         CONSTRAINT UQ_WmsCurrAccAttributes UNIQUE (CompanyId, CurrAccTypeCode, CurrAccCode, AttributeTypeCode),
         CONSTRAINT FK_WmsCurrAccAttributes_CurrAcc FOREIGN KEY (CompanyId, CurrAccTypeCode, CurrAccCode) REFERENCES dbo.WmsCurrAcc (CompanyId, CurrAccTypeCode, CurrAccCode) ON DELETE CASCADE,
         CONSTRAINT FK_WmsCurrAccAttributes_Type FOREIGN KEY (CompanyId, CurrAccTypeCode, AttributeTypeCode) REFERENCES dbo.WmsCurrAccAttributeType (CompanyId, CurrAccTypeCode, AttributeTypeCode),
+        CONSTRAINT FK_WmsCurrAccAttributes_Attribute FOREIGN KEY (CompanyId, CurrAccTypeCode, AttributeTypeCode, AttributeCode) REFERENCES dbo.WmsCurrAccAttribute (CompanyId, CurrAccTypeCode, AttributeTypeCode, AttributeCode),
         CONSTRAINT FK_WmsCurrAccAttributes_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
         CONSTRAINT FK_WmsCurrAccAttributes_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
         CONSTRAINT FK_WmsCurrAccAttributes_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
+    CREATE INDEX IX_WmsCurrAccAttributes_Attribute ON dbo.WmsCurrAccAttributes (CompanyId, CurrAccTypeCode, AttributeTypeCode, AttributeCode);
 END
 GO
 
@@ -7219,6 +7274,8 @@ IF OBJECT_ID(N'dbo.FK_WmsColorDesc_LangCode', N'F') IS NULL
     ALTER TABLE dbo.WmsColorDesc ADD CONSTRAINT FK_WmsColorDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
 IF OBJECT_ID(N'dbo.FK_WmsCountryDesc_LangCode', N'F') IS NULL
     ALTER TABLE dbo.WmsCountryDesc ADD CONSTRAINT FK_WmsCountryDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
+IF OBJECT_ID(N'dbo.FK_WmsCurrAccAttributeDesc_LangCode', N'F') IS NULL
+    ALTER TABLE dbo.WmsCurrAccAttributeDesc ADD CONSTRAINT FK_WmsCurrAccAttributeDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
 IF OBJECT_ID(N'dbo.FK_WmsCurrAccAttributeTypeDesc_LangCode', N'F') IS NULL
     ALTER TABLE dbo.WmsCurrAccAttributeTypeDesc ADD CONSTRAINT FK_WmsCurrAccAttributeTypeDesc_LangCode FOREIGN KEY (LangCode) REFERENCES dbo.WmsDataLanguage (DataLanguageCode);
 IF OBJECT_ID(N'dbo.FK_WmsCurrAccDesc_LangCode', N'F') IS NULL

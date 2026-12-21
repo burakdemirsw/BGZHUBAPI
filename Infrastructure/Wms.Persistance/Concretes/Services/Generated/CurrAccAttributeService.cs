@@ -18,7 +18,7 @@ using Wms.Domain.Exceptions;
 
 namespace Wms.Persistance.Concretes.Services.Generated
 {
-    /// <summary>Cari özniteliği (dbo.WmsCurrAccAttributes) temel CRUD işlemleri.</summary>
+    /// <summary>Cari öznitelik değeri (dbo.WmsCurrAccAttribute) temel CRUD işlemleri.</summary>
     public class CurrAccAttributeService : ICurrAccAttributeService
     {
         private readonly ICurrAccAttributeRepository _repository;
@@ -43,10 +43,8 @@ namespace Wms.Persistance.Concretes.Services.Generated
             {
                 var searchTerm = request.SearchTerm.ToLowerInvariant();
                 query = query.Where(x =>
-                    x.CurrAccCode.ToLower().Contains(searchTerm) ||
                     x.AttributeTypeCode.ToLower().Contains(searchTerm) ||
-                    (x.AttributeCode != null && x.AttributeCode.ToLower().Contains(searchTerm)) ||
-                    x.AttributeValue.ToLower().Contains(searchTerm));
+                    x.AttributeCode.ToLower().Contains(searchTerm));
             }
 
             var totalCount = await query.CountAsync(cancellationToken);
@@ -55,10 +53,9 @@ namespace Wms.Persistance.Concretes.Services.Generated
             {
                 "companyid" => request.SortDescending ? query.OrderByDescending(x => x.CompanyId) : query.OrderBy(x => x.CompanyId),
                 "curracctypecode" => request.SortDescending ? query.OrderByDescending(x => x.CurrAccTypeCode) : query.OrderBy(x => x.CurrAccTypeCode),
-                "curracccode" => request.SortDescending ? query.OrderByDescending(x => x.CurrAccCode) : query.OrderBy(x => x.CurrAccCode),
                 "attributetypecode" => request.SortDescending ? query.OrderByDescending(x => x.AttributeTypeCode) : query.OrderBy(x => x.AttributeTypeCode),
                 "attributecode" => request.SortDescending ? query.OrderByDescending(x => x.AttributeCode) : query.OrderBy(x => x.AttributeCode),
-                "attributevalue" => request.SortDescending ? query.OrderByDescending(x => x.AttributeValue) : query.OrderBy(x => x.AttributeValue),
+                "isactive" => request.SortDescending ? query.OrderByDescending(x => x.IsActive) : query.OrderBy(x => x.IsActive),
                 "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
                 "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
                 _ => query.OrderByDescending(x => x.CreatedDate)
@@ -90,10 +87,9 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 Id = Guid.NewGuid(),
                 CompanyId = request.CompanyId,
                 CurrAccTypeCode = request.CurrAccTypeCode,
-                CurrAccCode = request.CurrAccCode,
                 AttributeTypeCode = request.AttributeTypeCode,
                 AttributeCode = request.AttributeCode,
-                AttributeValue = request.AttributeValue,
+                IsActive = request.IsActive,
                 CreatedUserId = userId,
                 LastUpdatedUserId = userId,
                 CreatedDate = now,
@@ -113,10 +109,9 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 throw WmsErrors.WmsCurrAccAttributeNotFound;
 
             entity.CurrAccTypeCode = request.CurrAccTypeCode;
-            entity.CurrAccCode = request.CurrAccCode;
             entity.AttributeTypeCode = request.AttributeTypeCode;
             entity.AttributeCode = request.AttributeCode;
-            entity.AttributeValue = request.AttributeValue;
+            entity.IsActive = request.IsActive;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
 
@@ -139,10 +134,9 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.Id,
                 entity.CompanyId,
                 entity.CurrAccTypeCode,
-                entity.CurrAccCode,
                 entity.AttributeTypeCode,
                 entity.AttributeCode,
-                entity.AttributeValue,
+                entity.IsActive,
                 entity.CreatedUserId,
                 entity.CreatedDate,
                 entity.LastUpdatedUserId,

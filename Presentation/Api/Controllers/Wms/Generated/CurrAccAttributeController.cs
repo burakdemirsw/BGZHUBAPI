@@ -12,9 +12,9 @@ using Wms.Domain.Entities;
 
 namespace Api.Controllers.Wms.Generated;
 
-/// <summary>Cari özniteliği (dbo.WmsCurrAccAttributes).</summary>
+/// <summary>Cari öznitelik değeri (dbo.WmsCurrAccAttribute).</summary>
 [WmsRecordAccessRequired(typeof(WmsCurrAccAttribute))]
-[Route("api/wms/curr-acc-attributes")]
+[Route("api/wms/curr-acc-attribute")]
 public class CurrAccAttributeController : WmsControllerBase
 {
     private readonly ICurrAccAttributeService _service;
@@ -25,7 +25,7 @@ public class CurrAccAttributeController : WmsControllerBase
     }
 
     /// <summary>
-    /// Şirketin cari özniteliği kayıtlarını sayfalayarak getirir (SearchTerm ile arama, SortBy/SortDescending ile sıralama).
+    /// Şirketin cari öznitelik değeri kayıtlarını sayfalayarak getirir (SearchTerm ile arama, SortBy/SortDescending ile sıralama).
     /// </summary>
     [HttpPost("paged")]
     public async Task<ActionResult<ApiResponse<PagedResult<CurrAccAttributeResponse>>>> GetPagedAsync([FromBody] PaginationRequest request, CancellationToken cancellationToken)
@@ -62,7 +62,7 @@ public class CurrAccAttributeController : WmsControllerBase
     public async Task<ActionResult<ApiResponse<object>>> UpdateAsync(Guid id, [FromBody] UpdateCurrAccAttributeRequest request)
     {
         await _service.UpdateAsync(id, request, RequiredUserId);
-        return Ok(ApiResponse<object>.NoContent("Cari özniteliği başarıyla güncellendi."));
+        return Ok(ApiResponse<object>.NoContent("Cari öznitelik değeri başarıyla güncellendi."));
     }
 
     /// <summary>
@@ -72,6 +72,6 @@ public class CurrAccAttributeController : WmsControllerBase
     public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id)
     {
         await _service.DeleteAsync(id);
-        return Ok(ApiResponse<object>.NoContent("Cari özniteliği başarıyla silindi."));
+        return Ok(ApiResponse<object>.NoContent("Cari öznitelik değeri başarıyla silindi."));
     }
 }

@@ -32,5 +32,9 @@ namespace Wms.Domain.Entities
         public short? PaymentTerm { get; set; }
         public decimal? CreditLimit { get; set; }
         public string? BasePriceCode { get; set; }
+        public bool IsSubjectToEShipment { get; set; }
+        public string? MersisNum { get; set; }
+        public bool IsVIP { get; set; }
+        public string? IBAN { get; set; }
     }
 }

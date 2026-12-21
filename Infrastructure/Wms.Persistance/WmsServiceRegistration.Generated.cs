@@ -53,6 +53,10 @@ namespace Wms.Persistance
             services.AddScoped<ICurrAccService, CurrAccService>();
             services.AddScoped<ICurrAccAttributeRepository, CurrAccAttributeRepository>();
             services.AddScoped<ICurrAccAttributeService, CurrAccAttributeService>();
+            services.AddScoped<ICurrAccAttributeAssignmentRepository, CurrAccAttributeAssignmentRepository>();
+            services.AddScoped<ICurrAccAttributeAssignmentService, CurrAccAttributeAssignmentService>();
+            services.AddScoped<ICurrAccAttributeDescRepository, CurrAccAttributeDescRepository>();
+            services.AddScoped<ICurrAccAttributeDescService, CurrAccAttributeDescService>();
             services.AddScoped<ICurrAccAttributeTypeRepository, CurrAccAttributeTypeRepository>();
             services.AddScoped<ICurrAccAttributeTypeService, CurrAccAttributeTypeService>();
             services.AddScoped<ICurrAccAttributeTypeDescRepository, CurrAccAttributeTypeDescRepository>();

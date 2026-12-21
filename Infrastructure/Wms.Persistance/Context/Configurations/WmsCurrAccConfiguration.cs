@@ -35,6 +35,10 @@ namespace Wms.Persistance.Context.Configurations
             builder.Property(e => e.IsActive).IsRequired();
             builder.Property(e => e.CreditLimit).HasColumnType("money");
             builder.Property(e => e.BasePriceCode).HasMaxLength(30);
+            builder.Property(e => e.IsSubjectToEShipment).IsRequired();
+            builder.Property(e => e.MersisNum).HasMaxLength(20);
+            builder.Property(e => e.IsVIP).IsRequired();
+            builder.Property(e => e.IBAN).HasMaxLength(34);
             builder.Property(e => e.CreatedUserId).IsRequired();
             builder.Property(e => e.LastUpdatedUserId).IsRequired();
             builder.HasIndex(e => new { e.CompanyId, e.CurrAccTypeCode, e.CurrAccCode }).IsUnique();

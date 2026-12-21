@@ -320,6 +320,10 @@ namespace Wms.Persistance.Concretes.Services.Queries
                 currAcc.TaxNumber,
                 currAcc.IdentityNum,
                 currAcc.IsSubjectToEInvoice,
+                currAcc.IsSubjectToEShipment,
+                currAcc.MersisNum,
+                currAcc.IsVIP,
+                currAcc.IBAN,
                 currAcc.OfficeCode,
                 officeDescriptions.Describe(currAcc.OfficeCode),
                 currAcc.DataLanguageCode,
@@ -340,7 +344,7 @@ namespace Wms.Persistance.Concretes.Services.Queries
 
         private async Task<List<WmsCurrAccAttributeDetail>> GetAttributesAsync(WmsCurrAcc currAcc, CancellationToken cancellationToken)
         {
-            var attributes = await _context.Set<WmsCurrAccAttribute>().AsNoTracking()
+            var attributes = await _context.Set<WmsCurrAccAttributeAssignment>().AsNoTracking()
                 .Where(a => a.CompanyId == currAcc.CompanyId && a.CurrAccTypeCode == currAcc.CurrAccTypeCode && a.CurrAccCode == currAcc.CurrAccCode)
                 .OrderBy(a => a.AttributeTypeCode)
                 .ToListAsync(cancellationToken);

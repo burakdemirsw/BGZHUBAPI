@@ -6,15 +6,14 @@ using System;
 
 namespace Wms.Application.DTOs.Generated
 {
-    /// <summary>Cari özniteliği (dbo.WmsCurrAccAttributes) yanıt modeli.</summary>
+    /// <summary>Cari öznitelik değeri (dbo.WmsCurrAccAttribute) yanıt modeli.</summary>
     public record CurrAccAttributeResponse(
         Guid Id,
         Guid CompanyId,
         byte CurrAccTypeCode,
-        string CurrAccCode,
         string AttributeTypeCode,
-        string? AttributeCode,
-        string AttributeValue,
+        string AttributeCode,
+        bool IsActive,
         Guid CreatedUserId,
         DateTime CreatedDate,
         Guid LastUpdatedUserId,
@@ -23,15 +22,13 @@ namespace Wms.Application.DTOs.Generated
     public record CreateCurrAccAttributeRequest(
         Guid CompanyId,
         byte CurrAccTypeCode,
-        string CurrAccCode,
         string AttributeTypeCode,
-        string? AttributeCode,
-        string AttributeValue);
+        string AttributeCode,
+        bool IsActive);
 
     public record UpdateCurrAccAttributeRequest(
         byte CurrAccTypeCode,
-        string CurrAccCode,
         string AttributeTypeCode,
-        string? AttributeCode,
-        string AttributeValue);
+        string AttributeCode,
+        bool IsActive);
 }

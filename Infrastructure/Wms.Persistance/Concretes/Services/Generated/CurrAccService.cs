@@ -54,7 +54,10 @@ namespace Wms.Persistance.Concretes.Services.Generated
                     x.DataLanguageCode.ToLower().Contains(searchTerm) ||
                     x.CurrencyCode.ToLower().Contains(searchTerm) ||
                     x.SourceProvider.ToLower().Contains(searchTerm) ||
-                    (x.ExternalCurrAccId != null && x.ExternalCurrAccId.ToLower().Contains(searchTerm)));
+                    (x.ExternalCurrAccId != null && x.ExternalCurrAccId.ToLower().Contains(searchTerm)) ||
+                    (x.BasePriceCode != null && x.BasePriceCode.ToLower().Contains(searchTerm)) ||
+                    (x.MersisNum != null && x.MersisNum.ToLower().Contains(searchTerm)) ||
+                    (x.IBAN != null && x.IBAN.ToLower().Contains(searchTerm)));
             }
 
             var totalCount = await query.CountAsync(cancellationToken);
@@ -80,6 +83,13 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 "sourceprovider" => request.SortDescending ? query.OrderByDescending(x => x.SourceProvider) : query.OrderBy(x => x.SourceProvider),
                 "externalcurraccid" => request.SortDescending ? query.OrderByDescending(x => x.ExternalCurrAccId) : query.OrderBy(x => x.ExternalCurrAccId),
                 "isactive" => request.SortDescending ? query.OrderByDescending(x => x.IsActive) : query.OrderBy(x => x.IsActive),
+                "paymentterm" => request.SortDescending ? query.OrderByDescending(x => x.PaymentTerm) : query.OrderBy(x => x.PaymentTerm),
+                "creditlimit" => request.SortDescending ? query.OrderByDescending(x => x.CreditLimit) : query.OrderBy(x => x.CreditLimit),
+                "basepricecode" => request.SortDescending ? query.OrderByDescending(x => x.BasePriceCode) : query.OrderBy(x => x.BasePriceCode),
+                "issubjecttoeshipment" => request.SortDescending ? query.OrderByDescending(x => x.IsSubjectToEShipment) : query.OrderBy(x => x.IsSubjectToEShipment),
+                "mersisnum" => request.SortDescending ? query.OrderByDescending(x => x.MersisNum) : query.OrderBy(x => x.MersisNum),
+                "isvip" => request.SortDescending ? query.OrderByDescending(x => x.IsVIP) : query.OrderBy(x => x.IsVIP),
+                "iban" => request.SortDescending ? query.OrderByDescending(x => x.IBAN) : query.OrderBy(x => x.IBAN),
                 "createddate" => request.SortDescending ? query.OrderByDescending(x => x.CreatedDate) : query.OrderBy(x => x.CreatedDate),
                 "updateddate" => request.SortDescending ? query.OrderByDescending(x => x.UpdatedDate) : query.OrderBy(x => x.UpdatedDate),
                 _ => query.OrderByDescending(x => x.CreatedDate)
@@ -127,6 +137,13 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 SourceProvider = request.SourceProvider,
                 ExternalCurrAccId = request.ExternalCurrAccId,
                 IsActive = request.IsActive,
+                PaymentTerm = request.PaymentTerm,
+                CreditLimit = request.CreditLimit,
+                BasePriceCode = request.BasePriceCode,
+                IsSubjectToEShipment = request.IsSubjectToEShipment,
+                MersisNum = request.MersisNum,
+                IsVIP = request.IsVIP,
+                IBAN = request.IBAN,
                 CreatedUserId = userId,
                 LastUpdatedUserId = userId,
                 CreatedDate = now,
@@ -162,6 +179,13 @@ namespace Wms.Persistance.Concretes.Services.Generated
             entity.SourceProvider = request.SourceProvider;
             entity.ExternalCurrAccId = request.ExternalCurrAccId;
             entity.IsActive = request.IsActive;
+            entity.PaymentTerm = request.PaymentTerm;
+            entity.CreditLimit = request.CreditLimit;
+            entity.BasePriceCode = request.BasePriceCode;
+            entity.IsSubjectToEShipment = request.IsSubjectToEShipment;
+            entity.MersisNum = request.MersisNum;
+            entity.IsVIP = request.IsVIP;
+            entity.IBAN = request.IBAN;
             entity.LastUpdatedUserId = userId;
             entity.UpdatedDate = DateTime.UtcNow;
 
@@ -201,6 +225,13 @@ namespace Wms.Persistance.Concretes.Services.Generated
                 entity.SourceProvider,
                 entity.ExternalCurrAccId,
                 entity.IsActive,
+                entity.PaymentTerm,
+                entity.CreditLimit,
+                entity.BasePriceCode,
+                entity.IsSubjectToEShipment,
+                entity.MersisNum,
+                entity.IsVIP,
+                entity.IBAN,
                 entity.CreatedUserId,
                 entity.CreatedDate,
                 entity.LastUpdatedUserId,

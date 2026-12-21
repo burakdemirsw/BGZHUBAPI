@@ -11,7 +11,7 @@ using Wms.Application.DTOs.Generated;
 
 namespace Wms.Application.Services.Generated
 {
-    /// <summary>Cari özniteliği (dbo.WmsCurrAccAttributes) CRUD sözleşmesi.</summary>
+    /// <summary>Cari öznitelik değeri (dbo.WmsCurrAccAttribute) CRUD sözleşmesi.</summary>
     public interface ICurrAccAttributeService
     {
         /// <summary>Kayıtları sayfalayarak getirir (arama + sıralama).</summary>
