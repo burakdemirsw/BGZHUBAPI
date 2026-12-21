@@ -19,6 +19,7 @@ using Storefront.Persistance.Concretes.Services.Common;
 using Storefront.Persistance.Concretes.Services.Delivery;
 using Storefront.Persistance.Concretes.Services.OperatorRequest;
 using Storefront.Persistance.Concretes.Services.OrderStatus;
+using OrderVerifyMethods = Domain.Enums.OrderVerifyMethods;
 
 namespace Storefront.Persistance.Concretes.Services;
 
@@ -200,15 +201,20 @@ public partial class StorefrontWidgetService(
             && !(await GetSmsTerminalsAsync(companyId, cancellationToken))
                 .Any(t => t.CompanyExtensionId == request.StockAlertSmsCompanyExtensionId && t.IsEnabled))
             throw StorefrontErrors.StockAlertSmsTerminalRequired;
-        if (request.IsOrderStatusEnabled == true
-            && !(await GetSmsTerminalsAsync(companyId, cancellationToken))
-                .Any(t => t.CompanyExtensionId == request.OrderStatusSmsCompanyExtensionId && t.IsEnabled))
-            throw StorefrontErrors.OrderStatusSmsTerminalRequired;
-
         var now = DateTime.UtcNow;
         var widget = await widgetRepository
             .GetWhere(w => w.CompanyId == companyId)
             .FirstOrDefaultAsync(cancellationToken);
+
+        // Telefon numarasıyla doğrulamada SMS gönderilmez; terminal yalnız SMS yolu açıkken zorunludur.
+        var orderVerifyMethod = request.OrderStatusVerifyMethod is null
+            ? widget?.OrderStatusVerifyMethod ?? OrderVerifyMethods.Sms
+            : OrderVerifyMethods.Normalize(request.OrderStatusVerifyMethod) ?? throw StorefrontErrors.OrderVerifyMethodInvalid;
+        var needsOrderStatusTerminal = request.IsOrderStatusEnabled == true && OrderVerifyMethods.AllowsSms(orderVerifyMethod);
+        if (needsOrderStatusTerminal
+            && !(await GetSmsTerminalsAsync(companyId, cancellationToken))
+                .Any(t => t.CompanyExtensionId == request.OrderStatusSmsCompanyExtensionId && t.IsEnabled))
+            throw StorefrontErrors.OrderStatusSmsTerminalRequired;
 
         // Onay kutusu metnin bağlantısını taşır; adres yokken müşteri neyi onayladığını göremez.
         var isPrivacyConsentRequired = request.IsPrivacyConsentRequired ?? widget?.IsPrivacyConsentRequired ?? false;
@@ -334,9 +340,11 @@ public partial class StorefrontWidgetService(
         if (request.IsOrderStatusEnabled is { } isOrderStatusEnabled)
         {
             widget.IsOrderStatusEnabled = isOrderStatusEnabled;
-            if (isOrderStatusEnabled)
+            // Yalnız telefonla doğrulamada terminal seçilmeyebilir; seçim silinmez, SMS yolu açılınca hazır gelir.
+            if (needsOrderStatusTerminal || (isOrderStatusEnabled && request.OrderStatusSmsCompanyExtensionId is not null))
                 widget.OrderStatusSmsCompanyExtensionId = request.OrderStatusSmsCompanyExtensionId;
         }
+        widget.OrderStatusVerifyMethod = orderVerifyMethod;
 
         // Site sorgulanamayan bir siteyle değiştiyse açık kalan sorgu kapanır; asistan müşteriye çalışmayan aracı sunmaz.
         if (!canTrackOrders)
@@ -590,7 +598,8 @@ public partial class StorefrontWidgetService(
         w.IsCombineInChat,
         w.IsTryOnInChat,
         w.IsTestMode,
-        w.IsComplaintRecordEnabled);
+        w.IsComplaintRecordEnabled,
+        OrderVerifyMethods.Normalize(w.OrderStatusVerifyMethod) ?? OrderVerifyMethods.Sms);
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexColorRegex();

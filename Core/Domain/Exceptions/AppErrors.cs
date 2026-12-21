@@ -758,6 +758,9 @@ namespace Domain.Exceptions
         /// </summary>
         public static AppException OrderTrackingAccessRequired => new("ORDERTRACK_020", "Sipariş doğrulanmadı ya da doğrulamanın süresi doldu; siparişi yeniden doğrulayın.", (int)HttpStatusCode.Forbidden);
 
+        /// <summary>Mağaza bu doğrulama yolunu kapattı (Ayarlar → Doğrulama ve Erişim → Doğrulama yöntemi); sayfa öteki yolu gösterir.</summary>
+        public static AppException OrderTrackingVerifyMethodDisabled => new("ORDERTRACK_021", "Bu doğrulama yöntemi mağazada kullanılmıyor; sayfayı yenileyip siparişinizi diğer yöntemle doğrulayın.", (int)HttpStatusCode.BadRequest);
+
         // ── Müşteri doğrulama kodu (SMS) ──
         public static AppException VerificationCodeNotFound => new("VERIFICATION_001", "Doğrulama kodu bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException VerificationCodeInvalid => new("VERIFICATION_002", "Doğrulama kodu geçersiz veya artık kullanılamaz.", (int)HttpStatusCode.BadRequest);

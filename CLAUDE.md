@@ -1021,6 +1021,12 @@ listeleri, `return-claim/options`, `usage`, `link/*` (bağlantı anahtarı zaten
 müşteri yeniden doğrular. `order/dev-access` yalnız Development ortamında doğrulamasız anahtar verir (yerel geliştirme kısayolu),
 canlıda 404'tür.
 
+**Doğrulama yöntemi mağaza ayarıdır (2026-12-22, kullanıcı isteği):** Ayarlar → Doğrulama ve Erişim → `order_verify_method`
+(`WmsOrderTrackingSettingKeys.OrderVerifyMethod`; `both` varsayılan, `sms`, `phone`; değerler `Domain.Enums.OrderVerifyMethods`,
+tanım `Migrations/Wms/2026-12-22/AddOrderVerifyMethodSetting.sql`, gömülü, `AppSchemaInstaller`). `brand` ve panel ayarı
+`VerifyMethod`'u döner; kapalı yöntemin ucu (`order/verification-code` + `order/verify` SMS'te, `order/verify-phone` telefonda)
+**400 `ORDERTRACK_021`** verir. Yalnız ekranda gizlemek yetmez: yeni doğrulama ucu da `EnsureVerifyMethod` ile yazılır.
+
 Eski WMS'e aktarım ucu (yetki ister): `POST return-claims/by-company` — şirketin taleplerini
 `return-claims/detail` ile aynı tüm-detay şeklinde döner (`IWmsReturnClaimService.GetDetailByCompanyAsync`; belge numarası verilirse
 tek belge, verilmezse tarih aralığı zorunlu — `WMS_RETURNCLAIM_012`, aralık `ClaimDate`'e uygulanır ve bitiş günü sonuna kadar kapsanır).
@@ -2019,6 +2025,15 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     karttaki düğmeyle istenir (`request_order_code`, `resend_order_code`), `order_code` kartına girilir (`verify_order_code`),
     sonuç `order_status` kartıdır. Doğrulama siparişteki telefon doğrulamasıyla ortaktır (`IStorefrontPhoneVerificationService`,
     oturumun `VerifiedPhone`'u); SMS sağlayıcısının kodu açıkça verilir.
+  - **Doğrulama yöntemi (2026-12-22):** `StorefrontWidgets.OrderStatusVerifyMethod` (`sms` varsayılan: önceki davranış, `phone`,
+    `both`; `Migrations/Storefront/2026-12-22/AddStorefrontOrderVerifyMethod.sql`). Kural `StorefrontOrderVerifyRules`'tadır: SMS
+    yalnız ayar izin verir ve terminal seçiliyse, telefon ayar izin veriyorsa kullanılır; `order_lookup` kartı `VerifyMethod`'u
+    taşır, `widget.js` ona göre SMS ya da numara + telefon formunu (ikisinde geçiş bağlantısı) çizer. Yalnız telefonla doğrulamada
+    terminal gerekmez (`STOREFRONT_275` geçersiz değer, `STOREFRONT_276` kapalı yöntem).
+  - **Telefonla eşleşme (`verify_order_phone`) SMS doğrulaması değildir:** oturuma `OrderMatchPhone` / `OrderMatchDate` yazılır,
+    `VerifiedPhone`'a yazılmaz. Eşleşen telefonla yalnız numarası yazılan ya da sohbette gösterilen sipariş okunur, üyenin öteki
+    siparişleri listelenmez (`isPhoneProven: false`); iptal / iade eşleşmeden sonra 30 dk içinde yapılır. Sınır: sipariş başına
+    5 yanlışta 15 dk, IP başına saatte 20 (`IMemoryCache`, `STOREFRONT_277`) ve sohbetin 3 "bulunamadı" hakkı.
   - Sipariş, Sipariş Takip & İade'nin okuyucusuyla siteden canlı okunur (`IOrderTrackingOrderReader`). Ticimax'te numaradan üye
     bulunur ve üyenin siparişleri okunur (`ReadByCustomerAsync`); üye siparişlerinde olmayan sipariş numarası yalnız teslimat
     telefonu doğrulanan numaraysa gösterilir. Telefonla üye aranamayan platformda (ikas, Shopify) sipariş numarası zorunludur.

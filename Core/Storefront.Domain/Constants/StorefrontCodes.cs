@@ -516,6 +516,11 @@ public static class StorefrontCodes
         public const string ResendOrderCode = "resend_order_code";
         /// <summary>Kod girildi (code, orderNumber).</summary>
         public const string VerifyOrderCode = "verify_order_code";
+        /// <summary>
+        /// SMS kodu yerine sipariş numarası + siparişteki telefon (orderNumber, phone); doğrulama yöntemi telefona açıksa
+        /// (StorefrontWidget.OrderStatusVerifyMethod). Uyuşursa yalnız o sipariş gösterilir.
+        /// </summary>
+        public const string VerifyOrderPhone = "verify_order_phone";
         /// <summary>Sipariş durumu kartındaki "Siparişi iptal et" onaylandı (orderNumber).</summary>
         public const string CancelOrder = "cancel_order";
         /// <summary>Sipariş durumu kartındaki "İade / değişim talebi" (orderNumber): form gelir.</summary>

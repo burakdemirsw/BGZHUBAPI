@@ -154,8 +154,16 @@ public class StorefrontWidget : BaseEntity
     public bool IsCombinationEnabled { get; set; }
     /// <summary>Asistan, telefonunu SMS koduyla doğrulayan ziyaretçiye siparişlerinin durumunu gösterir (varsayılan kapalı).</summary>
     public bool IsOrderStatusEnabled { get; set; }
-    /// <summary>Sipariş durumu için doğrulama kodunu gönderen terminal (şirketin NetGSM / Telsam eklentisi); özellik açıkken zorunludur.</summary>
+    /// <summary>
+    /// Sipariş durumu için doğrulama kodunu gönderen terminal (şirketin NetGSM / Telsam eklentisi); özellik açıkken, SMS yolu da
+    /// açıksa (<see cref="OrderStatusVerifyMethod"/>) zorunludur.
+    /// </summary>
     public Guid? OrderStatusSmsCompanyExtensionId { get; set; }
+    /// <summary>
+    /// Ziyaretçi siparişine nasıl ulaşır (Domain.Enums.OrderVerifyMethods): sms (SMS kodu, varsayılan), phone (sipariş numarası +
+    /// siparişteki telefon numarası; SMS gönderilmez), both (ziyaretçi seçer). Kart işlemleri de uygular.
+    /// </summary>
+    public string OrderStatusVerifyMethod { get; set; } = global::Domain.Enums.OrderVerifyMethods.Sms;
     /// <summary>
     /// Sohbetten sepet ve sipariş alınır. Kapalıyken asistan ürün danışmanıdır: ürünü bulur, anlatır ve sitedeki sayfasını açar;
     /// verilmiş siparişlerin durumu, iptali ve havale takibi sürer. Yeni widget'ta platforma göre başlar (ikas'ta kapalı).

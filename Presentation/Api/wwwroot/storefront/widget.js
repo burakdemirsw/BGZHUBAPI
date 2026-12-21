@@ -164,7 +164,9 @@
  *   düşünce SMS gider.
  * - Sipariş durumu: ayarda açıksa siparişini soran ziyaretçiye "order_lookup" kartı gelir; düğmesi telefonuna SMS kodu
  *   gönderir (request_order_code), kod "order_code" kartına girilir (verify_order_code), siparişler "order_status" kartında
- *   gösterilir. Yalnız doğrulanan numaranın siparişleri döner; kartta ad, adres ve telefon yoktur.
+ *   gösterilir. Yalnız doğrulanan numaranın siparişleri döner; kartta ad, adres ve telefon yoktur. Mağaza telefonla doğrulamayı
+ *   açtıysa (verifyMethod: phone / both) ziyaretçi sipariş numarasını ve siparişteki telefonu yazar (verify_order_phone, SMS
+ *   gitmez); "both"ta kartın altındaki bağlantıyla iki yol arasında geçilir, isPhoneFirst kart telefon formuyla açılır.
  * - Sipariş iptali: mağaza açtıysa iptal edilebilen siparişin altında (cancelMode) "Siparişi iptal et" ya da "İptal talebi
  *   gönder" düğmesi çıkar; kartın içinde onay istenir, sonra cancel_order gider. Numara uzun süre önce doğrulandıysa sunucu yeni
  *   kod ister ("order_code" kartı). isCancel kartların yazısını iptale göre değiştirir.
@@ -328,6 +330,7 @@
     start_checkout: 'Stok kontrol ediliyor…',
     confirm_order: 'Stok kontrol ediliyor, siparişiniz oluşturuluyor…',
     verify_order_code: 'Siparişinize bakılıyor…',
+    verify_order_phone: 'Siparişinize bakılıyor…',
     cancel_order: 'İşleminiz yapılıyor…',
     start_return: 'Siparişinize bakılıyor…',
     create_return: 'Talebiniz oluşturuluyor…',
@@ -6165,10 +6168,49 @@ svg { width: 18px; height: 18px; }
   }
 
   /**
-   * Sipariş durumu için telefon kartı. Numara sohbette girildiyse maskeli yazar ve yalnız düğmeye basılır; siparişini başka
-   * numarayla veren ya da sipariş numarasını bilen alttaki bölümü açar.
+   * Sipariş durumu kartı. Mağazanın ayarına göre (verifyMethod) SMS kodu, sipariş numarası + telefon ya da ikisi sunulur; ikisinde
+   * kartın altındaki bağlantı öteki yolu aynı yerde açar. Numara doğrulanmışsa kod gönderilmez, yalnız düğmeye basılır.
    */
   function orderLookupCard(card) {
+    const method = card.verifyMethod || 'sms';
+    if (card.isVerified || method === 'sms') return orderSmsCard(card, null);
+    if (method === 'phone') return orderPhoneCard(card, null);
+    const swap = (current, next, focus) => {
+      next.setAttribute('data-stateful', '');
+      current.replaceWith(next);
+      if (next.elements[focus]) next.elements[focus].focus();
+    };
+    const sms = orderSmsCard(card, () => swap(sms, phone, 'orderNumber'));
+    const phone = orderPhoneCard(card, () => swap(phone, sms, 'phone'));
+    return card.isPhoneFirst ? phone : sms;
+  }
+
+  /** Sipariş numarası + siparişi verirken yazılan cep telefonu; uyuşursa sipariş gösterilir, SMS gönderilmez. */
+  function orderPhoneCard(card, toSms) {
+    const phone = input('phone', lastPhone, { type: 'tel', inputmode: 'tel', autocomplete: 'tel', placeholder: '05XX XXX XX XX', maxlength: 20 });
+    bindPhoneFormat(phone);
+    return formCard({
+      title: orderTitle(card),
+      icon: 'truck',
+      intro: 'Sipariş numaranızı ve siparişi verirken yazdığınız cep telefonunu girin; eşleşirse siparişinizi gösteririz.',
+      body: () => [
+        field('Sipariş numarası', input('orderNumber', card.orderNumber, { autocomplete: 'off', maxlength: 50 })),
+        field('Siparişi verdiğiniz cep telefonu', phone),
+        privacyNotice(),
+      ],
+      required: [{ name: 'orderNumber', label: 'Sipariş numarası' }, { name: 'phone', label: 'Cep telefonu' }],
+      submitLabel: 'Siparişimi göster',
+      action: 'verify_order_phone',
+      payload: (v) => Object.assign({ orderNumber: v.orderNumber, phone: v.phone }, orderPurpose(card)),
+      secondary: toSms ? () => [el('button', { type: 'button', class: 'sf-btn sf-btn-link', onclick: toSms }, 'SMS koduyla doğrula')] : null,
+    });
+  }
+
+  /**
+   * SMS koduyla doğrulama. Numara sohbette girildiyse maskeli yazar ve yalnız düğmeye basılır; siparişini başka numarayla veren ya da
+   * sipariş numarasını bilen alttaki bölümü açar.
+   */
+  function orderSmsCard(card, toPhone) {
     const known = !!card.maskedPhone;
     const phone = input('phone', known ? '' : lastPhone, { type: 'tel', inputmode: 'tel', autocomplete: 'tel', placeholder: '05XX XXX XX XX', maxlength: 20 });
     bindPhoneFormat(phone);
@@ -6198,6 +6240,7 @@ svg { width: 18px; height: 18px; }
       submitLabel: card.isVerified ? 'Siparişimi göster' : 'Kod gönder',
       action: 'request_order_code',
       payload: (v) => Object.assign({ phone: v.phone || null, orderNumber: v.orderNumber || null }, orderPurpose(card)),
+      secondary: toPhone ? () => [el('button', { type: 'button', class: 'sf-btn sf-btn-link', onclick: toPhone }, 'Telefon numarasıyla doğrula')] : null,
     });
   }
 

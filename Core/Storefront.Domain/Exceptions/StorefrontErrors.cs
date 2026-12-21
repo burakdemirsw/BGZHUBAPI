@@ -174,6 +174,11 @@ public static class StorefrontErrors
     public static AppException OrderStatusSmsTerminalRequired => new("STOREFRONT_075", "Sipariş durumu için doğrulama kodunu gönderecek SMS terminalini seçin; açık bir NetGSM ya da Telsam eklentisi gerekir.", (int)HttpStatusCode.BadRequest);
     public static AppException OrderStatusUnavailable => new("STOREFRONT_159", "Sipariş durumu şu anda sohbetten gösterilemiyor.", (int)HttpStatusCode.BadRequest);
     public static AppException VerificationHourlyLimitReached => new("STOREFRONT_160", "Kısa sürede çok fazla kod istendi; lütfen bir saat sonra tekrar deneyin.", (int)HttpStatusCode.TooManyRequests);
+    public static AppException OrderVerifyMethodInvalid => new("STOREFRONT_275", "Sipariş durumu için doğrulama yöntemi geçersiz.", (int)HttpStatusCode.BadRequest);
+    /// <summary>Mağaza bu yolu kapattı (Sipariş ve Stok → Sipariş durumu sorgulama → Doğrulama yöntemi); kart yalnız açık yolu gösterir.</summary>
+    public static AppException OrderVerifyMethodDisabled => new("STOREFRONT_276", "Bu doğrulama yöntemi mağazada kullanılmıyor; siparişinizi kartta gösterilen yolla doğrulayın.", (int)HttpStatusCode.BadRequest);
+    /// <summary>Sipariş numarası + telefonla çok deneme yapıldı (aynı sipariş ya da aynı adres); bir süre telefonla bakılmaz.</summary>
+    public static AppException OrderPhoneAttemptsExceeded => new("STOREFRONT_277", "Kısa sürede çok fazla deneme yapıldı; lütfen biraz sonra tekrar deneyin.", (int)HttpStatusCode.TooManyRequests);
 
     // ── Başka bir tanıma bağlı ayarlar (panel) ──
     public static AppException PhoneVerificationSmsRequired => new("STOREFRONT_197", "Siparişten önce telefon doğrulamayı açmak için şirketinize bağlı, açık bir NetGSM ya da Telsam eklentisi gerekir; kod oradan gönderilir.", (int)HttpStatusCode.BadRequest);

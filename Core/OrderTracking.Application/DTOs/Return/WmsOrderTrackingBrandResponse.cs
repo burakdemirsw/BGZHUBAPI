@@ -7,6 +7,10 @@ namespace OrderTracking.Application.DTOs.Return;
 /// Marka adı ayarda boşsa şirketin adı döner; diğer görünüm alanları boşsa sayfa kendi metnini / rengini kullanır.
 /// </summary>
 /// <param name="VerificationResendSeconds">Aynı siparişe yeni doğrulama kodu istemeden önce beklenecek süre (0 = beklenmez).</param>
+/// <param name="VerifyMethod">
+/// Müşterinin siparişini nasıl doğrulayacağı (Domain.Enums.OrderVerifyMethods): both (müşteri seçer), sms, phone. Doğrulama uçları
+/// da uygular.
+/// </param>
 public sealed record WmsOrderTrackingBrandResponse(
     Guid CompanyId,
     string BrandName,
@@ -20,4 +24,5 @@ public sealed record WmsOrderTrackingBrandResponse(
     string? SupportEmail,
     string? PrivacyNoticeUrl,
     bool IsReturnRequestEnabled,
-    int VerificationResendSeconds);
+    int VerificationResendSeconds,
+    string VerifyMethod);

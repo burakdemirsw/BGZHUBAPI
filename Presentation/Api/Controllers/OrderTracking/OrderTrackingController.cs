@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 using Api.Common;
 using Api.Common.Models;
 using Application.DTOs.Common;
+using Domain.Enums;
+using Domain.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -182,6 +184,7 @@ public class OrderTrackingController : ControllerBase
 
         // SMS sağlayıcısı şirketin takip ekranı ayarından gelir; boşsa aktif SMS extension'ı kullanılır.
         var setting = await _settingResolver.ResolveAsync(request.CompanyId, cancellationToken);
+        EnsureVerifyMethod(setting, OrderVerifyMethods.AllowsSms);
         var data = await _orderTrackingService.SendVerificationCodeAsync(
             request.CompanyId, request.ExtensionId, request.OrderNo, setting?.SmsExtensionCode, cancellationToken);
 
@@ -199,6 +202,7 @@ public class OrderTrackingController : ControllerBase
         CancellationToken cancellationToken)
     {
         await _siteSelectionService.EnsureInUseAsync(request.CompanyId, request.ExtensionId, cancellationToken);
+        EnsureVerifyMethod(await _settingResolver.ResolveAsync(request.CompanyId, cancellationToken), OrderVerifyMethods.AllowsSms);
 
         var order = await _orderTrackingService.VerifyAsync(
             request.CompanyId, request.ExtensionId, request.OrderNo, request.Key, cancellationToken);
@@ -219,6 +223,7 @@ public class OrderTrackingController : ControllerBase
         CancellationToken cancellationToken)
     {
         await _siteSelectionService.EnsureInUseAsync(request.CompanyId, request.ExtensionId, cancellationToken);
+        EnsureVerifyMethod(await _settingResolver.ResolveAsync(request.CompanyId, cancellationToken), OrderVerifyMethods.AllowsPhone);
 
         var order = await _orderTrackingService.VerifyByPhoneAsync(
             request.CompanyId, request.ExtensionId, request.OrderNo, request.Phone, cancellationToken);
@@ -247,6 +252,16 @@ public class OrderTrackingController : ControllerBase
 
         return Ok(ApiResponse<OrderTrackingVerifiedResponse>.Success(
             Verified(order, request.CompanyId, request.ExtensionId, request.OrderNo)));
+    }
+
+    /// <summary>
+    /// Mağazanın kapattığı doğrulama yolu kullanılamaz (Ayarlar → Doğrulama ve Erişim → Doğrulama yöntemi); sayfa yalnız açık yolu
+    /// gösterir, bu denetim doğrudan gelen isteği keser.
+    /// </summary>
+    private static void EnsureVerifyMethod(WmsOrderTrackingBrandResponse? setting, Func<string, bool> allows)
+    {
+        if (!allows(setting?.VerifyMethod ?? OrderVerifyMethods.Both))
+            throw AppErrors.OrderTrackingVerifyMethodDisabled;
     }
 
     /// <summary>Doğrulanan siparişin detayı + erişim anahtarı; anahtar istekteki sipariş numarasına bağlanır (sayfa onu gönderir).</summary>

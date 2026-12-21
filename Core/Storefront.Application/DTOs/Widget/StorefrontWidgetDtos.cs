@@ -89,7 +89,8 @@ public record StorefrontWidgetResponse(
     bool IsCombineInChat = true,
     bool IsTryOnInChat = true,
     bool IsTestMode = false,
-    bool IsComplaintRecordEnabled = true);
+    bool IsComplaintRecordEnabled = true,
+    string OrderStatusVerifyMethod = global::Domain.Enums.OrderVerifyMethods.Sms);
 
 /// <summary>
 /// Widget'ın bağlanabileceği e-ticaret eklentisi. CanOrder: sohbetten sipariş alınabiliyor; değilse asistan ürün danışmanıdır
@@ -219,7 +220,9 @@ public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name
 /// de gider. Verilmeyen ayar korunur. SMS gönderen bir özellik istekte açılıyorsa StockAlertSmsCompanyExtensionId (ortak SMS
 /// terminali) zorunludur. Havale takibi açılırken sohbette havale / EFT sunulduğu denetlenir.
 /// IsPhoneVerificationEnabled: siparişten önce telefon SMS koduyla doğrulanır; açılırken şirketin açık SMS terminali aranır.
-/// IsOrderStatusEnabled: asistan, telefonunu SMS koduyla doğrulayan ziyaretçiye siparişlerinin durumunu gösterir; açıkken
+/// IsOrderStatusEnabled: asistan, siparişinin kendisine ait olduğunu doğrulayan ziyaretçiye siparişlerinin durumunu gösterir.
+/// OrderStatusVerifyMethod: nasıl doğrulanır (Domain.Enums.OrderVerifyMethods): sms (SMS kodu), phone (sipariş numarası + siparişteki
+/// telefon), both (ziyaretçi seçer); verilmezse korunur (yeni widget'ta sms). Açıkken ve SMS yolu da açıksa
 /// OrderStatusSmsCompanyExtensionId (kodu gönderen SMS terminali) zorunludur. Verilmezse ikisi de korunur.
 /// IsSizeAdviceEnabled: "Bedenimi Bul" açık; asistan sohbette boy ve kiloya göre beden önerir, kapalıyken beden hiç önerilmez.
 /// IsSizeFinderEnabled: sitenin ürün sayfasında "Bedenimi Bul" düğmesi de görünür (yalnız IsSizeAdviceEnabled açıkken). İkisi de
@@ -360,4 +363,5 @@ public record SaveStorefrontWidgetRequest(
     bool? IsCombineInChat = null,
     bool? IsTryOnInChat = null,
     bool? IsTestMode = null,
-    bool? IsComplaintRecordEnabled = null);
+    bool? IsComplaintRecordEnabled = null,
+    string? OrderStatusVerifyMethod = null);

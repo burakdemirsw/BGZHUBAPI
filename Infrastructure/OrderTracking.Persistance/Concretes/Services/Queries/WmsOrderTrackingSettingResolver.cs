@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Application.Services;
 using Domain.Entities;
+using Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using OrderTracking.Application.DTOs.Return;
 using OrderTracking.Application.Services;
@@ -72,7 +73,8 @@ namespace OrderTracking.Persistance.Concretes.Services.Queries
                 Read(values, WmsOrderTrackingSettingKeys.PrivacyNoticeUrl),
                 companySettings.GetBool(CompanySettingKeys.ReturnClaimRequestEnabled, true),
                 Math.Max(0, companySettings.GetInt(
-                    CompanySettingKeys.VerificationCodeResendIntervalSeconds, DefaultResendSeconds)));
+                    CompanySettingKeys.VerificationCodeResendIntervalSeconds, DefaultResendSeconds)),
+                OrderVerifyMethods.Normalize(Read(values, WmsOrderTrackingSettingKeys.OrderVerifyMethod)) ?? OrderVerifyMethods.Both);
         }
 
         private static string? Read(System.Collections.Generic.IDictionary<string, string?> values, string key) =>

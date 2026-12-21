@@ -643,7 +643,8 @@ public class StorefrontChatService(
     private async Task<StorefrontAssistantReply?> AnswerFoundOrderAsync(
         string action, StorefrontWidget widget, StorefrontChatSession session, StorefrontChatActionRequest request, StorefrontChatCard card, CancellationToken cancellationToken)
     {
-        if (action is not (StorefrontCodes.ChatActions.RequestOrderCode or StorefrontCodes.ChatActions.VerifyOrderCode)
+        if (action is not (StorefrontCodes.ChatActions.RequestOrderCode or StorefrontCodes.ChatActions.VerifyOrderCode
+                or StorefrontCodes.ChatActions.VerifyOrderPhone)
             || request.Intent != StorefrontOrderIntent.View
             || card is not StorefrontOrderStatusCard found
             || session.IsAiPaused)

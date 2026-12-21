@@ -72,6 +72,14 @@ public class StorefrontChatSession : BaseEntity
     /// Takip sayfasına (sayfa yoksa yetkiliye) yönlendirilir (StorefrontOrderStatusService).
     /// </summary>
     public int OrderLookupFailCount { get; set; }
+    /// <summary>
+    /// Ziyaretçinin sipariş numarasıyla birlikte yazdığı ve siparişteki telefonla uyuşan numara (5XXXXXXXXX). SMS ile doğrulanmış
+    /// sayılmaz (<see cref="VerifiedPhone"/> değildir): yalnız numarası yazılan ya da sohbette gösterilen siparişler açılır, üyenin
+    /// bütün siparişleri listelenmez.
+    /// </summary>
+    public string? OrderMatchPhone { get; set; }
+    /// <summary><see cref="OrderMatchPhone"/>'un uyuştuğu an (UTC); iptal / iade yakın zamanda uyuşmuş numara ister.</summary>
+    public DateTime? OrderMatchDate { get; set; }
 
     /// <summary>
     /// Ziyaretçinin kampanya ve hatırlatma SMS'ine izin verdiği numara (5XXXXXXXXX); izin vermediyse ya da geri aldıysa null.

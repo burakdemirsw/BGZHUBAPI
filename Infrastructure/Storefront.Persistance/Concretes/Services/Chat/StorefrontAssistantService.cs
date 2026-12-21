@@ -30,6 +30,7 @@ using Storefront.Persistance.Concretes.Services.OperatorRequest;
 using Storefront.Persistance.Concretes.Services.OrderStatus;
 using Storefront.Persistance.Concretes.Services.SizeAdvice;
 using Storefront.Persistance.Concretes.Services.TryOn;
+using OrderVerifyMethods = Domain.Enums.OrderVerifyMethods;
 
 namespace Storefront.Persistance.Concretes.Services.Chat;
 
@@ -383,11 +384,20 @@ public class StorefrontAssistantService(
         builder.AppendLine($"- Sipariş sonucu kartı gösterildiyse sipariş numarasını ve ödeme yöntemini oradan söyleyebilirsin; siparişin ve kargonun güncel durumunu {(canShowOrderStatus ? $"yalnız {ShowOrderStatusTool} aracından öğrenirsin" : "bilmezsin")}, tahmin etme.");
     }
 
-    /// <summary>Sipariş durumu yalnız telefonunu SMS koduyla doğrulayan ziyaretçiye gösterilir; doğrulama karttadır.</summary>
+    /// <summary>
+    /// Sipariş durumu yalnız siparişin kendisine ait olduğunu doğrulayan ziyaretçiye gösterilir (SMS kodu ya da sipariş numarası +
+    /// telefon; mağazanın ayarı); doğrulama karttadır.
+    /// </summary>
     private static void AppendOrderStatusRules(StringBuilder builder, AssistantTurn turn)
     {
+        var verifyHow = StorefrontOrderVerifyRules.CardMethod(turn.Widget) switch
+        {
+            OrderVerifyMethods.Phone => "karta sipariş numarasını ve siparişi verirken yazdığı cep telefonunu yazarak doğrulamasını",
+            OrderVerifyMethods.Both => "karttan telefonunu SMS koduyla ya da sipariş numarası ve siparişteki telefon numarasıyla doğrulamasını",
+            _ => "karttan telefonunu SMS koduyla doğrulamasını",
+        };
         builder.AppendLine($"- Ziyaretçi verdiği siparişin ya da kargosunun durumunu, nerede olduğunu, ne zaman geleceğini ya da takip numarasını sorarsa {ShowOrderStatusTool} kullan; mağaza bilgilerinde bunun için başka bir yol yazsa da önce bu aracı dene. Sipariş numarası yazdıysa ya da geçmişteki notta siparişi gösterildiyse o numarayı order_number ile ver; ikisi de yoksa boş bırak, numara isteme. Yeni sipariş vermek isteyende kullanma.");
-        builder.AppendLine("- Sonuçtaki status \"needs_verification\" ise siparişlerini görebilmesi için karttan telefonunu SMS koduyla doğrulamasını kısaca söyle; telefon numarasını, kodu ya da sipariş numarasını mesajla isteme, kodu mesaja yazarsa karttaki kutuya yazmasını söyle. \"needs_order_number\" ise karta sipariş numarasını yazmasını söyle. \"not_found\" ise bu telefona ait sipariş bulunamadığını, karttan başka numara ya da sipariş numarası deneyebileceğini söyle. \"attempts_exceeded\" ise sipariş bu sohbette birkaç kez bulunamadı ve artık burada aranmıyor: kartta gösterilen yoldan (Sipariş Takip düğmesi ya da yetkiliye bildirme) yardım alabileceğini söyle; yeniden denemesini önerme, telefon, kod ya da sipariş numarası isteme. \"unavailable\" ise bilgiye şu anda ulaşılamadığını söyle.");
+        builder.AppendLine($"- Sonuçtaki status \"needs_verification\" ise siparişlerini görebilmesi için {verifyHow} kısaca söyle; telefon numarasını, kodu ya da sipariş numarasını mesajla isteme, kodu mesaja yazarsa karttaki kutuya yazmasını söyle. \"needs_order_number\" ise karta sipariş numarasını yazmasını söyle. \"not_found\" ise bu telefona ait sipariş bulunamadığını, karttan başka numara ya da sipariş numarası deneyebileceğini söyle. \"attempts_exceeded\" ise sipariş bu sohbette birkaç kez bulunamadı ve artık burada aranmıyor: kartta gösterilen yoldan (Sipariş Takip düğmesi ya da yetkiliye bildirme) yardım alabileceğini söyle; yeniden denemesini önerme, telefon, kod ya da sipariş numarası isteme. \"unavailable\" ise bilgiye şu anda ulaşılamadığını söyle.");
         builder.AppendLine("- \"found\" ise sorduğunu kısaca cevapla (durum, kargo firması, takip numarası); kartta görünenleri tek tek sıralama. Yalnız dönen bilgiyi söyle: teslim tarihi, kargonun konumu ya da gecikme nedeni yoksa tahmin etme. Kargoya veriliş ya da teslim süresi sorulursa mağaza bilgilerindeki genel süreyi söyle. Geçmişteki nottaki durum eskimiş olabilir; yeniden sorulursa aracı yeniden kullan.");
         builder.AppendLine("- Siparişte cargo_movements varsa kargo firmasından okunan hareketlerdir (ilki en yeni): kargonun nerede olduğu sorulursa ilk hareketin durumunu, yerini ve zamanını söyle; hareketlerin tamamı kartta durur. Teslim tarihini hareketlerden tahmin etme. cargo_movements boş liste ise gönderi kargo firmasında henüz hareket görmedi; cargo_movements_unavailable true ise hareketler şu an kargo firmasından alınamadı, takip numarasıyla kargo firmasından bakılabileceğini söyle.");
         builder.AppendLine($"- Siparişi gösterilen ziyaretçi durumu dışında bir şey sorarsa (ön sipariş mi, not eklenir mi, adres değişir mi) aracı yeniden kullanma; notta ve mağaza bilgilerinde yazana göre sorusunu doğrudan cevapla. card_already_shown true ise kart sohbette zaten duruyor ve yeniden gösterilmedi: \"aşağıdaki kart\" deme, sorduğunu metinle cevapla.");
@@ -627,7 +637,9 @@ public class StorefrontAssistantService(
                     case StorefrontCodes.CardTypes.OrderLookup:
                         notes.Add(IsTrue(card, "isVerified")
                             ? $"{OrderCardPurpose(card)}: telefonu doğrulandı ama siparişi gösterilemedi; başka telefon ya da sipariş numarası girebileceği kart gösterildi"
-                            : $"{OrderCardPurpose(card)} için telefon kartı gösterildi; kod henüz istenmedi");
+                            : GetString(card, "verifyMethod") == OrderVerifyMethods.Phone
+                                ? $"{OrderCardPurpose(card)} için sipariş numarası ve telefon kartı gösterildi; ziyaretçi ikisini karta yazar"
+                                : $"{OrderCardPurpose(card)} için telefon kartı gösterildi; kod henüz istenmedi");
                         break;
                     case StorefrontCodes.CardTypes.OrderCode:
                         notes.Add($"{OrderCardPurpose(card)} için telefona kod gönderildi; kod karta girilir");
@@ -846,7 +858,7 @@ public class StorefrontAssistantService(
         },
     };
 
-    private const string OrderStatusToolDescription = "Ziyaretçinin verdiği siparişlerin durumunu ve kargo bilgisini kart olarak gösterir ve döner. Telefonu doğrulanmadıysa siparişler yerine SMS koduyla doğrulama kartını gösterir.";
+    private const string OrderStatusToolDescription = "Ziyaretçinin verdiği siparişlerin durumunu ve kargo bilgisini kart olarak gösterir ve döner. Telefonu doğrulanmadıysa siparişler yerine doğrulama kartını (mağazanın ayarına göre SMS kodu ya da sipariş numarası + telefon) gösterir.";
 
     private static readonly OpenAiPropertyDefinition OrderNumberProperty = new() { Type = "string", Description = "Ziyaretçinin yazdığı ya da bu sohbette daha önce gösterilen siparişin numarası; ikisi de yoksa boş bırak." };
 

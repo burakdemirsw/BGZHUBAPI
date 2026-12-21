@@ -33,6 +33,12 @@
         /// <summary>KVKK aydınlatma metninin adresi (https).</summary>
         public const string PrivacyNoticeUrl = "privacy_notice_url";
 
+        /// <summary>
+        /// Müşterinin siparişine nasıl ulaşacağı (Domain.Enums.OrderVerifyMethods): both (müşteri seçer, varsayılan), sms (yalnız
+        /// SMS kodu), phone (yalnız siparişteki telefon numarası). Doğrulama uçları da uygular.
+        /// </summary>
+        public const string OrderVerifyMethod = "order_verify_method";
+
         /// <summary>Doğrulama SMS'ini gönderecek extension kodu (netgsm, telsam).</summary>
         public const string SmsExtensionCode = "sms_extension_code";
 

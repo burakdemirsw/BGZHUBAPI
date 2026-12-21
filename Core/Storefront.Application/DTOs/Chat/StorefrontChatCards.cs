@@ -124,6 +124,9 @@ public sealed record StorefrontPriceAlertCard(
 /// ("0532 *** ** 67"; yoksa karttan istenir, varsa ziyaretçi başka numara da yazabilir). IsVerified: numara doğrulanmıştır, kod
 /// gönderilmeden sipariş aranır. IsOrderNumberRequired: platformda telefonla arama yoktur (ikas), sipariş numarası zorunludur.
 /// IsCancel / IsReturn: ziyaretçi siparişini iptal / iade etmek istiyor; düğmenin isteğinde geri gelir (isCancel, isReturn).
+/// VerifyMethod (Domain.Enums.OrderVerifyMethods): sms → kod gönderilir (request_order_code); phone → sipariş numarası + siparişteki
+/// telefon yazılır (verify_order_phone, SMS gönderilmez); both → ziyaretçi ikisinden birini seçer. IsPhoneFirst: ziyaretçi son
+/// denemesini telefonla yaptı (ya da telefonla yeniden doğrulaması gerekiyor); kart telefon formuyla açılır.
 /// </summary>
 public sealed record StorefrontOrderLookupCard(
     string? MaskedPhone,
@@ -131,7 +134,9 @@ public sealed record StorefrontOrderLookupCard(
     string? OrderNumber,
     bool IsOrderNumberRequired,
     bool IsCancel = false,
-    bool IsReturn = false) : StorefrontChatCard;
+    bool IsReturn = false,
+    string VerifyMethod = global::Domain.Enums.OrderVerifyMethods.Sms,
+    bool IsPhoneFirst = false) : StorefrontChatCard;
 
 /// <summary>Sipariş durumu için gönderilen kodun kartı (action: verify_order_code, code + orderNumber; resend_order_code).</summary>
 public sealed record StorefrontOrderCodeCard(

@@ -1,0 +1,11 @@
+Sürüm 1.0.0.231 - 22.12.2026 00:54
+
+Sipariş Takip & İade
+- Müşterinin siparişini doğrulama yöntemi mağazanın ayarına bağlandı (SMS kodu, telefon numarası ya da ikisi de); mağazanın
+  kapattığı yöntemle doğrulama kabul edilmiyor.
+
+Web Sitesi AI Asistanı
+- Sohbette sipariş, sipariş numarası ve telefon numarasıyla da doğrulanabiliyor (Ayarlar → Sipariş ve Stok → Doğrulama
+  yöntemi). Yanlış numara denemeleri sınırlı: bir siparişte 5 yanlış denemeden sonra o sipariş 15 dakika telefonla
+  doğrulanamıyor. Telefonla doğrulayan müşteri yalnız numarasını yazdığı siparişi görür, siparişini 30 dakika içinde iptal
+  ya da iade edebilir.

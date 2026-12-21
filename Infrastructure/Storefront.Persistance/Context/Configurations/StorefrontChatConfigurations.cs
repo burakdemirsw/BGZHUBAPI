@@ -19,6 +19,7 @@ internal sealed class StorefrontChatSessionConfiguration : IEntityTypeConfigurat
         entity.Property(e => e.VerifiedPhone).HasMaxLength(20);
         entity.Property(e => e.PhoneCodeHash).HasMaxLength(64).IsFixedLength().IsUnicode(false);
         entity.Property(e => e.PhoneCodePhone).HasMaxLength(20);
+        entity.Property(e => e.OrderMatchPhone).HasMaxLength(20);
         entity.Property(e => e.LastMessagePreview).HasMaxLength(200);
         entity.Property(e => e.RatingComment).HasMaxLength(500);
         entity.Property(e => e.OperatorRequestReason).HasMaxLength(300);

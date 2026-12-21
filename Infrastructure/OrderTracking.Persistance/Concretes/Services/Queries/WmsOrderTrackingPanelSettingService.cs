@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Application.DTOs.Company;
 using Application.Services;
 using Domain.Entities;
+using Domain.Enums;
 using Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using OrderTracking.Application.DTOs.Return;
@@ -180,7 +181,8 @@ namespace OrderTracking.Persistance.Concretes.Services.Queries
                 orderStatusSettings,
                 promotion,
                 company.GetBool(CompanySettingKeys.ReturnClaimRequiresDelivery, false),
-                excludedProducts);
+                excludedProducts,
+                OrderVerifyMethods.Normalize(Text(WmsOrderTrackingSettingKeys.OrderVerifyMethod)) ?? OrderVerifyMethods.Both);
         }
 
         // ── Kayıt ──
@@ -290,9 +292,20 @@ namespace OrderTracking.Persistance.Concretes.Services.Queries
                     SwitchValue(WmsReturnClaimSmsType.Rejected, "Talep reddedildi SMS'i", enabled.Rejected)
                 ];
 
+            List<PanelValue> verifyMethod = request.VerifyMethod is null
+                ? []
+                :
+                [
+                    new(WmsOrderTrackingSettingKeys.OrderVerifyMethod, "Doğrulama yöntemi",
+                        OrderVerifyMethods.Normalize(request.VerifyMethod)
+                            ?? throw WmsErrors.OrderTrackingPanelSettingInvalid("Doğrulama yöntemi geçersiz."),
+                        OrderVerifyMethods.Both)
+                ];
+
             return
             [
                 ..smsSwitches,
+                ..verifyMethod,
                 TextValue(WmsOrderTrackingSettingKeys.BrandName, "Marka adı", request.BrandName, MaxBrandNameLength),
                 new(WmsOrderTrackingSettingKeys.LogoUrl, "Logo adresi",
                     NormalizeUrl("Logo adresi", request.LogoUrl, isHttpsOnly: false)),
