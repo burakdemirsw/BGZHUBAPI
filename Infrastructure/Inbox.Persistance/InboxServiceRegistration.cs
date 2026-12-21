@@ -42,6 +42,7 @@ public static class InboxServiceRegistration
 
         services.AddScoped<InboxAccessService>();
         services.AddScoped<IInboxService, InboxService>();
+        services.AddScoped<IInboxBulkService, InboxBulkService>();
 
         // Müşteri şikâyetleri: panelden ve konuşmayı yürüten AI'dan (site asistanı) kaydedilir.
         services.AddScoped<IInboxComplaintService, InboxComplaintService>();

@@ -23,7 +23,7 @@ namespace Api.Controllers.Inbox;
 [ApiController]
 [AiActionApp("Sohbetler")]
 [Route("api/[controller]")]
-public class InboxController(IInboxService inboxService) : ControllerBase
+public class InboxController(IInboxService inboxService, IInboxBulkService bulkService) : ControllerBase
 {
     /// <summary>Dosya isteğinin sınırı; dosyanın kendi sınırı kanalın servisindedir.</summary>
     private const long MaxFileRequestBytes = 30 * 1024 * 1024;
@@ -157,6 +157,15 @@ public class InboxController(IInboxService inboxService) : ControllerBase
     public Task<ActionResult<ApiResponse<InboxConversationListItemResponse>>> SetHiddenAsync(
         [FromBody] SetInboxHiddenRequest request, CancellationToken cancellationToken)
         => ChangeStateAsync(request.Id, new InboxStateChange(InboxStateChangeKind.Hide, request.IsHidden), cancellationToken);
+
+    /// <summary>
+    /// Seçilen konuşmalara (en fazla 100) aynı işlemi uygular: arşiv, okundu, AI, atama. Uygulanamayan konuşma (bulunamayan,
+    /// kanalı işlemi desteklemeyen) diğerlerini durdurmaz, sayısı döner.
+    /// </summary>
+    [HttpPost("bulk")]
+    public async Task<ActionResult<ApiResponse<InboxBulkActionResponse>>> ExecuteBulkAsync(
+        [FromBody] InboxBulkActionRequest request, CancellationToken cancellationToken)
+        => Ok(ApiResponse<InboxBulkActionResponse>.Success(await bulkService.ExecuteAsync(CurrentUserId, request, cancellationToken)));
 
     private async Task<ActionResult<ApiResponse<InboxConversationListItemResponse>>> ChangeStateAsync(
         Guid id, InboxStateChange change, CancellationToken cancellationToken)

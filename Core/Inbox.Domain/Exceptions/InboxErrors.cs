@@ -18,6 +18,8 @@ public static class InboxErrors
     public static AppException AssigneeInvalid => new("INBOX_006", "Seçilen kullanıcı bulunamadı ya da engelli.", (int)HttpStatusCode.BadRequest);
     public static AppException ReplyBlocked(string reason) => new("INBOX_007", reason, (int)HttpStatusCode.Conflict);
     public static AppException HideAccessDenied => new("INBOX_014", "Yazışmayı yalnız Şirket Yöneticisi gizleyebilir ya da geri getirebilir.", (int)HttpStatusCode.Forbidden);
+    public static AppException BulkSelectionInvalid(int max) => new("INBOX_015", $"Toplu işlem için en az 1, en fazla {max} konuşma seçin.", (int)HttpStatusCode.BadRequest);
+    public static AppException BulkActionInvalid => new("INBOX_016", "Bu toplu işlem bilinmiyor.", (int)HttpStatusCode.BadRequest);
 
     // Müşteri şikâyetleri
     public static AppException ComplaintNotFound => new("INBOX_008", "Şikâyet kaydı bulunamadı.", (int)HttpStatusCode.NotFound);

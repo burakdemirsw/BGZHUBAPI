@@ -204,6 +204,24 @@ public sealed record SetInboxPinnedRequest(Guid Id, bool IsPinned);
 
 public sealed record SetInboxHiddenRequest(Guid Id, bool IsHidden);
 
+/// <summary>Toplu işlemler: archive, unarchive, read, unread, ai_pause, ai_resume, assign (AssigneeId boşsa atama kalkar).</summary>
+public static class InboxBulkActions
+{
+    public const string Archive = "archive";
+    public const string Unarchive = "unarchive";
+    public const string Read = "read";
+    public const string Unread = "unread";
+    public const string AiPause = "ai_pause";
+    public const string AiResume = "ai_resume";
+    public const string Assign = "assign";
+}
+
+/// <summary>Seçilen konuşmalara aynı işlem (InboxBulkActions).</summary>
+public sealed record InboxBulkActionRequest(IReadOnlyList<Guid>? Ids, string? Action, Guid? AssigneeId = null);
+
+/// <summary>İşlemin uygulandığı ve uygulanamadığı (bulunamayan, kanalı işlemi desteklemeyen) konuşma sayısı.</summary>
+public sealed record InboxBulkActionResponse(int UpdatedCount, int FailedCount);
+
 public sealed record InboxAssigneeResponse(Guid Id, string FullName);
 
 /// <summary>Hazır cevap; cevap alanında "/ShortCode" ile önerilir.</summary>

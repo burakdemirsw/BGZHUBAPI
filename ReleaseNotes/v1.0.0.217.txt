@@ -1,0 +1,5 @@
+Sürüm 1.0.0.217 - 21.12.2026 21:14
+
+Sohbetler
+- Seçilen sosyal medya mesajlarına toplu işlem yapılabiliyor (en fazla 100): arşiv, arşivden çıkarma, atama, okundu / okunmadı,
+  AI'yı durdurma / devretme. Uygulanamayan mesaj (örn. hesapta AI yoksa AI işlemi) ötekileri durdurmaz, sayısı bildirilir.
