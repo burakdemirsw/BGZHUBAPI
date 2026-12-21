@@ -1,0 +1,6 @@
+Sürüm 1.0.0.230 - 22.12.2026 00:35
+
+Soru & Cevap Merkezi
+- Beymen müşteri soruları da Trendyol ve Hepsiburada soruları gibi kendiliğinden çekiliyor ve Sohbetler'de Beymen hesabının
+  altında listeleniyor. Cevap buradan Beymen'e gönderiliyor; yapay zekâ ürünün Beymen'deki açıklamasını, renk / beden ve
+  stok durumunu okuyarak cevap hazırlıyor. Sorunun hangi renk / bedene sorulduğu ürün adının yanında yazıyor.

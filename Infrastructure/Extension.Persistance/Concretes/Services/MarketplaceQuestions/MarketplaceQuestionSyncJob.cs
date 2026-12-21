@@ -28,7 +28,7 @@ public sealed class MarketplaceQuestionSyncJob(
     public BackgroundJobDefinition Definition => new(
         BackgroundJobCodes.MarketplaceQuestionSync,
         "Pazaryeri soru senkronu",
-        "Trendyol / Hepsiburada müşteri sorularını şirket bazında çeker (takip: dbo.MarketplaceQuestionSyncStates).",
+        "Trendyol / Hepsiburada / Beymen müşteri sorularını şirket bazında çeker (takip: dbo.MarketplaceQuestionSyncStates).",
         _defaults.Enabled,
         _defaults.PollSeconds,
         _defaults.MaxParallelTargets,

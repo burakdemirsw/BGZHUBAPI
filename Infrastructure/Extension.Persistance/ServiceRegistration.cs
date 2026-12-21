@@ -207,6 +207,7 @@ namespace Extension.Persistance
             services.AddScoped<IMarketplaceQuestionSyncStateRepository, MarketplaceQuestionSyncStateRepository>();
             services.AddScoped<IMarketplaceQuestionSourceAdapter, TrendyolQuestionSourceAdapter>();
             services.AddScoped<IMarketplaceQuestionSourceAdapter, HepsiburadaQuestionSourceAdapter>();
+            services.AddScoped<IMarketplaceQuestionSourceAdapter, BeymenQuestionSourceAdapter>();
             services.AddScoped<IMarketplaceQuestionSyncService, MarketplaceQuestionSyncService>();
             services.AddScoped<IMarketplaceQuestionService, MarketplaceQuestionService>();
             services.AddScoped<IScheduledJob, MarketplaceQuestionSyncJob>();
@@ -214,8 +215,10 @@ namespace Extension.Persistance
             // Soru cevaplama: AI taslağı + pazaryerine gönderme (sağlayıcı başına adaptör).
             services.AddScoped<IMarketplaceQuestionAnswerSender, TrendyolQuestionAnswerSender>();
             services.AddScoped<IMarketplaceQuestionAnswerSender, HepsiburadaQuestionAnswerSender>();
+            services.AddScoped<IMarketplaceQuestionAnswerSender, BeymenQuestionAnswerSender>();
             services.AddScoped<IMarketplaceQuestionProductContextProvider, TrendyolQuestionProductContextProvider>();
             services.AddScoped<IMarketplaceQuestionProductContextProvider, HepsiburadaQuestionProductContextProvider>();
+            services.AddScoped<IMarketplaceQuestionProductContextProvider, BeymenQuestionProductContextProvider>();
             services.AddScoped<IMarketplaceQuestionSizeAdviceService, MarketplaceQuestionSizeAdviceService>();
             services.AddScoped<IMarketplaceQuestionAnswerService, MarketplaceQuestionAnswerService>();
 
