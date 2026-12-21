@@ -37,8 +37,17 @@ namespace Domain.Entities
         /// <summary>Deneme ortamını kullanacak kullanıcıların e-postaları, küçük harfle ve virgülle ayrılmış.</summary>
         public string? SimulationEmails { get; set; }
 
+        /// <summary>
+        /// Kart saklama ve otomatik yenileme açık mı. PayTR mağazaya Direkt API, kart saklama ve tekrarlayan ödeme (Non3D) yetkisi
+        /// verdikten sonra Sistem Yöneticisi açar; kapalıyken kart kaydedilmez, otomatik yenileme ödemesi çekilmez.
+        /// </summary>
+        public bool IsAutoRenewEnabled { get; set; }
+
         /// <summary>Bu kullanıcı kartla ödeyebilir mi (gerçek PayTR).</summary>
         public bool IsOpenFor(bool isSystemAdmin) => IsActive && (!IsTestMode || isSystemAdmin);
+
+        /// <summary>Bu kullanıcı kartını kaydedip otomatik yenileme açabilir mi.</summary>
+        public bool IsAutoRenewOpenFor(bool isSystemAdmin) => IsAutoRenewEnabled && IsOpenFor(isSystemAdmin);
 
         /// <summary>Bu kullanıcının ödemesi deneme ortamında mı alınır.</summary>
         public bool IsSimulationFor(string? email) =>

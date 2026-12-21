@@ -113,6 +113,52 @@ namespace Persistance.Concretes.Services.Billing
         });
 
         /// <inheritdoc />
+        public async Task<bool> AutoRenewNoticeAsync(
+            Guid subscriptionId, DateTime chargeDate, decimal approxAmount, string cardLast4, CancellationToken cancellationToken = default)
+        {
+            var written = 0;
+            await GuardAsync(async () =>
+            {
+                if (await FindAsync(subscriptionId, cancellationToken) is not { } subscription)
+                    return;
+                var variables = VariablesOf([subscription]);
+                variables[MailVariables.ChargeDate] = DateText(chargeDate);
+                variables[MailVariables.PaymentAmount] = $"{approxAmount.ToString("N2", Turkish)} TL";
+                variables[MailVariables.CardLast4] = cardLast4;
+                written = await outbox.EnqueueAsync(new AccountMail(subscription.CompanyId, MailTemplateCodes.AutoRenewNotice, variables,
+                    $"AUTO_RENEW_NOTICE:{subscription.Id:N}:{DateKey(subscription.EndDate)}"), cancellationToken);
+            });
+            return written > 0;
+        }
+
+        /// <inheritdoc />
+        public Task AutoRenewFailedAsync(Guid paymentId, CancellationToken cancellationToken = default) => GuardAsync(async () =>
+        {
+            var payment = await context.SubscriptionPayments.AsNoTracking().Include(p => p.Subscription)
+                .FirstOrDefaultAsync(p => p.Id == paymentId, cancellationToken);
+            if (payment?.Subscription is not { } subscription)
+                return;
+            await outbox.EnqueueAsync(new AccountMail(payment.CompanyId, MailTemplateCodes.AutoRenewFailed, new Dictionary<string, string>
+            {
+                [MailVariables.PaymentDescription] = DescriptionOf(payment),
+                [MailVariables.PaymentAmount] = AmountText(payment),
+                [MailVariables.FailureReason] = payment.ErrorMessage ?? string.Empty,
+                [MailVariables.EndDate] = DateText(subscription.EndDate)
+            }, $"AUTO_RENEW_FAILED:{payment.Id:N}"), cancellationToken);
+        });
+
+        /// <inheritdoc />
+        public Task AutoRenewStoppedAsync(Guid subscriptionId, string reason, CancellationToken cancellationToken = default) => GuardAsync(async () =>
+        {
+            if (await FindAsync(subscriptionId, cancellationToken) is not { } subscription)
+                return;
+            var variables = VariablesOf([subscription]);
+            variables[MailVariables.FailureReason] = reason;
+            await outbox.EnqueueAsync(new AccountMail(subscription.CompanyId, MailTemplateCodes.AutoRenewStopped, variables,
+                $"AUTO_RENEW_STOPPED:{subscription.Id:N}:{DateKey(subscription.EndDate)}"), cancellationToken);
+        });
+
+        /// <inheritdoc />
         public Task AiCreditAlertAsync(Guid companyId, byte alertLevel, AiCreditStatus status, CancellationToken cancellationToken = default) =>
             GuardAsync(() => outbox.EnqueueAsync(new AccountMail(
                 companyId,
@@ -131,6 +177,7 @@ namespace Persistance.Concretes.Services.Billing
 
             var written = 0;
             var licensedCompanies = rows.Where(s => !IsTrial(s) && s.EndDate > now).Select(s => s.CompanyId).ToHashSet();
+            var autoRenewing = await AutoRenewingAsync(rows, cancellationToken);
             // Lisans almış müşteriye denemenin bitişi yazılmaz; aynı gün biten lisanslar tek mailde toplanır
             var groups = rows
                 .Where(s => !IsTrial(s) || !licensedCompanies.Contains(s.CompanyId))
@@ -149,7 +196,10 @@ namespace Persistance.Concretes.Services.Billing
 
                 if (IsTrial(first) && first.StartDate > recent)
                     written += await EnqueueTrialStartedAsync(first, cancellationToken);
-                written += await EnqueueExpiringAsync(group, reminderDays, now, cancellationToken);
+                // Kayıtlı karttan yenilenecek lisansa "süreniz doluyor" yazılmaz; çekimi otomatik yenileme maili haber verir
+                var expiring = group.Where(s => !autoRenewing.Contains(s.Id)).ToList();
+                if (expiring.Count > 0)
+                    written += await EnqueueExpiringAsync(expiring, reminderDays, now, cancellationToken);
             }
             return written;
         }
@@ -170,6 +220,24 @@ namespace Persistance.Concretes.Services.Billing
             var code = IsTrial(subscription) ? MailTemplateCodes.TrialExpiring : MailTemplateCodes.SubscriptionExpiring;
             return await outbox.EnqueueAsync(new AccountMail(
                 subscription.CompanyId, code, variables, $"EXPIRING:{subscription.Id:N}:{DateKey(subscription.EndDate)}:{reminder}"), cancellationToken);
+        }
+
+        /// <summary>
+        /// Otomatik yenilenecek lisanslar: yenilemesi açık, şirketin kayıtlı kartı var ve kart saklama Kartla Ödeme'de açık. Kart
+        /// saklama kapatılırsa hatırlatmalar yeniden gider (karttan çekilmeyecektir).
+        /// </summary>
+        private async Task<HashSet<Guid>> AutoRenewingAsync(List<SubscriptionEntity> rows, CancellationToken cancellationToken)
+        {
+            var candidates = rows.Where(s => s.IsAutoRenew).ToList();
+            if (candidates.Count == 0
+                || !await context.PayTrSettings.AnyAsync(s => s.IsActive && s.IsAutoRenewEnabled, cancellationToken))
+                return [];
+            var companyIds = candidates.Select(s => s.CompanyId).Distinct().ToList();
+            var withCard = (await context.SubscriptionCards
+                .Where(c => c.IsActive && companyIds.Contains(c.CompanyId))
+                .Select(c => c.CompanyId)
+                .ToListAsync(cancellationToken)).ToHashSet();
+            return candidates.Where(s => withCard.Contains(s.CompanyId)).Select(s => s.Id).ToHashSet();
         }
 
         private Task<int> EnqueueTrialStartedAsync(SubscriptionEntity subscription, CancellationToken cancellationToken) =>

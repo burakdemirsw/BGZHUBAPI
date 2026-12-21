@@ -32,6 +32,9 @@ public static class SubscriptionPaymentMethods
     /// </summary>
     public const string BankTransfer = "Havale / EFT";
 
+    /// <summary>Kayıtlı karttan otomatik yenileme ödemesi (SUBSCRIPTION_AUTO_RENEW işi); Abonelik Ödemeleri'nde bu metinle görünür.</summary>
+    public const string AutoRenewal = "Kredi Kartı (PayTR, otomatik yenileme)";
+
     /// <summary>Sistem Yöneticisi'nin onayını bekleyen ödeme mi (müşterinin bildirdiği, henüz sonuçlanmamış havale).</summary>
     public static bool AwaitsApproval(string? status, string? paymentMethod) =>
         status == SubscriptionPaymentStatuses.Pending && paymentMethod == BankTransfer;
@@ -50,6 +53,9 @@ public static class SubscriptionStates
 /// <summary>Şirketin bir lisansı; süresi dolan lisans yenilenene kadar listede kalır.</summary>
 /// <param name="PlanId">Aynı lisans yeniden alınınca süresi uzar.</param>
 /// <param name="PlanCode">Lisansın ürün kodu.</param>
+/// <param name="SubscriptionId">Otomatik yenilemeyi açıp kapatırken gönderilir; ekranda gösterilmez.</param>
+/// <param name="IsAutoRenew">Bitişinden önce kayıtlı karttan yenilenecek mi.</param>
+/// <param name="CanAutoRenew">Otomatik yenilenebilir mi (aylık / yıllık, kartla satılan lisans).</param>
 public record SubscriptionLicenceResponse(
     Guid PlanId,
     string PlanName,
@@ -59,7 +65,20 @@ public record SubscriptionLicenceResponse(
     DateTime EndDate,
     int DaysRemaining,
     List<string> AppCodes,
-    string? PlanCode = null);
+    string? PlanCode = null,
+    Guid? SubscriptionId = null,
+    bool IsAutoRenew = false,
+    bool CanAutoRenew = false);
+
+/// <summary>Şirketin otomatik yenileme için kayıtlı kartı; kartın anahtarları dönmez.</summary>
+/// <param name="CardSchema">VISA, MASTERCARD, TROY…</param>
+public record SavedCardResponse(string Last4, string? CardSchema, string? BankName, int ExpiryMonth, int ExpiryYear, DateTime CreatedDate);
+
+/// <summary>Otomatik yenileme: açık mı (PayTR yetkisi verildi, kartla ödeme açık) ve şirketin kayıtlı kartı.</summary>
+public record SubscriptionAutoRenewInfo(bool IsAvailable, SavedCardResponse? Card);
+
+/// <summary>Lisansın otomatik yenilemesini açar / kapatır.</summary>
+public record SetAutoRenewRequest(bool IsEnabled);
 
 /// <summary>Abonelik ve Kredi ekranı: lisanslar, süreleri, kullanım ve ödeme için gereken bilgiler. Limitlerde 0 = sınırsız.</summary>
 /// <param name="AppCodes">Süren lisansların açtığı uygulamalar.</param>
@@ -70,6 +89,7 @@ public record SubscriptionLicenceResponse(
 /// </param>
 /// <param name="IsPaymentSimulation">Kullanıcı deneme ortamında: ödemeler PayTR'ye gitmez, kredi harcama araçları görünür.</param>
 /// <param name="BankAccounts">Havaleyle ödemenin aktif banka hesapları; boşsa havaleyle ödenemez.</param>
+/// <param name="AutoRenew">Otomatik yenileme ve kayıtlı kart.</param>
 public record SubscriptionOverviewResponse(
     string State,
     string? CompanyName,
@@ -87,7 +107,8 @@ public record SubscriptionOverviewResponse(
     string? BillingPhone,
     string? BillingAddress,
     bool IsPaymentSimulation = false,
-    IReadOnlyList<SubscriptionBankAccountResponse>? BankAccounts = null);
+    IReadOnlyList<SubscriptionBankAccountResponse>? BankAccounts = null,
+    SubscriptionAutoRenewInfo? AutoRenew = null);
 
 /// <summary>Yan menüdeki lisans / kalan kredi ve Uygulamalar ekranı için kısa durum.</summary>
 /// <param name="PlanName">Tek lisansta adı, birden çoğunda "3 lisans".</param>
@@ -143,11 +164,24 @@ public record CheckoutQuoteResponse(
     decimal? Credits = null,
     CheckoutDiscountResponse? Discount = null);
 
+/// <param name="StoreCard">
+/// "Kartım kaydedilsin, lisanslarım otomatik yenilensin": ödeme PayTR Direkt API'yle alınır (kart alanları bizim pencerede, doğrudan
+/// PayTR'ye gönderilir), kart kaydedilir ve alınan lisansların otomatik yenilemesi açılır. Sepette lisans olmalıdır.
+/// </param>
 public record StartCheckoutRequest(
-    List<Guid>? PlanIds, string? BillingPeriod, decimal? CreditAmountUsd, string Phone, string Address, string? VoucherCode = null);
+    List<Guid>? PlanIds, string? BillingPeriod, decimal? CreditAmountUsd, string Phone, string Address, string? VoucherCode = null,
+    bool StoreCard = false);
 
 /// <param name="IsSimulation">Deneme ortamı: form açılmaz (IframeUrl boş), sonuç SubscriptionCheckout/simulate ile verilir.</param>
-public record StartCheckoutResponse(Guid PaymentId, string IframeUrl, CheckoutQuoteResponse Quote, bool IsSimulation = false);
+/// <param name="DirectForm">
+/// Kart kaydedilerek ödemede PayTR'ye gönderilecek form (IframeUrl boş). Tarayıcı kart alanlarını (cc_owner, card_number,
+/// expiry_month, expiry_year, cvv) ekleyip formu doğrudan PayTR'ye gönderir; kart bilgisi bize gelmez.
+/// </param>
+public record StartCheckoutResponse(
+    Guid PaymentId, string IframeUrl, CheckoutQuoteResponse Quote, bool IsSimulation = false, PayTrDirectForm? DirectForm = null);
+
+/// <summary>Tarayıcının PayTR'ye gönderdiği ödeme formu: adres ve kart alanları dışındaki alanlar (imzalı).</summary>
+public record PayTrDirectForm(string Url, IReadOnlyDictionary<string, string> Fields);
 
 /// <summary>Müşterinin havale bildirimi: ödeme kaydı açıldı, Sistem Yöneticisi onaylayınca lisans / kredi tanımlanır.</summary>
 public record BankTransferReportResponse(Guid PaymentId, CheckoutQuoteResponse Quote);
@@ -189,7 +223,8 @@ public record PayTrCallback(
     string Hash,
     string? TestMode,
     string? FailedReasonMessage,
-    string? FailedReasonCode = null);
+    string? FailedReasonCode = null,
+    string? UToken = null);
 
 /// <summary>PayTR ödeme formu isteği; tutar KDV dahil TL'dir.</summary>
 public record PayTrFormRequest(
@@ -218,6 +253,35 @@ public record PayTrAccount(string MerchantId, string MerchantKey, string Merchan
 
 /// <summary>Url: ödeme formunun adresi. Açılamadıysa null; Error PayTR'nin bildirdiği neden, ulaşılamadıysa o da null.</summary>
 public record PayTrFormResult(string? Url, string? Error);
+
+/// <summary>PayTR'de saklanan kart (CAPI list). Month / Year kartın son kullanma tarihi.</summary>
+public record PayTrStoredCard(
+    string CToken, string Last4, string? CardSchema, string? BankName, int Month, int Year, bool RequireCvv)
+{
+    /// <summary>Anahtar loga yazılmasın.</summary>
+    public override string ToString() => $"Kart **** {Last4}";
+}
+
+/// <summary>Kayıtlı karttan çekimin PayTR'deki ilk sonucu; kesin sonuç bildirimle (callback) gelir.</summary>
+public static class PayTrChargeStatuses
+{
+    public const string Success = "success";
+    public const string Failed = "failed";
+
+    /// <summary>PayTR sonucu bildirimle gönderecek.</summary>
+    public const string Waiting = "wait_callback";
+
+    /// <summary>PayTR'ye ulaşılamadı ya da cevabı okunamadı: çekilip çekilmediği bilinmiyor, durum sorgusuyla anlaşılır.</summary>
+    public const string Unknown = "unknown";
+}
+
+/// <param name="Reason">Reddedilen çekimin nedeni.</param>
+public record PayTrChargeResult(string Status, string? Reason);
+
+/// <summary>Otomatik yenileme denemesinin sonucu (SubscriptionCheckoutService.ChargeRenewalAsync).</summary>
+/// <param name="PaymentId">Açılan ödeme; çekim denenmediyse boş.</param>
+/// <param name="Status">PayTrChargeStatuses.</param>
+public record RenewalChargeResult(Guid PaymentId, string Status, string? Reason);
 
 /// <summary>PayTR'deki başarılı ödeme (durum sorgusu): müşteriden çekilen tutar TL olarak.</summary>
 public record PayTrPaymentState(decimal PaidAmount, bool IsTest);

@@ -24,6 +24,13 @@ namespace Domain.Entities
         /// <summary>SubscriptionBillingPeriods: MONTHLY | YEARLY | TRIAL</summary>
         public string BillingPeriod { get; set; } = "MONTHLY";
 
+        /// <summary>
+        /// Otomatik yenileme: bitişinden önce şirketin kayıtlı kartından (SubscriptionCard) lisansın o günkü fiyatıyla çekilir, süre
+        /// uzar. Kart lisans alınırken kaydedilir; müşteri Abonelik ve Kredi'den kapatır. Çekilemezse birkaç gün yeniden denenir, sonra
+        /// kapanır (SUBSCRIPTION_AUTO_RENEW işi).
+        /// </summary>
+        public bool IsAutoRenew { get; set; }
+
         // Navigation
         public virtual Company? Company { get; set; }
         public virtual Plan? Plan { get; set; }

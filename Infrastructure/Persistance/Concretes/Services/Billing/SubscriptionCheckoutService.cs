@@ -16,6 +16,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Persistance.Context;
+using SubscriptionEntity = Domain.Entities.Subscription;
 
 namespace Persistance.Concretes.Services.Billing
 {
@@ -23,7 +24,9 @@ namespace Persistance.Concretes.Services.Billing
     /// Kartla ödeme: sepetteki lisanslar ve AI kredisi tek ödemeyle alınır. Tutarı her zaman sunucu hesaplar; abonelik müşterinin dönüş sayfasında değil, yalnız PayTR'nin imzalı
     /// bildirimi gelince başlar. Deneme ortamındaki kullanıcıda PayTR'ye gidilmez, sonucu kullanıcı seçer (SimulateResultAsync);
     /// lisans ve kredi yine aynı yoldan (CompleteAsync) tanımlanır. Havaleyle ödemede müşteri havaleyi bildirir
-    /// (ReportBankTransferAsync), ödeme Sistem Yöneticisi onaylayınca aynı yoldan tamamlanır.
+    /// (ReportBankTransferAsync), ödeme Sistem Yöneticisi onaylayınca aynı yoldan tamamlanır. Müşteri kartının kaydedilmesini
+    /// isterse ödeme PayTR Direkt API'yle alınır, kart bildirimle birlikte kaydedilir; otomatik yenileme ödemesi
+    /// (ChargeRenewalAsync) kayıtlı karttan çekilir ve yine aynı yoldan tamamlanır.
     /// </summary>
     public sealed class SubscriptionCheckoutService(
         AIMessageDbContext context,
@@ -36,6 +39,7 @@ namespace Persistance.Concretes.Services.Billing
         IRoleUserService roleUserService,
         IPayTrClient payTrClient,
         IPayTrSettingsService payTrSettings,
+        ISubscriptionCardService cards,
         ISubscriptionBankAccountService bankAccounts,
         ISubscriptionVoucherService vouchers,
         IClientAppUrlResolver clientAppUrlResolver,
@@ -53,6 +57,7 @@ namespace Persistance.Concretes.Services.Billing
         private const int MinAddressLength = 10;
         private const int MaxErrorLength = 500;
         private const int MyPaymentsLimit = 50;
+        private const string RenewalUnknownReason = "Ödemenin sonucu PayTR'den alınamadı.";
 
         /// <summary>Sepetteki lisans; NetAmount KDV hariç TL karşılığıdır.</summary>
         private sealed record CartLicence(Plan Plan, decimal ListPrice, decimal NetAmount);
@@ -80,7 +85,8 @@ namespace Persistance.Concretes.Services.Billing
         }
 
         /// <inheritdoc />
-        public async Task<StartCheckoutResponse> StartAsync(Guid userId, StartCheckoutRequest request, string userIp, CancellationToken cancellationToken = default)
+        public async Task<StartCheckoutResponse> StartAsync(
+            Guid userId, StartCheckoutRequest request, string userIp, string cardReturnUrl, CancellationToken cancellationToken = default)
         {
             var isSystemAdmin = await roleUserService.IsInRoleAsync(userId, RoleNames.SystemAdmin, cancellationToken);
             var payTr = await payTrSettings.GetAsync(cancellationToken);
@@ -89,15 +95,21 @@ namespace Persistance.Concretes.Services.Billing
             var isSimulation = payTr.IsSimulationFor(user.Email);
             if (!isSimulation && !payTr.IsOpenFor(isSystemAdmin))
                 throw AppErrors.CardPaymentNotConfigured;
+            // Kart yalnız gerçek PayTR'de ve lisansla birlikte kaydedilir (otomatik yenilenecek olan lisanstır)
+            if (request.StoreCard && (isSimulation || !payTr.IsAutoRenewOpenFor(isSystemAdmin)))
+                throw AppErrors.AutoRenewNotAvailable;
+            if (request.StoreCard && request.PlanIds is not { Count: > 0 })
+                throw AppErrors.CardStoreNeedsLicence;
 
             var (payment, quote, phone, address) = await OpenPaymentAsync(
-                userId, user.CompanyId, isSystemAdmin, request, isSimulation ? SimulatedPaymentMethod : PaymentMethod, cancellationToken);
+                userId, user.CompanyId, isSystemAdmin, request, isSimulation ? SimulatedPaymentMethod : PaymentMethod, cancellationToken,
+                isSimulation ? null : userIp);
             if (isSimulation)
                 return new StartCheckoutResponse(payment.Id, string.Empty, quote, IsSimulation: true);
 
             try
             {
-                var form = await payTrClient.CreateFormAsync(AccountOf(payTr), new PayTrFormRequest(
+                var formRequest = new PayTrFormRequest(
                     payment.Id.ToString("N"),
                     userIp,
                     user.Email,
@@ -107,7 +119,17 @@ namespace Persistance.Concretes.Services.Billing
                     quote.Description,
                     quote.TotalAmount,
                     clientAppUrlResolver.BuildUrl($"/subscription?payment={payment.Id}"),
-                    BuildBasket(quote)), cancellationToken);
+                    BuildBasket(quote));
+                if (request.StoreCard)
+                {
+                    // Direkt API'de PayTR ödemeden sonra tarayıcıyı POST'la da dönderebilir: dönüşü API karşılar, panele yönlendirir
+                    var utoken = (await cards.GetKeysAsync(payment.CompanyId, cancellationToken))?.UToken;
+                    var direct = payTrClient.CreateCardStoreForm(
+                        AccountOf(payTr), formRequest with { ReturnUrl = $"{cardReturnUrl.TrimEnd('/')}/{payment.Id}" }, utoken);
+                    return new StartCheckoutResponse(payment.Id, string.Empty, quote, DirectForm: direct);
+                }
+
+                var form = await payTrClient.CreateFormAsync(AccountOf(payTr), formRequest, cancellationToken);
                 return new StartCheckoutResponse(payment.Id, form.Url ?? throw AppErrors.PaymentFormUnavailable, quote);
             }
             catch (AppException ex)
@@ -146,7 +168,7 @@ namespace Persistance.Concretes.Services.Billing
                 ?? throw AppErrors.SubscriptionPaymentNotFound;
             // Aynı anda reddedilen ya da onaylanan havale ikinci kez tamamlanmaz: satır yalnız PENDING'ken alınır
             if (!SubscriptionPaymentMethods.AwaitsApproval(payment.Status, payment.PaymentMethod)
-                || !await CompleteAsync(payment, cancellationToken, onlyPending: true))
+                || await CompleteAsync(payment, cancellationToken, onlyPending: true) is null)
                 throw AppErrors.PaymentNotAwaitingApproval;
         }
 
@@ -180,7 +202,7 @@ namespace Persistance.Concretes.Services.Billing
         /// </summary>
         private async Task<OpenedPayment> OpenPaymentAsync(
             Guid userId, Guid? userCompanyId, bool isSystemAdmin, StartCheckoutRequest request, string paymentMethod,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken, string? userIp = null)
         {
             var phone = (request.Phone ?? string.Empty).Trim();
             var address = (request.Address ?? string.Empty).Trim();
@@ -223,16 +245,24 @@ namespace Persistance.Concretes.Services.Billing
                 PaymentMethod = paymentMethod,
                 PaymentDate = now,
                 Status = SubscriptionPaymentStatuses.Pending,
+                StoreCard = request.StoreCard,
+                UserIp = userIp,
                 CreatedDate = now,
                 UpdatedDate = now
             };
+            await AddPaymentAsync(payment, cart, cancellationToken);
+            return new OpenedPayment(payment, quote, phone, address);
+        }
+
+        /// <summary>Ödeme kaydını sepetin satırlarıyla yazar.</summary>
+        private async Task AddPaymentAsync(SubscriptionPayment payment, Cart cart, CancellationToken cancellationToken)
+        {
             context.SubscriptionPayments.Add(payment);
             context.SubscriptionPaymentItems.AddRange(
                 cart.Licences.Select(l => SubscriptionPaymentItems.ForPlan(payment, l.Plan, cart.BillingPeriod!, l.NetAmount)));
             if (cart.Credit is { } credit)
                 context.SubscriptionPaymentItems.Add(SubscriptionPaymentItems.ForCredit(payment, credit.Quote, credit.ProductCode));
             await context.SaveChangesAsync(cancellationToken);
-            return new OpenedPayment(payment, quote, phone, address);
         }
 
         /// <inheritdoc />
@@ -284,11 +314,133 @@ namespace Persistance.Concretes.Services.Billing
 
             var rejection = RejectionOf(callback, payment, payTr.IsTestMode);
             if (rejection is null)
-                await CompleteAsync(payment, cancellationToken);
+            {
+                // Kart, ödemeyi bu bildirim tamamladıysa kaydedilir (bildirimin tekrarında yeniden okunmaz)
+                if (await CompleteAsync(payment, cancellationToken) is { } started && payment.StoreCard)
+                    await cards.SaveFromPaymentAsync(payment.Id, callback.UToken, started, cancellationToken);
+            }
             else
-                await RejectAsync(payment.Id, rejection, cancellationToken);
+            {
+                // Otomatik yenilemenin reddini müşteriye yenileme işi yazar (yeniden denenecek mi, durdu mu)
+                await RejectAsync(payment.Id, rejection, cancellationToken, notify: payment.PaymentMethod != SubscriptionPaymentMethods.AutoRenewal);
+            }
             return true;
         }
+
+        /// <inheritdoc />
+        public async Task<CheckoutQuoteResponse> QuoteRenewalAsync(Guid subscriptionId, CancellationToken cancellationToken = default)
+        {
+            var subscription = await context.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.Id == subscriptionId, cancellationToken)
+                ?? throw AppErrors.SubscriptionNotFound;
+            return BuildQuote(await ResolveRenewalCartAsync(subscription, cancellationToken));
+        }
+
+        /// <inheritdoc />
+        public async Task<RenewalChargeResult> ChargeRenewalAsync(Guid subscriptionId, CancellationToken cancellationToken = default)
+        {
+            var payTr = await payTrSettings.GetAsync(cancellationToken);
+            if (!payTr.IsActive || !payTr.IsAutoRenewEnabled)
+                throw AppErrors.AutoRenewNotAvailable;
+            var subscription = await context.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.Id == subscriptionId, cancellationToken)
+                ?? throw AppErrors.SubscriptionNotFound;
+            var card = await cards.GetKeysAsync(subscription.CompanyId, cancellationToken) ?? throw AppErrors.SavedCardRequired;
+            var cart = await ResolveRenewalCartAsync(subscription, cancellationToken);
+            var quote = BuildQuote(cart);
+            var company = await context.Companies.AsNoTracking()
+                .Where(c => c.Id == subscription.CompanyId)
+                .Select(c => new { c.Phone, c.Address })
+                .FirstOrDefaultAsync(cancellationToken)
+                ?? throw AppErrors.CompanyNotFound;
+            // Ödeme kartı kaydedenin adına açılır; o kullanıcı artık yoksa şirketin ilk açık kullanıcısının
+            var user = await context.Users.AsNoTracking()
+                .Where(u => u.CompanyId == subscription.CompanyId && (u.Id == card.UserId || !u.IsBlocked))
+                .OrderByDescending(u => u.Id == card.UserId)
+                .ThenBy(u => u.CreatedDate)
+                .Select(u => new { u.Id, u.Email, u.Name, u.LastName })
+                .FirstOrDefaultAsync(cancellationToken)
+                ?? throw AppErrors.UserNotFound;
+
+            var now = DateTime.Now;
+            var payment = new SubscriptionPayment
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = subscription.CompanyId,
+                SubscriptionId = subscription.Id,
+                UserId = user.Id,
+                PlanId = subscription.PlanId,
+                BillingPeriod = cart.BillingPeriod,
+                Description = quote.Description,
+                ListPrice = quote.ListPrice,
+                ListCurrency = quote.ListCurrency,
+                ExchangeRate = quote.ExchangeRate,
+                VatRate = quote.VatRate,
+                NetAmount = quote.NetAmount,
+                Amount = quote.TotalAmount,
+                Currency = LocalCurrency,
+                PaymentMethod = SubscriptionPaymentMethods.AutoRenewal,
+                PaymentDate = now,
+                Status = SubscriptionPaymentStatuses.Pending,
+                UserIp = card.UserIp,
+                CreatedDate = now,
+                UpdatedDate = now
+            };
+            await AddPaymentAsync(payment, cart, cancellationToken);
+
+            var result = await payTrClient.ChargeStoredCardAsync(AccountOf(payTr), new PayTrFormRequest(
+                payment.Id.ToString("N"),
+                string.IsNullOrWhiteSpace(card.UserIp) ? "127.0.0.1" : card.UserIp,
+                user.Email,
+                $"{user.Name} {user.LastName}".Trim(),
+                company.Phone ?? string.Empty,
+                company.Address ?? string.Empty,
+                quote.Description,
+                quote.TotalAmount,
+                clientAppUrlResolver.BuildUrl("/subscription"),
+                BuildBasket(quote)), card.UToken, card.CToken, cancellationToken);
+            switch (result.Status)
+            {
+                case PayTrChargeStatuses.Success:
+                    // Bildirim de gelir; ödeme ikinci kez tamamlanmaz
+                    await CompleteAsync(payment, cancellationToken);
+                    break;
+                case PayTrChargeStatuses.Failed:
+                    await RejectAsync(payment.Id, FailureText(result.Reason), cancellationToken, notify: false);
+                    break;
+                // Bekleyen ya da sonucu okunamayan çekim PENDING kalır: sonucu bildirim ya da SettleRenewalAsync verir
+            }
+            return new RenewalChargeResult(payment.Id, result.Status, result.Reason);
+        }
+
+        /// <inheritdoc />
+        public async Task SettleRenewalAsync(Guid paymentId, bool giveUp, CancellationToken cancellationToken = default)
+        {
+            var payment = await context.SubscriptionPayments.AsNoTracking()
+                .FirstOrDefaultAsync(p => p.Id == paymentId
+                    && p.Status == SubscriptionPaymentStatuses.Pending
+                    && p.PaymentMethod == SubscriptionPaymentMethods.AutoRenewal, cancellationToken);
+            if (payment is null)
+                return;
+
+            var payTr = await payTrSettings.GetAsync(cancellationToken);
+            var state = await payTrClient.FindPaymentAsync(AccountOf(payTr), payment.Id.ToString("N"), cancellationToken);
+            if (state is not null && state.PaidAmount >= payment.Amount)
+            {
+                await CompleteAsync(payment, cancellationToken);
+                return;
+            }
+            if (state is not null)
+                logger.LogError("Otomatik yenilemede çekilen tutar eksik: {PaymentId}, çekilen {Paid}", payment.Id, state.PaidAmount);
+            // Geç gelen başarılı bildirim başarısız yazılan ödemeyi yine tamamlar (CompleteAsync)
+            if (giveUp)
+                await RejectAsync(payment.Id, RenewalUnknownReason, cancellationToken, notify: false);
+        }
+
+        /// <summary>Yenilenecek lisansın sepeti: bugünkü fiyatı, hediye çeki yok. Lisans artık satılmıyorsa nedeniyle hata.</summary>
+        private Task<Cart> ResolveRenewalCartAsync(SubscriptionEntity subscription, CancellationToken cancellationToken) =>
+            SubscriptionBillingPeriods.IsPayable(subscription.BillingPeriod)
+                ? ResolveCartAsync(
+                    subscription.CompanyId, new CheckoutItemRequest([subscription.PlanId], subscription.BillingPeriod, null), cancellationToken)
+                : throw AppErrors.AutoRenewNotPossible;
 
         /// <inheritdoc />
         public async Task<CheckoutStatusResponse> SimulateResultAsync(
@@ -340,10 +492,11 @@ namespace Persistance.Concretes.Services.Billing
         }
 
         /// <summary>
-        /// Lisansları ve krediyi tanımlar, mailleri yazar; ödemeyi bu çağrı tamamladıysa true. PayTR reddedilen kartta yeniden
-        /// denemeye izin verdiği için başarısız ödeme de tamamlanabilir; onlyPending yalnız bekleyen ödemeyi alır (havale onayı).
+        /// Lisansları ve krediyi tanımlar, mailleri yazar; ödemeyi bu çağrı tamamladıysa başlayan / uzayan aboneliklerin Id'leri, yoksa
+        /// null. PayTR reddedilen kartta yeniden denemeye izin verdiği için başarısız ödeme de tamamlanabilir; onlyPending yalnız
+        /// bekleyen ödemeyi alır (havale onayı).
         /// </summary>
-        private async Task<bool> CompleteAsync(SubscriptionPayment payment, CancellationToken cancellationToken, bool onlyPending = false)
+        private async Task<IReadOnlyList<Guid>?> CompleteAsync(SubscriptionPayment payment, CancellationToken cancellationToken, bool onlyPending = false)
         {
             var isCompleted = false;
             var startedSubscriptionIds = new List<Guid>();
@@ -400,16 +553,17 @@ namespace Persistance.Concretes.Services.Billing
             });
 
             if (!isCompleted)
-                return false;
+                return null;
             await mailer.PaymentReceivedAsync(payment.Id, cancellationToken);
             if (startedSubscriptionIds.Count > 0)
                 await mailer.PlansAppliedAsync(startedSubscriptionIds, cancellationToken);
             if (payment.AiCreditUsd is { } loadedUsd)
                 await creditLoadMailer.LoadedAsync(payment.CompanyId, loadedUsd, cancellationToken);
-            return true;
+            return startedSubscriptionIds.ToList();
         }
 
-        private async Task RejectAsync(Guid paymentId, string reason, CancellationToken cancellationToken)
+        /// <param name="notify">false: müşteriye "ödeme alınamadı" maili yazılmaz (otomatik yenilemede yenileme işi yazar).</param>
+        private async Task RejectAsync(Guid paymentId, string reason, CancellationToken cancellationToken, bool notify = true)
         {
             var rejected = await context.SubscriptionPayments
                 .Where(p => p.Id == paymentId && p.Status == SubscriptionPaymentStatuses.Pending)
@@ -417,7 +571,7 @@ namespace Persistance.Concretes.Services.Billing
                     .SetProperty(p => p.Status, SubscriptionPaymentStatuses.Failed)
                     .SetProperty(p => p.ErrorMessage, reason)
                     .SetProperty(p => p.UpdatedDate, DateTime.Now), cancellationToken);
-            if (rejected > 0)
+            if (rejected > 0 && notify)
                 await mailer.PaymentFailedAsync(paymentId, cancellationToken);
         }
 

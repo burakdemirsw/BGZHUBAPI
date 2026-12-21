@@ -63,7 +63,11 @@ namespace Application.Services
     public interface ISubscriptionCheckoutService
     {
         Task<CheckoutQuoteResponse> GetQuoteAsync(Guid userId, CheckoutItemRequest request, CancellationToken cancellationToken = default);
-        Task<StartCheckoutResponse> StartAsync(Guid userId, StartCheckoutRequest request, string userIp, CancellationToken cancellationToken = default);
+        /// <param name="cardReturnUrl">
+        /// Kart kaydedilerek ödemede PayTR'nin müşteriyi döndüreceği API adresi (sonuna ödeme numarası eklenir); API panele yönlendirir.
+        /// </param>
+        Task<StartCheckoutResponse> StartAsync(
+            Guid userId, StartCheckoutRequest request, string userIp, string cardReturnUrl, CancellationToken cancellationToken = default);
         Task<CheckoutStatusResponse> GetStatusAsync(Guid userId, Guid paymentId, CancellationToken cancellationToken = default);
 
         /// <summary>
@@ -90,6 +94,61 @@ namespace Application.Services
 
         /// <summary>Deneme ortamında şirketin AI kredisini gerçek kullanım gibi harcar; azaldı / bitti haberleri gerçekteki gibi gider.</summary>
         Task<AiCreditStatus?> SimulateCreditUsageAsync(Guid userId, SimulateCreditUsageRequest request, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Otomatik yenileme: lisansın o günkü fiyatıyla (hediye çeki yok) ödeme kaydı açar ve şirketin kayıtlı kartından çeker.
+        /// Başarılıysa süre kartla ödemedeki gibi uzar ve mailler gider; reddedilirse ödeme başarısız olur ve müşteriye yazılır.
+        /// Lisans artık satılmıyorsa ya da başka lisansın içinde kaldıysa nedeniyle hata fırlatır (çekim denenmez).
+        /// </summary>
+        Task<RenewalChargeResult> ChargeRenewalAsync(Guid subscriptionId, CancellationToken cancellationToken = default);
+
+        /// <summary>Lisansın bugünkü yenileme tutarı (KDV dahil TL); yenilenemiyorsa nedeniyle hata.</summary>
+        Task<CheckoutQuoteResponse> QuoteRenewalAsync(Guid subscriptionId, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Sonucu gelmeyen otomatik yenileme ödemesini PayTR'ye sorar: çekildiyse tamamlar; çekilmediyse ve giveUp verildiyse
+        /// başarısız yazar. Sonuçlanan ödemede bir şey yapmaz.
+        /// </summary>
+        Task SettleRenewalAsync(Guid paymentId, bool giveUp, CancellationToken cancellationToken = default);
+    }
+
+    /// <summary>Şirketin otomatik yenileme için kayıtlı kartı (dbo.SubscriptionCards).</summary>
+    public interface ISubscriptionCardService
+    {
+        /// <summary>Ekranda gösterilecek bilgiler; kart yoksa null.</summary>
+        Task<SavedCardResponse?> GetAsync(Guid companyId, CancellationToken cancellationToken = default);
+
+        /// <summary>Çekim için kartın çözülmüş anahtarları; kart yoksa ya da anahtar çözülemezse null.</summary>
+        Task<SubscriptionCardKeys?> GetKeysAsync(Guid companyId, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Kartı kaydedilerek yapılan ödeme başarılı oldu: PayTR'deki kartı okur, şirkete yazar (eski kartın yerine geçer) ve verilen
+        /// lisansların otomatik yenilemesini açar. Hata fırlatmaz: kart okunamazsa ödeme yine tamamdır, yalnız kart kaydedilmez.
+        /// </summary>
+        Task SaveFromPaymentAsync(
+            Guid paymentId, string? utoken, IReadOnlyCollection<Guid> subscriptionIds, CancellationToken cancellationToken = default);
+
+        /// <summary>Kartı PayTR'den ve bizden siler, şirketin bütün otomatik yenilemelerini kapatır (yalnız Şirket Yöneticisi).</summary>
+        Task DeleteAsync(Guid userId, CancellationToken cancellationToken = default);
+    }
+
+    /// <summary>Kayıtlı kartın çözülmüş anahtarları; yalnız çekim için kullanılır, loga yazılmaz.</summary>
+    public record SubscriptionCardKeys(Guid CardId, Guid? UserId, string UToken, string CToken, string Last4, string? UserIp)
+    {
+        public override string ToString() => $"Kart **** {Last4}";
+    }
+
+    /// <summary>Lisansların otomatik yenilenmesi.</summary>
+    public interface ISubscriptionAutoRenewService
+    {
+        /// <summary>Lisansın otomatik yenilemesini açar / kapatır (yalnız Şirket Yöneticisi; açmak için kayıtlı kart gerekir).</summary>
+        Task SetAsync(Guid userId, Guid subscriptionId, bool isEnabled, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Arka plan işi: yaklaşan çekimi haber verir, zamanı gelen lisansı kayıtlı karttan yeniler, reddedileni günde bir yeniden
+        /// dener, deneme hakkı biten ya da yenilenemeyen lisansın otomatik yenilemesini kapatır. İşlenen lisans sayısı döner.
+        /// </summary>
+        Task<int> RunAsync(SubscriptionAutoRenewOptions options, CancellationToken cancellationToken = default);
     }
 
     /// <summary>PayTR iFrame API. Hesabı çağıran verir: aboneliklerin hesabı ya da mağazanın kendi hesabı.</summary>
@@ -103,5 +162,21 @@ namespace Application.Services
 
         /// <summary>Ödeme numarasının başarılı ödemesini PayTR'ye sorar; yoksa ya da ulaşılamadıysa null.</summary>
         Task<PayTrPaymentState?> FindPaymentAsync(PayTrAccount account, string merchantOid, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Direkt API ödeme formu, kart saklamalı (store_card): imzalı alanlar döner, tarayıcı kart alanlarını ekleyip doğrudan PayTR'ye
+        /// gönderir. Şirketin kayıtlı kartı varsa utoken verilir, yeni kart aynı kullanıcıya eklenir.
+        /// </summary>
+        PayTrDirectForm CreateCardStoreForm(PayTrAccount account, PayTrFormRequest request, string? utoken);
+
+        /// <summary>Kullanıcının PayTR'de saklanan kartları; ulaşılamazsa null.</summary>
+        Task<IReadOnlyList<PayTrStoredCard>?> ListCardsAsync(PayTrAccount account, string utoken, CancellationToken cancellationToken = default);
+
+        /// <summary>Kartı PayTR'den siler; silindiyse (ya da zaten yoksa) true.</summary>
+        Task<bool> DeleteCardAsync(PayTrAccount account, string utoken, string ctoken, CancellationToken cancellationToken = default);
+
+        /// <summary>Kayıtlı karttan tekrarlayan ödeme (recurring_payment, Non3D). Hata fırlatmaz.</summary>
+        Task<PayTrChargeResult> ChargeStoredCardAsync(
+            PayTrAccount account, PayTrFormRequest request, string utoken, string ctoken, CancellationToken cancellationToken = default);
     }
 }

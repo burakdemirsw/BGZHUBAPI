@@ -193,6 +193,12 @@ namespace Persistance
             services.AddScoped<IFreeAppService, FreeAppService>();
             services.AddScoped<ISubscriptionServiceGate, SubscriptionServiceGate>();
             services.AddScoped<ISubscriptionCheckoutService, SubscriptionCheckoutService>();
+            // Otomatik yenileme: kayıtlı kart (şifreli PayTR anahtarları) ve bitişten önce karttan çekim yapan iş
+            services.AddOptions<SubscriptionAutoRenewOptions>().BindConfiguration(SubscriptionAutoRenewOptions.SectionName);
+            services.AddSingleton<SubscriptionCardCipher>();
+            services.AddScoped<ISubscriptionCardService, SubscriptionCardService>();
+            services.AddScoped<ISubscriptionAutoRenewService, SubscriptionAutoRenewService>();
+            services.AddScoped<IScheduledJob, SubscriptionAutoRenewJob>();
 
             // Zamanlanmış işler: tek zamanlayıcı, uygulamaların IScheduledJob kayıtlarını dbo.BackgroundJobs'a göre çalıştırır.
             services.AddScoped<IBackgroundJobRepository, BackgroundJobRepository>();

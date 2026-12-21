@@ -26,6 +26,9 @@ public static class BackgroundJobCodes
     public const string InboxSync = "INBOX_SYNC";
     public const string MailDispatch = "MAIL_DISPATCH";
     public const string SubscriptionMail = "SUBSCRIPTION_MAIL";
+
+    /// <summary>Otomatik yenilemesi açık lisansları bitişinden önce kayıtlı karttan yeniler.</summary>
+    public const string SubscriptionAutoRenew = "SUBSCRIPTION_AUTO_RENEW";
     public const string AppLogCleanup = "APP_LOG_CLEANUP";
 
     /// <summary>
@@ -51,7 +54,7 @@ public static class BackgroundJobCodes
         CartReminderDispatch => BackgroundJobApps.CartReminder,
         WmsOrderSync or WmsItemSync => BackgroundJobApps.Wms,
         AiReportMail => BackgroundJobApps.AiChat,
-        ExchangeRateSync or InboxSync or MailDispatch or SubscriptionMail or AppLogCleanup => BackgroundJobApps.Shared,
+        ExchangeRateSync or InboxSync or MailDispatch or SubscriptionMail or SubscriptionAutoRenew or AppLogCleanup => BackgroundJobApps.Shared,
         _ => null,
     };
 }

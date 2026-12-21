@@ -13,7 +13,7 @@ namespace Api.Controllers.Subscription;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(AuthenticationSchemes = "Admin")]
-public class SubscriptionCheckoutController(ISubscriptionCheckoutService service) : ControllerBase
+public class SubscriptionCheckoutController(ISubscriptionCheckoutService service, IClientAppUrlResolver clientAppUrlResolver) : ControllerBase
 {
     private Guid CurrentUserId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -27,7 +27,22 @@ public class SubscriptionCheckoutController(ISubscriptionCheckoutService service
     public async Task<ActionResult<ApiResponse<StartCheckoutResponse>>> Start([FromBody] StartCheckoutRequest request, CancellationToken cancellationToken)
     {
         var userIp = ClientIp.Get(HttpContext)?.ToString() ?? throw AppErrors.PaymentFormUnavailable;
-        return Ok(ApiResponse<StartCheckoutResponse>.Success(await service.StartAsync(CurrentUserId, request, userIp, cancellationToken)));
+        var cardReturnUrl = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/api/SubscriptionCheckout/return";
+        return Ok(ApiResponse<StartCheckoutResponse>.Success(await service.StartAsync(CurrentUserId, request, userIp, cardReturnUrl, cancellationToken)));
+    }
+
+    /// <summary>
+    /// Kart kaydedilerek ödemede (PayTR Direkt API) PayTR'nin müşteriyi döndürdüğü adres: tarayıcıyı ödemenin sonucunu gösteren
+    /// Abonelik ve Kredi ekranına yönlendirir (303, POST'la gelse de panel GET'le açılır). Ödemenin sonucunu bildirim verir, bu
+    /// adres yalnız yönlendirir.
+    /// </summary>
+    [AllowAnonymous]
+    [AcceptVerbs("GET", "POST")]
+    [Route("return/{paymentId:guid}")]
+    public IActionResult ReturnToPanel(Guid paymentId)
+    {
+        Response.Headers.Location = clientAppUrlResolver.BuildUrl($"/subscription?payment={paymentId}");
+        return StatusCode(StatusCodes.Status303SeeOther);
     }
 
     /// <summary>Havale bildirimi: ödeme kaydı açılır, Sistem Yöneticisi onaylayınca lisans / kredi tanımlanır.</summary>
@@ -71,7 +86,10 @@ public class SubscriptionCheckoutController(ISubscriptionCheckoutService service
             form["total_amount"].ToString(),
             form["hash"].ToString(),
             form["test_mode"].ToString(),
-            form["failed_reason_msg"].ToString()), cancellationToken);
+            form["failed_reason_msg"].ToString(),
+            form["failed_reason_code"].ToString(),
+            // Kart kaydedilerek ödemede PayTR kullanıcının kart anahtarını (utoken) da gönderir
+            form["utoken"].ToString()), cancellationToken);
         return accepted ? Content("OK", "text/plain") : BadRequest();
     }
 }

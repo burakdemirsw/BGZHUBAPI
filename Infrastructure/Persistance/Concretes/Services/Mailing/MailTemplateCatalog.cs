@@ -47,6 +47,8 @@ namespace Persistance.Concretes.Services.Mailing
             [MailVariables.PaymentMethod] = "Kredi kartı",
             [MailVariables.PaymentDate] = "01.03.2027",
             [MailVariables.FailureReason] = "Kartın limiti yetersiz.",
+            [MailVariables.ChargeDate] = "30.03.2027",
+            [MailVariables.CardLast4] = "4358",
             [MailVariables.LoadedCredits] = "100",
             [MailVariables.RemainingCredits] = "120",
             [MailVariables.Email] = "ayse@example.com",
@@ -296,6 +298,55 @@ namespace Persistance.Concretes.Services.Mailing
                 """,
                 "Abonelik ve Kredi", SubscriptionUrl,
                 MailVariables.PaymentDescription, MailVariables.PaymentAmount, MailVariables.FailureReason),
+
+            Account(MailTemplateCodes.AutoRenewNotice, "Otomatik yenileme yaklaşıyor",
+                "Otomatik yenilemesi açık lisansın karttan çekiminden birkaç gün önce (dönemde bir kez).",
+                "{{PlanName}} lisansınız {{ChargeDate}} tarihinde yenilenecek", "Lisansınız otomatik yenilenecek",
+                """
+                Merhaba {{UserName}},
+
+                {{CompanyName}} için {{PlanName}} lisansının süresi {{EndDate}} tarihinde doluyor. Otomatik yenileme açık olduğu için {{ChargeDate}} tarihinde kayıtlı kartınızdan ödeme alınacak ve lisansınız bir dönem uzayacak.
+
+                | Kart | **** {{CardLast4}}
+                | Yaklaşık tutar (KDV dahil) | {{PaymentAmount}}
+
+                Tutar, lisansın o günkü fiyatı ve döviz kuruyla hesaplanır; küçük farklar olabilir. Yenilenmesini istemiyorsanız Abonelik ve Kredi ekranından otomatik yenilemeyi kapatabilirsiniz.
+                """,
+                "Otomatik Yenilemeyi Yönet", SubscriptionUrl,
+                MailVariables.PlanName, MailVariables.EndDate, MailVariables.ChargeDate, MailVariables.PaymentAmount, MailVariables.CardLast4),
+
+            Account(MailTemplateCodes.AutoRenewFailed, "Otomatik yenileme ödemesi alınamadı",
+                "Kayıtlı karttan otomatik yenileme ödemesi reddedilince; yeniden denenecekse.",
+                "Lisans yenileme ödemeniz alınamadı", "Yenileme ödemeniz alınamadı",
+                """
+                Merhaba {{UserName}},
+
+                {{CompanyName}} için otomatik yenileme ödemesini kayıtlı kartınızdan alamadık.
+
+                | Ödeme | {{PaymentDescription}}
+                | Tutar (KDV dahil) | {{PaymentAmount}}
+                | Neden | {{FailureReason}}
+
+                Lisansınızın bitişine ({{EndDate}}) kadar her gün bir kez yeniden deneyeceğiz. Kartınızın limitini kontrol edin; isterseniz lisansınızı Abonelik ve Kredi ekranından başka bir kartla hemen yenileyebilirsiniz.
+                """,
+                "Abonelik ve Kredi", SubscriptionUrl,
+                MailVariables.PaymentDescription, MailVariables.PaymentAmount, MailVariables.FailureReason, MailVariables.EndDate),
+
+            Account(MailTemplateCodes.AutoRenewStopped, "Otomatik yenileme durdu",
+                "Otomatik yenileme kapanınca: ödeme alınamadı, kayıtlı kart yok ya da lisans artık yenilenemiyor.",
+                "{{PlanName}} lisansınızın otomatik yenilemesi durdu", "Otomatik yenileme durdu",
+                """
+                Merhaba {{UserName}},
+
+                {{CompanyName}} için {{PlanName}} lisansının otomatik yenilemesi durdu.
+
+                | Neden | {{FailureReason}}
+                | Lisansın bitişi | {{EndDate}}
+
+                Lisansınız bitiş tarihine kadar açık kalır. Kullanmaya devam etmek için Abonelik ve Kredi ekranından yenileyin; otomatik yenilemeyi kartınızı yeniden kaydederek açabilirsiniz.
+                """,
+                "Lisansı Yenile", SubscriptionUrl,
+                MailVariables.PlanName, MailVariables.EndDate, MailVariables.FailureReason),
 
             Account(MailTemplateCodes.AiCreditLoaded, "AI kredisi yüklendi", "Kredi satın alınınca ya da Sistem Yöneticisi kredi ekleyince.",
                 "{{LoadedCredits}} AI kredisi hesabınıza yüklendi", "AI krediniz yüklendi",

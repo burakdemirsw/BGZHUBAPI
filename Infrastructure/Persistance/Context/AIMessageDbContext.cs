@@ -124,6 +124,7 @@ namespace Persistance.Context
         public DbSet<Plan> Plans { get; set; }
         public DbSet<PlanApp> PlanApps { get; set; }
         public DbSet<PayTrSetting> PayTrSettings { get; set; }
+        public DbSet<SubscriptionCard> SubscriptionCards { get; set; }
         public DbSet<SubscriptionBankAccount> SubscriptionBankAccounts { get; set; }
         public DbSet<SubscriptionVoucher> SubscriptionVouchers { get; set; }
         public DbSet<AiCreditSetting> AiCreditSettings { get; set; }
@@ -2831,6 +2832,20 @@ namespace Persistance.Context
                 entity.Ignore(e => e.SimulationEmailList);
             });
 
+            modelBuilder.Entity<SubscriptionCard>(entity =>
+            {
+                entity.ToTable("SubscriptionCards");
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.UToken).IsRequired().HasMaxLength(500);
+                entity.Property(e => e.CToken).IsRequired().HasMaxLength(500);
+                entity.Property(e => e.Last4).IsRequired().HasMaxLength(4);
+                entity.Property(e => e.CardSchema).HasMaxLength(30);
+                entity.Property(e => e.BankName).HasMaxLength(100);
+                entity.Property(e => e.UserIp).HasMaxLength(45);
+                entity.Property(e => e.IsActive).HasDefaultValue(true);
+                entity.HasIndex(e => e.CompanyId).HasDatabaseName("idx_SubscriptionCards_CompanyId");
+            });
+
             modelBuilder.Entity<SubscriptionBankAccount>(entity =>
             {
                 entity.ToTable("SubscriptionBankAccounts");
@@ -2902,6 +2917,7 @@ namespace Persistance.Context
                 entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
                 entity.Property(e => e.IsCancelled).IsRequired().HasDefaultValue(false);
                 entity.Property(e => e.BillingPeriod).IsRequired().HasMaxLength(10);
+                entity.Property(e => e.IsAutoRenew).HasDefaultValue(false);
                 entity.Property(e => e.CreatedDate).IsRequired();
                 entity.Property(e => e.UpdatedDate).IsRequired();
 
@@ -2946,6 +2962,8 @@ namespace Persistance.Context
                 entity.Property(e => e.AiCreditUsdRate).HasPrecision(18, 6);
                 entity.Property(e => e.VoucherCode).HasMaxLength(30);
                 entity.Property(e => e.DiscountAmount).HasPrecision(18, 2);
+                entity.Property(e => e.StoreCard).HasDefaultValue(false);
+                entity.Property(e => e.UserIp).HasMaxLength(45);
                 entity.Property(e => e.Currency).IsRequired().HasMaxLength(10).HasDefaultValue("USD");
                 entity.Property(e => e.PaymentMethod).HasMaxLength(50);
                 entity.Property(e => e.PaymentDate).IsRequired();

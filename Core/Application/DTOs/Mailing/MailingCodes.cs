@@ -71,6 +71,9 @@ public static class MailTemplateCodes
     public const string PaymentReceived = "PAYMENT_RECEIVED";
     public const string PaymentFailed = "PAYMENT_FAILED";
     public const string BankTransferRejected = "BANK_TRANSFER_REJECTED";
+    public const string AutoRenewNotice = "AUTO_RENEW_NOTICE";
+    public const string AutoRenewFailed = "AUTO_RENEW_FAILED";
+    public const string AutoRenewStopped = "AUTO_RENEW_STOPPED";
     public const string AiCreditLoaded = "AI_CREDIT_LOADED";
     public const string AiCreditLow = "AI_CREDIT_LOW";
     public const string AiCreditExhausted = "AI_CREDIT_EXHAUSTED";
@@ -98,6 +101,8 @@ public static class MailVariables
     public const string PaymentMethod = "PaymentMethod";
     public const string PaymentDate = "PaymentDate";
     public const string FailureReason = "FailureReason";
+    public const string ChargeDate = "ChargeDate";
+    public const string CardLast4 = "CardLast4";
     public const string LoadedCredits = "LoadedCredits";
     public const string RemainingCredits = "RemainingCredits";
     public const string Email = "Email";

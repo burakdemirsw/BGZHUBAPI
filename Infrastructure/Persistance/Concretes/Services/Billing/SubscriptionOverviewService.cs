@@ -25,6 +25,7 @@ namespace Persistance.Concretes.Services.Billing
         IRoleUserService roleUserService,
         IPayTrSettingsService payTrSettings,
         ISubscriptionBankAccountService bankAccounts,
+        ISubscriptionCardService cards,
         IFreeAppService freeApps,
         IMemoryCache cache,
         IOptions<BillingOptions> billingOptions) : ISubscriptionOverviewService
@@ -62,7 +63,7 @@ namespace Persistance.Concretes.Services.Billing
                 company.Name,
                 subscriptions.Where(s => s.EndDate > now || !IsTrial(s) || running.Count == 0).Select(s => new SubscriptionLicenceResponse(
                     s.PlanId, s.Plan!.Name, StateOf([s], now), s.BillingPeriod, s.StartDate, s.EndDate, DaysRemaining(s.EndDate, now), AppCodesOf([s]),
-                    s.Plan.Code)).ToList(),
+                    s.Plan.Code, s.Id, s.IsAutoRenew, s.EndDate > now && SubscriptionAutoRenewRules.CanAutoRenew(s))).ToList(),
                 appCodes,
                 VisibleCredit(await creditService.GetStatusAsync(companyId, cancellationToken), appCodes),
                 await creditSettings.GetLoadOptionsAsync(cancellationToken),
@@ -76,7 +77,9 @@ namespace Persistance.Concretes.Services.Billing
                 company.Phone,
                 company.Address,
                 isSimulation,
-                await bankAccounts.GetActiveAsync(cancellationToken));
+                await bankAccounts.GetActiveAsync(cancellationToken),
+                // Kart kaydı gerçek PayTR'dedir: deneme ortamındaki kullanıcıya açılmaz; kayıtlı kart kapalıyken de silinebilsin diye döner
+                new SubscriptionAutoRenewInfo(!isSimulation && payTr.IsAutoRenewOpenFor(isSystemAdmin), await cards.GetAsync(companyId, cancellationToken)));
         }
 
         /// <inheritdoc />

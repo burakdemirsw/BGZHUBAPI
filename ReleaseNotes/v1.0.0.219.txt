@@ -1,0 +1,17 @@
+Sürüm 1.0.0.219 - 21.12.2026 21:46
+
+Abonelik ve Kredi
+- Lisanslar kayıtlı karttan otomatik yenilenebiliyor: müşteri lisansı kartla öderken kartını kaydederse lisans bitmeden önce
+  e-postayla haber verilir, ardından aynı dönem için o günkü fiyat ve kurla karttan ödeme alınır ve süre bitiş tarihine
+  eklenir. Hediye çeki yenilemeye uygulanmaz.
+- Ödeme alınamazsa ertesi gün yeniden denenir; üç denemeden sonra ya da kart kullanılamazsa otomatik yenileme kapanır ve
+  müşteriye bildirilir. Otomatik yenilenecek lisansa "süresi doluyor" hatırlatması gitmez.
+- Kart bilgileri sunucumuza gelmez; ödeme kuruluşunun (PayTR) verdiği kart anahtarı şifreli saklanır. Kart silinince ödeme
+  kuruluşundan da silinir.
+- Özellik kapalı başlar; PayTR kart saklama ve tekrarlayan ödeme iznini verdikten sonra Lisanslar → Kartla Ödeme'den açılır.
+
+Servisler
+- Yeni "Lisans otomatik yenileme" servisi: haber maili, çekim ve yeniden deneme günleri servisin ayarlarından değişir.
+
+Müşteri Mailleri
+- Otomatik yenileme için üç yeni hazır mail: yenileme öncesi haber, ödeme alınamadı, otomatik yenileme durduruldu.

@@ -87,6 +87,24 @@ namespace Persistance.Concretes.Services.Billing
             return ToResponse(setting);
         }
 
+        /// <inheritdoc />
+        public async Task<PayTrSettingsResponse> SaveAutoRenewAsync(
+            SaveAutoRenewSettingRequest request, Guid userId, CancellationToken cancellationToken = default)
+        {
+            var setting = await context.PayTrSettings.FirstOrDefaultAsync(s => s.Id == PayTrSetting.SingleId, cancellationToken);
+            // Kart saklama gerçek PayTR'de olur: mağaza bilgileri girilmeden açılmaz
+            if (request.IsEnabled && (setting is null || !setting.IsActive))
+                throw AppErrors.CardPaymentNotConfigured;
+            if (setting is null)
+                return ToResponse(new PayTrSetting());
+
+            setting.IsAutoRenewEnabled = request.IsEnabled;
+            setting.UpdatedUserId = userId;
+            setting.UpdatedDate = DateTime.Now;
+            await context.SaveChangesAsync(cancellationToken);
+            return ToResponse(setting);
+        }
+
         /// <summary>Küçük harfe çevrilir, tekrarlar atılır; biçimi bozuk adres ya da sınır aşımı hata verir.</summary>
         private static List<string> NormalizeEmails(IReadOnlyList<string>? emails)
         {
@@ -135,6 +153,7 @@ namespace Persistance.Concretes.Services.Billing
             setting.IsActive,
             setting.UpdatedDate == default ? null : setting.UpdatedDate,
             setting.IsSimulationMode,
-            setting.SimulationEmailList);
+            setting.SimulationEmailList,
+            setting.IsAutoRenewEnabled);
     }
 }

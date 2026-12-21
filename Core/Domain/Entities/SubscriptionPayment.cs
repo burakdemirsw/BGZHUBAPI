@@ -53,6 +53,15 @@ namespace Domain.Entities
         public decimal? NetAmount { get; set; }
         public Guid? UserId { get; set; }
 
+        /// <summary>
+        /// Müşteri "Kartım kaydedilsin, lisanslarım otomatik yenilensin" dedi: ödeme PayTR Direkt API'yle alınır, başarılı olunca
+        /// kart şirkete kaydedilir (SubscriptionCard) ve alınan lisansların otomatik yenilemesi açılır.
+        /// </summary>
+        public bool StoreCard { get; set; }
+
+        /// <summary>Kartla ödemede ödeyenin IP'si; kart kaydedilirken karta yazılır (otomatik yenilemede PayTR'ye gider).</summary>
+        public string? UserIp { get; set; }
+
         // Navigation
         public virtual Company? Company { get; set; }
         public virtual Subscription? Subscription { get; set; }

@@ -483,6 +483,14 @@ namespace Domain.Exceptions
         public static AppException VoucherInUse => new("BILLING_029", "Kullanılmış hediye çeki silinemez; satıştan kaldırmak için pasife alın.", (int)HttpStatusCode.Conflict);
         public static AppException VoucherNotFound => new("BILLING_030", "Hediye çeki bulunamadı; sayfayı yenileyin.", (int)HttpStatusCode.NotFound);
 
+        // Otomatik yenileme (kayıtlı kart)
+        public static AppException AutoRenewNotAvailable => new("BILLING_031", "Otomatik yenileme henüz açık değil; bizimle iletişime geçin.", (int)HttpStatusCode.BadRequest);
+        public static AppException SavedCardRequired => new("BILLING_032", "Otomatik yenileme için kayıtlı kartınız yok. Lisansı kartla alırken \"Kartım kaydedilsin\" seçeneğini işaretleyin.", (int)HttpStatusCode.BadRequest);
+        public static AppException AutoRenewNotPossible => new("BILLING_033", "Bu lisans otomatik yenilenemez (deneme ya da özel fiyatlı lisans).", (int)HttpStatusCode.BadRequest);
+        public static AppException CardStoreNeedsLicence => new("BILLING_034", "Kart, lisans alırken kaydedilir; sepete en az bir lisans ekleyin.", (int)HttpStatusCode.BadRequest);
+        public static AppException SavedCardDeleteFailed => new("BILLING_035", "Kart PayTR'den silinemedi; biraz sonra yeniden deneyin.", (int)HttpStatusCode.BadGateway);
+        public static AppException AutoRenewChangeDenied => new("BILLING_036", "Otomatik yenilemeyi ve kayıtlı kartı yalnız Şirket Yöneticisi değiştirebilir.", (int)HttpStatusCode.Forbidden);
+
         // ── Subscription ──
         public static AppException SubscriptionNotFound => new("SUBSCRIPTION_001", "Abonelik bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException SubscriptionAlreadyActive => new("SUBSCRIPTION_002", "Şirketin zaten aktif bir aboneliği var.", (int)HttpStatusCode.Conflict);

@@ -2839,7 +2839,7 @@ Pazaryeri soruları ve site sohbetleri (ileride sosyal medya) tek listede. Ekran
   (kullanıcı kararı). Uygulama kodu koda yazılmaz, lisanstan okunur.
 - Ödeme PayTR iFrame ile (`SubscriptionCheckout`): abonelik yalnız imzası ve tutarı doğrulanan bildirimle (`paytr-callback`)
   başlar, tarayıcının dönüş adresine güvenilmez; aynı bildirim iki kez gelirse ikinci abonelik açılmaz. Fiyat döviz ise
-  TCMB satış kuruyla TL'ye çevrilir. Kartla otomatik yenileme yoktur.
+  TCMB satış kuruyla TL'ye çevrilir. Kartla otomatik yenileme müşterinin seçimidir (aşağıda).
   - **PayTR mağaza bilgileri `dbo.PayTrSettings`'tedir (tek satır), panelden yönetilir** (Lisanslar → Kartla Ödeme,
     `PayTrSettingsController`, yalnız Sistem Yöneticisi); `appsettings`'e yazılmaz. Parola ve gizli anahtar yanıtta dönmez,
     loga yazılmaz. Okuma / kaydetme `IPayTrSettingsService`'tedir; `IPayTrClient` hesabı çağırandan alır.
@@ -2852,6 +2852,23 @@ Pazaryeri soruları ve site sohbetleri (ileride sosyal medya) tek listede. Ekran
   (yöntem `SubscriptionPaymentMethods.BankTransfer`, yanıtta `AwaitsApproval`). Sistem Yöneticisi `SubscriptionPayments/approve`
   ile onaylar (lisans / kredi kartla ödemedeki `CompleteAsync`'ten, yalnız PENDING satır alınır) ya da `reject` ile reddeder
   (`BANK_TRANSFER_REJECTED` maili). `Migrations/2026-12-19/AddSubscriptionBankAccounts.sql` API'den önce (BgzHub'da çalıştı).
+- **Kayıtlı karttan otomatik yenileme (kullanıcı isteği, 2026-12-21):** müşteri lisansı kartla öderken "Kartım kaydedilsin"i
+  seçerse (`StartCheckoutRequest.StoreCard`, sepette lisans olmalı) ödeme iFrame yerine PayTR Direkt API ile alınır: API imzalı
+  alanları döner (`StartCheckoutResponse.DirectForm`, `store_card=1`, şirketin kartı varsa `utoken`), kart alanlarını tarayıcı
+  ekleyip doğrudan PayTR'ye gönderir; **kart bilgisi sunucumuza gelmez.** PayTR ödemeden sonra `SubscriptionCheckout/return/{id}`'ye
+  döner (GET / POST, 303 ile panele). Başarılı bildirimde kart `ISubscriptionCardService.SaveFromPaymentAsync` ile kaydedilir
+  (`dbo.SubscriptionCards`, şirkette tek aktif kart; `utoken` / `ctoken` `SecretCipher` ile şifreli, loga / yanıta yazılmaz) ve
+  alınan lisansların `Subscriptions.IsAutoRenew`'u açılır. Müşteri lisans başına kapatır (`SubscriptionAutoRenew/set/{id}`), kartı
+  siler (`card/delete`, PayTR'den de silinir, bütün yenilemeler kapanır); yalnız Şirket Yöneticisi.
+  - Yenilemeyi `SUBSCRIPTION_AUTO_RENEW` işi yapar (`SubscriptionAutoRenewService`): bitişten `NoticeDays` önce haber maili
+    (`AUTO_RENEW_NOTICE`), `ChargeDaysBefore` gün önce karttan çekim (`recurring_payment=1`, `non_3d=1`, `sync_mode=1`): aynı lisans,
+    aynı dönem, o günkü fiyat ve kur, hediye çeki yok (`ResolveRenewalCartAsync`). Başarılı çekim kartla ödemedeki `CompleteAsync`'ten
+    geçer (bitişe eklenir). Alınamazsa ertesi gün yeniden denenir (`AUTO_RENEW_FAILED`), `MaxAttempts`'ten sonra ya da kart yoksa
+    yenileme kapanır (`AUTO_RENEW_STOPPED`). Sonucu bekleyen çekim 15 dk sonra PayTR'ye sorulur, 6 saatte sonuçlanmazsa bırakılır.
+    Yenilenecek lisansa "süresi doluyor" hatırlatması gitmez.
+  - **Özellik kapalı başlar:** Lisanslar → Kartla Ödeme → "Kart saklama ve otomatik yenileme" (`PayTrSettings.IsAutoRenewEnabled`).
+    PayTR mağazaya Direkt API, kart saklama ve Non3D tekrarlayan ödeme yetkisini vermeden açılmaz. Deneme ortamında kart saklanmaz.
+  - `Migrations/2026-12-21/AddSubscriptionAutoRenew.sql` API'den önce (BgzHub'da çalıştı).
 
 ### Müşteri Mailleri (2026-12-13)
 

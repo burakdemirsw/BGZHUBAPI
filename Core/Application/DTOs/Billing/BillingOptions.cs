@@ -23,3 +23,24 @@ public sealed class BillingOptions
     /// </summary>
     public int GraceDays { get; set; } = 7;
 }
+
+/// <summary>
+/// Otomatik yenileme işi (appsettings "SubscriptionAutoRenew", dbo.BackgroundJobs: SUBSCRIPTION_AUTO_RENEW). Değerler Arka Plan
+/// Servisleri'nden değişir. Kart saklama Kartla Ödeme ayarında kapalıyken iş hiçbir şey yapmaz.
+/// </summary>
+public sealed class SubscriptionAutoRenewOptions
+{
+    public const string SectionName = "SubscriptionAutoRenew";
+
+    public bool Enabled { get; set; } = true;
+    public int PollSeconds { get; set; } = 3600;
+
+    /// <summary>İlk çekimden kaç gün önce "kartınızdan çekilecek" maili gider.</summary>
+    public int NoticeDays { get; set; } = 3;
+
+    /// <summary>Lisansın bitişine kaç gün kala ilk kez çekilir; reddedilirse bitişe kadar günde bir yeniden denenir.</summary>
+    public int ChargeDaysBefore { get; set; } = 2;
+
+    /// <summary>Bir dönemde en çok kaç kez denenir; hepsi reddedilirse otomatik yenileme kapanır.</summary>
+    public int MaxAttempts { get; set; } = 3;
+}

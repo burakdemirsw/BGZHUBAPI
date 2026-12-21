@@ -22,5 +22,8 @@ namespace Application.Services
 
         /// <summary>Deneme ortamını açar / kapatır; PayTR bilgilerine dokunmaz, PayTR'de denenmez.</summary>
         Task<PayTrSettingsResponse> SaveSimulationAsync(SavePaymentSimulationRequest request, Guid userId, CancellationToken cancellationToken = default);
+
+        /// <summary>Kart saklama ve otomatik yenilemeyi açar / kapatır; PayTR bilgilerine dokunmaz.</summary>
+        Task<PayTrSettingsResponse> SaveAutoRenewAsync(SaveAutoRenewSettingRequest request, Guid userId, CancellationToken cancellationToken = default);
     }
 }

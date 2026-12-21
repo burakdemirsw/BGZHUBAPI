@@ -116,6 +116,18 @@ namespace Application.Services
 
         Task AiCreditAlertAsync(Guid companyId, byte alertLevel, AiCreditStatus status, CancellationToken cancellationToken = default);
 
+        /// <summary>
+        /// Otomatik yenileme yaklaşıyor: ne zaman, hangi karttan, yaklaşık ne kadar çekileceği. Bir dönemde bir kez yazılır (true:
+        /// yazıldı).
+        /// </summary>
+        Task<bool> AutoRenewNoticeAsync(Guid subscriptionId, DateTime chargeDate, decimal approxAmount, string cardLast4, CancellationToken cancellationToken = default);
+
+        /// <summary>Otomatik yenileme ödemesi reddedildi; yeniden denenecek. Neden ödemenin ErrorMessage'ındadır.</summary>
+        Task AutoRenewFailedAsync(Guid paymentId, CancellationToken cancellationToken = default);
+
+        /// <summary>Otomatik yenileme kapandı (deneme hakkı bitti, kart yok ya da lisans yenilenemiyor); lisans bitişinde biter.</summary>
+        Task AutoRenewStoppedAsync(Guid subscriptionId, string reason, CancellationToken cancellationToken = default);
+
         /// <summary>Yeni başlayan deneme, yaklaşan bitiş ve dolan süre; her haber bir kez gider. Yazılan mail sayısı döner.</summary>
         Task<int> SendRemindersAsync(IReadOnlyCollection<int> reminderDays, CancellationToken cancellationToken = default);
     }
