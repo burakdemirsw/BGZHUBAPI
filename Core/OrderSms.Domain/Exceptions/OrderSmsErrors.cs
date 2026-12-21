@@ -10,7 +10,7 @@ namespace OrderSms.Domain.Exceptions;
 public static class OrderSmsErrors
 {
     public static AppException CompanyNotResolved => new("ORDERSMS_001", "Kullanıcının şirketi bulunamadı.", (int)HttpStatusCode.Forbidden);
-    public static AppException SourceExtensionInvalid => new("ORDERSMS_002", "Seçilen e-ticaret sitesi şirkette açık değil ya da desteklenmiyor (Ticimax ve ikas).", (int)HttpStatusCode.BadRequest);
+    public static AppException SourceExtensionInvalid => new("ORDERSMS_002", "Seçilen e-ticaret sitesi şirkette açık değil ya da desteklenmiyor (Ticimax, ikas ve Shopify).", (int)HttpStatusCode.BadRequest);
     public static AppException SmsExtensionInvalid => new("ORDERSMS_003", "Seçilen SMS terminali şirkette açık değil.", (int)HttpStatusCode.BadRequest);
     public static AppException SettingsIncomplete => new("ORDERSMS_004", "Uygulamayı açmak için e-ticaret sitesi ve SMS terminali seçilmelidir.", (int)HttpStatusCode.BadRequest);
     public static AppException SettingsNotFound => new("ORDERSMS_005", "E-Ticaret SMS ayarları henüz kaydedilmedi.", (int)HttpStatusCode.NotFound);

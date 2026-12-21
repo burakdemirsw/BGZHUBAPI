@@ -483,7 +483,7 @@ ayrı üç projede yaşar. Yeni bir sağlayıcı eklemek çekirdek Domain/Applic
   `Migrations/Extension/2026-12-13/AddExtensionWebhookRejectedStatus.sql`, API'den önce; adres anahtarı bilinmeyen istek
   şirketi bulunamadığı için kaydedilmez; 30 günden eskiler en fazla saatte bir silinir) ve o sağlayıcı + türü
   işleyen `IExtensionWebhookHandler`'lara verilir: uygulama kendi katmanında uygular ve DI'a ekler (E-Ticaret SMS:
-  `TicimaxOrderSmsWebhookHandler`; Web Sitesi AI Asistanı ürün: `TicimaxStorefrontProductWebhookHandler`, ödeme / havale: `TicimaxStorefrontPaymentWebhookHandler`; WMS sipariş: `TicimaxWmsOrderWebhookHandler` / `IkasWmsOrderWebhookHandler`, WMS ürün: `TicimaxWmsItemWebhookHandler` / `IkasWmsItemWebhookHandler`; yalnız firma veritabanı olan ve o mağazanın aktarımı açık, yöntemi Webhook olan şirkette (`WmsTransferWebhookGate`); yöntemi şirket RAFTAKİP → Ayarlar'dan seçer). Bir uygulama hata verirse diğerleri yine alır; yanıt 200 (işleyen yoksa da),
+  `TicimaxOrderSmsWebhookHandler` / `IkasOrderSmsWebhookHandler` / `ShopifyOrderSmsWebhookHandler`; Web Sitesi AI Asistanı ürün: `TicimaxStorefrontProductWebhookHandler`, ödeme / havale: `TicimaxStorefrontPaymentWebhookHandler`; WMS sipariş: `TicimaxWmsOrderWebhookHandler` / `IkasWmsOrderWebhookHandler` / `ShopifyWmsOrderWebhookHandler`, WMS ürün: `TicimaxWmsItemWebhookHandler` / `IkasWmsItemWebhookHandler`; yalnız firma veritabanı olan ve o mağazanın aktarımı açık, yöntemi Webhook olan şirkette (`WmsTransferWebhookGate`); yöntemi şirket RAFTAKİP → Ayarlar'dan seçer). Bir uygulama hata verirse diğerleri yine alır; yanıt 200 (işleyen yoksa da),
   bilinmeyen adres 404 (`EXTENSION_033`), anahtar / kullanıcı adı / şifre hatası 401 (`EXTENSION_034`). Panel:
   `GET api/CompanyExtensions/{id}/webhook` (anahtar, kullanıcı adı, son bildirim, bugünkü sayı; bildirim gönderemeyen
   eklentide `isSupported` false) ve `POST …/{id}/webhook/generate` (anahtar ve kullanıcı adı ilk seferde oluşur ve kalır,
@@ -2952,6 +2952,13 @@ seçer. Raf Takip'teki `OrderStatusSmsService`'in karşılığıdır. **Ayrı uy
   kimliği, olmazsa numara) okunur; `GetOrderByOrderNumberAsync` servis hatasını yuttuğu için burada kullanılmaz (hata
   "sipariş yok" sayılıp SMS kaçar). Yeni site = yeni kaynak sınıfı + DI + `OrderSmsProviderStatuses` ve
   `OrderSmsProviderChannels` satırları.
+- **ikas ve Shopify kaynakları:** `IkasOrderSmsSource` (2026-12-16) ve `ShopifyOrderSmsSource` (2026-12-21,
+  `IShopifyOrderService.ListUpdatedOrdersAsync` / `FindOrderAsync`; site hatası fırlatılır). Durum kodu sitenin kendi
+  anahtarıdır: Shopify'da `ShopifyOrderStatusKeys.Resolve` + `ShopifyOrderSmsStatus` (kapıda ödemeli sipariş
+  `WAITING_PAYMENT` değil `UNFULFILLED` sayılır, `RESTOCKED`'a SMS yok). Bildirimler `IkasOrderSmsWebhookHandler` /
+  `ShopifyOrderSmsWebhookHandler` (Shopify gövdesi REST sipariş JSON'u, `ShopifyOrderSmsWebhookOrder` okur); adresleri site
+  Ayarlar'da seçilip kaydedilince `IExtensionWebhookService.SubscribeAsync` siteye kaydeder (`AutoRegisteredProviders`).
+  Satırlar: `Migrations/OrderSms/2026-12-16` (ikas), `Migrations/OrderSms/2026-12-21/AddShopifyOrderSmsSource.sql`.
 - **Sipariş kaynağı** (`Migrations/OrderSms/2026-12-12/AddOrderSmsChannels.sql`): siparişin siteye nereden geldiği
   (Ticimax `SiparisKaynagi`: TicimaxWeb, NativeIOS, Hepsiburada …). Kodda adı **channel**'dır ("source" e-ticaret
   sitesidir). `OrderSmsProviderChannels` bilinen kaynaklar (`IsMarketplace`, `IsSmsEnabledByDefault`; yalnız sitenin kendi

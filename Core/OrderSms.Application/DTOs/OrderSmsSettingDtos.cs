@@ -5,7 +5,7 @@ namespace OrderSms.Application.DTOs;
 
 /// <summary>Şirketin seçebileceği eklenti (e-ticaret sitesi ya da SMS terminali).</summary>
 /// <param name="IsEnabled">Eklenti şirkette açık mı.</param>
-/// <param name="IsSupported">Uygulama bu eklentiyle çalışabiliyor mu (e-ticaret sitesinde Ticimax ve ikas).</param>
+/// <param name="IsSupported">Uygulama bu eklentiyle çalışabiliyor mu (e-ticaret sitesinde Ticimax, ikas ve Shopify).</param>
 /// <param name="ExtensionId">Eklenti tanımı (dbo.ExtensionDefinitions.Id); bağlantı bilgileri bununla okunur.</param>
 public sealed record OrderSmsExtensionOption(
     Guid CompanyExtensionId,

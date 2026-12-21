@@ -29,13 +29,15 @@ internal static class WebhookRequestReader
 
     /// <summary>
     /// Kayda yazılmayan alanlar (her derinlikte): şifre ve kişisel bilgiler. Telefon gerekirse siteden okunur. ikas'ın sipariş
-    /// bildirimi siparişin tamamını taşır: telefon, adres satırları ve kimlik / vergi numarası da çıkarılır.
+    /// bildirimi siparişin tamamını taşır: telefon, adres satırları ve kimlik / vergi numarası da çıkarılır. Shopify'ın sipariş
+    /// bildirimi de öyledir (iletişim e-postası, adres satırları, müşterinin IP adresi).
     /// </summary>
     private static readonly HashSet<string> HiddenFields = new(StringComparer.OrdinalIgnoreCase)
     {
         "user", "pass", "password", "sifre", "UyeMail", "UyeCep", "Mail", "Email", "EPosta", "Telefon", "Tel", "Cep",
         "CepTelefonu", "GSM", "Adres", "AcikAdres", "TCKimlikNo", "TcKimlikNo", "VergiNo",
         "phone", "addressLine1", "addressLine2", "identityNumber", "taxNumber",
+        "contact_email", "address1", "address2", "browser_ip",
     };
 
     public static async Task<ExtensionWebhookRequest> ReadAsync(

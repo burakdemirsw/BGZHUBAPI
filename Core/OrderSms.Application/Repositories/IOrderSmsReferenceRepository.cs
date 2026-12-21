@@ -62,7 +62,7 @@ public interface IOrderSmsReferenceRepository
     Task<bool> IsWebhookConfiguredAsync(Guid companyExtensionId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Eklenti bağlantısının bildirim kaydı (adres anahtarı) var mı. Adresleri siteye bizim kaydettiğimiz sitelerde (ikas) kullanıcı
+    /// Eklenti bağlantısının bildirim kaydı (adres anahtarı) var mı. Adresleri siteye bizim kaydettiğimiz sitelerde (ikas, Shopify) kullanıcı
     /// adı / şifre yoktur; kayıt adresler ilk kez kaydedilirken oluşur.
     /// </summary>
     Task<bool> HasWebhookTokenAsync(Guid companyExtensionId, CancellationToken cancellationToken = default);

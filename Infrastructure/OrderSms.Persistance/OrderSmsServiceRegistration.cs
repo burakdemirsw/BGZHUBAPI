@@ -40,6 +40,7 @@ public static class OrderSmsServiceRegistration
         // E-ticaret sitesi katmanı: site başına bir kaynak; ayardaki eklentinin koduyla seçilir.
         services.AddScoped<IOrderSmsOrderSource, TicimaxOrderSmsSource>();
         services.AddScoped<IOrderSmsOrderSource, IkasOrderSmsSource>();
+        services.AddScoped<IOrderSmsOrderSource, ShopifyOrderSmsSource>();
 
         services.AddScoped<IOrderSmsSettingService, OrderSmsSettingService>();
         services.AddScoped<IOrderSmsTemplateService, OrderSmsTemplateService>();
@@ -68,6 +69,8 @@ public static class OrderSmsServiceRegistration
         services.AddScoped<IExtensionWebhookHandler, TicimaxOrderSmsWebhookHandler>();
         // ikas'ınki …/ikas/webhook/order/… ve …/order-created/…'a gelir; adresler site seçilince ikas'a kaydedilir.
         services.AddScoped<IExtensionWebhookHandler, IkasOrderSmsWebhookHandler>();
+        // Shopify'ınki …/shopify/webhook/order/… ve …/order-created/…'a gelir; adresler site seçilince Shopify'a kaydedilir.
+        services.AddScoped<IExtensionWebhookHandler, ShopifyOrderSmsWebhookHandler>();
         services.AddSingleton<OrderSmsWebhookQueue>();
         services.AddSingleton<IOrderSmsWebhookQueue>(provider => provider.GetRequiredService<OrderSmsWebhookQueue>());
         services.AddHostedService<OrderSmsWebhookWorker>();

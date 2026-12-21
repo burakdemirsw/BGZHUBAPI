@@ -114,6 +114,7 @@ namespace Wms.Persistance
             services.AddHostedService<WmsOrderWebhookWorker>();
             services.AddScoped<IExtensionWebhookHandler, TicimaxWmsOrderWebhookHandler>();
             services.AddScoped<IExtensionWebhookHandler, IkasWmsOrderWebhookHandler>();
+            services.AddScoped<IExtensionWebhookHandler, ShopifyWmsOrderWebhookHandler>();
             services.AddSingleton<Concretes.Services.ItemImport.Webhook.WmsItemWebhookQueue>();
             services.AddHostedService<Concretes.Services.ItemImport.Webhook.WmsItemWebhookWorker>();
             services.AddScoped<IExtensionWebhookHandler, Concretes.Services.ItemImport.Webhook.TicimaxWmsItemWebhookHandler>();

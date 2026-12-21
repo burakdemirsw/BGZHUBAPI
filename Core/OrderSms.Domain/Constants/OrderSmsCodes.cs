@@ -63,7 +63,7 @@ public static class OrderSmsCodes
         public const string TimeFormat = "HH:mm";
     }
 
-    /// <summary>Sitenin bildirimi (webhook; Ticimax, ikas).</summary>
+    /// <summary>Sitenin bildirimi (webhook; Ticimax, ikas, Shopify).</summary>
     public static class Webhook
     {
         /// <summary>Bildirim kayıtları bu kadar gün saklanır.</summary>
@@ -87,6 +87,9 @@ public static class OrderSmsCodes
 
         /// <summary>ikas: durum kodları paket durumudur (<c>orderPackageStatus</c>), bkz. <c>IkasOrderSmsStatus</c>.</summary>
         public const string Ikas = "ikas";
+
+        /// <summary>Shopify: durum kodları iptal, ödeme ve gönderim durumundan tek koda indirilir, bkz. <c>ShopifyOrderSmsStatus</c>.</summary>
+        public const string Shopify = "shopify";
     }
 
     /// <summary>ISmsSenderService'in gönderebildiği SMS terminalleri (dbo.ExtensionDefinitions.Code, küçük harf).</summary>

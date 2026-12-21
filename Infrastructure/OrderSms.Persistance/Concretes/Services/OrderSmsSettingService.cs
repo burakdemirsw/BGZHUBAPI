@@ -92,7 +92,7 @@ public sealed class OrderSmsSettingService(
         if (request.IsEnabled && (!setting.IsEnabled || sourceChanged))
             setting.ActivatedDate = now;
 
-        // Adresleri siteye bizim kaydettiğimiz sitelerde (ikas) bildirim adresleri açarken ya da site değişince siteye kaydedilir;
+        // Adresleri siteye bizim kaydettiğimiz sitelerde (ikas, Shopify) bildirim adresleri açarken ya da site değişince siteye kaydedilir;
         // kaydedilemezse ayar da kaydedilmez (SMS hiç gitmezdi). Açıkken kayıt yoksa (yarım kalmış kurulum) yeniden denenir.
         if (request.IsEnabled && request.SourceCompanyExtensionId is { } subscribeSourceId)
             await SubscribeWebhookAsync(companyId, subscribeSourceId, !setting.IsEnabled || sourceChanged, cancellationToken);
@@ -280,7 +280,7 @@ public sealed class OrderSmsSettingService(
     }
 
     /// <summary>
-    /// Adresleri siteye bizim kaydettiğimiz sitelerde (ikas) sipariş bildirimi adreslerini siteye kaydeder; <paramref name="force"/>
+    /// Adresleri siteye bizim kaydettiğimiz sitelerde (ikas, Shopify) sipariş bildirimi adreslerini siteye kaydeder; <paramref name="force"/>
     /// değilse yalnız kaydı yoksa. Başka sitelerde (Ticimax) adresi firma sitenin panelinden girer, bir şey yapılmaz. Bağlantı testi
     /// geçmemiş site atlanır: sipariş okunamaz, test geçince yapılan ilk kayıtta yazılır.
     /// </summary>
@@ -295,7 +295,7 @@ public sealed class OrderSmsSettingService(
         await webhookService.SubscribeAsync(companyId, sourceId, WebhookResources, cancellationToken);
     }
 
-    /// <summary>Sitenin bildirimi bağlı mı; adresleri biz mi kaydediyoruz (ikas: kullanıcı adı / şifre yok, kayıt yeter).</summary>
+    /// <summary>Sitenin bildirimi bağlı mı; adresleri biz mi kaydediyoruz (ikas, Shopify: kullanıcı adı / şifre yok, kayıt yeter).</summary>
     private async Task<(bool IsConfigured, bool IsAutoRegistered)> GetWebhookStateAsync(Guid sourceId, CancellationToken cancellationToken)
     {
         var extension = await referenceRepository.GetCompanyExtensionAsync(sourceId, cancellationToken);

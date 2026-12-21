@@ -382,31 +382,53 @@ internal static class ShopifyGraphQlQueries
              .Replace("\\", "\\\\", StringComparison.Ordinal)
              .Replace("\"", "\\\"", StringComparison.Ordinal);
 
+    /// <summary>Sitedeki siparişin (<c>ShopifySiteOrder</c>) satırlar dışındaki alanları.</summary>
+    private const string SiteOrderFields = """
+        id
+        name
+        createdAt
+        processedAt
+        cancelledAt
+        displayFinancialStatus
+        displayFulfillmentStatus
+        sourceName
+        email
+        phone
+        note
+        taxesIncluded
+        paymentGatewayNames
+        currencyCode
+        currentTotalPriceSet { shopMoney { amount } }
+        currentTotalTaxSet { shopMoney { amount } }
+        totalShippingPriceSet { shopMoney { amount } }
+        shippingAddress { name phone address1 address2 city province countryCodeV2 zip }
+        fulfillments { displayStatus trackingInfo { number url company } }
+        """;
+
+    /// <summary>
+    /// Son değişme tarihine göre (yeniden eskiye) siparişler; satırlar okunmaz (sayfa başına maliyet düşük kalsın). Değişkenler: first,
+    /// after, query (<see cref="BuildUpdatedSearchQuery"/>).
+    /// </summary>
+    public const string SiteOrdersUpdated = $$"""
+        query GetUpdatedSiteOrders($first: Int!, $after: String, $query: String) {
+          orders(first: $first, after: $after, query: $query, sortKey: UPDATED_AT, reverse: true) {
+            nodes {
+              {{SiteOrderFields}}
+            }
+            pageInfo { hasNextPage endCursor }
+          }
+        }
+        """;
+
     /// <summary>
     /// Müşterinin sohbette sorduğu sipariş. Müşteri ve varyant kaydı okunmaz (ayrı izin isterler); ad, telefon ve ürün bilgisi
     /// siparişin kendisindedir. Değişken: query.
     /// </summary>
-    public const string SiteOrderByNumber = """
+    public const string SiteOrderByNumber = $$"""
         query GetSiteOrder($query: String!) {
           orders(first: 5, query: $query, sortKey: CREATED_AT, reverse: true) {
             nodes {
-              id
-              name
-              createdAt
-              processedAt
-              cancelledAt
-              displayFinancialStatus
-              displayFulfillmentStatus
-              sourceName
-              email
-              phone
-              note
-              taxesIncluded
-              paymentGatewayNames
-              currentTotalPriceSet { shopMoney { amount } }
-              currentTotalTaxSet { shopMoney { amount } }
-              totalShippingPriceSet { shopMoney { amount } }
-              shippingAddress { name phone address1 address2 city province countryCodeV2 zip }
+              {{SiteOrderFields}}
               lineItems(first: 50) {
                 nodes {
                   id
@@ -419,7 +441,6 @@ internal static class ShopifyGraphQlQueries
                   image { url }
                 }
               }
-              fulfillments { displayStatus trackingInfo { number url company } }
             }
           }
         }
@@ -452,6 +473,11 @@ internal static class ShopifyGraphQlQueries
         var number = EscapeSearchValue(orderNumber);
         return $"name:\"#{number}\" OR name:\"{number}\"";
     }
+
+    /// <summary>Son değişme tarihi verilen aralıkta (UTC, iki uç dahil) olan siparişler.</summary>
+    public static string BuildUpdatedSearchQuery(DateTime fromUtc, DateTime toUtc)
+        => $"updated_at:>='{FormatSearchDate(DateTime.SpecifyKind(fromUtc, DateTimeKind.Utc))}' AND "
+           + $"updated_at:<='{FormatSearchDate(DateTime.SpecifyKind(toUtc, DateTimeKind.Utc))}'";
 
     public static string BuildOrderByIdQuery(ShopifyOrderQuery query)
     {

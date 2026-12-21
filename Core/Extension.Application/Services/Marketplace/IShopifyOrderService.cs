@@ -18,6 +18,19 @@ public interface IShopifyOrderService
     Task<ShopifySiteOrder?> FindOrderAsync(Guid companyId, string orderNumber, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Son değişme tarihi aralıkta (UTC, iki uç dahil) olan siparişler, en son değişenden başlayarak, sayfa sayfa (<paramref name="after"/>:
+    /// önceki sayfanın <see cref="ShopifySiteOrderPage.EndCursor"/>'ı). Satırlar okunmaz: <see cref="ShopifySiteOrder.Lines"/> boştur.
+    /// </summary>
+    /// <param name="pageSize">Sayfa başına sipariş (1-25).</param>
+    Task<ShopifySiteOrderPage> ListUpdatedOrdersAsync(
+        Guid companyId,
+        DateTime updatedFromUtc,
+        DateTime updatedToUtc,
+        string? after,
+        int pageSize,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Siparişi iptale gönderir: stok geri eklenir, ödenmiş tutar iade edilmez, müşteriye Shopify'dan e-posta gitmez. Shopify iptali
     /// sırayla yapar; bittiği siparişin yeniden okunmasıyla anlaşılır (<see cref="ShopifySiteOrder.CancelledAt"/>). Kabul edilmezse
     /// <see cref="ShopifyRequestRejectedException"/>.

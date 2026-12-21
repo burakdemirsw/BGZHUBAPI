@@ -7,6 +7,7 @@ namespace Extension.Application.DTOs.Marketplace;
 /// <summary>
 /// Shopify siparişinin müşteriye gösterilen ve iptalde gereken hâli. Number: müşterinin gördüğü numara, "#" işareti olmadan.
 /// Phone: teslimat telefonu, yoksa siparişin telefonu. Source: siparişin geldiği yer (web, pos…). Tutarlar KDV dahildir.
+/// CurrencyCode: mağazanın para birimi (TRY); okunmadıysa null.
 /// </summary>
 public sealed record ShopifySiteOrder(
     string Id,
@@ -25,7 +26,8 @@ public sealed record ShopifySiteOrder(
     decimal ShippingTotal,
     ShopifySiteOrderAddress? Address,
     IReadOnlyList<ShopifySiteOrderLine> Lines,
-    IReadOnlyList<ShopifySiteOrderPackage> Packages)
+    IReadOnlyList<ShopifySiteOrderPackage> Packages,
+    string? CurrencyCode = null)
 {
     /// <summary>Siparişin kendi sitesinden, mağazasından ya da panelinden geldiği kaynaklar; diğerleri pazaryeri ve uygulamalardır.</summary>
     private static readonly HashSet<string> OwnSources = new(StringComparer.OrdinalIgnoreCase) { "web", "pos", "shopify_draft_order", "iphone", "android" };
@@ -49,6 +51,9 @@ public sealed record ShopifySiteOrderLine(
 
 /// <summary>Gönderi. IsDelivered: kargo teslim edildiğini bildirdi.</summary>
 public sealed record ShopifySiteOrderPackage(string? TrackingCompany, string? TrackingNumber, string? TrackingUrl, bool IsDelivered);
+
+/// <summary>Sipariş sayfası (cursor sayfalama): sonraki sayfa <see cref="EndCursor"/> ile istenir.</summary>
+public sealed record ShopifySiteOrderPage(IReadOnlyList<ShopifySiteOrder> Orders, bool HasNextPage, string? EndCursor);
 
 /// <summary>
 /// Shopify siparişinin durumu tek kodda. Shopify durumu ayrı alanlarda tutar: iptal tarihi (<c>cancelledAt</c>), ödeme durumu

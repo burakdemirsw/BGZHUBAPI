@@ -1,0 +1,12 @@
+Sürüm 1.0.0.220 - 21.12.2026 22:08
+
+E-Ticaret SMS
+- Shopify sitesinden gelen siparişlere durum SMS'i gönderiliyor: sipariş haberi Shopify'dan anında geliyor; Ayarlar'daki
+  "Şimdi Tara" Shopify'da da son taramadan bu yana değişen siparişleri okuyup ulaşmayan haberlerin SMS'ini gönderiyor. Aynı
+  durum için ikinci SMS gitmiyor.
+- Shopify'ın sipariş durumları (ödeme bekliyor, sipariş alındı, hazırlanıyor, kısmen kargoda, kargoda, teslim edildi, iptal,
+  iade) ve satış kanalları hazır şablonlarıyla eklendi; kapıda ödemeli sipariş "ödeme bekliyor" sayılmıyor.
+
+RAFTAKİP - Sipariş Aktarımı
+- Shopify mağazasında sipariş aktarımı Webhook yöntemiyle de çalışıyor: yeni ya da değişen sipariş Shopify'dan gelen haberle
+  aktarılıyor.

@@ -13,6 +13,12 @@ namespace Extension.Domain.Entities
 
             /// <summary>ikas: adresler ikas'a API'den kaydedilir (<c>saveWebhook</c>), kullanıcı adı / şifre yoktur.</summary>
             public const string Ikas = "ikas";
+
+            /// <summary>
+            /// Shopify: adresler Shopify'a API'den kaydedilir (<c>webhookSubscriptionCreate</c>), kullanıcı adı / şifre yoktur. Gövde
+            /// sarmalsız kayıttır (<c>{ "id": …, … }</c>).
+            /// </summary>
+            public const string Shopify = "shopify";
         }
 
         /// <summary>Adresteki bildirim türü.</summary>
@@ -20,11 +26,14 @@ namespace Extension.Domain.Entities
         {
             /// <summary>
             /// Var olan siparişteki değişiklik (Ticimax "Sipariş Durumu Değiştirildi" ve diğer sipariş işlemleri; ikas
-            /// <c>store/order/updated</c>).
+            /// <c>store/order/updated</c>; Shopify <c>orders/updated</c>, <c>orders/cancelled</c>).
             /// </summary>
             public const string Order = "order";
 
-            /// <summary>Yeni sipariş (Ticimax "Sipariş Oluştu", ikas <c>store/order/created</c>); site bunu durum değişikliği olarak bildirmez.</summary>
+            /// <summary>
+            /// Yeni sipariş (Ticimax "Sipariş Oluştu", ikas <c>store/order/created</c>, Shopify <c>orders/create</c>); site bunu durum
+            /// değişikliği olarak bildirmez.
+            /// </summary>
             public const string OrderCreated = "order-created";
 
             public const string Product = "product";
@@ -35,7 +44,10 @@ namespace Extension.Domain.Entities
             /// <summary>Müşterinin sitede yaptığı havale bildirimi (Ticimax "Üye Havale Bildirimi Ekledi"); ödemenin geldiğini göstermez.</summary>
             public const string TransferNotice = "transfer-notice";
 
-            /// <summary>Ürünün stok kaydındaki değişiklik (ikas <c>store/stock/created</c>, <c>store/stock/updated</c>).</summary>
+            /// <summary>
+            /// Ürünün stok kaydındaki değişiklik (ikas <c>store/stock/created</c>, <c>store/stock/updated</c>; Shopify
+            /// <c>inventory_levels/update</c>: gövdede ürün değil stok kaydı (<c>inventory_item_id</c>) vardır).
+            /// </summary>
             public const string Stock = "stock";
         }
 
@@ -47,6 +59,8 @@ namespace Extension.Domain.Entities
                 // ikas'ta da yeni sipariş (store/order/created) ve değişen sipariş (store/order/updated) ayrı adrese gelir: ikas'ın
                 // gövdesi hangisi olduğunu söylemiyor, uygulamalar Ticimax'teki gibi adresten anlar.
                 [Providers.Ikas] = [Resources.Order, Resources.OrderCreated, Resources.Product, Resources.Stock],
+                // Shopify konu (topic) başına ayrı adres tutar; türler ikas'takiyle aynıdır (ShopifyWebhookSubscriber eşler).
+                [Providers.Shopify] = [Resources.Order, Resources.OrderCreated, Resources.Product, Resources.Stock],
             };
 
         /// <summary>
@@ -54,18 +68,18 @@ namespace Extension.Domain.Entities
         /// girmez, kullanıcı adı / şifre oluşturulmaz.
         /// </summary>
         public static readonly IReadOnlySet<string> AutoRegisteredProviders =
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Providers.Ikas };
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Providers.Ikas, Providers.Shopify };
 
         /// <summary>Kaydın numarası olarak okunan alanlar, sırayla (ilk dolu olan).</summary>
         public static readonly IReadOnlyDictionary<string, string[]> ExternalIdFields =
             new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
             {
-                [Resources.Order] = ["SiparisNo", "orderNumber", "SiparisID", "ID"],
-                [Resources.OrderCreated] = ["SiparisNo", "orderNumber", "SiparisID", "ID"],
+                [Resources.Order] = ["SiparisNo", "orderNumber", "order_number", "SiparisID", "ID"],
+                [Resources.OrderCreated] = ["SiparisNo", "orderNumber", "order_number", "SiparisID", "ID"],
                 [Resources.Product] = ["UrunKartiID", "UrunID", "StokKodu", "ID"],
                 [Resources.Payment] = ["SiparisNo", "SiparisID", "ID"],
                 [Resources.TransferNotice] = ["SiparisNo", "SiparisID", "UyeID", "ID"],
-                [Resources.Stock] = ["productId", "variantId", "id"],
+                [Resources.Stock] = ["productId", "variantId", "inventory_item_id", "id"],
             };
 
         /// <summary>ExtensionWebhookEvents.StatusCode</summary>

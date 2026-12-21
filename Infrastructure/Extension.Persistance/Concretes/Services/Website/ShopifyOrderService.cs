@@ -16,6 +16,7 @@ public sealed class ShopifyOrderService(IShopifyService shopifyService) : IShopi
 {
     private const string WriteOrdersScope = "write_orders";
     private const string DeliveredStatus = "DELIVERED";
+    private const int MaxListPageSize = 25;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     /// <inheritdoc />
@@ -34,6 +35,30 @@ public sealed class ShopifyOrderService(IShopifyService shopifyService) : IShopi
             .FirstOrDefault(o => string.Equals(CleanNumber(o.Name), number, StringComparison.OrdinalIgnoreCase)) is { } order
                 ? ToOrder(order)
                 : null;
+    }
+
+    /// <inheritdoc />
+    public async Task<ShopifySiteOrderPage> ListUpdatedOrdersAsync(
+        Guid companyId,
+        DateTime updatedFromUtc,
+        DateTime updatedToUtc,
+        string? after,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        var data = await RunAsync<OrderPageData>(
+            companyId, ShopifyGraphQlQueries.SiteOrdersUpdated,
+            new
+            {
+                first = Math.Clamp(pageSize, 1, MaxListPageSize),
+                after = string.IsNullOrWhiteSpace(after) ? null : after.Trim(),
+                query = ShopifyGraphQlQueries.BuildUpdatedSearchQuery(updatedFromUtc, updatedToUtc),
+            },
+            allowMutation: false, cancellationToken);
+
+        var orders = (data.Orders?.Nodes ?? []).Select(ToOrder).ToList();
+        var pageInfo = data.Orders?.PageInfo;
+        return new ShopifySiteOrderPage(orders, pageInfo?.HasNextPage == true && orders.Count > 0, pageInfo?.EndCursor);
     }
 
     /// <inheritdoc />
@@ -81,7 +106,8 @@ public sealed class ShopifyOrderService(IShopifyService shopifyService) : IShopi
         ToAmount(order.TotalShippingPriceSet),
         order.ShippingAddress is { } address ? ToAddress(address) : null,
         (order.LineItems?.Nodes ?? []).Select(l => ToLine(l, order.TaxesIncluded)).ToList(),
-        (order.Fulfillments ?? []).Select(ToPackage).ToList());
+        (order.Fulfillments ?? []).Select(ToPackage).ToList(),
+        Blank(order.CurrencyCode));
 
     private static ShopifySiteOrderAddress ToAddress(AddressNode address) => new(
         Blank(address.Name),
@@ -123,11 +149,15 @@ public sealed class ShopifyOrderService(IShopifyService shopifyService) : IShopi
 
     private sealed record NodeList<T>(List<T>? Nodes);
     private sealed record OrdersData(NodeList<OrderNode>? Orders);
+    private sealed record OrderPageData(OrderPage? Orders);
+    private sealed record OrderPage(List<OrderNode>? Nodes, PageInfoNode? PageInfo);
+    private sealed record PageInfoNode(bool HasNextPage, string? EndCursor);
     private sealed record OrderNode(
         string Id, string? Name, DateTimeOffset? CreatedAt, DateTimeOffset? ProcessedAt, DateTimeOffset? CancelledAt,
         string? DisplayFinancialStatus, string? DisplayFulfillmentStatus, string? SourceName, string? Email, string? Phone, string? Note,
         bool TaxesIncluded, List<string>? PaymentGatewayNames, MoneyBagNode? CurrentTotalPriceSet, MoneyBagNode? CurrentTotalTaxSet,
-        MoneyBagNode? TotalShippingPriceSet, AddressNode? ShippingAddress, NodeList<LineNode>? LineItems, List<FulfillmentNode>? Fulfillments);
+        MoneyBagNode? TotalShippingPriceSet, AddressNode? ShippingAddress, NodeList<LineNode>? LineItems, List<FulfillmentNode>? Fulfillments,
+        string? CurrencyCode = null);
     private sealed record AddressNode(
         string? Name, string? Phone, string? Address1, string? Address2, string? City, string? Province, string? CountryCodeV2, string? Zip);
     private sealed record LineNode(

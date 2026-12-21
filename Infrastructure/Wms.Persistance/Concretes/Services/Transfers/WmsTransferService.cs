@@ -22,7 +22,8 @@ namespace Wms.Persistance.Concretes.Services.Transfers
     /// <summary>
     /// Şirketin ürün ve sipariş aktarımını mağaza bazında açıp kapatması ve yöntemini seçmesi. Aktarımın kendisini yapmaz: seçimi
     /// WmsSyncStates'e yazar, işi (WMS_ITEM_SYNC / WMS_ORDER_SYNC) sıraya alır. Hangi mağazadan ne çekilebileceğini adaptörler, hangi sitenin
-    /// bildirim gönderebildiğini <see cref="ExtensionWebhookCodes.SupportedResources"/> söyler.
+    /// bildirim gönderebildiğini <see cref="ExtensionWebhookCodes.SupportedResources"/>, WMS'in hangisini işlediğini kendi bildirim alıcıları
+    /// söyler (bildirim gönderen ama WMS alıcısı olmayan site, Shopify, Webhook seçemez).
     /// </summary>
     /// <remarks>
     /// Yöntem satırda tek değerdir (<see cref="WmsSyncState.TransferModeCode"/>, <see cref="WmsSyncSource"/>): arka plan servisi seçili mağazaya
@@ -35,9 +36,16 @@ namespace Wms.Persistance.Concretes.Services.Transfers
         IEnumerable<IWmsOrderSourceAdapter> orderAdapters,
         IWmsOrderImportSettingService orderSettings,
         IBackgroundJobService backgroundJobs,
-        IExtensionWebhookService webhooks) : IWmsTransferService
+        IExtensionWebhookService webhooks,
+        IEnumerable<IExtensionWebhookHandler> webhookHandlers) : IWmsTransferService
     {
         private readonly HashSet<string> _orderProviders = orderAdapters.Select(a => WmsImportText.NormalizeProvider(a.ProviderCode)).ToHashSet();
+
+        /// <summary>WMS'in bildirim alıcıları (sağlayıcı, tür); başka uygulamanın alıcısı sayılmaz.</summary>
+        private readonly HashSet<(string Provider, string Resource)> _webhookResources = webhookHandlers
+            .Where(h => h.GetType().Assembly == typeof(WmsTransferService).Assembly)
+            .SelectMany(h => h.Resources.Select(r => (WmsImportText.NormalizeProvider(h.ProviderCode), r.ToLowerInvariant())))
+            .ToHashSet();
 
         /// <inheritdoc />
         public async Task<WmsTransferOverview> GetOverviewAsync(Guid companyId, CancellationToken cancellationToken = default)
@@ -199,10 +207,11 @@ namespace Wms.Persistance.Concretes.Services.Transfers
 
         private bool SupportsOrders(WmsSourceStore store) => _orderProviders.Contains(store.ProviderCode);
 
-        /// <summary>Site bu aktarımın bütün bildirim türlerini gönderebiliyor mu.</summary>
-        private static bool SupportsWebhook(WmsSourceStore store, Transfer transfer)
+        /// <summary>Site bu aktarımın bütün bildirim türlerini gönderebiliyor ve WMS onları işliyor mu.</summary>
+        private bool SupportsWebhook(WmsSourceStore store, Transfer transfer)
             => ExtensionWebhookCodes.SupportedResources.TryGetValue(store.ProviderCode, out var resources)
-               && transfer.WebhookResources.All(resources.Contains);
+               && transfer.WebhookResources.All(r => resources.Contains(r)
+                                                      && _webhookResources.Contains((WmsImportText.NormalizeProvider(store.ProviderCode), r.ToLowerInvariant())));
 
         /// <summary>Arka plan işinin bu mağazayı taraması gerekiyor mu: yöntemi arka plan servisi ya da aktarım istendi.</summary>
         private static bool IsDue(WmsSyncState state)
