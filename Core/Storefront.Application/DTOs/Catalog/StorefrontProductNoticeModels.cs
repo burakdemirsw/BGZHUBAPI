@@ -11,6 +11,18 @@ public enum StorefrontProductLookupKind
 
     /// <summary>Varyantın barkodu.</summary>
     Barcode,
+
+    /// <summary>
+    /// Varyantın sitedeki numarası (Shopify: siparişin satırı ürünü değil varyantı gösterir). Varyantı ayrı numarayla okunamayan site
+    /// null döner.
+    /// </summary>
+    VariantId,
+
+    /// <summary>
+    /// Varyantın stok kaydının numarası (Shopify <c>inventory_levels/update</c> bildirimi yalnız bunu taşır). Stok kaydı ayrı olmayan
+    /// site null döner.
+    /// </summary>
+    InventoryItemId,
 }
 
 /// <summary>Bildirimdeki ürün; aynı ürünün art arda gelen bildirimleri bu bilgiyle tek işe iner.</summary>

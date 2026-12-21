@@ -22,6 +22,23 @@ public class SmartAlertProductRepository(SmartAlertsDbContext context) : ISmartA
             .ToDictionaryAsync(p => p.ExternalProductId, StringComparer.OrdinalIgnoreCase, cancellationToken);
 
     /// <inheritdoc />
+    public async Task<Dictionary<string, SmartAlertVariantRef>> GetByExternalVariantIdsAsync(
+        Guid companyExtensionId, IReadOnlyCollection<string> externalVariantIds, CancellationToken cancellationToken = default)
+    {
+        var refs = await (
+                from variant in context.Set<SmartAlertProductVariant>().AsNoTracking()
+                join product in context.Set<SmartAlertProduct>().AsNoTracking() on variant.ProductId equals product.Id
+                where product.CompanyExtensionId == companyExtensionId && externalVariantIds.Contains(variant.ExternalVariantId)
+                select new { variant.ExternalVariantId, Ref = new SmartAlertVariantRef(variant.Id, product.Id, product.ExternalProductId) })
+            .ToListAsync(cancellationToken);
+
+        // Aynı numara iki üründe olamaz (sitede tekil); olursa ilki alınır.
+        return refs
+            .GroupBy(r => r.ExternalVariantId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().Ref, StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <inheritdoc />
     public async Task<ILookup<Guid, SmartAlertProductVariant>> GetVariantsForUpdateAsync(
         IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken = default)
     {

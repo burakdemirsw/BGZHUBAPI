@@ -1,0 +1,6 @@
+Sürüm 1.0.0.221 - 21.12.2026 22:12
+
+Otomasyonlar
+- Shopify mağazaları da izleniyor: site Ayarlar'da ya da Kurulum Sihirbazı'nda açılıp kaydedilince sipariş, ürün ve stok
+  haberlerinin adresleri Shopify'a kendiliğinden kaydediliyor; stok, fiyat ve sipariş otomasyonları Shopify'daki değişikliği
+  anında yakalıyor. Shopify izin vermezse hangi izinlerin gerektiği yazıyor.

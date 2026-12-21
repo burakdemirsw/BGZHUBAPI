@@ -89,7 +89,7 @@ public sealed class SmartAlertSettingService(
     }
 
     /// <summary>
-    /// Bildirim adreslerini bizim kaydettiğimiz sitelerde (ikas) adresleri siteye kaydeder; kayıtlıysa yalnız kontrol eder. Bağlantısı
+    /// Bildirim adreslerini bizim kaydettiğimiz sitelerde (ikas, Shopify) adresleri siteye kaydeder; kayıtlıysa yalnız kontrol eder. Bağlantısı
     /// testi geçmemiş site atlanır (bildirimi zaten işlenmez); test geçince yapılan ilk kayıtta yazılır.
     /// </summary>
     private async Task SubscribeAsync(Guid companyId, IEnumerable<SmartAlertChannel> channels, CancellationToken cancellationToken)

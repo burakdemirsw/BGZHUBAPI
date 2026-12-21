@@ -59,8 +59,11 @@ public class TicimaxStorefrontCatalogProvider(ITicimaxService ticimaxService) : 
             case StorefrontProductLookupKind.Barcode:
                 var byBarcode = await ticimaxService.GetProductsByBarcodeAsync(companyId, lookup.Value, cancellationToken);
                 return FirstOrNull(byBarcode, v => IsSame(v.Barcode, lookup.Value) || v.Barcodes.Any(b => IsSame(b, lookup.Value)));
-            default:
+            case StorefrontProductLookupKind.ProductId:
                 return await GetProductAsync(companyId, lookup.Value, cancellationToken);
+            default:
+                // Varyant / stok kaydı numarasıyla (Shopify) okunmaz; ürün numarası sanılmasın.
+                return null;
         }
     }
 

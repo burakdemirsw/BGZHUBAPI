@@ -48,11 +48,12 @@ public static class SmartAlertsServiceRegistration
         services.AddScoped<ISmartAlertService, SmartAlertService>();
         services.AddScoped<ICompanyReportSource, SmartAlertCompanyReportSource>();
 
-        // Sitelerin sipariş ve ürün bildirimleri eklenti katmanından (api/integrations/{ticimax|ikas}/webhook/{order|product|stock}/…)
-        // buraya gelir; istek kuyruğa alınır, tüketici siteden okuyup otomasyonları kendi scope'unda çalıştırır. ikas'ın adresleri
-        // site seçilince ikas'a API'den kaydedilir (SmartAlertSettingService → IExtensionWebhookService.SubscribeAsync).
+        // Sitelerin sipariş ve ürün bildirimleri eklenti katmanından (api/integrations/{ticimax|ikas|shopify}/webhook/{order|product|stock}/…)
+        // buraya gelir; istek kuyruğa alınır, tüketici siteden okuyup otomasyonları kendi scope'unda çalıştırır. ikas'ın ve Shopify'ın
+        // adresleri site seçilince siteye API'den kaydedilir (SmartAlertSettingService → IExtensionWebhookService.SubscribeAsync).
         services.AddScoped<IExtensionWebhookHandler, TicimaxSmartAlertWebhookHandler>();
         services.AddScoped<IExtensionWebhookHandler, IkasSmartAlertWebhookHandler>();
+        services.AddScoped<IExtensionWebhookHandler, ShopifySmartAlertWebhookHandler>();
         services.AddScoped<SmartAlertWebhookProcessor>();
         services.AddSingleton<SmartAlertWebhookQueue>();
         services.AddHostedService<SmartAlertWebhookWorker>();

@@ -20,11 +20,14 @@ namespace Storefront.Persistance.Concretes.Services.Catalog;
 /// çizili fiyattır; mağaza fiyatları KDV dahil girdiyse (Türkiye'de olağan) KDV dahildir. KDV oranı okunmaz, 0 döner.
 /// Ürün ve varyant numarası Shopify kimliğinin sayısal kısmıdır (gid://shopify/ProductVariant/123 → 123); sitenin sepeti
 /// (widget.js → SITE_CARTS) varyantı bu numarayla tanır.
-/// Ürün barkod ya da SKU ile de bulunur (<see cref="IStorefrontProductLookupProvider"/>; Soru &amp; Cevap'ın Ürün Bilgisi ayarı).
+/// Ürün barkod ya da SKU ile de bulunur (<see cref="IStorefrontProductLookupProvider"/>; Soru &amp; Cevap'ın Ürün Bilgisi ayarı);
+/// Otomasyonlar varyantın ya da stok kaydının numarasıyla da arar (sipariş satırı, stok bildirimi).
 /// </summary>
 public class ShopifyStorefrontCatalogProvider(IShopifyService shopifyService) : IStorefrontCatalogProvider, IStorefrontProductLookupProvider
 {
     private const string ProductGidPrefix = "gid://shopify/Product/";
+    private const string VariantGidPrefix = "gid://shopify/ProductVariant/";
+    private const string InventoryItemGidPrefix = "gid://shopify/InventoryItem/";
     private const string DefaultCurrency = "TRY";
     private const string DefaultVariantTitle = "Default Title";
     private const string ActiveStatus = "ACTIVE";
@@ -80,6 +83,24 @@ public class ShopifyStorefrontCatalogProvider(IShopifyService shopifyService) : 
         query StorefrontCatalogProduct($id: ID!) {
           shop { currencyCode }
           product(id: $id) { ...StorefrontProduct descriptionHtml }
+        }
+        {{ProductFields}}
+        """;
+
+    // Siparişin satırı varyantı gösterir (Otomasyonlar satırın ürününü bununla okur).
+    private const string VariantQuery = $$"""
+        query StorefrontCatalogVariant($id: ID!) {
+          shop { currencyCode }
+          productVariant(id: $id) { product { ...StorefrontProduct descriptionHtml } }
+        }
+        {{ProductFields}}
+        """;
+
+    // Stok bildirimi (inventory_levels/update) yalnız stok kaydını gösterir; varyantı ve ürünü buradan bulunur.
+    private const string InventoryItemQuery = $$"""
+        query StorefrontCatalogInventoryItem($id: ID!) {
+          shop { currencyCode }
+          inventoryItem(id: $id) { variant { product { ...StorefrontProduct descriptionHtml } } }
         }
         {{ProductFields}}
         """;
@@ -163,6 +184,11 @@ public class ShopifyStorefrontCatalogProvider(IShopifyService shopifyService) : 
         var value = lookup.Value.Trim();
         if (lookup.Kind == StorefrontProductLookupKind.ProductId)
             return await GetProductAsync(companyId, value, cancellationToken);
+        if (lookup.Kind == StorefrontProductLookupKind.VariantId)
+            return await GetProductOfAsync<VariantData>(companyId, VariantQuery, VariantGidPrefix, value, d => d.ProductVariant?.Product, d => d.Shop, cancellationToken);
+        if (lookup.Kind == StorefrontProductLookupKind.InventoryItemId)
+            return await GetProductOfAsync<InventoryItemData>(
+                companyId, InventoryItemQuery, InventoryItemGidPrefix, value, d => d.InventoryItem?.Variant?.Product, d => d.Shop, cancellationToken);
         if (value.Length == 0)
             return null;
 
@@ -172,6 +198,20 @@ public class ShopifyStorefrontCatalogProvider(IShopifyService shopifyService) : 
         var match = (data.Products?.Nodes ?? []).FirstOrDefault(p => (p.Variants?.Nodes ?? [])
             .Any(v => string.Equals((byBarcode ? v.Barcode : v.Sku)?.Trim(), value, StringComparison.OrdinalIgnoreCase)));
         return match is null ? null : Map(match, CurrencyOf(data.Shop)) with { DescriptionHtml = match.DescriptionHtml };
+    }
+
+    /// <summary>Varyantın ya da stok kaydının ürünü; numara sayı değilse ya da Shopify bulamazsa null.</summary>
+    private async Task<StorefrontCatalogProductModel?> GetProductOfAsync<T>(
+        Guid companyId, string query, string gidPrefix, string id,
+        Func<T, ProductNode?> productOf, Func<T, ShopData?> shopOf, CancellationToken cancellationToken)
+    {
+        if (!long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out _))
+            return null;
+
+        var data = await QueryAsync<T>(companyId, query, new { id = gidPrefix + id }, cancellationToken);
+        return productOf(data) is { } product
+            ? Map(product, CurrencyOf(shopOf(data))) with { DescriptionHtml = product.DescriptionHtml }
+            : null;
     }
 
     /// <inheritdoc />
@@ -278,6 +318,14 @@ public class ShopifyStorefrontCatalogProvider(IShopifyService shopifyService) : 
     private sealed record PageData(ShopData? Shop, Connection<ProductNode>? Products);
 
     private sealed record ProductData(ShopData? Shop, ProductNode? Product);
+
+    private sealed record VariantData(ShopData? Shop, VariantProductNode? ProductVariant);
+
+    private sealed record InventoryItemData(ShopData? Shop, InventoryItemNode? InventoryItem);
+
+    private sealed record VariantProductNode(ProductNode? Product);
+
+    private sealed record InventoryItemNode(VariantProductNode? Variant);
 
     private sealed record ShopData(string? CurrencyCode);
 

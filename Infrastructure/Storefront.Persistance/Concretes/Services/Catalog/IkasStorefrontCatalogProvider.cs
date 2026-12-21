@@ -54,6 +54,10 @@ public class IkasStorefrontCatalogProvider(IIkasService ikasService) : IStorefro
     {
         ArgumentNullException.ThrowIfNull(lookup);
 
+        // Varyant / stok kaydı numarasıyla (Shopify) okunmaz; barkod sanılmasın.
+        if (lookup.Kind is not (StorefrontProductLookupKind.ProductId or StorefrontProductLookupKind.StockCode or StorefrontProductLookupKind.Barcode))
+            return null;
+
         var productId = lookup.Kind == StorefrontProductLookupKind.ProductId
             ? lookup.Value.Trim()
             : await FindProductIdAsync(companyId, lookup, cancellationToken);

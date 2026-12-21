@@ -473,7 +473,7 @@ ayrı üç projede yaşar. Yeni bir sağlayıcı eklemek çekirdek Domain/Applic
 - **Eklenti bildirimleri (webhook)** (`Migrations/Extension/2026-12-12/AddExtensionWebhooks.sql`): adres
   `POST api/integrations/{provider}/webhook/{resource}/{token}` (`IntegrationWebhooksController`, `[AllowAnonymous]`), ör.
   `ticimax/webhook/order/…`, `ticimax/webhook/product/…`. Desteklenen sağlayıcı / tür `ExtensionWebhookCodes.SupportedResources`
-  (bugün ticimax: order, order-created, product, payment, transfer-notice; ikas: order, product, stock); yeni tür = koda eklemek + işleyen. Bildirim kimliği **şirketin eklenti bağlantısına**
+  (bugün ticimax: order, order-created, product, payment, transfer-notice; ikas: order, product, stock; shopify: order, order-created, product, stock); yeni tür = koda eklemek + işleyen. Bildirim kimliği **şirketin eklenti bağlantısına**
   aittir, uygulamaya değil: `dbo.CompanyExtensionWebhooks` (bağlantı başına tek; `Token` 40 karakter ve `UserName` bütün
   şirketlerde tekil, şifrenin yalnız SHA-256 özeti; bağlantı silinince cascade). Bağlantı adresteki anahtardan bulunur;
   gövdede `user` / `pass` gelirse onlar da tutmalıdır (Ticimax'in gövde biçimi belgelenmemiş). Gövde
@@ -482,7 +482,7 @@ ayrı üç projede yaşar. Yeni bir sağlayıcı eklemek çekirdek Domain/Applic
   yazılır (1 uygulama aldı, 2 alan yok, 3 iletilemedi, 4 reddedildi: adres doğru ama kullanıcı adı / şifre hatalı, hangisinin tutmadığı ve uzunluğu `ResultMessage`'da, değerler yazılmaz —
   `Migrations/Extension/2026-12-13/AddExtensionWebhookRejectedStatus.sql`, API'den önce; adres anahtarı bilinmeyen istek
   şirketi bulunamadığı için kaydedilmez; 30 günden eskiler en fazla saatte bir silinir) ve o sağlayıcı + türü
-  işleyen `IExtensionWebhookHandler`'lara verilir: uygulama kendi katmanında uygular ve DI'a ekler (E-Ticaret SMS:
+  işleyen `IExtensionWebhookHandler`'lara verilir: uygulama kendi katmanında uygular ve DI'a ekler (Otomasyonlar: `TicimaxSmartAlertWebhookHandler` / `IkasSmartAlertWebhookHandler` / `ShopifySmartAlertWebhookHandler`; E-Ticaret SMS:
   `TicimaxOrderSmsWebhookHandler` / `IkasOrderSmsWebhookHandler` / `ShopifyOrderSmsWebhookHandler`; Web Sitesi AI Asistanı ürün: `TicimaxStorefrontProductWebhookHandler`, ödeme / havale: `TicimaxStorefrontPaymentWebhookHandler`; WMS sipariş: `TicimaxWmsOrderWebhookHandler` / `IkasWmsOrderWebhookHandler` / `ShopifyWmsOrderWebhookHandler`, WMS ürün: `TicimaxWmsItemWebhookHandler` / `IkasWmsItemWebhookHandler`; yalnız firma veritabanı olan ve o mağazanın aktarımı açık, yöntemi Webhook olan şirkette (`WmsTransferWebhookGate`); yöntemi şirket RAFTAKİP → Ayarlar'dan seçer). Bir uygulama hata verirse diğerleri yine alır; yanıt 200 (işleyen yoksa da),
   bilinmeyen adres 404 (`EXTENSION_033`), anahtar / kullanıcı adı / şifre hatası 401 (`EXTENSION_034`). Panel:
   `GET api/CompanyExtensions/{id}/webhook` (anahtar, kullanıcı adı, son bildirim, bugünkü sayı; bildirim gönderemeyen
@@ -494,16 +494,21 @@ ayrı üç projede yaşar. Yeni bir sağlayıcı eklemek çekirdek Domain/Applic
   bilgi yanıtında `oldPassword` (`validUntil`, `lastUsedDate`) döner, kart uyarır; şirket erişimi
   serviste `ICompanyAccessService` ile. Client'ta ortak kart: `app-extension-webhook-card` (adresler client'ta dış API
   adresiyle kurulur, `environment.publicApiBaseUrl`).
-  - **Adresi sitenin API'sinden kendimiz kaydeden sağlayıcı (bugün ikas, `ExtensionWebhookCodes.AutoRegisteredProviders`;
-    2026-12-16):** müşteri panelde bir şey yapmaz, kullanıcı adı / şifre yoktur (kimlik yalnız adresteki anahtar). Uygulama
+  - **Adresi sitenin API'sinden kendimiz kaydeden sağlayıcı (bugün ikas ve Shopify, `ExtensionWebhookCodes.AutoRegisteredProviders`;
+    ikas 2026-12-16, Shopify 2026-12-21):** müşteri panelde bir şey yapmaz, kullanıcı adı / şifre yoktur (kimlik yalnız adresteki anahtar). Uygulama
     `IExtensionWebhookService.SubscribeAsync(companyId, companyExtensionId, resources)` çağırır: anahtar yoksa oluşur, adresler
     dış API adresiyle kurulur (`ExtensionWebhooks:PublicApiBaseUrl`, yoksa `https://hubapi.raftakip.com/api`; yerel API'den
     çağrılsa da canlının adresi, veritabanı ortak) ve sağlayıcının `IExtensionWebhookSubscriber`'ına verilir
     (`IkasWebhookSubscriber`: `listWebhook` ile bakar, eksik scope'ları `saveWebhook` ile ekler, sonra yeniden okuyup doğrular;
-    order → `store/order/created|updated`, product → `store/product/created|updated`, stock → `store/stock/created|updated`).
+    order → `store/order/created|updated`, product → `store/product/created|updated`, stock → `store/stock/created|updated`;
+    `ShopifyWebhookSubscriber`: `webhookSubscriptions` ile bakar, eksik konuyu `webhookSubscriptionCreate` ile ekler (`uri`; sürüm
+    `uri`'yi tanımazsa eski `callbackUrl`), sonra yeniden okuyup doğrular; order-created → `ORDERS_CREATE`, order → `ORDERS_UPDATED`
+    + `ORDERS_CANCELLED`, product → `PRODUCTS_CREATE` + `PRODUCTS_UPDATE`, stock → `INVENTORY_LEVELS_UPDATE`; özel uygulamada
+    `read_orders`, `read_products`, `read_inventory` izni gerekir, ret mesajında yazılır).
     Site reddederse `EXTENSION_037` (502). Bilgi yanıtında `isAutoRegistered` true döner; kart adres / şifre göstermez.
     ikas'ın gövde biçimi belgelenmemiştir: `data` JSON metni olarak gelir, `WebhookRequestReader` açar; ikas 200 dışı yanıtta
-    3 kez yeniden dener. Yeni sağlayıcı = `AutoRegisteredProviders` + `SupportedResources` + subscriber.
+    3 kez yeniden dener. Shopify'ın gövdesi kökte REST JSON'udur (sipariş / ürün nesnesi; stokta yalnız `inventory_item_id`);
+    kayda yazılırken `contact_email`, `address1` / `address2`, `browser_ip` de çıkarılır. Yeni sağlayıcı = `AutoRegisteredProviders` + `SupportedResources` + subscriber.
 - `CompanyExtensionsController`'da bütün şirketlerde ortak olan kayıtları (kategori, tip, ayar kategorisi, tanım, ayar alanı,
   AI aracı) değiştiren uçlar `[SystemAdminRequired]`; okuma uçları oturumlu herkese açık. Şirketin kendi eklenti kaydı ve
   ayarları `EnsureCompanyAccessAsync` ile o şirketin kullanıcısına açıktır. Yeni ortak tanım ucu eklenirse attribute konur.
@@ -660,8 +665,9 @@ e-ticaret sitesi sağlayıcıları, iade talepleri, iade kuralları, takip ekran
     1 Arka plan servisi, 2 Webhook, 3 Manuel; varsayılan 1).** Tek değer olduğundan iki yöntem aynı anda açık olamaz; ayrı aç / kapa
     ayarı yazılmaz (eski `OrderSync.WebhookEnabled` kalktı, tanımı pasif). Arka plan işi Webhook / Manuel mağazayı yalnız
     `RunRequestedDate` doluyken tarar ("Şimdi Aktar" ya da Webhook'a geçişte ilk aktarım); aktarım bitince boşaltılır. Webhook
-    bildirimini yalnız yöntemi Webhook olan açık mağaza işler (`WmsTransferWebhookGate`). Webhook'u olmayan site (Shopify) Webhook
-    seçemez (`ExtensionWebhookCodes.SupportedResources`); ikas'ın adresleri Webhook seçilince kaydedilir
+    bildirimini yalnız yöntemi Webhook olan açık mağaza işler (`WmsTransferWebhookGate`). Webhook'u olmayan site / tür Webhook
+    seçemez: `WmsTransferService.SupportsWebhook` `ExtensionWebhookCodes.SupportedResources`'a ve Wms.Persistance'ta o site + türü
+    işleyen `IExtensionWebhookHandler`'a birlikte bakar (Shopify'ın ürün / stok bildirimi yalnız Otomasyonlar içindir); ikas'ın adresleri Webhook seçilince kaydedilir
     (`IExtensionWebhookService.SubscribeAsync`).
   - Ürün bildirimi kuyruğa alınır (`WmsItemWebhookQueue` → `WmsItemWebhookWorker`), ürün site numarasıyla yeniden okunur
     (`IWmsItemSourceAdapter.FetchByProductIdAsync`, `IWmsItemSyncService.ImportByProductIdAsync`). API yeniden başlarken kuyrukta
@@ -3063,8 +3069,8 @@ Firmanın kurduğu otomasyon sitede bir olay yakalayınca uyarı açılır, tele
 
 - **Yalnız webhook ile çalışır, zamanlanmış iş yoktur** (kullanıcı kararı, 2026-12-15). Eski `SMART_ALERT_CHECK` işi ve onun uyarıları
   (çok satan tükendi / azaldı, kargoya verme süresi, sipariş akışı durdu, iade arttı) kaldırıldı; haber gelmeden anlaşılamayan durum
-  (süre doluyor, akış durdu, son N günün satışı) buraya eklenmez. Ticimax ve ikas siteleri izlenir (kanal başına bilgiler
-  `SmartAlertChannels`; ikas 2026-12-16).
+  (süre doluyor, akış durdu, son N günün satışı) buraya eklenmez. Ticimax, ikas ve Shopify siteleri izlenir (kanal başına bilgiler
+  `SmartAlertChannels`; ikas 2026-12-16, Shopify 2026-12-21).
   - `TicimaxSmartAlertWebhookHandler` (`IExtensionWebhookHandler`) Ticimax'in `order`, `order-created` ve `product` bildirimlerinden
     yalnız hangi siparişin / ürünün değiştiğini okur ve `SmartAlertWebhookQueue`'ya koyar; aynı webhook adresi E-Ticaret SMS ve
     Web Sitesi AI Asistanı ile ortaktır (`ExtensionWebhookService` bildirimi bütün işleyicilere verir). Kuyruk aynı bildirimi kısa süre
@@ -3074,6 +3080,13 @@ Firmanın kurduğu otomasyon sitede bir olay yakalayınca uyarı açılır, tele
     `SmartAlertSettingService.SaveAsync` kaydetmeden önce `IExtensionWebhookService.SubscribeAsync` ile ikas'a kaydeder (kanalın
     `SubscribedResources`'ı); kayıt hata verirse ayar kaydedilmez. Kapatırken çağrılmaz. ikas'ta ürün bağlantısı uyarıda
     gösterilmez (site adresi ayarı yok); sipariş satırının ürünü `variant.productId`'den okunur.
+  - `ShopifySmartAlertWebhookHandler` Shopify'ın `order`, `order-created`, `product` ve `stock` bildirimlerini okur; adresler ikas'taki
+    gibi kaydedilirken siteye eklenir (`ShopifyWebhookSubscriber`). Sipariş sayısal `id` ile (`ShopifyOrderSourceAdapter` gid'e çevirir),
+    ürün `id` ile okunur; stok bildiriminde yalnız `inventory_item_id` gelir, ürün `StorefrontProductLookupKind.InventoryItemId` ile
+    bulunur (`ShopifyStorefrontCatalogProvider`; öteki siteler bu türü ve `VariantId`'yi okumaz, null döner). Shopify'da sipariş
+    satırının ürün kimliği varyant numarasıdır (`SmartAlertChannelTraits.LineIdIsVariant`): ürün önce kayıtlı varyantlardan
+    (`ISmartAlertProductRepository.GetByExternalVariantIdsAsync`), yoksa siteden varyant numarasıyla okunur. Ürün bağlantısı
+    `shop` ayarından kurulur (yalnız mağaza adı yazıldıysa `.myshopify.com` eklenir, `BareSiteDomain`).
   - `SmartAlertWebhookWorker` (`BackgroundService`, kuyruk tüketicisi) bildirimi `SmartAlertWebhookProcessor`'a verir: sipariş ya da ürün
     siteden okunur, kaydedilir (`SmartAlertOrders` / `SmartAlertProducts`, önceki hâliyle) ve şirketin açık otomasyonlarına verilir.
     Uygulama kapalıysa, site izlenmiyorsa ya da lisans bittiyse bildirim atlanır.

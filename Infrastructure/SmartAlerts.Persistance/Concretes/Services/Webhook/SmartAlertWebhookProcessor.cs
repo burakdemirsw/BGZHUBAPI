@@ -15,7 +15,6 @@ using SmartAlerts.Domain.Entities;
 using SmartAlerts.Persistance.Concretes.Services.Evaluation;
 using SmartAlerts.Persistance.Concretes.Services.Reading;
 using SmartAlerts.Persistance.Concretes.Services.Triggers;
-using Storefront.Application.DTOs.Catalog;
 using Wms.Application.Services;
 
 namespace SmartAlerts.Persistance.Concretes.Services.Webhook;
@@ -122,28 +121,31 @@ public sealed class SmartAlertWebhookProcessor(
             if (read.Order.SourceOrderKey.Length == 0)
                 continue;
 
-            // Satırlar sitedeki ürünlere bağlanır: "seçtiğim ürünleri içeren siparişler" buna bakar.
-            var externalIds = read.Order.Lines.Select(l => l.ExternalProductId).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            var productIds = await productReader.GetIdsAsync(channel, externalIds, cancellationToken);
+            // Satırlar sitedeki ürünlere bağlanır: "seçtiğim ürünleri içeren siparişler" buna bakar. Satırın numarası sitede ürünün ya
+            // da varyantın (Shopify) numarasıdır.
+            var lineIds = read.Order.Lines.Select(l => l.ExternalProductId).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var known = await productReader.ResolveLinesAsync(channel, lineIds, cancellationToken);
             foreach (var line in read.Order.Lines)
-                line.ProductId = line.ExternalProductId is { } id && productIds.TryGetValue(id, out var productId) ? productId : null;
+                line.ProductId = line.ExternalProductId is { } id && known.TryGetValue(id, out var product) ? product.ProductId : null;
 
             var before = await orderRepository.SaveAsync(read.Order, cancellationToken);
 
             // Yeni sipariş ve iptal stoğu değiştirir; site ürün bildirimini her zaman göndermez, satırların ürünleri yeniden okunur.
             var wasCancelled = before?.StatusCode == SmartAlertCodes.OrderStatuses.Cancelled;
             var isCancelled = read.Order.StatusCode == SmartAlertCodes.OrderStatuses.Cancelled;
-            if (hasProductAutomations && (before is null || wasCancelled != isCancelled) && externalIds.Count > 0)
+            if (hasProductAutomations && (before is null || wasCancelled != isCancelled) && lineIds.Count > 0)
             {
-                var lookups = externalIds.Take(MaxOrderProducts)
-                    .Select(id => new StorefrontProductLookup(StorefrontProductLookupKind.ProductId, id))
+                var lookups = lineIds
+                    .Select(id => SmartAlertProductReader.LineLookup(channel, id, known.GetValueOrDefault(id)))
+                    .Distinct()
+                    .Take(MaxOrderProducts)
                     .ToList();
                 var changes = await productReader.ReadAsync(channel, lookups, cancellationToken);
                 await evaluator.EvaluateProductsAsync(channel.CompanyId, automations, changes, cancellationToken);
             }
 
             // "Seçtiğim ürünleri içeren siparişler" satırın varyasyonuna da bakar (ürünün yalnız bazı varyasyonları seçiliyse).
-            var items = await productReader.GetLineItemsAsync(read.Order.Lines, cancellationToken);
+            var items = await productReader.GetLineItemsAsync(read.Order.Lines, known, cancellationToken);
             var change = new SmartAlertOrderChange(
                 before, read.Order, read.IsCancellation, read.Total, read.CurrencyCode, read.Phones, read.Emails, now, items);
             await evaluator.EvaluateOrderAsync(channel.CompanyId, automations, change, cancellationToken);

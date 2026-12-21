@@ -91,16 +91,45 @@ public sealed class SmartAlertProductReader(
         return await SaveAsync(channel, products, await GetSiteUriAsync(channel, cancellationToken), cancellationToken);
     }
 
-    /// <summary>Sitedeki kimliği bilinen ürünlerin kayıt kimlikleri; henüz okunmamış ürün gelmez.</summary>
-    internal async Task<Dictionary<string, Guid>> GetIdsAsync(
-        SmartAlertChannel channel, IReadOnlyCollection<string> externalProductIds, CancellationToken cancellationToken)
-        => externalProductIds.Count == 0
-            ? new Dictionary<string, Guid>()
-            : (await productRepository.GetForUpdateAsync(channel.CompanyExtensionId, externalProductIds, cancellationToken))
-                .ToDictionary(p => p.Key, p => p.Value.Id, StringComparer.OrdinalIgnoreCase);
+    /// <summary>
+    /// Sipariş satırlarındaki numaraların gösterdiği, kaydı olan ürünler (satırın numarası sitede ürünün ya da varyantın numarasıdır,
+    /// <see cref="SmartAlertChannelTraits.LineIdIsVariant"/>); henüz okunmamış ürün gelmez.
+    /// </summary>
+    internal async Task<Dictionary<string, SmartAlertLineProduct>> ResolveLinesAsync(
+        SmartAlertChannel channel, IReadOnlyCollection<string> lineIds, CancellationToken cancellationToken)
+    {
+        if (lineIds.Count == 0)
+            return new Dictionary<string, SmartAlertLineProduct>(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Siparişin iptal edilmemiş satırlarının ürünü ve varyasyonu (stok kodu ya da barkodla bulunamadıysa null).</summary>
-    internal async Task<List<(Guid ProductId, Guid? VariantId)>> GetLineItemsAsync(IEnumerable<SmartAlertOrderLine> lines, CancellationToken cancellationToken)
+        if (SmartAlertChannels.Get(channel.ProviderCode).LineIdIsVariant)
+        {
+            return (await productRepository.GetByExternalVariantIdsAsync(channel.CompanyExtensionId, lineIds, cancellationToken))
+                .ToDictionary(
+                    v => v.Key,
+                    v => new SmartAlertLineProduct(v.Value.ProductId, v.Value.ExternalProductId, v.Value.VariantId),
+                    StringComparer.OrdinalIgnoreCase);
+        }
+
+        return (await productRepository.GetForUpdateAsync(channel.CompanyExtensionId, lineIds, cancellationToken))
+            .ToDictionary(p => p.Key, p => new SmartAlertLineProduct(p.Value.Id, p.Value.ExternalProductId, null), StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Satırın ürünü siteden nasıl yeniden okunur: kaydı varsa ürün numarasıyla; yoksa satırın numarasıyla (ürünün ya da varyantın).
+    /// </summary>
+    internal static StorefrontProductLookup LineLookup(SmartAlertChannel channel, string lineId, SmartAlertLineProduct? known)
+        => known is not null
+            ? new StorefrontProductLookup(StorefrontProductLookupKind.ProductId, known.ExternalProductId)
+            : new StorefrontProductLookup(
+                SmartAlertChannels.Get(channel.ProviderCode).LineIdIsVariant ? StorefrontProductLookupKind.VariantId : StorefrontProductLookupKind.ProductId,
+                lineId);
+
+    /// <summary>
+    /// Siparişin iptal edilmemiş satırlarının ürünü ve varyasyonu. Varyasyon satırın numarasından (varyantı gösteren site) ya da stok
+    /// kodu / barkoddan bulunur; bulunamazsa null.
+    /// </summary>
+    internal async Task<List<(Guid ProductId, Guid? VariantId)>> GetLineItemsAsync(
+        IEnumerable<SmartAlertOrderLine> lines, IReadOnlyDictionary<string, SmartAlertLineProduct> known, CancellationToken cancellationToken)
     {
         var items = lines.Where(l => l.ProductId is not null && l.Quantity > l.CancelledQuantity).ToList();
         if (items.Count == 0)
@@ -109,8 +138,9 @@ public sealed class SmartAlertProductReader(
         var variants = (await productRepository.GetVariantsOfAsync(items.Select(l => l.ProductId!.Value).Distinct().ToList(), cancellationToken))
             .ToLookup(v => v.ProductId);
         return items
-            .Select(l => (l.ProductId!.Value, variants[l.ProductId!.Value]
-                .FirstOrDefault(v => IsSameCode(v.StockCode, l.StockCode) || IsSameCode(v.Barcode, l.Barcode))?.Id))
+            .Select(l => (l.ProductId!.Value,
+                (l.ExternalProductId is { } id && known.TryGetValue(id, out var line) ? line.VariantId : null)
+                ?? variants[l.ProductId!.Value].FirstOrDefault(v => IsSameCode(v.StockCode, l.StockCode) || IsSameCode(v.Barcode, l.Barcode))?.Id))
             .ToList();
     }
 
@@ -170,19 +200,27 @@ public sealed class SmartAlertProductReader(
     /// <summary>Ürün adresleri göreli gelen sitenin adresi; site bildirmiyorsa null (uyarıda bağlantı gösterilmez).</summary>
     private async Task<Uri?> GetSiteUriAsync(SmartAlertChannel channel, CancellationToken cancellationToken)
     {
-        if (SmartAlertChannels.Get(channel.ProviderCode).SiteUrlSettingKey is not { } key)
+        var traits = SmartAlertChannels.Get(channel.ProviderCode);
+        if (traits.SiteUrlSettingKey is not { } key)
             return null;
 
         var credentials = await credentialProvider.GetCredentialsAsync(channel.CompanyId, channel.ProviderCode, cancellationToken);
-        var text = credentials.Get(key)?.Trim();
+        var text = credentials.Get(key)?.Trim().TrimEnd('/');
         if (string.IsNullOrEmpty(text))
             return null;
+        if (traits.BareSiteDomain is { } domain && !text.Contains('.', StringComparison.Ordinal))
+            text = $"{text}.{domain}";
 
         return Uri.TryCreate(text.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? text : $"https://{text}", UriKind.Absolute, out var uri)
             ? uri
             : null;
     }
 }
+
+/// <summary>Sipariş satırının kaydı olan ürünü.</summary>
+/// <param name="ExternalProductId">Ürünün sitedeki numarası.</param>
+/// <param name="VariantId">Satır varyantı gösteriyorsa (Shopify) varyasyonun kaydı; satır ürünü gösteriyorsa null.</param>
+internal sealed record SmartAlertLineProduct(Guid ProductId, string ExternalProductId, Guid? VariantId);
 
 /// <summary>Tam okumanın sonucu.</summary>
 /// <param name="Count">Okunan ürün.</param>

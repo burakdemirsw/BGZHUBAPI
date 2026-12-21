@@ -14,6 +14,13 @@ public interface ISmartAlertProductRepository
     /// <summary>Sitenin verilen ürünleri, sitedeki kimliğe göre; değişiklikler <see cref="SaveAsync"/> ile yazılır.</summary>
     Task<Dictionary<string, SmartAlertProduct>> GetForUpdateAsync(Guid companyExtensionId, IReadOnlyCollection<string> externalProductIds, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Sitenin verilen varyasyonları ve ürünleri, sitedeki varyasyon numarasına göre (siparişin satırı varyantı gösteren site,
+    /// Shopify); siteden kalkanlar da gelir, henüz okunmamış varyasyon gelmez.
+    /// </summary>
+    Task<Dictionary<string, SmartAlertVariantRef>> GetByExternalVariantIdsAsync(
+        Guid companyExtensionId, IReadOnlyCollection<string> externalVariantIds, CancellationToken cancellationToken = default);
+
     /// <summary>Ürünlerin kayıtlı varyasyonları (siteden kalkanlar dahil), ürüne göre; değişiklikler <see cref="SaveAsync"/> ile yazılır.</summary>
     Task<ILookup<Guid, SmartAlertProductVariant>> GetVariantsForUpdateAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken = default);
 

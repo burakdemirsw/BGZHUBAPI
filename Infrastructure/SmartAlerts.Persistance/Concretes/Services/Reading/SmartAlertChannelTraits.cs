@@ -9,7 +9,8 @@ namespace SmartAlerts.Persistance.Concretes.Services.Reading;
 /// <summary>
 /// İzlenebilen sitenin farkları. Yalnız bildirim (webhook) gönderen siteler izlenir; yeni site = buraya kayıt + sitenin
 /// bildirim alıcısı (SmartAlertWebhookHandlerBase) + sipariş okuyucusu (IWmsOrderSourceAdapter) + ürün okuyucuları
-/// (IStorefrontCatalogProvider, IStorefrontProductLookupProvider).
+/// (IStorefrontCatalogProvider, IStorefrontProductLookupProvider). Adresleri bizim kaydettiğimiz sitede eklenti katmanında
+/// IExtensionWebhookSubscriber de bulunur.
 /// </summary>
 /// <param name="OrderDateIsLocal">Sipariş tarihi saat dilimi yazılmamış Türkiye saatidir.</param>
 /// <param name="Statuses">Siteye özel sipariş durumları; ortak sözlükten (<see cref="SmartAlertOrderStatusMap"/>) önce bakılır.</param>
@@ -18,12 +19,20 @@ namespace SmartAlerts.Persistance.Concretes.Services.Reading;
 /// Bildirim adreslerini sitenin API'sinden bizim kaydettiğimiz sitede (ikas) kaydedilecek türler; site seçilince kaydedilir. Boşsa
 /// adresleri firma sitenin panelinden girer (Ticimax).
 /// </param>
+/// <param name="LineIdIsVariant">
+/// Sipariş satırındaki numara ürünün değil varyantın numarasıdır (Shopify); satırın ürünü varyanttan bulunur.
+/// </param>
+/// <param name="BareSiteDomain">
+/// Adres ayarına yalnız mağaza adı yazılabiliyorsa sonuna eklenen alan adı (Shopify: "magazam" → magazam.myshopify.com).
+/// </param>
 internal sealed record SmartAlertChannelTraits(
     string ProviderCode,
     bool OrderDateIsLocal,
     IReadOnlyDictionary<string, SmartAlertMappedStatus>? Statuses = null,
     string? SiteUrlSettingKey = null,
-    IReadOnlyCollection<string>? SubscribedResources = null)
+    IReadOnlyCollection<string>? SubscribedResources = null,
+    bool LineIdIsVariant = false,
+    string? BareSiteDomain = null)
 {
     /// <summary>Sitenin sipariş tarihinin UTC karşılığı.</summary>
     public DateTime OrderDateToUtc(DateTime value)
@@ -71,7 +80,26 @@ internal static class SmartAlertChannels
                 ["returndelivered"] = SmartAlertMappedStatus.Shipped,
                 ["returnrejected"] = SmartAlertMappedStatus.Shipped
             },
-            SubscribedResources: IkasSmartAlertWebhookHandler.SubscribedResources)
+            SubscribedResources: IkasSmartAlertWebhookHandler.SubscribedResources),
+        // Shopify: sipariş tarihi UTC'dir (ISO). Durum, siparişin gönderim durumudur (displayFulfillmentStatus); iptal edilen sipariş
+        // CANCELLED gelir (cancelledAt, WMS okuyucusu). İade edilip stoğa dönen (RESTOCKED) iptal değildir. Ürün adresi göreli gelir
+        // (/products/…): mağaza adresiyle tamamlanır, Shopify ana alan adına yönlendirir.
+        new("shopify", OrderDateIsLocal: false,
+            new Dictionary<string, SmartAlertMappedStatus>
+            {
+                ["unfulfilled"] = SmartAlertMappedStatus.Waiting,
+                ["partiallyfulfilled"] = SmartAlertMappedStatus.Waiting,
+                ["inprogress"] = SmartAlertMappedStatus.Waiting,
+                ["onhold"] = SmartAlertMappedStatus.Waiting,
+                ["pendingfulfillment"] = SmartAlertMappedStatus.Waiting,
+                ["scheduled"] = SmartAlertMappedStatus.Waiting,
+                ["requestdeclined"] = SmartAlertMappedStatus.Waiting,
+                ["restocked"] = SmartAlertMappedStatus.Shipped
+            },
+            SiteUrlSettingKey: "shop",
+            SubscribedResources: ShopifySmartAlertWebhookHandler.SubscribedResources,
+            LineIdIsVariant: true,
+            BareSiteDomain: "myshopify.com")
     ];
 
     private static readonly Dictionary<string, SmartAlertChannelTraits> ByCode = All.ToDictionary(t => t.ProviderCode);

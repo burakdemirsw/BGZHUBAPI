@@ -74,3 +74,7 @@ public sealed record SmartAlertProductVariantSummary(
     bool IsActive,
     bool IsRemoved,
     int SortOrder);
+
+/// <summary>Sitedeki varyasyon numarasıyla bulunan varyasyon ve ürünü (siparişin satırı varyantı gösteren site, Shopify).</summary>
+/// <param name="ExternalProductId">Ürünün sitedeki numarası; ürün siteden bununla yeniden okunur.</param>
+public sealed record SmartAlertVariantRef(Guid VariantId, Guid ProductId, string ExternalProductId);
