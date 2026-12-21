@@ -12,6 +12,7 @@ public static class InboxCodes
         public const string MarketplaceQuestion = "marketplace_question";
         public const string StorefrontChat = "storefront_chat";
         public const string InstagramDirect = "instagram_direct";
+        public const string WhatsAppDirect = "whatsapp_direct";
     }
 
     /// <summary>dbo.InboxConversations.TypeCode</summary>

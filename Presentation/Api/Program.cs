@@ -140,6 +140,7 @@ builder.Services.AddAiServices(builder.Configuration);
 builder.Services.AddExtensionServices();
 // Instagram doğrudan mesajları (webhook + cevap); Sohbetler'e Mesaj Merkezi adaptörüyle gelir.
 builder.Services.AddInstagramServices();
+builder.Services.AddWhatsAppServices();
 
 // Sipariş Takip & İade: ayri Domain/Application/Persistance projeleri; baglanti tablolari AIMessageDbContext'te, iade ve
 // ayar tablolari WmsHubDbContext'te (AddWmsServices'ten sonra).

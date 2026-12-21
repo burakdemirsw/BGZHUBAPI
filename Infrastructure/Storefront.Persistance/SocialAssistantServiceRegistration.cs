@@ -17,6 +17,7 @@ internal static class SocialAssistantServiceRegistration
     {
         // Kanallar: yeni kanal (WhatsApp) ISocialChannel uygulamasıyla eklenir; asistan ve ayarlar kanal koduna göre dallanmaz.
         services.AddScoped<ISocialChannel, InstagramSocialChannel>();
+        services.AddScoped<ISocialChannel, WhatsAppSocialChannel>();
 
         services.AddScoped<SocialAssistantSettingService>();
         services.AddScoped<ISocialAssistantSettingService>(provider => provider.GetRequiredService<SocialAssistantSettingService>());

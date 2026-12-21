@@ -31,13 +31,14 @@ public static class ExtensionConnectionTestCodes
 
     // Sosyal medya: test hesabı da bağlar (hesap kimliği + mesaj bildirimi aboneliği)
     public const string Instagram = "instagram";
+    public const string WhatsApp = "whatsapp";
 
     private static readonly HashSet<string> Testable = new(StringComparer.Ordinal)
     {
         Nebim,
         Ticimax, Ikas, Shopify, Ideasoft,
         Trendyol, Hepsiburada, N11, CicekSepeti, Boyner, Beymen, Idefix, Modanisa,
-        Instagram,
+        Instagram, WhatsApp,
     };
 
     /// <summary>Eklenti kodunu ("İkas", "Çiçek Sepeti") test koduna çevirir; testi olmayan eklentide null döner.</summary>

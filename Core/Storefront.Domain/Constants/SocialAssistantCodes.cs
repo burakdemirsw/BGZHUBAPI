@@ -3,17 +3,19 @@ namespace Storefront.Domain.Constants;
 /// <summary>Sosyal Medya AI Asistanı'nın sabitleri: kanallar, sınırlar ve varsayılanlar.</summary>
 public static class SocialAssistantCodes
 {
-    /// <summary>Asistanın cevap yazdığı kanallar (dbo.SocialAssistantChannels.ChannelCode). WhatsApp kanalı bağlanınca eklenir.</summary>
+    /// <summary>Asistanın cevap yazdığı kanallar (dbo.SocialAssistantChannels.ChannelCode).</summary>
     public static class Channels
     {
         public const string Instagram = "instagram";
+        public const string WhatsApp = "whatsapp";
 
-        public static readonly string[] All = [Instagram];
+        public static readonly string[] All = [Instagram, WhatsApp];
 
         /// <summary>Kanalın müşteriye yazılan adı ("Instagram").</summary>
         public static string NameOf(string code) => code switch
         {
             Instagram => "Instagram",
+            WhatsApp => "WhatsApp",
             _ => code,
         };
     }

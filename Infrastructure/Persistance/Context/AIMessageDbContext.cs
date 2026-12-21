@@ -171,6 +171,10 @@ namespace Persistance.Context
         public DbSet<InstagramMessage> InstagramMessages { get; set; }
         public DbSet<InstagramAppSetting> InstagramAppSettings { get; set; }
 
+        // WhatsApp Business mesajları (Sohbetler'e Mesaj Merkezi adaptörüyle gelir)
+        public DbSet<WhatsAppConversation> WhatsAppConversations { get; set; }
+        public DbSet<WhatsAppMessage> WhatsAppMessages { get; set; }
+
         // Feed Sync Jobs
 
         // Register Invitations
@@ -2585,6 +2589,56 @@ namespace Persistance.Context
                 entity.HasIndex(e => new { e.ConversationId, e.ExternalMessageId })
                     .IsUnique()
                     .HasDatabaseName("UQ_InstagramMessages_Conversation_ExternalId");
+            });
+
+            modelBuilder.Entity<WhatsAppConversation>(entity =>
+            {
+                entity.ToTable("WhatsAppConversations");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.PhoneNumberId).IsRequired().HasMaxLength(64);
+                entity.Property(e => e.CustomerWaId).IsRequired().HasMaxLength(32);
+                entity.Property(e => e.CustomerName).HasMaxLength(200);
+
+                entity.HasOne(e => e.Company)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.CompanyExtension)
+                    .WithMany()
+                    .HasForeignKey(e => e.CompanyExtensionId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => new { e.CompanyExtensionId, e.CustomerWaId })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_WhatsAppConversations_CompanyExtension_Customer");
+
+                entity.HasIndex(e => e.UpdatedDate)
+                    .HasDatabaseName("IX_WhatsAppConversations_UpdatedDate");
+            });
+
+            modelBuilder.Entity<WhatsAppMessage>(entity =>
+            {
+                entity.ToTable("WhatsAppMessages");
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.ExternalMessageId).IsRequired().HasMaxLength(200);
+                entity.Property(e => e.Text).IsRequired();
+                entity.Property(e => e.AttachmentType).HasMaxLength(50);
+                entity.Property(e => e.AttachmentUrl).HasMaxLength(2000);
+                entity.Property(e => e.ReplyToExternalMessageId).HasMaxLength(200);
+                entity.Property(e => e.Reaction).HasMaxLength(32);
+                entity.Property(e => e.FailureReason).HasMaxLength(500);
+
+                entity.HasOne(e => e.Conversation)
+                    .WithMany(c => c.Messages)
+                    .HasForeignKey(e => e.ConversationId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => new { e.ConversationId, e.ExternalMessageId })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_WhatsAppMessages_Conversation_ExternalId");
             });
 
             // Meta uygulamasının webhook ayarı (tek satır); appsettings → Instagram boşsa buradan okunur

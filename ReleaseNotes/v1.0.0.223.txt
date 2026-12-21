@@ -1,0 +1,9 @@
+Sürüm 1.0.0.223 - 21.12.2026 22:25
+
+WhatsApp
+- WhatsApp Business numarası bağlanabiliyor: bağlantı testi numarayı ve WhatsApp Business hesabını doğrular, gelen mesaj
+  haberlerini açar. Anahtar BGZHUB uygulamasına ait değilse test bunu söyler (o anahtarla mesajlar gelmez).
+- Numaraya gelen mesajlar (yazı, fotoğraf, video, sesli mesaj, dosya, çıkartma, konum, kişi kartı, düğme seçimi, tepki)
+  Sohbetler'e düşüyor; fotoğraf, video, ses ve dosyalar sunucumuzda saklanıyor. Müşterinin okuduğu ve ulaşmayan mesajlar işleniyor.
+- Sohbetler'den ve Sosyal Medya AI Asistanı'ndan WhatsApp'a cevap gidiyor; asistanın ürünleri görselli kart ve "Sitede aç"
+  düğmesiyle, seçenekleri düğme (üçe kadar) ya da listeyle gidiyor.
