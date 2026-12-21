@@ -1735,7 +1735,7 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
     sunucuda çalışmayanı `IsPhotoAvailable` / `IsVoiceAvailable` ile bilir.
   - Puanlama ve Yeterli / Yetersiz (`IsRatingEnabled` / `IsFeedbackEnabled`) yalnız widget'ta gizlenir; uçlar kabul eder, çünkü
     ayarı önbellekte (10 dk) kalan ziyaretçi düğmeyi görmeye devam eder.
-  - Logo yalnız https'tir, açılamazsa widget simgeye döner (`face`). Butik temada logo ve alt yazı yalnız mağaza yazdıysa görünür.
+  - Logo yalnız https'tir, açılamazsa widget simgeye döner (`face`). Butik temalarında logo ve alt yazı yalnız mağaza yazdıysa görünür.
 - **"Powered by" bağlantısı** (`Migrations/Storefront/2026-12-15/AddStorefrontPoweredBy.sql`, gömülü, `AppSchemaInstaller` kurar):
   `StorefrontWidgets.IsPoweredByEnabled` (varsayılan 1) ve `PoweredByUrl` (yalnız https, en fazla 500; boşsa
   `StorefrontCodes.PoweredBy.DefaultUrl`, geçersizse `STOREFRONT_200`). `save` isteğinde verilmeyen korunur. `config`
@@ -1752,18 +1752,26 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   yazdığı mesaja da gönderilirken eklenir; detay `OperatorMessageFooter` ile döner, panel yazı kutusunun altında gösterir.
   Temsilcinin mesajı düzenlemesi metni yeniden eklemez. `save` isteğinde verilmeyen korunur, boş metin kaldırır. Soru & Cevap'taki
   karşılığı `MarketplaceQuestionAiSetting.AnswerFooter`'dır (ayrı kurallar: pazaryeri bağlantı / telefon kabul etmez).
-- **Temalar** (`Migrations/Storefront/2026-12-13/AddStorefrontTheme.sql`, API'den önce çalıştırılır): `StorefrontWidgets.ThemeCode`
-  `classic` (Klasik, varsayılan) / `boutique` (Butik: düz başlık, keskin köşe, ince yazı, simgesiz) / `soft` (Yumuşak) / `dark`
-  (Koyu) / `glass` (Cam: buzlu cam pencere, renkli başlık yok; kolonda CHECK yok, yeni tema SQL istemez). `save` isteğinde
-  verilmezse kayıtlı değer korunur, bilinmeyen değer `STOREFRONT_040`.
-  - **Açılıştaki ürün kartları** yalnız `WidgetThemes.ShowsFeaturedProducts` doğru olan temada (Cam) ve ürün gösterilen sitede
+- **Temalar veritabanındadır: `dbo.StorefrontWidgetThemes` (kullanıcı isteği, 2026-12-22; tablo `AppSchemaInstaller`'la açılır,
+  ilk 15 tema `Migrations/Storefront/2026-12-22/SeedStorefrontWidgetThemes.sql`). Sistem Yöneticisi Tasarım Ayarları'ndan
+  (`StorefrontWidgetThemesController`, `[SystemAdminRequired]`; menü `AddStorefrontWidgetThemesMenu.sql`) ekler, düzeltir, pasif
+  yapar, siler; şirket `StorefrontWidgets.ThemeCode`'a aktif temanın kodunu yazar (yoksa `STOREFRONT_040`, `save`'de verilmezse
+  kayıtlı değer korunur).** Kod, C#'ta ve widget.js'te tema adı / CSS yazılmaz; yeni tema ekrandan eklenir.
+  - Tema: `Code` (eklerken verilir, değişmez), ad, açıklama, renk, `Css`, `SendIcon` (`send` / `up`), `HasNewChat` (başlıkta
+    "Yeni sohbet"), `DarkSurface` (koyu temanın zemini; vurgu rengi widget'ta bunun üstünde okunur hâle gelir, `applyAccent`),
+    `ShowsFeaturedProducts`. `classic` varsayılandır: pasif yapılmaz, silinmez; şirketin kullandığı tema silinmez
+    (`STOREFRONT_285`-`295`). Pasif tema yalnız onu seçmiş şirketin listesinde durur ve sitede çalışmaya devam eder.
+  - Widget temayı config'le alır (`config.theme`: kod, CSS, simge, düğme, zemin; `IStorefrontWidgetThemeService` temaları 10 dk
+    bellekte tutar, kayıtta siler). CSS temel görünümle düzen kuralları (tam ekran, telefon) arasına konur (`CSS + theme.css +
+    LAYOUT_CSS`), kök sınıf `.sf-theme`; ürün sayfasındaki düğmelere de eklenir (`.sf-page-tool`). Bulunamayan temada temel görünüm
+    (Klasik, CSS'siz) çizilir. Telefonda pencerenin genişliği / köşesi tema CSS'inde `@media (min-width: 481px)` içinde yazılır,
+    yoksa telefon görünümünü ezer; başlığın üst ve yazı kutusunun alt boşluğu (çentik payı) temada değiştirilmez.
+  - Şirketin seçenekleri `StorefrontWidgets` sayfa cevabındadır (`Themes`, CSS'siz). Widget'a yeni kart / öğe eklenince temalarda da
+    bakılır; sabit renk yerine `--sf-*` değişkenleri kullanılır.
+  - **Açılıştaki ürün kartları** yalnız `ShowsFeaturedProducts` doğru olan temada (Cam ailesi) ve ürün gösterilen sitede
     `config.featuredProducts`'ta döner (`StorefrontFeaturedProducts`): dizinde aktif, stokta (son senkron), görseli olan en yeni 12
     üründen her istekte rastgele 2 (ad + görsel); aday liste eklenti başına 30 dk önbellekte. Widget yeni sohbetin başında
-    (`sf-hero`) fotoğraf kartı çizer, basınca ürünü adıyla sorar (`ask`); tıklama sayılmaz. Renk `AccentColor`'dan gelir; koyu
-  temada zeminde okunmayan renk widget'ta açılır (`applyAccent`). Yeni tema dört yerde tanımlanır: `StorefrontCodes.WidgetThemes`,
-  widget.js `THEMES` + `sf-theme-*` stilleri, panelde `storefront-widget-themes.ts` ve küçük örneğin biçimi
-  (`storefront-theme-picker.scss`). Widget'a yeni kart / öğe eklenince dört temada da bakılır; sabit renk yerine `--sf-*`
-  değişkenleri kullanılır.
+    (`sf-hero`) fotoğraf kartı çizer, basınca ürünü adıyla sorar (`ask`); tıklama sayılmaz. Renk `AccentColor`'dan gelir.
 - **Yönlendirmeler** (`Migrations/Storefront/2026-12-13/AddStorefrontShortcuts.sql`, API'den önce çalıştırılır):
   `StorefrontWidgets.ShortcutsJson`, en fazla 6 öğe; `type`: `order_tracking` (sipariş takip sayfası), `link` (yalnız https),
   `message` (sohbette sorulacak hazır soru). `NULL` hiç kaydedilmedi demektir (yalnız "Siparişim nerede?"), `[]` firma hepsini

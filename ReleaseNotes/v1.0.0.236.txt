@@ -1,0 +1,8 @@
+Sürüm 1.0.0.236 - 22.12.2026 02:25
+
+Web Sitesi AI Asistanı - Sohbet Penceresi Temaları
+- Sohbet penceresinin temaları artık Tasarım Ayarları'ndan yönetiliyor (yalnız Sistem Yöneticisi): tema eklenip görünümü
+  değiştirilince sitelerdeki sohbete birkaç dakika içinde yansıyor.
+- On yeni tema eklendi: Klasik Rafine, Klasik Çerçeve, Butik Rafine, Butik Editoryal, Yumuşak Rafine, Yumuşak Pastel, Koyu
+  Rafine, Koyu Kartlar, Cam Rafine ve Cam Dumanlı.
+- Cam temasında sohbet penceresi telefonda ekrandan taşıyordu; artık ekranı tam kaplıyor.

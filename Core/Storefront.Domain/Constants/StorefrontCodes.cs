@@ -233,26 +233,27 @@ public static class StorefrontCodes
     }
 
     /// <summary>
-    /// dbo.StorefrontWidgets.ThemeCode: sohbet penceresinin hazır görünümü. Görünümleri widget.js (THEMES ve sf-theme-*
-    /// stilleri) çizer; yeni tema orada, burada ve panelin tema seçiminde tanımlanır.
+    /// dbo.StorefrontWidgets.ThemeCode: sohbet penceresinin hazır görünümü. Temalar veritabanındadır (dbo.StorefrontWidgetThemes,
+    /// Tasarım Ayarları ekranı); burada yalnız varsayılan durur.
     /// </summary>
     public static class WidgetThemes
     {
-        /// <summary>Gradyanlı başlık, yuvarlak balonlar.</summary>
+        /// <summary>Varsayılan tema: widget.js'in temel görünümü (CSS'i boş). Silinmez, pasif yapılmaz.</summary>
         public const string Classic = "classic";
-        /// <summary>Düz renk başlık, keskin köşeler, ince yazı; simgesiz.</summary>
-        public const string Boutique = "boutique";
-        /// <summary>Açık renk başlık, çok yuvarlak hatlar.</summary>
-        public const string Soft = "soft";
-        /// <summary>Koyu zemin.</summary>
-        public const string Dark = "dark";
-        /// <summary>Buzlu cam pencere, renkli başlık yok; açılışta mağazanın ürünleri fotoğraf kartı olarak durur.</summary>
-        public const string Glass = "glass";
 
-        public static readonly string[] All = [Classic, Boutique, Soft, Dark, Glass];
+        /// <summary>Temanın kodu: küçük harf, rakam ve tire (en çok 20 karakter); CSS sınıfına da yazılır.</summary>
+        public const string CodePattern = "^[a-z][a-z0-9-]{1,19}$";
+    }
 
-        /// <summary>Tema sohbetin açılışında mağazanın ürünlerini gösterir (config → FeaturedProducts).</summary>
-        public static bool ShowsFeaturedProducts(string? themeCode) => themeCode == Glass;
+    /// <summary>dbo.StorefrontWidgetThemes.SendIcon: sohbetin gönder düğmesindeki simge.</summary>
+    public static class WidgetSendIcons
+    {
+        /// <summary>Kâğıt uçak.</summary>
+        public const string Send = "send";
+        /// <summary>Yukarı ok.</summary>
+        public const string Up = "up";
+
+        public static readonly string[] All = [Send, Up];
     }
 
     /// <summary>Sohbetin altındaki "Powered by" bağlantısı (dbo.StorefrontWidgets.IsPoweredByEnabled / PoweredByUrl).</summary>

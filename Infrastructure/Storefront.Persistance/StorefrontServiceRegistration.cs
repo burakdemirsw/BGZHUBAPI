@@ -41,6 +41,7 @@ using Storefront.Persistance.Concretes.Services.TransferFollowUp;
 using Storefront.Persistance.Concretes.Services.CartReminder;
 using Storefront.Persistance.Concretes.Services.ProductPair;
 using Storefront.Persistance.Concretes.Services.Report;
+using Storefront.Persistance.Concretes.Services.Theme;
 using Storefront.Persistance.Concretes.Services.TryOn;
 using Storefront.Persistance.Context;
 
@@ -75,6 +76,8 @@ public static class StorefrontServiceRegistration
         services.Configure<StorefrontCatalogSyncOptions>(configuration.GetSection(StorefrontCatalogSyncOptions.SectionName));
 
         services.AddScoped<IStorefrontWidgetService, StorefrontWidgetService>();
+        // Sohbet penceresinin temaları (Tasarım Ayarları); widget config'le okur, liste bellekte tutulur.
+        services.AddScoped<IStorefrontWidgetThemeService, StorefrontWidgetThemeService>();
         services.AddScoped<IStorefrontShortcutService, StorefrontShortcutService>();
         services.AddScoped<IStorefrontClickService, StorefrontClickService>();
         services.AddScoped<IStorefrontPaymentSettingsService, StorefrontPaymentSettingsService>();

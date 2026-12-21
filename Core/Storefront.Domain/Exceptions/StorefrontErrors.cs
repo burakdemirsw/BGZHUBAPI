@@ -149,6 +149,19 @@ public static class StorefrontErrors
     // ── Tema (panel) ──
     public static AppException WidgetThemeInvalid => new("STOREFRONT_040", "Seçilen sohbet teması geçersiz.", (int)HttpStatusCode.BadRequest);
 
+    // ── Tasarım Ayarları: temaların tanımı (Sistem Yöneticisi) ──
+    public static AppException WidgetThemeNotFound => new("STOREFRONT_285", "Tema bulunamadı.", (int)HttpStatusCode.NotFound);
+    public static AppException WidgetThemeCodeInvalid => new("STOREFRONT_286", "Tema kodu küçük harfle başlamalı; yalnız küçük harf, rakam ve tire içerebilir (2-20 karakter, örn. butik-gece).", (int)HttpStatusCode.BadRequest);
+    public static AppException WidgetThemeCodeTaken => new("STOREFRONT_287", "Bu kodla bir tema zaten var.", (int)HttpStatusCode.Conflict);
+    public static AppException WidgetThemeNameInvalid(int max) => new("STOREFRONT_288", $"Tema adı boş olamaz ve en fazla {max} karakter olmalıdır.", (int)HttpStatusCode.BadRequest);
+    public static AppException WidgetThemeDescriptionTooLong(int max) => new("STOREFRONT_289", $"Açıklama en fazla {max} karakter olmalıdır.", (int)HttpStatusCode.BadRequest);
+    public static AppException WidgetThemeColorInvalid => new("STOREFRONT_290", "Renk #RRGGBB biçiminde olmalıdır (örn. #0b6bcb).", (int)HttpStatusCode.BadRequest);
+    public static AppException WidgetThemeCssTooLong(int max) => new("STOREFRONT_291", $"CSS en fazla {max:N0} karakter olmalıdır.", (int)HttpStatusCode.BadRequest);
+    public static AppException WidgetThemeCssImport => new("STOREFRONT_292", "CSS'te @import kullanılamaz: tema bütün müşteri sitelerinde açılır, dışarıdan dosya yüklenmez.", (int)HttpStatusCode.BadRequest);
+    public static AppException WidgetThemeSendIconInvalid => new("STOREFRONT_293", "Gönder simgesi geçersiz.", (int)HttpStatusCode.BadRequest);
+    public static AppException WidgetThemeDefaultLocked => new("STOREFRONT_294", "Klasik tema varsayılan temadır; silinemez ve pasif yapılamaz.", (int)HttpStatusCode.BadRequest);
+    public static AppException WidgetThemeInUse(int count) => new("STOREFRONT_295", $"Bu temayı {count} şirket kullanıyor; silinemez. Seçicide görünmesin istiyorsanız pasif yapın.", (int)HttpStatusCode.Conflict);
+
     // ── Sohbet düğmesinin biçimi (panel) ──
     public static AppException LauncherStyleInvalid => new("STOREFRONT_068", "Seçilen sohbet düğmesi biçimi geçersiz.", (int)HttpStatusCode.BadRequest);
     public static AppException LogoUrlInvalid(int maxLength) => new("STOREFRONT_183", $"Logonun adresi geçersiz; https:// ile başlayan, en fazla {maxLength} karakterlik bir adres girin.", (int)HttpStatusCode.BadRequest);

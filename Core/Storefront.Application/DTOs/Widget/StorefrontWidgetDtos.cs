@@ -173,6 +173,7 @@ public record StorefrontPlatformResponse(
 /// DefaultPoweredByUrl: mağaza adres yazmadıysa sohbetin altındaki "Powered by" bağlantısının gittiği adres.
 /// IsTryOnAvailable: sunucuda görsel üretme çalışıyor (tahmini görsel). TryOnTodayCount: bugün (Türkiye günü) oluşturulan tahmini
 /// görsel sayısı (günlük sınıra sayılanlar).
+/// Themes: Görünüm'de seçilebilecek temalar (Tasarım Ayarları'nda aktif olanlar ve şirketin seçtiği).
 /// </summary>
 public record StorefrontWidgetPageResponse(
     StorefrontWidgetResponse? Widget,
@@ -185,7 +186,8 @@ public record StorefrontWidgetPageResponse(
     IReadOnlyList<StorefrontPlatformResponse> Platforms,
     string DefaultPoweredByUrl,
     bool IsTryOnAvailable,
-    int TryOnTodayCount);
+    int TryOnTodayCount,
+    IReadOnlyList<StorefrontWidgetThemeOptionResponse> Themes);
 
 /// <summary>Şirketin SMS gönderebilen eklentisi.</summary>
 public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name, bool IsEnabled);
@@ -207,7 +209,7 @@ public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name
 /// Verilmezse kayıtlı değer korunur (yeni widget'ta açık).
 /// CriticalStock: sohbette satılabilir stok bulunurken sitedeki stoktan her varyant için düşülen adet (0: düşülmez).
 /// Verilmezse kayıtlı değer korunur.
-/// ThemeCode: sohbet penceresinin hazır görünümü (classic, boutique, soft, dark, glass). Verilmezse kayıtlı değer korunur.
+/// ThemeCode: sohbet penceresinin hazır görünümü (Tasarım Ayarları'ndaki aktif bir temanın kodu, örn. classic). Verilmezse kayıtlı değer korunur.
 /// PrivacyNoticeUrl: mağazanın KVKK aydınlatma metninin adresi (yalnız https, en fazla 500 karakter). Verilmezse kayıtlı
 /// değer korunur; boş metin bağlantıyı kaldırır.
 /// IsPrivacyConsentRequired: ad / telefon istenen formlarda metin zorunlu onay kutusuyla istenir. Verilmezse kayıtlı değer

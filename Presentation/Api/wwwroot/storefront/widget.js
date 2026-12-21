@@ -86,9 +86,11 @@
  * - Düğmenin biçimi: config.launcherStyle "bar" ise yuvarlak düğme yerine sohbetin başlığını taşıyan çubuk çizilir (sf-bar);
  *   balon ve yönlendirmeler çubuğun üstünde açılır. "logo" ise yuvarlak düğmede mağazanın logosu (config.logoUrl) durur,
  *   köşesinde "AI" etiketi; logo yoksa ya da açılamazsa yuvarlak düğmedir. Diğer her değer yuvarlak düğmedir.
- * - Temalar: config.themeCode (classic / boutique / soft / dark / glass; bilinmeyen değer classic) pencerenin hazır görünümünü seçer.
- *   Renk yine accentColor'dan gelir; koyu temada okunmayan renk açılır. Cam (glass) temasında sunucu açılış için mağazanın
- *   birkaç ürününü gönderir (config.featuredProducts): yeni sohbetin başında fotoğraf kartı olarak durur, basınca ürün sorulur.
+ * - Temalar: config.theme pencerenin görünümüdür (Tasarım Ayarları, dbo.StorefrontWidgetThemes): css'i temel görünümün üstüne
+ *   yazılır (kök sınıf .sf-theme), ürün sayfasındaki düğmelere de (.sf-page-tool); gönder simgesi, "Yeni sohbet" düğmesi ve koyu
+ *   zemin de temadandır (readTheme). Temayı taşımayan config'de temel görünüm (Klasik) çizilir. Renk yine accentColor'dan gelir;
+ *   koyu temada okunmayan renk açılır. Açılışta ürün gösteren temada sunucu mağazanın birkaç ürününü gönderir
+ *   (config.featuredProducts): yeni sohbetin başında fotoğraf kartı olarak durur, basınca ürün sorulur.
  * - Logo ve alt yazı: config.logoUrl varsa asistanın simgesi yerine logo durur (avatar); görsel açılamazsa simgeye dönülür.
  *   Başlığın altında config.subtitle, boşsa DEFAULT_SUBTITLE yazar. Butik temada ikisi yalnız mağaza yazdıysa görünür.
  * - "Powered by": sohbetin ve "Mesajlar" ekranının altında config.poweredByUrl'e giden bağlantı durur, yazısı adresin alan adıdır
@@ -242,20 +244,8 @@
   const DEFAULT_ACCENT = '#0b6bcb';
   /** Ayarı taşımayan eski config'de "Powered by" bağlantısının adresi (sunucuda StorefrontCodes.PoweredBy.DefaultUrl). */
   const DEFAULT_POWERED_BY_URL = 'https://bogazicisoft.com/';
+  /** Temayı taşımayan config'in teması: temel görünüm (CSS'siz). */
   const DEFAULT_THEME = 'classic';
-  /** Koyu temanın pencere zemini; vurgu rengi bunun üstünde okunur hâle getirilir. */
-  const DARK_SURFACE = '#1c1e23';
-  /**
-   * Hazır görünümler (config.themeCode). Biçimleri CSS'teki sf-theme-* kurallarındadır. sendIcon: gönder simgesi.
-   * hasNewChat: başlıkta "Yeni sohbet" düğmesi. darkSurface: vurgu rengi bu koyu zeminde okunacak kadar açılır.
-   */
-  const THEMES = {
-    classic: { sendIcon: 'send' },
-    boutique: { sendIcon: 'up', hasNewChat: true },
-    soft: { sendIcon: 'send' },
-    dark: { sendIcon: 'send', darkSurface: DARK_SURFACE },
-    glass: { sendIcon: 'up' },
-  };
   /**
    * Açılış mesajını sunucu gönderir (config.welcomeMessage): mağazanın yazdığı metin ya da asistanın o mağazada
    * yapabildiklerini sayan hazır metin. Bu yalnız mesajı taşımayan ayar içindir (tarayıcıda kalmış eski ayar).
@@ -680,7 +670,7 @@ button:disabled { cursor: default; }
 .sf-hero-title { font-weight: 700; font-size: 16px; overflow-wrap: anywhere; }
 .sf-hero-text { max-width: 310px; color: var(--sf-muted); font-size: 13px; }
 .sf-hero-copy { display: contents; }
-/* Açılıştaki ürün kartları (config.featuredProducts; yalnız Cam teması alır): fotoğraf gibi eğik durur, basınca ürün sorulur */
+/* Açılıştaki ürün kartları (config.featuredProducts; yalnız ürün gösteren tema alır, örn. Cam): fotoğraf gibi eğik durur, basınca ürün sorulur */
 .sf-showcase { position: relative; flex: none; width: 150px; height: 182px; }
 .sf-polaroid {
   position: absolute; top: 0; left: 0; width: 98px; padding: 5px 5px 7px; border: 0; border-radius: 6px; background: #fff; color: #1f2328;
@@ -1209,158 +1199,13 @@ label.sf-star:hover { transform: scale(1.12); }
 .sf-rating-done .sf-star .sf-icon svg { width: 24px; height: 24px; }
 .sf-rated .sf-icon svg { fill: currentColor; }
 
-/* ---- Temalar (config.themeCode): Klasik yukarıdaki görünümdür, diğerleri yalnız farklarını yazar. Başlığın ve yazma
-   alanının üst / alt iç boşluğu değiştirilmez: telefonda ekranın çentik payı oradadır. ---- */
+`;
 
-/* Butik: düz renk başlık, keskin köşeler, ince yazı; asistan simgesi yok */
-.sf-theme-boutique {
-  --sf-text: #0a0a0a; --sf-muted: #616161; --sf-border: #d4d4d4; --sf-soft: #f6f6f6; --sf-gradient: var(--sf-accent);
-  --sf-shadow-sm: none; --sf-shadow-md: none;
-  font-family: "Helvetica Neue", "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-weight: 300;
-}
-.sf-theme-boutique :is(.sf-teaser, .sf-teaser::after, .sf-bubble, .sf-typing, .sf-card, .sf-btn, .sf-shortcut, .sf-input, .sf-select, .sf-send, .sf-attach,
-  .sf-icon-btn, .sf-chip, .sf-option, .sf-return-item, .sf-stepper, .sf-stepper button, .sf-thumb, .sf-thumb-btn, .sf-gallery-track, .sf-gallery-nav, .sf-tag, .sf-facts, .sf-pre,
-  .sf-notice, .sf-changes, .sf-stock, .sf-viewed, .sf-viewed-img, .sf-photo, .sf-photo-thumb img, .sf-doc-thumb, .sf-photo-missing, .sf-video, .sf-file, .sf-voice, .sf-voice-btn, .sf-recorder, .sf-reactions, .sf-reacted, .sf-preview, .sf-quote, .sf-system, .sf-sheet, .sf-page,
-  .sf-chat-open, .sf-chat-count, .sf-card-title .sf-icon, .sf-composer-box) { border-radius: 0; }
-.sf-theme-boutique :is(.sf-panel, .sf-page-fit, .sf-size-badge, .sf-tryon-img, .sf-tryon-preview img) { border-radius: 0; }
-.sf-theme-boutique :is(.sf-btn-primary, .sf-btn-primary:hover, .sf-send, .sf-avatar, .sf-teaser-icon, .sf-tag, .sf-result-icon) { box-shadow: none; }
-.sf-theme-boutique .sf-header::before, .sf-theme-boutique .sf-header::after { content: none; }
-.sf-theme-boutique .sf-chat-header { padding-left: 10px; }
-.sf-theme-boutique .sf-chat-header .sf-title { font-size: 16px; font-weight: 400; letter-spacing: .05em; text-transform: uppercase; }
-.sf-theme-boutique :is(.sf-chat-header .sf-avatar, .sf-chat-header .sf-subtitle, .sf-list-header .sf-avatar, .sf-hero, .sf-msg > .sf-avatar, .sf-typing-row > .sf-avatar, .sf-chat .sf-avatar) { display: none; }
-.sf-theme-boutique.sf-has-logo .sf-chat-header .sf-avatar { display: inline-flex; border-radius: 0; background: transparent; }
-.sf-theme-boutique.sf-has-logo .sf-chat-header .sf-online { display: none; }
-.sf-theme-boutique.sf-has-subtitle .sf-chat-header .sf-subtitle { display: block; }
-.sf-theme-boutique .sf-list-header { background: var(--sf-bg); }
-.sf-theme-boutique .sf-icon svg { stroke-width: 1.4; }
-.sf-theme-boutique .sf-messages { background: var(--sf-bg); }
-.sf-theme-boutique .sf-thread { padding-left: 16px; padding-right: 16px; }
-.sf-theme-boutique .sf-msg .sf-bubble { padding: 12px 14px; }
-.sf-theme-boutique :is(.sf-msg-assistant, .sf-msg-operator) .sf-bubble, .sf-theme-boutique .sf-typing { border: 1px solid var(--sf-border); }
-.sf-theme-boutique .sf-msg-visitor .sf-bubble { box-shadow: none; }
-.sf-theme-boutique .sf-meta, .sf-theme-boutique .sf-sender, .sf-theme-boutique .sf-feedback-btn:first-child { padding-left: 0; }
-.sf-theme-boutique :is(strong, .sf-title, .sf-card-title, .sf-chat-title, .sf-product-name, .sf-line-name, .sf-detail-name, .sf-option-name, .sf-total, .sf-sheet-head, .sf-page-title) { font-weight: 500; }
-.sf-theme-boutique :is(.sf-price, .sf-detail .sf-price) { font-weight: 400; }
-/* Küçük gri yazı ince yazıda silik kalır. */
-.sf-theme-boutique :is(.sf-muted, .sf-meta, .sf-subtitle, .sf-chat-sub, .sf-feedback-btn, .sf-footnote, .sf-powered) { font-weight: 400; }
-.sf-theme-boutique :is(.sf-btn, .sf-shortcut, .sf-chip, .sf-petal, .sf-teaser-body) { font-weight: 400; letter-spacing: .04em; }
-.sf-theme-boutique .sf-thread > .sf-shortcuts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-left: 0; }
-.sf-theme-boutique .sf-thread > .sf-shortcuts > :last-child:nth-child(odd) { grid-column: 1 / -1; }
-.sf-theme-boutique .sf-shortcut {
-  min-height: 48px; justify-content: center; padding: 8px 12px; border-color: var(--sf-border); background: var(--sf-bg); color: var(--sf-text);
-  font-size: 13px; text-align: center;
-}
-.sf-theme-boutique .sf-shortcut:hover { border-color: var(--sf-accent); }
-.sf-theme-boutique .sf-thread .sf-shortcut .sf-icon { display: none; }
-.sf-theme-boutique .sf-composer { border-top-color: transparent; }
-.sf-theme-boutique .sf-composer-box { padding: 8px 0 0; border: 0; border-top: 1px solid var(--sf-text); background: transparent; }
-.sf-theme-boutique .sf-composer-box:focus-within { border-color: var(--sf-accent); background: transparent; box-shadow: none; }
-.sf-theme-boutique .sf-send { width: 44px; height: 44px; }
-.sf-theme-boutique .sf-send:not(:disabled):hover { transform: none; opacity: .85; }
-.sf-theme-boutique .sf-attach { height: 44px; }
-.sf-theme-boutique .sf-product:hover { transform: none; border-color: var(--sf-accent); }
-
-/* Yumuşak: açık renk başlık, çok yuvarlak hatlar */
-.sf-theme-soft { --sf-soft: #f7f8fa; --sf-border: #eaecf0; --sf-gradient: var(--sf-accent); }
-.sf-theme-soft .sf-chat-header { background: linear-gradient(var(--sf-accent-soft), var(--sf-accent-soft)), var(--sf-bg); color: var(--sf-text); }
-.sf-theme-soft .sf-header::before, .sf-theme-soft .sf-header::after { content: none; }
-.sf-theme-soft .sf-header .sf-avatar { border-radius: 50%; background: var(--sf-accent); color: var(--sf-accent-text); box-shadow: none; }
-.sf-theme-soft .sf-online { box-shadow: 0 0 0 2px var(--sf-bg); }
-.sf-theme-soft .sf-chat-header .sf-subtitle { color: var(--sf-muted); opacity: 1; }
-.sf-theme-soft .sf-header .sf-icon-btn { border-radius: 50%; }
-.sf-theme-soft .sf-chat-header .sf-icon-btn:hover { background: var(--sf-accent-soft); }
-.sf-theme-soft .sf-messages { background: var(--sf-bg); }
-.sf-theme-soft .sf-msg .sf-bubble { padding: 11px 16px; border-radius: 22px; }
-.sf-theme-soft .sf-msg-assistant .sf-bubble, .sf-theme-soft .sf-typing { background: var(--sf-accent-soft); border-radius: 22px 22px 22px 6px; box-shadow: none; }
-.sf-theme-soft .sf-msg-operator .sf-bubble { background: var(--sf-soft); border-radius: 22px 22px 22px 6px; box-shadow: none; }
-.sf-theme-soft .sf-msg-visitor .sf-bubble { border-radius: 22px 22px 6px 22px; box-shadow: none; }
-.sf-theme-soft :is(.sf-btn, .sf-shortcut, .sf-chip) { border-radius: 999px; }
-.sf-theme-soft .sf-card { border-radius: 22px; }
-.sf-theme-soft :is(.sf-input, .sf-select, .sf-option) { border-radius: 16px; }
-.sf-theme-soft .sf-composer { border-top-color: transparent; }
-
-/* Koyu: koyu zemin; vurgu rengi zeminde okunacak kadar açılır (applyAccent) */
-.sf-theme-dark {
-  --sf-text: #f1f3f5; --sf-muted: #a3a9b4; --sf-border: #343841; --sf-bg: ${DARK_SURFACE}; --sf-soft: #121317; --sf-gradient: var(--sf-accent);
-  --sf-danger: #ff8f87; --sf-danger-soft: rgba(255, 110, 100, .14); --sf-success: #5dd39e; --sf-success-soft: rgba(93, 211, 158, .12);
-  --sf-shadow-sm: none; --sf-shadow-md: 0 10px 24px -8px rgba(0, 0, 0, .6); color-scheme: dark;
-}
-.sf-theme-dark .sf-panel { box-shadow: 0 24px 56px -12px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .1); }
-.sf-theme-dark .sf-teaser { box-shadow: 0 18px 40px -12px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .1); }
-.sf-theme-dark .sf-chat-header { background: var(--sf-bg); color: var(--sf-text); border-bottom: 1px solid var(--sf-border); }
-.sf-theme-dark .sf-header::before, .sf-theme-dark .sf-header::after { content: none; }
-.sf-theme-dark .sf-header .sf-avatar { background: var(--sf-accent); color: var(--sf-accent-text); box-shadow: none; }
-.sf-theme-dark .sf-online { box-shadow: 0 0 0 2px var(--sf-bg); }
-.sf-theme-dark :is(.sf-msg-visitor .sf-bubble, .sf-btn-primary, .sf-send, .sf-avatar) { box-shadow: none; }
-.sf-theme-dark :is(.sf-msg-assistant, .sf-msg-operator) .sf-bubble, .sf-theme-dark .sf-typing { background: #24272e; }
-.sf-theme-dark .sf-msg-operator .sf-avatar { background: #24272e; }
-.sf-theme-dark :is(.sf-btn-danger, .sf-tag:not(.sf-tag-muted)) { background: #c62828; color: #fff; }
-.sf-theme-dark .sf-gallery-nav { color: #111827; }
-.sf-theme-dark .sf-star:not(.sf-star-on) { color: #4b505b; }
-.sf-theme-dark .sf-sheet-head::before { background: #4b505b; }
-.sf-theme-dark :is(.sf-messages, .sf-chats, .sf-sheet-body, .sf-carousel) { scrollbar-color: rgba(255, 255, 255, .25) transparent; }
-
-/* Cam: buzlu cam pencere (arkasındaki site bulanık görünür), renkli başlık yok, yuvarlak beyaz düğmeler, hap biçimli yazma
-   alanı; açılışta ürün kartları (.sf-showcase). Düğme vurgu renginde yarı saydamdır; çubuk biçiminde simge yazının solundadır */
-.sf-theme-glass { --sf-gradient: var(--sf-accent); --sf-glass: rgba(255, 255, 255, .78); --sf-hero-ink: #5b5f66; }
-.sf-theme-glass .sf-launcher {
-  background: var(--sf-accent); background: color-mix(in srgb, var(--sf-accent) 78%, transparent);
-  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-  box-shadow: 0 2px 2px -1px rgba(0, 0, 0, .05), 0 4px 8px -2px rgba(0, 0, 0, .06), 0 5px 16px -2.5px rgba(0, 0, 0, .08), 0 0 0 1px rgba(0, 0, 0, .08);
-}
-.sf-theme-glass .sf-launcher:hover { box-shadow: 0 12px 26px -10px rgba(0, 0, 0, .35), 0 0 0 1px rgba(0, 0, 0, .08); }
-.sf-theme-glass.sf-bar .sf-launcher, .sf-theme-glass.sf-bar .sf-spot {
-  min-width: 0; height: 50px; padding: 0 18px; border-radius: 12px; flex-direction: row-reverse; justify-content: center; gap: 8px;
-}
-.sf-theme-glass.sf-bar .sf-launcher::after { border-radius: 12px; }
-.sf-theme-glass .sf-launcher-title { font-size: 15px; font-weight: 500; letter-spacing: 0; text-transform: none; }
-.sf-theme-glass .sf-panel {
-  width: 440px; border-radius: 16px;
-  background: radial-gradient(90% 60% at 50% 0%, rgba(255, 255, 255, .9), transparent), radial-gradient(90% 60% at 50% 100%, rgba(255, 255, 255, .9), transparent), var(--sf-glass);
-  -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6);
-  box-shadow: 0 24px 56px -12px rgba(0, 0, 0, .3), inset 0 0 0 1px rgba(255, 255, 255, .7);
-}
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .sf-theme-glass .sf-panel { --sf-glass: rgba(255, 255, 255, .97); } }
-.sf-theme-glass .sf-header { background: transparent; color: var(--sf-text); }
-.sf-theme-glass .sf-header::before, .sf-theme-glass .sf-header::after { content: none; }
-.sf-theme-glass .sf-list-header { border-bottom-color: rgba(0, 0, 0, .06); }
-.sf-theme-glass .sf-header .sf-avatar { width: 36px; height: 36px; background: var(--sf-accent); color: var(--sf-accent-text); box-shadow: none; }
-.sf-theme-glass .sf-header .sf-avatar .sf-icon svg { width: 18px; height: 18px; }
-.sf-theme-glass .sf-online { box-shadow: 0 0 0 2px #fff; }
-.sf-theme-glass .sf-header .sf-subtitle { color: var(--sf-muted); opacity: 1; }
-.sf-theme-glass .sf-head-actions { gap: 8px; }
-.sf-theme-glass .sf-header .sf-icon-btn:not(.sf-back) {
-  border-radius: 50%; background: #fff; color: #3b3b3b; box-shadow: 0 2px 6px rgba(0, 0, 0, .06), 0 0 0 1px rgba(0, 0, 0, .04);
-}
-.sf-theme-glass .sf-header .sf-icon-btn:not(.sf-back):hover { background: #fff; color: var(--sf-text); box-shadow: 0 4px 12px rgba(0, 0, 0, .1), 0 0 0 1px rgba(0, 0, 0, .06); }
-.sf-theme-glass .sf-header .sf-back:hover { background: rgba(0, 0, 0, .05); }
-.sf-theme-glass .sf-header .sf-icon-btn .sf-icon svg { width: 16px; height: 16px; }
-.sf-theme-glass :is(.sf-messages, .sf-composer, .sf-list-foot) { background: transparent; }
-.sf-theme-glass :is(.sf-composer, .sf-list-foot) { border-top-color: transparent; }
-.sf-theme-glass :is(.sf-msg > .sf-avatar, .sf-typing-row > .sf-avatar) { display: none; }
-.sf-theme-glass :is(.sf-msg-assistant, .sf-msg-operator) .sf-bubble, .sf-theme-glass .sf-typing {
-  background: rgba(255, 255, 255, .92); box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 0 0 1px rgba(0, 0, 0, .04);
-}
-.sf-theme-glass .sf-msg-visitor .sf-bubble { box-shadow: none; }
-.sf-theme-glass .sf-thread > .sf-shortcuts { padding-left: 0; }
-.sf-theme-glass .sf-shortcut {
-  min-height: 36px; padding: 7px 14px; border-color: rgba(0, 0, 0, .1); border-radius: 999px; background: rgba(255, 255, 255, .9);
-  color: var(--sf-text); font-weight: 500; box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
-}
-.sf-theme-glass .sf-shortcut:hover { border-color: rgba(0, 0, 0, .3); }
-.sf-theme-glass .sf-shortcut .sf-icon { color: var(--sf-muted); }
-.sf-theme-glass .sf-composer-box {
-  padding: 6px 6px 6px 18px; border-color: rgba(0, 0, 0, .08); border-radius: 26px; background: #fff;
-  box-shadow: 0 6px 20px -8px rgba(0, 0, 0, .18), inset 0 -1px 2px rgba(0, 0, 0, .04);
-}
-.sf-theme-glass .sf-composer-box:focus-within { border-color: rgba(0, 0, 0, .2); background: #fff; box-shadow: 0 6px 20px -8px rgba(0, 0, 0, .18), 0 0 0 4px var(--sf-accent-ring); }
-.sf-theme-glass .sf-send { box-shadow: none; }
-.sf-theme-glass .sf-hero { flex-direction: row; align-items: center; gap: 14px; padding: 6px 2px 4px; text-align: left; }
-.sf-theme-glass .sf-hero > .sf-avatar { display: none; }
-.sf-theme-glass .sf-hero-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.sf-theme-glass .sf-hero-title { color: var(--sf-hero-ink); font-size: 22px; line-height: 1.25; letter-spacing: -.01em; }
-.sf-theme-glass .sf-hero-text { max-width: none; color: var(--sf-text); font-size: 13.5px; }
-
+  /**
+   * Temel görünümden ve temadan sonra gelen kurallar (tam ekran, telefon, hareketler). Temanın CSS'i (config.theme.css) ikisinin
+   * arasına konur: temanın aynı ağırlıktaki kuralı tam ekranı ve telefon görünümünü ezmez.
+   */
+  const LAYOUT_CSS = `
 /* Tam ekran (masaüstü) */
 .sf-full .sf-panel, .sf-full.sf-left .sf-panel, .sf-full.sf-lifted .sf-panel {
   top: 0; right: 0; bottom: 0; left: 0; width: 100%; max-width: none; height: 100%; max-height: none; border-radius: 0; animation: sf-fade .2s ease-out;
@@ -1409,7 +1254,6 @@ label.sf-star:hover { transform: scale(1.12); }
   .sf-page { max-height: none; border-radius: 0; }
   .sf-page-layer:has(> .sf-page-fit) { padding: 12px; }
   .sf-page-fit { max-height: 100%; border-radius: 16px; }
-  .sf-theme-boutique .sf-page-fit { border-radius: 0; }
   .sf-page-head { padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
   .sf-page-fit .sf-page-head { padding-top: 8px; }
   .sf-gallery-track, .sf-full .sf-gallery-track { height: min(calc(100vw - 32px), 38vh); }
@@ -1853,7 +1697,8 @@ label.sf-star:hover { transform: scale(1.12); }
   async function loadConfig() {
     const tester = isTester();
     const cached = isPreview ? null : parseJson(local.get('config'));
-    if (cached && cached.data && !!cached.tester === tester
+    // Temayı (theme) taşımayan ayar eski widget'tan kalmıştır; görünmeyen (test modu) cevapta tema yoktur.
+    if (cached && cached.data && !!cached.tester === tester && (cached.data.theme || cached.data.isVisible === false)
       && Date.now() < Math.min(cached.at + CONFIG_TTL_MS, visibilityChangeAt(cached) || Infinity)) return cached;
 
     const entry = { at: Date.now(), data: await post('config', { publicKey }), tester };
@@ -2109,6 +1954,23 @@ label.sf-star:hover { transform: scale(1.12); }
     root.style.setProperty('--sf-accent-shadow', `rgba(${r}, ${g}, ${b}, .4)`);
   }
 
+  /**
+   * Pencerenin teması (config.theme; Tasarım Ayarları'ndan, sunucu seçili temayı gönderir). css temel görünümün üstüne yazılır,
+   * sendIcon gönder simgesi ('send' / 'up'), hasNewChat başlıkta "Yeni sohbet" düğmesi, darkSurface koyu temanın zemini (vurgu
+   * rengi bunun üstünde okunur hâle getirilir). Tema yoksa temel görünüm (Klasik) çizilir.
+   */
+  function readTheme(config) {
+    const theme = (config && config.theme) || {};
+    const code = typeof theme.code === 'string' && /^[a-z][a-z0-9-]{1,19}$/.test(theme.code) ? theme.code : DEFAULT_THEME;
+    return {
+      code,
+      css: typeof theme.css === 'string' ? theme.css : '',
+      sendIcon: theme.sendIcon === 'up' ? 'up' : 'send',
+      hasNewChat: theme.hasNewChat === true,
+      darkSurface: typeof theme.darkSurface === 'string' && /^#[0-9a-f]{6}$/i.test(theme.darkSurface) ? theme.darkSurface : null,
+    };
+  }
+
   // ---------------------------------------------------------------------------------------------------------------
   // Görünüm
   // ---------------------------------------------------------------------------------------------------------------
@@ -2198,19 +2060,18 @@ label.sf-star:hover { transform: scale(1.12); }
     if (!host.attachShadow) return;
     const shadow = host.attachShadow({ mode: 'open' });
 
+    const theme = readTheme(config);
     const style = document.createElement('style');
-    style.textContent = CSS;
+    style.textContent = CSS + theme.css + '\n' + LAYOUT_CSS;
 
     const title = (config && config.title) || 'Sohbet';
-    const themeCode = config && THEMES[config.themeCode] ? config.themeCode : DEFAULT_THEME;
-    const theme = THEMES[themeCode];
     const launcherStyle = config && (config.launcherStyle === 'bar' || config.launcherStyle === 'logo') ? config.launcherStyle : 'round';
     const isBar = launcherStyle === 'bar';
     const subtitle = String((config && config.subtitle) || '').trim();
     logoUrl = safeUrl(config && config.logoUrl);
     // Ayarı taşımayan eski config'de bağlantı durur.
     poweredByUrl = config && config.isPoweredByEnabled === false ? null : safeUrl(config && config.poweredByUrl) || DEFAULT_POWERED_BY_URL;
-    const root = el('div', { class: `sf-root sf-theme-${themeCode} ${config && config.position === 'left' ? 'sf-left' : 'sf-right'}${isBar ? ' sf-bar' : ''}${local.get('seen') ? ' sf-seen' : ''}${logoUrl ? ' sf-has-logo' : ''}${subtitle ? ' sf-has-subtitle' : ''}` });
+    const root = el('div', { class: `sf-root sf-theme sf-theme-${theme.code} ${config && config.position === 'left' ? 'sf-left' : 'sf-right'}${isBar ? ' sf-bar' : ''}${local.get('seen') ? ' sf-seen' : ''}${logoUrl ? ' sf-has-logo' : ''}${subtitle ? ' sf-has-subtitle' : ''}` });
     applyAccent(root, /^#[0-9a-f]{6}$/i.test((config && config.accentColor) || '') ? config.accentColor : DEFAULT_ACCENT, theme.darkSurface);
 
     const launcher = el('button', { type: 'button', class: 'sf-launcher', 'aria-label': 'Sohbeti aç', 'aria-expanded': 'false', onclick: () => { if (!state.open) trackClick('launcher'); toggle(); } }, launcherContent(launcherStyle, title, false));
@@ -2306,7 +2167,7 @@ label.sf-star:hover { transform: scale(1.12); }
       // rating: sohbetin altındaki puanlama kartı (ya da puan sonrası teşekkür).
       rating: null,
       // photo: gönderilmeyi bekleyen fotoğraf (JPEG data adresi).
-      typing: null, operatorTyping: null, phoneGate: null, teaser: null, shortcuts: null, sheet: null, page: null, lastDay: null, photo: null, title, launcherStyle, config: config || {},
+      typing: null, operatorTyping: null, phoneGate: null, teaser: null, shortcuts: null, sheet: null, page: null, lastDay: null, photo: null, title, launcherStyle, theme, config: config || {},
     };
     // Başlıkta durması seçilen yönlendirmeler (örn. WhatsApp) iki görünümün başlığında da, öteki düğmelerin solunda simge olarak durur.
     [chatActions, listActions].forEach((actions) => actions.prepend(...shortcutNodes('sf-icon-btn sf-head-link', 'header', inHeader, null, true)));
@@ -3269,7 +3130,7 @@ label.sf-star:hover { transform: scale(1.12); }
     const max = Number(ui.config.maxVoiceSeconds) || VOICE_DEFAULT_MAX_SECONDS;
     const time = el('div', { class: 'sf-record-time', role: 'timer' }, secondsLabel(0));
     const label = el('div', { class: 'sf-record-label' }, 'Kaydediliyor…');
-    const sendButton = el('button', { type: 'button', class: 'sf-send', 'aria-label': 'Sesli mesajı gönder', title: 'Gönder', onclick: () => sendRecording() }, icon(THEMES[ui.config.themeCode] ? THEMES[ui.config.themeCode].sendIcon : 'send'));
+    const sendButton = el('button', { type: 'button', class: 'sf-send', 'aria-label': 'Sesli mesajı gönder', title: 'Gönder', onclick: () => sendRecording() }, icon(ui.theme.sendIcon));
     ui.recorder.textContent = '';
     ui.recorder.classList.remove('sf-record-done');
     ui.recorder.append(
@@ -3415,7 +3276,7 @@ label.sf-star:hover { transform: scale(1.12); }
     scrollToBottom();
   }
 
-  /** Açılıştaki ürün kartları (config.featuredProducts; sunucu yalnız Cam temasında gönderir). Karta basınca ürün asistana sorulur. */
+  /** Açılıştaki ürün kartları (config.featuredProducts; sunucu yalnız ürün gösteren temada gönderir, örn. Cam). Karta basınca ürün asistana sorulur. */
   function showcase() {
     const cards = list(ui.config.featuredProducts).filter((product) => product && product.name && safeUrl(product.imageUrl)).slice(0, 2).map((product) =>
       el('button', { type: 'button', class: 'sf-polaroid', title: product.name, onclick: () => ask(`${product.name} hakkında bilgi alabilir miyim?`) },
@@ -5807,8 +5668,6 @@ button {
 }
 button:hover { opacity: .7; }
 button:focus-visible { outline: 2px solid; outline-offset: 2px; }
-.sf-boutique { border-radius: 0; }
-.sf-soft { border-radius: 999px; }
 .sf-icon { display: inline-flex; line-height: 0; }
 svg { width: 18px; height: 18px; }
 `;
@@ -5860,7 +5719,8 @@ svg { width: 18px; height: 18px; }
     node.setAttribute('data-storefront-tools', '');
     node.hidden = host.style.display === 'none';
     const style = document.createElement('style');
-    style.textContent = PAGE_TOOLS_CSS;
+    // Köşesini tema verir (.sf-page-tool)
+    style.textContent = PAGE_TOOLS_CSS + ui.theme.css;
     node.attachShadow({ mode: 'open' }).append(style, el('div', { class: 'sf-place' }, buttons));
     place.node.insertAdjacentElement(place.position, node);
     pageButton = { node };
@@ -5871,7 +5731,7 @@ svg { width: 18px; height: 18px; }
     const tool = PAGE_TOOLS[name];
     return el('button', {
       type: 'button',
-      class: `sf-${ui.config.themeCode || DEFAULT_THEME}`,
+      class: 'sf-page-tool',
       onclick: (e) => open(name, e.currentTarget),
     }, icon(tool.icon), tool.label);
   }

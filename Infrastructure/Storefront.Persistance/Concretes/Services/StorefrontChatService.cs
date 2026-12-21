@@ -73,6 +73,7 @@ public class StorefrontChatService(
     StorefrontOrderGatewayResolver gatewayResolver,
     StorefrontProductScope productScope,
     StorefrontFeaturedProducts featuredProducts,
+    IStorefrontWidgetThemeService themeService,
     IOptions<StorefrontChatOptions> options,
     ILogger<StorefrontChatService> logger) : IStorefrontChatService
 {
@@ -99,13 +100,14 @@ public class StorefrontChatService(
         var shortcuts = await shortcutService.GetButtonsAsync(widget, cancellationToken);
         var canOrder = await CanOrderAsync(widget, cancellationToken);
         var hasProducts = await productScope.HasProductsAsync(widget, cancellationToken);
+        var theme = await themeService.GetForWidgetAsync(widget.ThemeCode, cancellationToken);
         var welcomeMessage = !string.IsNullOrWhiteSpace(widget.WelcomeMessage) ? widget.WelcomeMessage
             : hasProducts ? await DefaultWelcomeMessageAsync(widget, shortcuts, canOrder, cancellationToken)
             : StorefrontWelcomeMessage.Build(StorefrontModeProfile.For(widget.AssistantMode), leadService.IsEnabled(widget));
         return new StorefrontChatConfigResponse(
             widget.Title, welcomeMessage, widget.Position, widget.AccentColor,
             widget.IsLauncherTextEnabled ? widget.LauncherText : null, CanSendPhoto(widget),
-            isVisible, changesInSeconds, shortcuts, widget.ThemeCode,
+            isVisible, changesInSeconds, shortcuts, theme.Code,
             widget.PrivacyNoticeUrl, canOrder,
             await CanSendVoiceAsync(widget, cancellationToken), _options.MaxVoiceSeconds,
             widget.LauncherStyle, hasProducts && sizeAdviceService.ShowsPageButton(widget), widget.IsSizeFinderInChat,
@@ -116,14 +118,15 @@ public class StorefrontChatService(
             widget.IsTeaserShortcutsEnabled, widget.IsPoweredByEnabled, widget.PoweredByUrl ?? StorefrontCodes.PoweredBy.DefaultUrl,
             widget.IsPrivacyConsentRequired && widget.PrivacyNoticeUrl is not null,
             hasProducts,
-            hasProducts && StorefrontCodes.WidgetThemes.ShowsFeaturedProducts(widget.ThemeCode)
+            hasProducts && theme.ShowsFeaturedProducts
                 ? await featuredProducts.GetAsync(widget, cancellationToken)
                 : [],
             IsDeliveryEstimateInChat: StorefrontDeliveryEstimateRules.GetSettings(widget).IsInChat,
             IsTestMode: widget.IsTestMode,
             IsStockAlertInChat: widget.IsStockAlertInChat,
             IsCombineInChat: widget.IsCombineInChat,
-            IsTryOnInChat: widget.IsTryOnInChat);
+            IsTryOnInChat: widget.IsTryOnInChat,
+            Theme: new StorefrontChatThemeResponse(theme.Code, theme.Css, theme.SendIcon, theme.HasNewChat, theme.DarkSurface));
     }
 
     /// <summary>Mağaza fotoğrafla aramayı kapatmadı ve sunucuda resimle arama çalışıyor.</summary>

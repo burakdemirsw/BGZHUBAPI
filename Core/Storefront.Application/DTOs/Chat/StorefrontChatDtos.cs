@@ -26,7 +26,8 @@ public record StorefrontChatConfigRequest(string PublicKey);
 /// değişeceği (hep aynı kalacaksa null); ziyaretçinin saati yanlış olabileceğinden tarih yerine süre döner.
 /// Shortcuts: balonda ve sohbetin başında gösterilen yönlendirme düğmeleri (sipariş takip, sayfa, hazır soru).
 /// IsTeaserShortcutsEnabled: dokunmatik ekranda sohbet düğmesindeki yönlendirmeler karşılama balonunun altında durur.
-/// ThemeCode: pencerenin hazır görünümü (StorefrontCodes.WidgetThemes).
+/// ThemeCode: pencerenin hazır görünümü. Theme: temanın CSS'i ve seçenekleri (dbo.StorefrontWidgetThemes; Tasarım Ayarları); temayı
+/// taşımayan eski config'i widget bayat sayar.
 /// PrivacyNoticeUrl: KVKK aydınlatma metni; kişisel bilgi istenen formlarda bağlantısı gösterilir (girilmediyse null).
 /// IsPrivacyConsentRequired: aynı formlarda metin zorunlu onay kutusuyla istenir (yalnız PrivacyNoticeUrl doluyken true).
 /// LauncherStyle: sohbet düğmesinin biçimi (StorefrontCodes.LauncherStyles); çubukta Title yazar, logoda LogoUrl durur.
@@ -48,7 +49,7 @@ public record StorefrontChatConfigRequest(string PublicKey);
 /// IsPoweredByEnabled: sohbetin altında "Powered by" bağlantısı durur; PoweredByUrl bağlantının adresidir (mağaza yazmadıysa hazır
 /// adres), yazısı adresin alan adıdır.
 /// FeaturedProducts: sohbetin açılışında fotoğraf kartı olarak duran ürünler; yalnız bunu gösteren temada
-/// (StorefrontCodes.WidgetThemes.ShowsFeaturedProducts) ve ürün gösterilen sitede dolar, yoksa boş.
+/// (StorefrontWidgetTheme.ShowsFeaturedProducts) ve ürün gösterilen sitede dolar, yoksa boş.
 /// IsTestMode: asistan test modunda; sitede yayınlanmaz. Test bayrağı taşımayan isteğe yalnız görünüm dışı kısa cevap döner
 /// (IsVisible false); widget o tarayıcıda hiçbir şey çizmez.
 /// </summary>
@@ -88,7 +89,15 @@ public record StorefrontChatConfigResponse(
     bool IsTestMode = false,
     bool IsStockAlertInChat = true,
     bool IsCombineInChat = true,
-    bool IsTryOnInChat = true);
+    bool IsTryOnInChat = true,
+    StorefrontChatThemeResponse? Theme = null);
+
+/// <summary>
+/// Sohbet penceresinin teması: Css widget'ın temel görünümüne eklenir (kök sınıf .sf-theme), ürün sayfasındaki düğmelere de
+/// (.sf-page-tool). SendIcon: gönder simgesi (send / up). HasNewChat: başlıkta "Yeni sohbet" düğmesi. DarkSurface: koyu temanın
+/// zemini; vurgu rengi bunun üstünde okunacak kadar açılır (açık temada null).
+/// </summary>
+public record StorefrontChatThemeResponse(string Code, string Css, string SendIcon, bool HasNewChat, string? DarkSurface);
 
 /// <summary>Açılıştaki ürün kartı: ziyaretçi karta basınca asistana bu ürün sorulur (adıyla).</summary>
 public record StorefrontFeaturedProductResponse(string Name, string ImageUrl);

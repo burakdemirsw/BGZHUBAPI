@@ -38,7 +38,8 @@ public partial class StorefrontWidgetService(
     StorefrontSourceFeatures sourceFeatures,
     StorefrontOrderGatewayResolver gatewayResolver,
     StorefrontOwnSite ownSite,
-    IAppSetupService appSetupService) : IStorefrontWidgetService
+    IAppSetupService appSetupService,
+    IStorefrontWidgetThemeService themeService) : IStorefrontWidgetService
 {
     private const int MaxTitleLength = 100;
     private const int MaxWelcomeMessageLength = 500;
@@ -87,7 +88,8 @@ public partial class StorefrontWidgetService(
             photoService.IsEnabled, await voiceService.IsTranscriptionEnabledAsync(cancellationToken), await DescribePlatformsAsync(cancellationToken),
             StorefrontCodes.PoweredBy.DefaultUrl,
             await tryOnService.IsAvailableAsync(cancellationToken),
-            widget is null ? 0 : await tryOnService.CountTodayAsync(companyId, cancellationToken));
+            widget is null ? 0 : await tryOnService.CountTodayAsync(companyId, cancellationToken),
+            await themeService.GetOptionsAsync(widget?.ThemeCode ?? StorefrontCodes.WidgetThemes.Classic, cancellationToken));
     }
 
     /// <summary>Asistanın bağlanabildiği altyapılar, Eklenti Tanımları'ndaki logolarıyla (panel ayarın yanındaki altyapı adında gösterir).</summary>
@@ -161,8 +163,6 @@ public partial class StorefrontWidgetService(
             throw StorefrontErrors.WidgetPositionInvalid;
         if (accentColor is not null && !HexColorRegex().IsMatch(accentColor))
             throw StorefrontErrors.WidgetColorInvalid;
-        if (themeCode is not null && !StorefrontCodes.WidgetThemes.All.Contains(themeCode))
-            throw StorefrontErrors.WidgetThemeInvalid;
         if (launcherStyle is not null && !StorefrontCodes.LauncherStyles.All.Contains(launcherStyle))
             throw StorefrontErrors.LauncherStyleInvalid;
         if (request.OrderCancelMode is not null && !StorefrontCodes.OrderCancelModes.All.Contains(request.OrderCancelMode))
@@ -273,6 +273,9 @@ public partial class StorefrontWidgetService(
         widget.LauncherText = Truncate(request.LauncherText?.Trim(), MaxLauncherTextLength);
         widget.IsLauncherTextEnabled = request.IsLauncherTextEnabled ?? widget.IsLauncherTextEnabled;
         widget.AccentColor = accentColor;
+        // Pasif yapılan tema onu seçmiş şirkette kalır; yeni seçilen tema aktif olmalı
+        if (themeCode is not null && themeCode != widget.ThemeCode && !await themeService.IsSelectableAsync(themeCode, cancellationToken))
+            throw StorefrontErrors.WidgetThemeInvalid;
         widget.ThemeCode = themeCode ?? widget.ThemeCode;
         widget.LauncherStyle = launcherStyle ?? widget.LauncherStyle;
         widget.LauncherDelaySeconds = request.LauncherDelaySeconds ?? widget.LauncherDelaySeconds;
