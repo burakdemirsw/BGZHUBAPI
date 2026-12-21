@@ -1,0 +1,4 @@
+Sürüm 1.0.0.216 - 21.12.2026 20:31
+
+Sosyal Medya AI Asistanı
+- Ayarlar ekranında hiç "Kaydet"e basılmadan hesapta AI açıldığında da asistan mesajlara cevap yazar (varsayılan ayarlarla).

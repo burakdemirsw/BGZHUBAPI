@@ -47,15 +47,17 @@ internal sealed class SocialAssistantReplyRunner(
 
         var stopped = await subscriptionGate.GetStoppedCompanyIdsAsync(AppCodes.SocialAssistant, cancellationToken);
         var companyIds = enabled.Select(c => c.CompanyId).Distinct().ToList();
+        // Ayarlar hiç kaydedilmemiş şirket de cevap alır: bekleme varsayılandır (ayarları işleyen de varsayılanı kullanır).
         var delays = await settingRepository
             .GetWhere(s => companyIds.Contains(s.CompanyId), tracking: false)
             .ToDictionaryAsync(s => s.CompanyId, s => s.ReplyDelaySeconds, cancellationToken);
+        int DelayOf(Guid companyId) => delays.TryGetValue(companyId, out var seconds) ? seconds : SocialAssistantCodes.DefaultReplyDelaySeconds;
 
         var due = new List<(ISocialChannel Channel, SocialPendingConversation Pending, DateTime EnabledDate)>();
         var now = DateTime.UtcNow;
         foreach (var channel in channels)
         {
-            var rows = enabled.Where(c => c.ChannelCode == channel.ChannelCode && !stopped.Contains(c.CompanyId) && delays.ContainsKey(c.CompanyId)).ToList();
+            var rows = enabled.Where(c => c.ChannelCode == channel.ChannelCode && !stopped.Contains(c.CompanyId)).ToList();
             if (rows.Count == 0)
                 continue;
 
@@ -73,7 +75,7 @@ internal sealed class SocialAssistantReplyRunner(
                     continue;
                 if (handled.TryGetValue(item.ConversationId, out var until) && until >= item.LastCustomerMessageDate)
                     continue;
-                if (now - item.LastCustomerMessageDate < TimeSpan.FromSeconds(delays[item.CompanyId]))
+                if (now - item.LastCustomerMessageDate < TimeSpan.FromSeconds(DelayOf(item.CompanyId)))
                     continue;
                 due.Add((channel, item, enabledDate));
             }
