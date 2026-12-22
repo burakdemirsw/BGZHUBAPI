@@ -45,7 +45,8 @@ internal sealed record SocialAssistantRequest(
 /// <summary>
 /// Asistanın cevabı: metin ve ürün kartları. OperatorReason doluysa müşteri yetkili istedi ya da asistan konuyu çözemedi: konuşma
 /// temsilciye bırakılır. IsAnswered false ise cevap üretilemedi (metin gönderilmez). AskRating: cevaptan sonra puan düğmeleri gönderilir.
-/// FollowUp: metin ve kartlardan sonra giden, sunucunun yazdığı mesaj (sipariş özeti ve onay düğmeleri, siparişin sonucu).
+/// FollowUp: metin ve kartlardan sonra giden, sunucunun yazdığı mesaj (sipariş adımının sorusu ve düğmeleri, ürünlerin "sepete ekle"
+/// düğmeleri, sipariş özeti ve onay düğmeleri, siparişin sonucu).
 /// </summary>
 internal sealed record SocialAssistantReply(
     string? Text, IReadOnlyList<SocialProductCard> Cards, bool IsAnswered, string? OperatorReason = null, bool AskRating = false,
@@ -128,14 +129,16 @@ internal sealed partial class SocialAssistantEngine(
             }
 
             var text = result.Success && result.ToolCalls is not { Count: > 0 } ? ToChannelText(result.Response, turn) : null;
-            if (text is null && turn.Cards.Count == 0 && turn.OperatorReason is null && turn.FollowUp is null)
+            var followUp = FollowUpOf(turn);
+            if (text is null && turn.Cards.Count == 0 && turn.OperatorReason is null && followUp is null)
             {
                 logger.LogWarning("Sosyal medya asistanında cevap alınamadı. Conversation={ConversationId}, Error={Error}", thread.ConversationId, result.Error);
                 return new SocialAssistantReply(null, [], IsAnswered: false);
             }
 
-            return new SocialAssistantReply(
-                text, turn.Cards, IsAnswered: true, turn.OperatorReason, turn.AskRating && turn.OperatorReason is null, turn.FollowUp);
+            // Puan düğmeleri son mesaja konur: düğmeli cevapta sorulmaz (Instagram'da önceki düğmeler kaybolurdu).
+            var askRating = turn.AskRating && turn.OperatorReason is null && followUp is not { Options.Count: > 0 };
+            return new SocialAssistantReply(text, turn.Cards, IsAnswered: true, turn.OperatorReason, askRating, followUp);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -151,6 +154,20 @@ internal sealed partial class SocialAssistantEngine(
             // Cevap üretilemese de araçların yaptığı (gönderilen kod, doğrulama, kaydedilen telefon) kaybolmaz.
             turn.SaveSession();
         }
+    }
+
+    /// <summary>
+    /// Cevaptan sonra giden mesaj: siparişin son adımı (gidecekse); yoksa gösterilen ürünlerin "sepete ekle" düğmeleri (sohbetten sipariş
+    /// ve ayarı açıksa; kartlar numaralanır).
+    /// </summary>
+    private static SocialFollowUp? FollowUpOf(SocialAssistantTurn turn)
+    {
+        if (turn.CheckoutPrompt is { } prompt && turn.Sends(prompt))
+            return prompt.ToFollowUp();
+        if (turn.CheckoutPrompt is null && turn.HasCheckout && turn.Setting.IsAddToCartButtonsEnabled && turn.OperatorReason is null
+            && SocialOrderPrompts.Products(turn) is { } products)
+            return products.ToFollowUp();
+        return null;
     }
 
     private async Task<string> BuildInstructionsAsync(SocialAssistantTurn turn, CancellationToken cancellationToken)
@@ -174,7 +191,10 @@ internal sealed partial class SocialAssistantEngine(
         builder.AppendLine($"- Bu bir {channel.Name} mesajlaşmasıdır: Türkçe, kısa ve samimi yaz (çoğunlukla 1-3 cümle, en fazla {channel.MaxTextLength} karakter). Karşındakine \"siz\" diye hitap et.");
         builder.AppendLine("- Düz metin yaz: kalın yazı, başlık, tablo, madde işareti ve markdown kullanma (mesajda olduğu gibi görünür). Emojiyi ölçülü kullan. Adres paylaşırken tam adresi yaz.");
         builder.AppendLine(turn.HasCheckout
-            ? "- Bu kanalda form ve düğme yoktur. Ad, telefon, e-posta ve teslimat adresini yalnız aşağıdaki bölümlerin söylediği işler için (sipariş dahil) mesajla iste. Kredi kartı numarası asla isteme, yazılırsa paylaşmamasını söyle; kartla ödeme sitede yapılır."
+            ? (turn.Setting.IsOrderButtonsEnabled || turn.Setting.IsAddToCartButtonsEnabled
+                ? "- Bu kanalda form yoktur; düğmeleri yalnız sistem gönderir (sipariş adımlarının seçenekleri), sen düğme yazamazsın. "
+                : "- Bu kanalda form ve düğme yoktur. ")
+              + "Ad, telefon, e-posta ve teslimat adresini yalnız aşağıdaki bölümlerin söylediği işler için (sipariş dahil) mesajla iste. Kredi kartı numarası asla isteme, yazılırsa paylaşmamasını söyle; kartla ödeme sitede yapılır."
             : turn.MayAskContact
                 ? "- Bu kanalda form ve düğme yoktur. Ad ve telefonu yalnız aşağıdaki bölümlerin söylediği işler için mesajla iste; adres ve ödeme bilgisi isteme, kredi kartı numarası asla isteme, yazılırsa paylaşmamasını söyle."
                 : "- Bu kanalda form ve düğme yoktur: ad, telefon, adres, ödeme bilgisi isteme ve kaydetme; kredi kartı numarası asla isteme, yazılırsa paylaşmamasını söyle.");
@@ -234,6 +254,9 @@ internal sealed partial class SocialAssistantEngine(
         builder.AppendLine($"- Beden, renk ya da stok sorulursa {details} ile canlı bilgiyi al. Kumaş, kalıp, ölçü, bakım sorulursa description alanından yalnız sorulanı kısaca söyle; yazmıyorsa belirtilmediğini söyle.");
         builder.AppendLine(turn.HasCheckout
             ? "- Müşteri ürünü almak isterse aşağıdaki SİPARİŞ bölümündeki gibi sepete ekle ve siparişini bu mesajlaşmadan al; isterse ürünün kartındaki \"Sitede aç\" bağlantısından sitede de verebilir."
+              + (turn.Setting.IsAddToCartButtonsEnabled
+                  ? " Gösterdiğin kartlar numaralanır ve ardından stoktaki ürünlerin \"sepete ekle\" düğmeleri (\"1. Ürün adı\") gider: düğmeleri ya da \"sepete eklemek için yazın\" gibi bir yönlendirmeyi metne yazma."
+                  : string.Empty)
             : $"- Sipariş bu mesajlaşmadan alınmaz: müşteri almak isterse ürünün kartını {show} ile gösterip siparişini \"Sitede aç\" bağlantısından sitede verebileceğini söyle. Sepete eklediğini ya da sipariş aldığını söyleme.");
         builder.AppendLine($"- Müşteri kendisine hangi bedenin olacağını sorarsa {StorefrontSizeAdviceTool.Name} kullan; bedeni kendin hesaplama. Ürün belli değilse önce hangi ürün olduğunu sor. Boy ya da kilo bilinmiyorsa araç status \"needs_input\" döner: summary'deki gibi boyunu ve kilosunu mesajla sor, yazınca aracı yeniden kullan. Sonuçta önerilen bedeni ve kısa nedenini söyle; güven düzeyi düşükse kesin konuşma.");
         builder.AppendLine($"- Müşteri fotoğraf gönderirse mesajının sonundaki notta mağazada fotoğrafa en çok benzeyen ürünler benzerlik yüzdesiyle yazar; fotoğrafı sen de görebilirsin. Fotoğraftakiyle aynı ya da en yakın olanları {show} ile göster: benzerlik %{StorefrontProductToolkit.ProbableMatchPercent} ve üzerindeyse \"fotoğraftaki ürün bu olabilir\" de, daha düşükse \"benzer ürünler\" olarak sun. Notta ürün yoksa fotoğrafta gördüğün ürünü {search} ile ara. Fotoğraftaki kişiler hakkında yorum yapma.");
@@ -442,6 +465,7 @@ internal sealed partial class SocialAssistantEngine(
 
             turn.ShownProductIds.Add(card.ProductId);
             turn.Cards.Add(SocialAssistantCards.From(card, turn));
+            turn.CardProducts.Add(new SocialCardProduct(turn.Cards.Count - 1, card.ProductId, card.Name, card.IsInStock));
             shown.Add(new { product_id = card.ProductId, name = card.Name, price = card.Price, currency = card.CurrencyCode, in_stock = card.IsInStock });
         }
 

@@ -106,6 +106,7 @@ internal sealed class SocialAssistantReplyRunner(
 /// Tek konuşmanın cevabı. Temsilci AI açıldıktan sonra yazdıysa AI o konuşmada durur (Sohbetler'deki "AI'ya devret" ile yeniden
 /// açılır). Kredi biterse, konuşmanın harcama sınırı dolarsa ya da cevap birkaç denemede üretilemezse mesaj temsilciye kalır.
 /// Engelli hesabın mesajlarına yazılmaz. Puan düğmesine basan müşterinin puanı kaydedilir, yalnız puan verdiyse AI'a gidilmez.
+/// Sohbetten siparişin düğmelerinden birine basıldıysa adım AI'sız ilerler (<see cref="SocialAssistantOrderButtons"/>; kredi düşmez).
 /// </summary>
 internal sealed class SocialAssistantConversationProcessor(
     IStorefrontRepository<SocialAssistantSetting> settingRepository,
@@ -114,6 +115,7 @@ internal sealed class SocialAssistantConversationProcessor(
     IStorefrontRepository<StorefrontWidget> widgetRepository,
     IEnumerable<ISocialChannel> channels,
     SocialAssistantEngine engine,
+    SocialAssistantOrderButtons orderButtons,
     SocialMediaDownloader downloader,
     ISpeechToTextService speechToText,
     IConversationAiPauseState pauseState,
@@ -166,6 +168,17 @@ internal sealed class SocialAssistantConversationProcessor(
             return await SkipAsync(state, lastCustomer, "Hesap engelli; mesaj temsilciye kaldı.", cancellationToken);
         if (ReadRating(setting, state, unanswered) is { } onlyRating && onlyRating)
             return await ThankForRatingAsync(channel, thread, state, lastCustomer, cancellationToken);
+        // Düğmeye basıldıysa AI'a gidilmez (kredi gerekmez); iş yapılamazsa mesajı AI cevaplar.
+        if (SocialOrderOptions.Match(state, unanswered) is { } choice)
+        {
+            var orderStorefront = await SocialAssistantWidgets.FindStorefrontAsync(widgetRepository, setting, cancellationToken);
+            var orderWidget = SocialAssistantWidgets.Build(setting, await GetDomainAsync(setting, cancellationToken), orderStorefront);
+            var tapped = await orderButtons.TryReplyAsync(
+                new SocialAssistantRequest(setting, orderWidget, channel.Profile, thread, null, new Dictionary<Guid, string>(), state, orderStorefront?.Id),
+                choice, cancellationToken);
+            if (tapped is not null)
+                return await FinishAsync(channel, setting, thread, state, lastCustomer, tapped, cancellationToken);
+        }
         if (!await aiCreditService.HasCreditAsync(setting.CompanyId, AppCodes.SocialAssistant, cancellationToken))
             return await LeaveToAgentAsync(channel, setting, thread, state, lastCustomer, "AI kredisi yok.", true, cancellationToken);
         if (await IsCostLimitReachedAsync(setting, thread.ConversationId, cancellationToken))
@@ -191,7 +204,15 @@ internal sealed class SocialAssistantConversationProcessor(
             return false;
         }
 
-        await SendAsync(channel, thread.ConversationId, reply, cancellationToken);
+        return await FinishAsync(channel, setting, thread, state, lastCustomer, reply, cancellationToken);
+    }
+
+    /// <summary>Cevap gönderilir, yazışmanın durumu kaydedilir; asistan yetkiliye bıraktıysa bildirim gider.</summary>
+    private async Task<bool> FinishAsync(
+        ISocialChannel channel, SocialAssistantSetting setting, SocialThread thread, SocialAssistantConversation state, DateTime lastCustomer,
+        SocialAssistantReply reply, CancellationToken cancellationToken)
+    {
+        await SendAsync(channel, thread.ConversationId, reply, state, cancellationToken);
         if (reply.AskRating && await SendRatingAsync(channel, setting, thread.ConversationId, cancellationToken))
             state.RatingAskedDate = DateTime.UtcNow;
         state.HandledUntil = lastCustomer;
@@ -207,17 +228,29 @@ internal sealed class SocialAssistantConversationProcessor(
     }
 
     /// <summary>
-    /// Metin önce, kartlar sonra, sunucunun yazdığı mesaj (sipariş özeti, siparişin sonucu) en son gider. Kartlar gönderilemezse ürünlerin
-    /// adı ve bağlantısı metinle yazılır; düğmeler gönderilemezse mesaj düğmesiz gider.
+    /// Metin önce, kartlar sonra, sunucunun yazdığı mesaj (sipariş adımı, sepete ekle düğmeleri, özet, sonuç) en son gider. Kartlar
+    /// gönderilemezse ürünlerin adı ve bağlantısı metinle yazılır; düğmeler gönderilemezse mesaj düğmesiz gider (müşteri düğmenin yazısını
+    /// yazarsa yine seçim sayılır). Sunulan düğmeler yazışmanın durumuna yazılır; düğmesiz cevapta silinir.
     /// </summary>
-    private async Task SendAsync(ISocialChannel channel, Guid conversationId, SocialAssistantReply reply, CancellationToken cancellationToken)
+    private async Task SendAsync(
+        ISocialChannel channel, Guid conversationId, SocialAssistantReply reply, SocialAssistantConversation state, CancellationToken cancellationToken)
     {
+        state.OfferedOptionsJson = null;
+        state.OptionsOfferedDate = null;
         if (!string.IsNullOrWhiteSpace(reply.Text))
             await channel.SendTextAsync(conversationId, reply.Text, cancellationToken);
         await SendCardsAsync(channel, conversationId, reply, cancellationToken);
         if (reply.FollowUp is not { } followUp)
             return;
 
+        await SendFollowUpAsync(channel, conversationId, followUp, cancellationToken);
+        // Gönderilen düğmeler: seçim bundan sonra gelen mesajda aranır.
+        state.OfferedOptionsJson = SocialOrderOptions.Serialize(followUp);
+        state.OptionsOfferedDate = state.OfferedOptionsJson is null ? null : DateTime.UtcNow;
+    }
+
+    private async Task SendFollowUpAsync(ISocialChannel channel, Guid conversationId, SocialFollowUp followUp, CancellationToken cancellationToken)
+    {
         if (followUp.Options.Count > 0)
         {
             try
@@ -336,6 +369,9 @@ internal sealed class SocialAssistantConversationProcessor(
         ISocialChannel channel, SocialAssistantSetting setting, SocialThread thread, SocialAssistantConversation state, DateTime lastCustomer,
         string? reason, bool canNotify, CancellationToken cancellationToken)
     {
+        // Konuşma temsilcideyken önceki düğmeler geçersizdir: AI'a dönülünce eski bir düğme AI'sız iş yapmasın.
+        state.OfferedOptionsJson = null;
+        state.OptionsOfferedDate = null;
         var now = DateTime.UtcNow;
         var hours = canNotify ? StorefrontWorkingHours.For(SocialAssistantWidgets.Build(setting, null)) : null;
         if (hours is not null && !hours.IsOpen(now) && (state.OutOfHoursNoticeDate is not { } sent || !hours.IsSameClosedPeriod(sent, now)))

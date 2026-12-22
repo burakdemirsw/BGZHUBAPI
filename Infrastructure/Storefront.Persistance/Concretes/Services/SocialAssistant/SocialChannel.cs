@@ -34,8 +34,11 @@ internal interface ISocialChannel
     Task SendImageAsync(Guid conversationId, string imageUrl, string note, CancellationToken cancellationToken);
 }
 
-/// <summary>Kanalın sınırları: mesajın en uzun hâli, bir mesajdaki en fazla ürün kartı ve cevap penceresi (saat).</summary>
-internal sealed record SocialChannelProfile(string Name, int MaxTextLength, int MaxCards, int ReplyWindowHours);
+/// <summary>
+/// Kanalın sınırları: mesajın en uzun hâli, bir mesajdaki en fazla ürün kartı, cevap penceresi (saat) ve bir mesajdaki en fazla seçenek
+/// düğmesi (Instagram 13 hızlı cevap, WhatsApp 10 satırlık liste; ikisine de uyan 10).
+/// </summary>
+internal sealed record SocialChannelProfile(string Name, int MaxTextLength, int MaxCards, int ReplyWindowHours, int MaxQuickReplies = 10);
 
 /// <summary>Hızlı cevap düğmesi: müşterinin gördüğü (ve basınca mesajı olan) yazı ve asistanın okuduğu kod.</summary>
 internal sealed record SocialQuickReply(string Title, string Payload);

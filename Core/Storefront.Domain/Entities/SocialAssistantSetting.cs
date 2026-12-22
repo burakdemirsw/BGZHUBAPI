@@ -89,6 +89,16 @@ public class SocialAssistantSetting : BaseEntity
     /// yöntemleri, kargo ve havale bilgisi Web Sitesi AI Asistanı'nın sohbetten sipariş ayarlarıdır; orada kapalıysa çalışmaz.
     /// </summary>
     public bool IsOrderEnabled { get; set; }
+    /// <summary>
+    /// Sohbetten siparişte ürün kartlarının ardından "Sepete eklemek istediğiniz ürüne dokunun" mesajı ve ürün başına düğme gider
+    /// (kartlar numaralanır). Düğmeye basınca ürün AI'sız sepete eklenir, birden çok beden / renk varsa stoktakiler düğme olarak sorulur.
+    /// </summary>
+    public bool IsAddToCartButtonsEnabled { get; set; } = true;
+    /// <summary>
+    /// Sohbetten siparişin seçimli adımları düğmeyle sorulur: sepetten sonra "Siparişi tamamla / Alışverişe devam / Sepeti göster",
+    /// ödeme yöntemi, kayıtlı bilgiler, kayıtlı adresler, "Kod gelmedi". Düğmeye basınca adım AI'sız ilerler (kredi düşmez).
+    /// </summary>
+    public bool IsOrderButtonsEnabled { get; set; } = true;
 
     // ── Müşteri bilgileri
 

@@ -174,6 +174,8 @@ internal sealed class SocialAssistantSettingService(
         setting.IsTryOnEnabled = features.IsTryOnEnabled;
         setting.IsComplaintRecordEnabled = features.IsComplaintRecordEnabled;
         setting.IsOrderEnabled = features.IsOrderEnabled;
+        setting.IsAddToCartButtonsEnabled = features.IsAddToCartButtonsEnabled;
+        setting.IsOrderButtonsEnabled = features.IsOrderButtonsEnabled;
     }
 
     private static string? NormalizeHttpsUrl(string? value)
@@ -324,7 +326,9 @@ internal sealed class SocialAssistantSettingService(
                 setting.IsAdvertSmsConsentAsked,
                 setting.IsTryOnEnabled,
                 setting.IsComplaintRecordEnabled,
-                setting.IsOrderEnabled),
+                setting.IsOrderEnabled,
+                setting.IsAddToCartButtonsEnabled,
+                setting.IsOrderButtonsEnabled),
             SocialAssistantWidgets.Describe(storefront));
     }
 

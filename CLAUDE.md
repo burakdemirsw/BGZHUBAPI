@@ -2841,6 +2841,24 @@ Pazaryeri soruları ve site sohbetleri (ileride sosyal medya) tek listede. Ekran
       - Havale takibinin mesajı (`StorefrontTransferMessenger`) oturumun `ChannelCode`'u doluysa konuşmaya kanaldan gider
         (`ISocialOrderMessenger`; cevap süresi dolduysa gitmez, SMS ayarı açıksa SMS gider). Script:
         `SocialAssistant/2026-12-18/AddSocialAssistantOrdering.sql` (gömülü, API açılırken kurulur).
+      - **Sosyal medyada sepete ekle düğmesi yoktur; sipariş düğmeyle yürür (2026-12-22, kullanıcı isteği; ilk kanal Instagram,
+        WhatsApp aynı kodla):** iki ayar, ikisi varsayılan açık, yalnız `IsOrderEnabled` açıkken: `IsAddToCartButtonsEnabled`
+        (ürün kartları numaralanır, ardından stoktaki her ürün için "1. Ürün adı" hızlı cevabı; birden çok beden / renk varsa
+        stoktakiler sorulur) ve `IsOrderButtonsEnabled` (sepete eklenince "Siparişi tamamla / Alışverişe devam / Sepeti göster",
+        ödeme yöntemi, kayıtlı bilgi / adres, "Kod gelmedi").
+        - Her adımın mesajını sunucu yazar (`SocialOrderPrompts`, `SocialAssistantTurn.CheckoutPrompt`); AI'lı cevapta seçimli adım
+          ayar açıksa cevaptan sonra gider (`SocialAssistantTurn.Sends`) ve aracın todo'su AI'a soruyu yazmamasını söyler; yazarak
+          cevaplanan adımı (müşteri bilgisi, adres) AI sorar. Özet ve sonuç her zaman sunucudandır.
+        - **Düğmeye basınca iş AI'sız yapılır (kredi düşmez, kredi bitmiş şirkette de çalışır):** kanallar düğmenin kodunu değil
+          yazısını müşterinin mesajı olarak getirir (Instagram mesajları okunarak alınır), seçim son sunulan düğmelerin yazısıyla
+          bulunur (`SocialAssistantConversations.OfferedOptionsJson` + `OptionsOfferedDate`, `SocialOrderOptions.Match`; düğme yazısı
+          en çok 20 karakter, çakışan yazılar numaralanır). Cevaplanmamış tek mesaj düğmeyse `SocialAssistantOrderButtons` aynı
+          araçları (`SocialAssistantCheckoutTools.RunToolAsync`) çalıştırır; kod beklenirken yalnız rakamdan oluşan mesaj koddur.
+          Yapılamazsa (ürün tükendi, adım tanınmadı, "Düzelt") mesajı AI cevaplar; site hatası (kod hatalı, stok sınırı) aynı
+          düğmelerle yeniden sorulur. Düğmesiz cevap durumu siler; WhatsApp'ta eski bir düğmeye basılırsa mesaj AI'a gider.
+        - Düğmeli cevapta puan sorulmaz (Instagram'da hızlı cevaplar yalnız son mesajda durur). Yeni sipariş adımı: kartın metni
+          `SocialOrderPrompts`'a, düğme kodu `SocialOrderOptions.Payloads`'a ve `SocialAssistantOrderButtons`'a eklenir. Script:
+          `SocialAssistant/2026-12-22/AddSocialAssistantOrderButtons.sql` (gömülü, API açılırken kurulur).
   - Script sırası: `Migrations/SocialAssistant/2026-12-17/AddSocialAssistant.sql` (gömülü, API açılırken kurulur) → API → client →
     `AddSocialAssistantMenus.sql` (menü, rol, uygulama kaydı, lisanslar, AI modeli). Menü scripti çalışmadan Instagram mesajları
     Sohbetler'de görünmez.

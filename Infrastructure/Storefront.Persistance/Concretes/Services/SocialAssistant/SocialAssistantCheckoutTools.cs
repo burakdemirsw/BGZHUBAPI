@@ -25,6 +25,8 @@ namespace Storefront.Persistance.Concretes.Services.SocialAssistant;
 /// ödeme sınırı, kupon, kargo ücreti, havale takibi); sitedeki formların bilgisi müşteriden mesajla istenir. Havale ve kapıda ödemede
 /// sipariş siteye yazılır: özeti ve onay düğmelerini sunucu gönderir, sipariş yalnız müşteri o özeti sonraki mesajında onaylayınca
 /// verilir. Kartla ödeme sitede yapılır: Shopify'da ürünleri sepette hazır bağlantı, öteki sitelerde ürünlerin kartları gönderilir.
+/// Her adımın mesajını (<see cref="SocialAssistantTurn.CheckoutPrompt"/>) sunucu yazar (<see cref="SocialOrderPrompts"/>); seçimli adımlar
+/// ayar açıksa düğmeyle sorulur, düğmeye basılınca adım AI'sız ilerler (<see cref="SocialAssistantOrderButtons"/>, aynı araçlarla).
 /// </summary>
 internal sealed class SocialAssistantCheckoutTools(
     IStorefrontCartService cartService,
@@ -34,26 +36,28 @@ internal sealed class SocialAssistantCheckoutTools(
     StorefrontOrderGatewayResolver gatewayResolver,
     SocialAssistantOrderSessions orderSessions) : ISocialAssistantTools
 {
-    private const string AddToCartTool = "add_to_cart";
-    private const string ViewCartTool = "view_cart";
-    private const string UpdateCartTool = "update_cart_item";
-    private const string StartCheckoutTool = "start_checkout";
-    private const string SelectPaymentTool = "select_payment";
-    private const string SaveCustomerTool = "save_customer";
-    private const string UseSavedCustomerTool = "use_saved_customer";
-    private const string VerifyCodeTool = "verify_checkout_code";
-    private const string ResendCodeTool = "resend_checkout_code";
-    private const string AddressOptionsTool = "find_address_options";
-    private const string SaveAddressTool = "save_address";
-    private const string UseSavedAddressTool = "use_saved_address";
-    private const string ConfirmOrderTool = "confirm_order";
-    private const string CheckoutLinkTool = "get_checkout_link";
+    internal const string AddToCartTool = "add_to_cart";
+    internal const string ViewCartTool = "view_cart";
+    internal const string UpdateCartTool = "update_cart_item";
+    internal const string StartCheckoutTool = "start_checkout";
+    internal const string SelectPaymentTool = "select_payment";
+    internal const string SaveCustomerTool = "save_customer";
+    internal const string UseSavedCustomerTool = "use_saved_customer";
+    internal const string VerifyCodeTool = "verify_checkout_code";
+    internal const string ResendCodeTool = "resend_checkout_code";
+    internal const string AddressOptionsTool = "find_address_options";
+    internal const string SaveAddressTool = "save_address";
+    internal const string UseSavedAddressTool = "use_saved_address";
+    internal const string ConfirmOrderTool = "confirm_order";
+    internal const string CheckoutLinkTool = "get_checkout_link";
 
-    private const string ConfirmPayload = "ORDER_CONFIRM";
-    private const string EditPayload = "ORDER_EDIT";
-    private const string ConfirmTitle = "Onaylıyorum";
-    private const string EditTitle = "Düzelt";
+    private const string ConfirmTitle = SocialOrderOptions.ConfirmTitle;
+    private const string EditTitle = SocialOrderOptions.EditTitle;
     private const int MaxAddressOptions = 40;
+
+    /// <summary>Adımın sorusu ve düğmeleri sunucudan gidiyorsa AI'ın yapacağı.</summary>
+    private const string PromptSentTodo =
+        "Bu adımın sorusu ve seçenekleri müşteriye düğmeli mesajla ayrıca gönderiliyor: soruyu ve seçenekleri yazma, gerekirse yalnız kısa bir geçiş cümlesi yaz. Müşteri düğme yerine yazarak cevap verirse (örn. \"havale\") ilgili aracı yine kullan.";
 
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
     private static readonly StorefrontClientContext Client = new(null, null, null);
@@ -86,6 +90,8 @@ internal sealed class SocialAssistantCheckoutTools(
         builder.AppendLine($"- Sipariş özetini (ürünler, tutarlar, adres, ödeme) ve \"{ConfirmTitle}\" / \"{EditTitle}\" düğmelerini sistem ayrıca gönderir: özeti, tutarları ve banka bilgisini sen yazma, kısa bir cümleyle kontrol edip onaylamasını iste.");
         builder.AppendLine($"- Siparişi yalnız müşteri özeti gördükten sonraki mesajında açıkça onaylarsa (\"{ConfirmTitle}\", \"onaylıyorum\", \"tamam ver\") {ConfirmOrderTool} ile ver. \"{EditTitle}\" derse neyi değiştirmek istediğini sor ve ilgili aracı yeniden kullan; yeni özet gönderilir. Siparişin sonucunu (sipariş numarası, havale bilgisi) da sistem gönderir; sen kısa bir teşekkür yaz.");
         builder.AppendLine("- Araç error dönerse nedenini müşteriye kendi cümlenle söyle ve düzeltmesini iste; sipariş verilemiyorsa ürünün sitedeki bağlantısını öner.");
+        if (turn.Setting.IsOrderButtonsEnabled || turn.Setting.IsAddToCartButtonsEnabled)
+            builder.AppendLine($"- Bu kanalda sipariş adımlarının seçenekleri (ürünü sepete ekleme, beden / renk, \"Siparişi tamamla\", ödeme yöntemi, kayıtlı adres) sistemin gönderdiği düğmelerdir; aracın todo'su seçeneklerin ayrıca gönderildiğini söylüyorsa onları yazma. Müşterinin mesajı geçmişteki düğmelerden birinin yazısıysa (örn. \"Siparişi tamamla\", \"2. Keten Gömlek\", \"Havale / EFT\") o seçimi yapmış say ve ilgili aracı kullan.");
         if (turn.HasStoredSession && turn.State.OrderSummaryKey is not null)
             builder.AppendLine($"- Bu müşteriye sipariş özeti gönderildi ve onayı bekleniyor. Müşteri onaylarsa {ConfirmOrderTool}; vazgeçerse ya da değiştirmek isterse ilgili aracı kullan.");
     }
@@ -101,18 +107,23 @@ internal sealed class SocialAssistantCheckoutTools(
             ]
             : [];
 
+    /// <summary>Düğmeye basılarak ilerleyen adım aracı AI'sız çalıştırır (argümanlar aracın JSON'u gibi verilir).</summary>
+    public Task<string?> RunToolAsync(string name, object? args, SocialAssistantTurn turn, CancellationToken cancellationToken)
+        => TryExecuteAsync(name, JsonSerializer.SerializeToElement(args ?? new { }), turn, cancellationToken);
+
     /// <inheritdoc />
     public async Task<string?> TryExecuteAsync(string name, JsonElement args, SocialAssistantTurn turn, CancellationToken cancellationToken)
     {
         if (!turn.HasCheckout)
             return null;
 
+        turn.CheckoutError = null;
         try
         {
             return name switch
             {
                 AddToCartTool => await AddToCartAsync(args, turn, cancellationToken),
-                ViewCartTool => DescribeCart(await cartService.GetCartAsync(turn.Session, cancellationToken)),
+                ViewCartTool => DescribeCart(await cartService.GetCartAsync(turn.Session, cancellationToken), turn),
                 UpdateCartTool => await UpdateCartAsync(args, turn, cancellationToken),
                 StartCheckoutTool => await RunAsync(StorefrontCodes.ChatActions.StartCheckout, Request(), turn, cancellationToken),
                 SelectPaymentTool => await SelectPaymentAsync(StorefrontToolJson.GetString(args, "code"), turn, cancellationToken),
@@ -154,6 +165,7 @@ internal sealed class SocialAssistantCheckoutTools(
         }
         catch (AppException ex)
         {
+            turn.CheckoutError = ex.Message;
             return StorefrontToolJson.Serialize(new { error = ex.Message });
         }
     }
@@ -171,6 +183,7 @@ internal sealed class SocialAssistantCheckoutTools(
         await orderSessions.EnsureAsync(turn, cancellationToken);
         var added = await cartService.AddAsync(
             turn.Widget, turn.Session, productId.Trim(), StorefrontToolJson.GetString(args, "variant_id")?.Trim(), quantity, cancellationToken);
+        var prompt = turn.CheckoutPrompt = SocialOrderPrompts.CartAdded(added);
         return StorefrontToolJson.Serialize(new
         {
             added = new
@@ -182,7 +195,9 @@ internal sealed class SocialAssistantCheckoutTools(
                 unit_price = Price(added.UnitPrice, added.CurrencyCode),
             },
             cart = new { item_count = added.CartItemCount, total = Price(added.CartTotal, added.CurrencyCode) },
-            todo = $"Sepete eklendiğini söyle; başka bir şey isteyip istemediğini ya da siparişi tamamlamak isteyip istemediğini sor (tamamlamak isterse {StartCheckoutTool}).",
+            todo = turn.Sends(prompt)
+                ? $"Sepete eklendiği, sepetin tutarı ve \"Siparişi tamamla / Alışverişe devam / Sepeti göster\" düğmeleri müşteriye ayrıca gönderiliyor: bunları yazma (müşterinin başka sorusu varsa yalnız onu cevapla). Tamamlamak isterse {StartCheckoutTool}."
+                : $"Sepete eklendiğini söyle; başka bir şey isteyip istemediğini ya da siparişi tamamlamak isteyip istemediğini sor (tamamlamak isterse {StartCheckoutTool}).",
         });
     }
 
@@ -191,7 +206,7 @@ internal sealed class SocialAssistantCheckoutTools(
         if (!Guid.TryParse(StorefrontToolJson.GetString(args, "line_id"), out var lineId))
             return StorefrontToolJson.Serialize(new { error = $"line_id geçersiz; {ViewCartTool} ile sepetteki satırı al." });
         var quantity = args.TryGetProperty("quantity", out var q) && q.TryGetInt32(out var value) ? value : -1;
-        return DescribeCart(await cartService.UpdateQuantityAsync(turn.Widget, turn.Session, lineId, quantity, cancellationToken));
+        return DescribeCart(await cartService.UpdateQuantityAsync(turn.Widget, turn.Session, lineId, quantity, cancellationToken), turn);
     }
 
     /// <summary>Kartla ödeme sitede yapılır; sitedeki asistanın kartı (ürünleri sitenin sepetine ekleyen pencere) burada yoktur.</summary>
@@ -228,9 +243,10 @@ internal sealed class SocialAssistantCheckoutTools(
 
     private string Describe(StorefrontActionResult result, SocialAssistantTurn turn)
     {
-        object data = result.Card switch
+        var maxOptions = turn.Request.Channel.MaxQuickReplies;
+        var (data, todo) = result.Card switch
         {
-            StorefrontPaymentOptionsCard payments => new
+            StorefrontPaymentOptionsCard payments => Step(turn, SocialOrderPrompts.Payment(payments, maxOptions), new
             {
                 step = "payment",
                 options = payments.Options.Select(o => new
@@ -242,34 +258,38 @@ internal sealed class SocialAssistantCheckoutTools(
                     note = o.Code == StorefrontCodes.PaymentMethods.BankTransfer || StorefrontPaymentRules.IsSiteCheckout(o.Code) ? null : o.Description,
                 }),
                 notice = payments.Notice,
-                todo = $"Ödemeyi nasıl yapmak istediğini sor. Havale / kapıda ödemede {SelectPaymentTool}; pays_on_site (kartla) seçerse {CheckoutLinkTool}.",
             },
-            StorefrontCustomerFormCard customer when customer.Saved is { } saved => new
+                $"Ödemeyi nasıl yapmak istediğini sor. Havale / kapıda ödemede {SelectPaymentTool}; pays_on_site (kartla) seçerse {CheckoutLinkTool}.",
+                $"Müşteri yazarak seçerse havale / kapıda ödemede {SelectPaymentTool}; pays_on_site (kartla) seçerse {CheckoutLinkTool}."),
+            StorefrontCustomerFormCard customer when customer.Saved is { } saved => Step(turn, SocialOrderPrompts.SavedCustomer(saved), new
             {
                 step = "saved_customer",
                 saved = new { name = saved.Name, phone = saved.Phone, email = saved.Email },
-                todo = $"Sitede kayıtlı bu bilgilerle devam edilsin mi diye sor. Evet derse {UseSavedCustomerTool}; başka bilgi verirse {SaveCustomerTool}.",
             },
-            StorefrontCustomerFormCard customer => new
+                $"Sitede kayıtlı bu bilgilerle devam edilsin mi diye sor. Evet derse {UseSavedCustomerTool}; başka bilgi verirse {SaveCustomerTool}.",
+                $"Evet derse {UseSavedCustomerTool}; başka bilgi verirse {SaveCustomerTool}."),
+            StorefrontCustomerFormCard customer => Step(turn, SocialOrderPrompts.Customer(), new
             {
                 step = "customer",
                 known = new { first_name = customer.FirstName, last_name = customer.LastName, phone = customer.Phone, email = customer.Email },
-                todo = $"Ad, soyad, cep telefonu ve e-postasını iste (known'da olanı yeniden sorma, doğru mu diye teyit et). Hepsi belli olunca {SaveCustomerTool}; telefonuna doğrulama kodu gidecek.",
             },
-            StorefrontPhoneVerificationCard verification => new
+                $"Ad, soyad, cep telefonu ve e-postasını iste (known'da olanı yeniden sorma, doğru mu diye teyit et). Hepsi belli olunca {SaveCustomerTool}; telefonuna doğrulama kodu gidecek."),
+            StorefrontPhoneVerificationCard verification => Step(turn, SocialOrderPrompts.Verification(verification), new
             {
                 step = "verify_phone",
                 masked_phone = verification.MaskedPhone,
                 can_resend = verification.CanResend,
-                todo = $"{verification.MaskedPhone} numarasına gönderilen 6 haneli kodu yazmasını iste; yazınca {VerifyCodeTool}.",
             },
-            StorefrontSavedAddressesCard addresses => new
+                $"{verification.MaskedPhone} numarasına gönderilen 6 haneli kodu yazmasını iste; yazınca {VerifyCodeTool}.",
+                $"Müşteri kodu yazınca {VerifyCodeTool}; kod gelmediğini söylerse {ResendCodeTool}."),
+            StorefrontSavedAddressesCard addresses => Step(turn, SocialOrderPrompts.SavedAddresses(addresses, maxOptions), new
             {
                 step = "saved_address",
                 options = addresses.Options.Select(o => new { address_id = o.Id, title = o.Title, description = o.Description }),
-                todo = $"Sitede kayıtlı adreslerini sırala ve hangisine gönderileceğini sor. Birini seçerse {UseSavedAddressTool}; yeni adres verirse {SaveAddressTool}.",
             },
-            StorefrontAddressFormCard address => new
+                $"Sitede kayıtlı adreslerini sırala ve hangisine gönderileceğini sor. Birini seçerse {UseSavedAddressTool}; yeni adres verirse {SaveAddressTool}.",
+                $"Birini yazarak seçerse {UseSavedAddressTool}; yeni adres verirse {SaveAddressTool}."),
+            StorefrontAddressFormCard address => Step(turn, SocialOrderPrompts.Address(), new
             {
                 step = "address",
                 known = new
@@ -282,45 +302,57 @@ internal sealed class SocialAssistantCheckoutTools(
                     quarter = address.Quarter,
                     address = address.Address,
                 },
-                todo = $"Teslimat adresini iste: il, ilçe, mahalle ve açık adres. Alıcı müşterinin kendisi değilse adını ve telefonunu da iste. Hepsi belli olunca {SaveAddressTool}.",
             },
+                $"Teslimat adresini iste: il, ilçe, mahalle ve açık adres. Alıcı müşterinin kendisi değilse adını ve telefonunu da iste. Hepsi belli olunca {SaveAddressTool}."),
             StorefrontOrderSummaryCard summary => SendSummary(summary, turn),
             StorefrontOrderResultCard order => SendResult(order, turn),
-            StorefrontCartCard cart => new
+            StorefrontCartCard cart => Step(turn, SocialOrderPrompts.Cart(cart, cart.Changes), new
             {
                 step = "cart",
                 cart = CartData(cart),
                 changes = cart.Changes,
-                todo = cart.Lines.Count == 0
+            },
+                cart.Lines.Count == 0
                     ? "Sepetteki ürünler tükendi; müşteriye söyle ve benzer ürün öner."
                     : $"Stok kontrolünde sepet değişti (changes): müşteriye söyle, devam etmek isterse {StartCheckoutTool}.",
-            },
-            _ => new { step = "info" },
+                cart.Lines.Count == 0 ? "Benzer ürün öner." : $"Devam etmek isterse {StartCheckoutTool}."),
+            _ => ((object)new { step = "info" }, (string?)null),
         };
 
-        return StorefrontToolJson.Serialize(new { message = result.Text, data, note = "message sitedeki sohbet penceresi içindir (form, düğme der); müşteriye kendi cümlenle, mesajla yaz." });
+        return StorefrontToolJson.Serialize(new { message = result.Text, data, todo, note = "message sitedeki sohbet penceresi içindir (form, düğme der); müşteriye kendi cümlenle, mesajla yaz." });
+    }
+
+    /// <summary>
+    /// Adımın mesajı cevaptan sonra gidecekse (düğmeli adım, ayar açık) AI soruyu yazmaz: todo bunu söyler, ardından whenSent (müşteri
+    /// düğme yerine yazarsa kullanılacak araç); gitmeyecekse AI todo'daki gibi kendisi sorar.
+    /// </summary>
+    private static (object Data, string? Todo) Step(SocialAssistantTurn turn, SocialOrderPrompt prompt, object data, string todo, string? whenSent = null)
+    {
+        turn.CheckoutPrompt = prompt;
+        return (data, turn.Sends(prompt) ? $"{PromptSentTodo} {whenSent}".TrimEnd() : todo);
     }
 
     /// <summary>Özet ve onay düğmeleri cevaptan sonra gider; anahtar yazışmanın durumuna yazılır (onay yalnız onunla verilir).</summary>
-    private object SendSummary(StorefrontOrderSummaryCard summary, SocialAssistantTurn turn)
+    private (object Data, string? Todo) SendSummary(StorefrontOrderSummaryCard summary, SocialAssistantTurn turn)
     {
         turn.State.OrderSummaryKey = summary.ConfirmationKey;
         turn.State.OrderSummaryDate = DateTime.UtcNow;
-        turn.FollowUp = new SocialFollowUp(
-            SummaryText(summary, turn.Request.Channel.MaxTextLength),
-            [new SocialQuickReply(ConfirmTitle, ConfirmPayload), new SocialQuickReply(EditTitle, EditPayload)]);
-        return new
+        turn.CheckoutPrompt = new SocialOrderPrompt(
+            SocialOrderOptions.Steps.Summary,
+            SummaryText(summary, Math.Min(turn.Request.Channel.MaxTextLength, SocialOrderOptions.MaxPromptLength)),
+            [new SocialQuickReply(ConfirmTitle, SocialOrderOptions.Payloads.Confirm), new SocialQuickReply(EditTitle, SocialOrderOptions.Payloads.Edit)],
+            SocialPromptKind.Server);
+        return (new
         {
             step = "summary",
             sent_to_customer = true,
             changes = summary.Changes,
             coupon_note = summary.CouponNote,
-            todo = $"Özet ve düğmeler müşteriye ayrıca gönderiliyor; özeti yazma. Kısa bir cümleyle kontrol edip onaylamasını iste. Onaylarsa (sonraki mesajında) {ConfirmOrderTool}.",
-        };
+        }, $"Özet ve düğmeler müşteriye ayrıca gönderiliyor; özeti yazma. Kısa bir cümleyle kontrol edip onaylamasını iste. Onaylarsa (sonraki mesajında) {ConfirmOrderTool}.");
     }
 
     /// <summary>Siparişin sonucu (numara, havale bilgisi) cevaptan sonra gider; özet kullanıldı, yeniden onaylanamaz.</summary>
-    private static object SendResult(StorefrontOrderResultCard order, SocialAssistantTurn turn)
+    private static (object Data, string? Todo) SendResult(StorefrontOrderResultCard order, SocialAssistantTurn turn)
     {
         var placed = order.Status != StorefrontCodes.OrderResultStatuses.Failed;
         if (placed)
@@ -330,17 +362,16 @@ internal sealed class SocialAssistantCheckoutTools(
         }
 
         var text = string.IsNullOrWhiteSpace(order.BankTransferInfo) ? order.Message : $"{order.Message}\n\n{order.BankTransferInfo.Trim()}";
-        turn.FollowUp = new SocialFollowUp(Fit(text, turn.Request.Channel.MaxTextLength), []);
-        return new
+        turn.CheckoutPrompt = new SocialOrderPrompt(SocialOrderOptions.Steps.Result, Fit(text, turn.Request.Channel.MaxTextLength), [], SocialPromptKind.Server);
+        return (new
         {
             step = "result",
             status = order.Status,
             order_number = order.OrderNumber,
             sent_to_customer = true,
-            todo = placed
-                ? "Siparişin sonucu ve (havalede) banka bilgisi müşteriye ayrıca gönderiliyor; numarayı ve banka bilgisini yeniden yazma. Kısa bir teşekkür yaz."
-                : "Sipariş oluşturulamadı; sonuç müşteriye ayrıca gönderiliyor. Biraz sonra yeniden deneyebileceğini ya da ürünü sitede alabileceğini söyle.",
-        };
+        }, placed
+            ? "Siparişin sonucu ve (havalede) banka bilgisi müşteriye ayrıca gönderiliyor; numarayı ve banka bilgisini yeniden yazma. Kısa bir teşekkür yaz."
+            : "Sipariş oluşturulamadı; sonuç müşteriye ayrıca gönderiliyor. Biraz sonra yeniden deneyebileceğini ya da ürünü sitede alabileceğini söyle.");
     }
 
     /// <summary>Kanalın düz metni; uzun sepette ürünler kısaltılır ki tutar ve adres kesilmesin.</summary>
@@ -416,6 +447,7 @@ internal sealed class SocialAssistantCheckoutTools(
             var url = $"https://{domain}/cart/{string.Join(",", variants.Select(v => $"{v.Id}:{v.Quantity}"))}";
             if (turn.State.CouponCode is { Length: > 0 } coupon)
                 url += $"?discount={Uri.EscapeDataString(coupon)}";
+            turn.CheckoutPrompt = SocialOrderPrompts.SiteCheckout(isCartLink: true, turn.State.CouponCode);
             turn.Cards.Add(new SocialProductCard(
                 "Sepetiniz hazır",
                 $"{cart.ItemCount} ürün · {Price(cart.Total, cart.CurrencyCode)}",
@@ -429,6 +461,7 @@ internal sealed class SocialAssistantCheckoutTools(
             });
         }
 
+        turn.CheckoutPrompt = SocialOrderPrompts.SiteCheckout(isCartLink: false, turn.State.CouponCode);
         foreach (var line in cart.Lines.Where(l => !string.IsNullOrWhiteSpace(l.ProductUrl)).Take(turn.Request.Channel.MaxCards))
         {
             turn.Cards.Add(new SocialProductCard(
@@ -477,11 +510,20 @@ internal sealed class SocialAssistantCheckoutTools(
         });
     }
 
-    private static string DescribeCart(StorefrontCartCard cart) => StorefrontToolJson.Serialize(new
+    /// <summary>Sepet; düğmeler açıksa sepet ve "Siparişi tamamla / Alışverişe devam" müşteriye sunucudan gider.</summary>
+    private static string DescribeCart(StorefrontCartCard cart, SocialAssistantTurn turn)
     {
-        cart = CartData(cart),
-        todo = cart.Lines.Count == 0 ? "Sepet boş." : $"Siparişi tamamlamak isterse {StartCheckoutTool}.",
-    });
+        var prompt = turn.CheckoutPrompt = SocialOrderPrompts.Cart(cart);
+        return StorefrontToolJson.Serialize(new
+        {
+            cart = CartData(cart),
+            todo = turn.Sends(prompt)
+                ? cart.Lines.Count == 0
+                    ? "Sepetin boş olduğu müşteriye ayrıca yazılıyor; bunu tekrarlama."
+                    : $"Sepet ve \"Siparişi tamamla / Alışverişe devam\" düğmeleri müşteriye ayrıca gönderiliyor: sepeti yazma. Tamamlamak isterse {StartCheckoutTool}."
+                : cart.Lines.Count == 0 ? "Sepet boş." : $"Siparişi tamamlamak isterse {StartCheckoutTool}.",
+        });
+    }
 
     private static object CartData(StorefrontCartCard cart) => new
     {

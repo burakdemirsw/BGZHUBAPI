@@ -66,4 +66,12 @@ public class SocialAssistantConversation : BaseEntity
     public string? OrderSummaryKey { get; set; }
     /// <summary>Özetin gönderildiği an (UTC); onay bundan sonraki müşteri mesajında aranır.</summary>
     public DateTime? OrderSummaryDate { get; set; }
+
+    /// <summary>
+    /// Müşteriye en son sunulan düğmeler ve siparişin beklediği adım (JSON: step, options[title, payload]). Müşterinin sonraki tek
+    /// mesajı bir düğmenin yazısıysa iş AI'sız yapılır; yeni cevapla değişir, düğmesiz cevapta silinir.
+    /// </summary>
+    public string? OfferedOptionsJson { get; set; }
+    /// <summary>Düğmelerin gönderildiği an (UTC); seçim bundan sonraki müşteri mesajında aranır.</summary>
+    public DateTime? OptionsOfferedDate { get; set; }
 }

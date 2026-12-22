@@ -48,10 +48,28 @@ internal sealed class SocialAssistantTurn(SocialAssistantRequest request) : ISto
     public bool HasCheckout { get; set; }
 
     /// <summary>
-    /// Cevaptan (metin ve kartlar) sonra gidecek mesaj: sipariş özeti ve onay düğmeleri ya da siparişin sonucu. Metni sunucu yazar
-    /// (tutar ve adres modelden geçmez).
+    /// Siparişin son adımının mesajı (sepete eklendi, ödeme yöntemi, kod, özet, sonuç…). Metni sunucu yazar (tutar ve adres modelden
+    /// geçmez); cevaptan sonra gidip gitmeyeceğini <see cref="Sends"/> söyler.
     /// </summary>
-    public SocialFollowUp? FollowUp { get; set; }
+    public SocialOrderPrompt? CheckoutPrompt { get; set; }
+
+    /// <summary>Sipariş işleminin müşteriye söylenebilecek hatası (stok, kod hatalı…); düğmeyle gelinen adımda müşteriye yazılır.</summary>
+    public string? CheckoutError { get; set; }
+
+    /// <summary>Bu cevapta gösterilen ürün kartları (sepete ekle düğmeleri için).</summary>
+    public List<SocialCardProduct> CardProducts { get; } = [];
+
+    /// <summary>
+    /// Adımın mesajı AI'lı cevaptan sonra gider mi: özet ve sonuç her zaman; seçimli adım "Sipariş adımlarında seçim düğmeleri" açıkken
+    /// (soruyu ve seçenekleri sunucu yazar, AI yazmaz); yazarak cevaplanan adımı AI sorar.
+    /// </summary>
+    public bool Sends(SocialOrderPrompt prompt) => prompt.Kind switch
+    {
+        SocialPromptKind.Server => true,
+        SocialPromptKind.OrderChoice => Setting.IsOrderButtonsEnabled,
+        SocialPromptKind.CartChoice => Setting.IsAddToCartButtonsEnabled,
+        _ => false,
+    };
 
     /// <summary>Oturum veritabanındaki kayıttır (sepet ve sipariş ona bağlıdır); <see cref="UseStoredSession"/>.</summary>
     public bool HasStoredSession { get; private set; }
@@ -121,8 +139,11 @@ internal sealed class SocialAssistantTurn(SocialAssistantRequest request) : ISto
     }
 }
 
-/// <summary>Cevaptan sonra giden mesaj; Options doluysa altında hızlı cevap düğmeleri durur (gönderilemezse yalnız metin gider).</summary>
-internal sealed record SocialFollowUp(string Text, IReadOnlyList<SocialQuickReply> Options);
+/// <summary>
+/// Cevaptan sonra giden mesaj; Options doluysa altında hızlı cevap düğmeleri durur (gönderilemezse yalnız metin gider). Step: siparişin
+/// beklediği adım; düğmelerle birlikte yazışmanın durumuna yazılır (müşterinin seçimi onunla bulunur).
+/// </summary>
+internal sealed record SocialFollowUp(string Text, IReadOnlyList<SocialQuickReply> Options, string? Step = null);
 
 /// <summary>
 /// Asistanın bir özellik grubunun araçları (müşteri bilgileri, satış araçları, sipariş işlemleri). Her cevapta önce

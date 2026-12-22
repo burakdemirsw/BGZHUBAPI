@@ -1,0 +1,9 @@
+Sürüm 1.0.0.242 - 23.12.2026 00:16
+
+Sosyal Medya AI Asistanı
+- Sohbetten siparişte düğmeler: asistan ürün gösterince kartlar numaralanır ve ardından ürün başına "sepete ekle" düğmesi gider;
+  müşteri dokununca ürün sepete eklenir, birden çok beden / renk varsa stoktakiler düğmeyle sorulur.
+- Sepete eklenince "Siparişi tamamla / Alışverişe devam / Sepeti göster", ardından ödeme yöntemi, sitede kayıtlı bilgiler ve
+  adresler, "Kod gelmedi" düğmeyle soruluyor; telefon doğrulama kodu da yazılınca kendiliğinden doğrulanıyor. Düğmeye basılınca
+  adım yapay zekâya gitmeden ilerliyor, kredi düşmüyor. İki ayar da Ayarlar → Sipariş İşlemleri'nden kapatılabiliyor.
+- Sipariş özeti WhatsApp'ta uzun olunca sonu kesilmiyor: ürün satırları kısaltılıyor, tutar, adres ve onay sözü korunuyor.

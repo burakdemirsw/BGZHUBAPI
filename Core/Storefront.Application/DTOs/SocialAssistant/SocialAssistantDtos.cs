@@ -40,7 +40,9 @@ public sealed record SocialAssistantSettingsResponse(
 /// PrivacyNoticeUrl boşsa Web Sitesi AI Asistanı'ndaki aydınlatma metni kullanılır. IsComplaintRecordEnabled: müşterinin şikâyeti
 /// Müşteri Şikâyetleri'ne kendiliğinden kaydedilir (verilmezse açık). IsOrderEnabled: sipariş mesajlaşmadan alınır (havale /
 /// kapıda ödeme; kartla ödemede doldurulmuş sepet ya da ürün bağlantısı); ödeme, kargo ve banka bilgileri sitedeki asistanın
-/// "Sohbetten sipariş" ayarındadır.
+/// "Sohbetten sipariş" ayarındadır. IsAddToCartButtonsEnabled: ürün kartlarının ardından ürün başına "sepete ekle" düğmesi gider.
+/// IsOrderButtonsEnabled: siparişin seçimli adımları (devam, ödeme yöntemi, kayıtlı bilgi / adres, kod) düğmeyle sorulur; ikisinde de
+/// düğmeye basınca iş AI'sız yapılır. İkisi de yalnız IsOrderEnabled açıkken çalışır (verilmezse açık).
 /// </summary>
 public sealed record SocialAssistantFeatures(
     bool IsDeliveryEstimateEnabled,
@@ -60,7 +62,9 @@ public sealed record SocialAssistantFeatures(
     bool IsAdvertSmsConsentAsked,
     bool IsTryOnEnabled = false,
     bool IsComplaintRecordEnabled = true,
-    bool IsOrderEnabled = false);
+    bool IsOrderEnabled = false,
+    bool IsAddToCartButtonsEnabled = true,
+    bool IsOrderButtonsEnabled = true);
 
 /// <summary>
 /// Seçili sitenin Web Sitesi AI Asistanı'nda hazır olanlar (özellik açık olsa da bunlar yoksa çalışmaz). HasStorefront: sitenin Web
