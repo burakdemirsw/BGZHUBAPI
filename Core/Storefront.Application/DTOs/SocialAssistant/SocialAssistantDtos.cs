@@ -42,7 +42,8 @@ public sealed record SocialAssistantSettingsResponse(
 /// kapıda ödeme; kartla ödemede doldurulmuş sepet ya da ürün bağlantısı); ödeme, kargo ve banka bilgileri sitedeki asistanın
 /// "Sohbetten sipariş" ayarındadır. IsAddToCartButtonsEnabled: ürün kartlarının ardından ürün başına "sepete ekle" düğmesi gider.
 /// IsOrderButtonsEnabled: siparişin seçimli adımları (devam, ödeme yöntemi, kayıtlı bilgi / adres, kod) düğmeyle sorulur; ikisinde de
-/// düğmeye basınca iş AI'sız yapılır. İkisi de yalnız IsOrderEnabled açıkken çalışır (verilmezse açık).
+/// düğmeye basınca iş AI'sız yapılır. İkisi de yalnız IsOrderEnabled açıkken çalışır (verilmezse açık). IsChannelPhoneVerified:
+/// müşterinin WhatsApp numarası doğrulanmış sayılır, o numaraya SMS kodu gönderilmez (verilmezse açık).
 /// </summary>
 public sealed record SocialAssistantFeatures(
     bool IsDeliveryEstimateEnabled,
@@ -64,7 +65,8 @@ public sealed record SocialAssistantFeatures(
     bool IsComplaintRecordEnabled = true,
     bool IsOrderEnabled = false,
     bool IsAddToCartButtonsEnabled = true,
-    bool IsOrderButtonsEnabled = true);
+    bool IsOrderButtonsEnabled = true,
+    bool IsChannelPhoneVerified = true);
 
 /// <summary>
 /// Seçili sitenin Web Sitesi AI Asistanı'nda hazır olanlar (özellik açık olsa da bunlar yoksa çalışmaz). HasStorefront: sitenin Web
@@ -75,6 +77,9 @@ public sealed record SocialAssistantFeatures(
 /// ReturnKindName: talebin adı ("İade", "Değişim", "İade / değişim").
 /// PrivacyNoticeUrl: oradaki aydınlatma metni. HasTryOn: orada tahmini görsel açık; TryOnPhotoRequired: görsel yalnız müşterinin
 /// fotoğrafında hazırlanır (ölçülere göre model yok). HasOrdering: orada sohbetten sipariş açık (satış çalışma şekli).
+/// StorefrontLinks / StorefrontWorkingHours: Web Sitesi AI Asistanı'nın sayfa bağlantıları (yalnız adresli "link" türü) ve mesai
+/// saatleri; ayar ekranı "Web Sitesi AI Asistanı'ndan al" ile forma kopyalar (kaydedilene kadar bir şey değişmez). Ürün sitesinin
+/// asistanı, site seçilmediyse şirketin tek asistanı; yoksa ya da yazılmadıysa null.
 /// </summary>
 public sealed record SocialAssistantSharedSettings(
     bool HasStorefront,
@@ -88,7 +93,9 @@ public sealed record SocialAssistantSharedSettings(
     bool HasTryOn = false,
     bool TryOnPhotoRequired = false,
     bool HasOrdering = false,
-    string? AlertChannel = null);
+    string? AlertChannel = null,
+    IReadOnlyList<StorefrontShortcutSetting>? StorefrontLinks = null,
+    StorefrontWorkingHoursSettings? StorefrontWorkingHours = null);
 
 /// <summary>Ürünlerin okunabileceği site. CanUseCombinations: sitede tanımlı kombinler okunabiliyor.</summary>
 public sealed record SocialAssistantSiteOption(Guid CompanyExtensionId, string Code, string Name, bool CanUseCombinations);

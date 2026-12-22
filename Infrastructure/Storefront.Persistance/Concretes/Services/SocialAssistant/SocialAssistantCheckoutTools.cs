@@ -85,7 +85,10 @@ internal sealed class SocialAssistantCheckoutTools(
         builder.AppendLine($"- Müşteri bir ürünü almak isterse beden / rengi belli değilse sor ({StorefrontProductToolkit.GetProductDetailsTool} ile stoktakileri al), sonra {AddToCartTool} ile sepete ekle. Sepeti sorarsa {ViewCartTool}, adedi değiştirmek ya da çıkarmak isterse {UpdateCartTool}. Sepete eklemeden \"ekledim\" deme.");
         builder.AppendLine($"- Müşteri siparişi tamamlamak isterse {StartCheckoutTool} kullan. Her aracın çıktısındaki step sıradaki adımdır, todo ne yapacağındır: o adımın bilgisini mesajla iste (bir mesajda en fazla iki soru), müşteri yazınca adımın aracını kullan. Adımları atlama, müşterinin yazmadığı bilgiyi uydurma.");
         builder.AppendLine($"- Ödeme: seçenekleri adlarıyla söyle. Havale / EFT ya da kapıda ödemeyi seçerse {SelectPaymentTool}. Kartla ödemek isterse kart bilgisi isteme: {CheckoutLinkTool} ile sitedeki ödeme bağlantısını gönder, siparişi sitede tamamlayacağını söyle.");
-        builder.AppendLine($"- Müşteri bilgisi: ad, soyad, cep telefonu ve e-posta gerekir ({SaveCustomerTool}). Telefonuna 6 haneli kod gider; müşteri kodu yazınca {VerifyCodeTool}. Kod gelmediyse {ResendCodeTool}. Kodu tahmin etme, başka yoldan isteme.");
+        if (turn.TrustedPhone is { } trusted)
+            builder.AppendLine($"- Müşteri bilgisi: ad, soyad, cep telefonu ve e-posta gerekir ({SaveCustomerTool}). Müşterinin WhatsApp numarası ({StorefrontContactRules.FormatMobile(trusted)}) doğrulanmış sayılır: telefonu ayrıca isteme, müşteri başka numara yazmadıysa phone'a bunu ver; bu numaraya kod gitmez. Başka numara verirse ona 6 haneli kod gider; müşteri kodu yazınca {VerifyCodeTool}, kod gelmediyse {ResendCodeTool}. Kodu tahmin etme, başka yoldan isteme.");
+        else
+            builder.AppendLine($"- Müşteri bilgisi: ad, soyad, cep telefonu ve e-posta gerekir ({SaveCustomerTool}). Telefonuna 6 haneli kod gider; müşteri kodu yazınca {VerifyCodeTool}. Kod gelmediyse {ResendCodeTool}. Kodu tahmin etme, başka yoldan isteme.");
         builder.AppendLine($"- Adres: il, ilçe, mahalle ve açık adres (sokak, bina / daire no) gerekir; alıcı başkasıysa adını ve telefonunu da iste. İlçe ya da mahalle adından emin değilsen {AddressOptionsTool} ile listeden bul; listede olmayan adı yazma. Hepsi belli olunca {SaveAddressTool}.");
         builder.AppendLine($"- Sipariş özetini (ürünler, tutarlar, adres, ödeme) ve \"{ConfirmTitle}\" / \"{EditTitle}\" düğmelerini sistem ayrıca gönderir: özeti, tutarları ve banka bilgisini sen yazma, kısa bir cümleyle kontrol edip onaylamasını iste.");
         builder.AppendLine($"- Siparişi yalnız müşteri özeti gördükten sonraki mesajında açıkça onaylarsa (\"{ConfirmTitle}\", \"onaylıyorum\", \"tamam ver\") {ConfirmOrderTool} ile ver. \"{EditTitle}\" derse neyi değiştirmek istediğini sor ve ilgili aracı yeniden kullan; yeni özet gönderilir. Siparişin sonucunu (sipariş numarası, havale bilgisi) da sistem gönderir; sen kısa bir teşekkür yaz.");
@@ -127,14 +130,7 @@ internal sealed class SocialAssistantCheckoutTools(
                 UpdateCartTool => await UpdateCartAsync(args, turn, cancellationToken),
                 StartCheckoutTool => await RunAsync(StorefrontCodes.ChatActions.StartCheckout, Request(), turn, cancellationToken),
                 SelectPaymentTool => await SelectPaymentAsync(StorefrontToolJson.GetString(args, "code"), turn, cancellationToken),
-                SaveCustomerTool => await RunAsync(StorefrontCodes.ChatActions.SaveCustomer, Request() with
-                {
-                    Customer = new StorefrontCheckoutCustomerInput(
-                        StorefrontToolJson.GetString(args, "first_name"),
-                        StorefrontToolJson.GetString(args, "last_name"),
-                        StorefrontToolJson.GetString(args, "phone"),
-                        StorefrontToolJson.GetString(args, "email")),
-                }, turn, cancellationToken),
+                SaveCustomerTool => await SaveCustomerAsync(args, turn, cancellationToken),
                 UseSavedCustomerTool => await RunAsync(StorefrontCodes.ChatActions.UseSavedCustomer, Request(), turn, cancellationToken),
                 VerifyCodeTool => await RunAsync(StorefrontCodes.ChatActions.VerifyPhone, Request() with
                 {
@@ -209,6 +205,22 @@ internal sealed class SocialAssistantCheckoutTools(
         return DescribeCart(await cartService.UpdateQuantityAsync(turn.Widget, turn.Session, lineId, quantity, cancellationToken), turn);
     }
 
+    /// <summary>Müşteri bilgileri; telefon müşterinin WhatsApp numarasıysa doğrulanmış sayılır, kod gönderilmez.</summary>
+    private async Task<string> SaveCustomerAsync(JsonElement args, SocialAssistantTurn turn, CancellationToken cancellationToken)
+    {
+        var phone = StorefrontToolJson.GetString(args, "phone");
+        if (turn.HasStoredSession)
+            turn.TrustPhone(phone);
+        return await RunAsync(StorefrontCodes.ChatActions.SaveCustomer, Request() with
+        {
+            Customer = new StorefrontCheckoutCustomerInput(
+                StorefrontToolJson.GetString(args, "first_name"),
+                StorefrontToolJson.GetString(args, "last_name"),
+                phone,
+                StorefrontToolJson.GetString(args, "email")),
+        }, turn, cancellationToken);
+    }
+
     /// <summary>Kartla ödeme sitede yapılır; sitedeki asistanın kartı (ürünleri sitenin sepetine ekleyen pencere) burada yoktur.</summary>
     private async Task<string> SelectPaymentAsync(string? code, SocialAssistantTurn turn, CancellationToken cancellationToken)
         => StorefrontPaymentRules.IsSiteCheckout(code?.Trim().ToLowerInvariant())
@@ -268,12 +280,13 @@ internal sealed class SocialAssistantCheckoutTools(
             },
                 $"Sitede kayıtlı bu bilgilerle devam edilsin mi diye sor. Evet derse {UseSavedCustomerTool}; başka bilgi verirse {SaveCustomerTool}.",
                 $"Evet derse {UseSavedCustomerTool}; başka bilgi verirse {SaveCustomerTool}."),
-            StorefrontCustomerFormCard customer => Step(turn, SocialOrderPrompts.Customer(), new
+            StorefrontCustomerFormCard customer => Step(turn, SocialOrderPrompts.Customer(turn.TrustedPhone), new
             {
                 step = "customer",
                 known = new { first_name = customer.FirstName, last_name = customer.LastName, phone = customer.Phone, email = customer.Email },
             },
-                $"Ad, soyad, cep telefonu ve e-postasını iste (known'da olanı yeniden sorma, doğru mu diye teyit et). Hepsi belli olunca {SaveCustomerTool}; telefonuna doğrulama kodu gidecek."),
+                $"Ad, soyad, cep telefonu ve e-postasını iste (known'da olanı yeniden sorma, doğru mu diye teyit et). Hepsi belli olunca {SaveCustomerTool}; "
+                + (turn.TrustedPhone is null ? "telefonuna doğrulama kodu gidecek." : "WhatsApp numarasına kod gitmez, başka numara verirse ona gider.")),
             StorefrontPhoneVerificationCard verification => Step(turn, SocialOrderPrompts.Verification(verification), new
             {
                 step = "verify_phone",

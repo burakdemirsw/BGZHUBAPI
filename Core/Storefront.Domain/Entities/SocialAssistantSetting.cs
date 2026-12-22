@@ -99,6 +99,12 @@ public class SocialAssistantSetting : BaseEntity
     /// ödeme yöntemi, kayıtlı bilgiler, kayıtlı adresler, "Kod gelmedi". Düğmeye basınca adım AI'sız ilerler (kredi düşmez).
     /// </summary>
     public bool IsOrderButtonsEnabled { get; set; } = true;
+    /// <summary>
+    /// Müşterinin WhatsApp numarası doğrulanmış sayılır (varsayılan açık): numarayı WhatsApp doğruladığı için siparişte, sipariş
+    /// sorgulamada, iade ve iptalde o numaraya SMS kodu gönderilmez. Başka bir numara verilirse ona yine kod gider. Instagram numara
+    /// vermez, etkisi yoktur.
+    /// </summary>
+    public bool IsChannelPhoneVerified { get; set; } = true;
 
     // ── Müşteri bilgileri
 

@@ -1,0 +1,10 @@
+Sürüm 1.0.0.245 - 23.12.2026 00:55
+
+Sosyal Medya AI Asistanı
+- WhatsApp'tan yazan müşterinin numarası doğrulanmış sayılıyor (Ayarlar → Sipariş İşlemleri, açık gelir): sohbetten siparişte,
+  sipariş sorgulamada, iade ve iptalde bu numaraya SMS kodu gönderilmiyor. Başka bir numara verilirse ona yine kod gider.
+- WhatsApp'ta asistan müşterinin telefonunu ayrıca sormuyor, mesajı yazan numarayı kullanıyor; sitede bu numarayla kayıtlı
+  müşterinin bilgileri siparişte öneriliyor.
+- Instagram "sepete ekle" düğmelerini yalnız telefondaki uygulamada gösteriyor; bilgisayardan yazan müşteri ürünün numarasını
+  yazarak (örn. 2) da sepete ekleyebiliyor. Numara yapay zekâya gitmeden tanınıyor, kredi düşmüyor.
+- Ayarlar ekranı Web Sitesi AI Asistanı'ndaki sayfa bağlantılarını ve çalışma saatlerini de getiriyor; ekrandan kopyalanabiliyor.

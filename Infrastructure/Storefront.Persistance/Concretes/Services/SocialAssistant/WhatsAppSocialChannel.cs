@@ -8,6 +8,7 @@ using Extension.Application.Services.WhatsApp;
 using Extension.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Storefront.Domain.Constants;
+using Storefront.Persistance.Concretes.Services.Common;
 
 namespace Storefront.Persistance.Concretes.Services.SocialAssistant;
 
@@ -91,7 +92,9 @@ internal sealed class WhatsAppSocialChannel(
             string.IsNullOrWhiteSpace(conversation.CustomerName) ? null : conversation.CustomerName.Trim(),
             SocialAssistantUsernames.Normalize(conversation.CustomerWaId),
             conversation.LastCustomerMessageDate?.AddHours(WhatsAppCodes.ReplyWindowHours),
-            messages.Select(m => new SocialThreadMessage(m.Id, RoleOf(m.RoleCode), m.Text, AttachmentOf(m), m.SentDate)).ToList());
+            messages.Select(m => new SocialThreadMessage(m.Id, RoleOf(m.RoleCode), m.Text, AttachmentOf(m), m.SentDate)).ToList(),
+            // Mesajı yazan numaranın sahibidir (WhatsApp doğrular): sipariş ve sorgulamada kod gönderilmeden kullanılabilir.
+            StorefrontContactRules.TryNormalizeMobile(conversation.CustomerWaId));
     }
 
     private static SocialAttachment? AttachmentOf(WhatsAppMessage message) => message.AttachmentType switch

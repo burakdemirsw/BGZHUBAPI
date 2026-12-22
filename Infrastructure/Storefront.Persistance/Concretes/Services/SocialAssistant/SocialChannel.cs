@@ -67,6 +67,10 @@ internal sealed record SocialAttachment(SocialAttachmentKind Kind, string Label,
 
 internal sealed record SocialThreadMessage(Guid Id, SocialMessageRole Role, string Text, SocialAttachment? Attachment, DateTime SentDate);
 
+/// <summary>
+/// Asistanın okuduğu yazışma. ChannelPhone: müşterinin kanalın doğruladığı cep telefonu (5xxxxxxxxx): WhatsApp'ta yazdığı numara;
+/// kanal numara vermiyorsa (Instagram) ya da numara Türkiye cep telefonu değilse null.
+/// </summary>
 internal sealed record SocialThread(
     Guid ConversationId,
     Guid CompanyId,
@@ -74,7 +78,8 @@ internal sealed record SocialThread(
     string? CustomerName,
     string? CustomerUsername,
     DateTime? ReplyWindowEnd,
-    IReadOnlyList<SocialThreadMessage> Messages);
+    IReadOnlyList<SocialThreadMessage> Messages,
+    string? ChannelPhone = null);
 
 /// <summary>Ürünün kanaldaki kartı: ad, fiyat yazısı, görsel ve ürün sayfası.</summary>
 internal sealed record SocialProductCard(string Title, string? Subtitle, string? ImageUrl, string? Url);

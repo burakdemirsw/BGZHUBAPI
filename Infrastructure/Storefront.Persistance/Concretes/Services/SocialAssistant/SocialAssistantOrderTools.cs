@@ -11,6 +11,7 @@ using Storefront.Application.DTOs.Chat;
 using Storefront.Application.Services;
 using Storefront.Domain.Constants;
 using Storefront.Persistance.Concretes.Services.Chat;
+using Storefront.Persistance.Concretes.Services.Common;
 using Storefront.Persistance.Concretes.Services.OrderStatus;
 
 namespace Storefront.Persistance.Concretes.Services.SocialAssistant;
@@ -62,7 +63,10 @@ internal sealed class SocialAssistantOrderTools(
 
         builder.AppendLine();
         builder.AppendLine("SİPARİŞ İŞLEMLERİ");
-        builder.AppendLine($"- Müşteri {jobs} isterse sipariş numarasını ve siparişte yazan cep telefonunu iste; {RequestCodeTool} ile o telefona SMS kodu gönder. Müşteri 6 haneli kodu yazınca {VerifyCodeTool} kullan. Kodu tahmin etme, başka yoldan isteme. Telefon doğrulanmadan siparişin bilgisini verme.");
+        if (turn.TrustedPhone is { } trusted)
+            builder.AppendLine($"- Müşteri {jobs} isterse sipariş numarasını iste ve siparişi bu WhatsApp numarasıyla ({StorefrontContactRules.FormatMobile(trusted)}) verip vermediğini sor. Bu numara doğrulanmış sayılır: öyleyse {RequestCodeTool}'a phone olarak bunu ver, kod gitmez ve sipariş hemen gelir. Siparişte başka numara yazıyorsa o numarayı iste; {RequestCodeTool} ona SMS kodu gönderir, müşteri 6 haneli kodu yazınca {VerifyCodeTool} kullan. Kodu tahmin etme, başka yoldan isteme. Telefon doğrulanmadan siparişin bilgisini verme.");
+        else
+            builder.AppendLine($"- Müşteri {jobs} isterse sipariş numarasını ve siparişte yazan cep telefonunu iste; {RequestCodeTool} ile o telefona SMS kodu gönder. Müşteri 6 haneli kodu yazınca {VerifyCodeTool} kullan. Kodu tahmin etme, başka yoldan isteme. Telefon doğrulanmadan siparişin bilgisini verme.");
         builder.AppendLine($"- Araçların çıktısında {TextNote} card'daki bilgileri (ürünler, durum, iptal edilebilir mi, nedenler) kullan; kimlikleri (line_id, variant_id, cargo id) müşteriye yazma.");
         if (canCancel)
             builder.AppendLine($"- İptal: doğrulamadan sonra card'da iptal edilebilir görünen siparişte, hangi siparişin iptal edileceğini ve bunun geri alınamayacağını söyleyip açık onay iste; müşteri onaylarsa {CancelOrderTool} kullan. İptal edilemiyorsa nedenini söyle.");
@@ -107,10 +111,7 @@ internal sealed class SocialAssistantOrderTools(
         {
             return name switch
             {
-                RequestCodeTool => await HandleAsync(StorefrontCodes.ChatActions.RequestOrderCode, turn, Request(orderNumber, isReturn) with
-                {
-                    Phone = StorefrontToolJson.GetString(args, "phone"),
-                }, cancellationToken),
+                RequestCodeTool => await RequestCodeAsync(StorefrontToolJson.GetString(args, "phone"), orderNumber, isReturn, turn, cancellationToken),
                 VerifyCodeTool => await HandleAsync(StorefrontCodes.ChatActions.VerifyOrderCode, turn, Request(orderNumber, isReturn) with
                 {
                     Code = StorefrontToolJson.GetString(args, "code"),
@@ -139,6 +140,13 @@ internal sealed class SocialAssistantOrderTools(
 
     private static StorefrontChatActionRequest Request(string? orderNumber, bool isReturn) => new(
         string.Empty, string.Empty, string.Empty, OrderNumber: orderNumber, IsCancel: !isReturn, IsReturn: isReturn);
+
+    /// <summary>Siparişteki telefona kod; telefon müşterinin WhatsApp numarasıysa doğrulanmış sayılır, sipariş kodsuz döner.</summary>
+    private Task<string> RequestCodeAsync(string? phone, string? orderNumber, bool isReturn, SocialAssistantTurn turn, CancellationToken cancellationToken)
+    {
+        turn.TrustPhone(phone);
+        return HandleAsync(StorefrontCodes.ChatActions.RequestOrderCode, turn, Request(orderNumber, isReturn) with { Phone = phone }, cancellationToken);
+    }
 
     /// <summary>Sitedeki kartın düğmesiyle aynı işlem; kartın kendisi veri olarak döner.</summary>
     private async Task<string> HandleAsync(string action, SocialAssistantTurn turn, StorefrontChatActionRequest request, CancellationToken cancellationToken)

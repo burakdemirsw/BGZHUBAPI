@@ -10,6 +10,7 @@ using Storefront.Application.DTOs.Catalog;
 using Storefront.Application.DTOs.Widget;
 using Storefront.Domain.Entities;
 using Storefront.Persistance.Concretes.Services.Chat;
+using Storefront.Persistance.Concretes.Services.Common;
 
 namespace Storefront.Persistance.Concretes.Services.SocialAssistant;
 
@@ -71,21 +72,55 @@ internal sealed class SocialAssistantTurn(SocialAssistantRequest request) : ISto
         _ => false,
     };
 
+    /// <summary>
+    /// Kod gönderilmeden doğrulanmış sayılan numara (5xxxxxxxxx): müşterinin WhatsApp numarası, "WhatsApp numarası doğrulanmış sayılsın"
+    /// açıkken. Kanal numara vermiyorsa (Instagram) ya da ayar kapalıysa null.
+    /// </summary>
+    public string? TrustedPhone => Setting.IsChannelPhoneVerified ? Request.Thread.ChannelPhone : null;
+
+    /// <summary>
+    /// Müşterinin verdiği numara <see cref="TrustedPhone"/> ise oturumda doğrulanmış olur (kod gönderilmez). Önce başka numara
+    /// doğrulandıysa da geçerlidir: müşteri WhatsApp numarasına dönebilir. Başka numarada bir şey yapmaz (ona kod gider).
+    /// </summary>
+    public void TrustPhone(string? phone)
+    {
+        if (TrustedPhone is { } trusted && StorefrontContactRules.TryNormalizeMobile(phone) == trusted)
+            MarkVerified(Session, trusted);
+    }
+
+    private static void MarkVerified(StorefrontChatSession session, string phone)
+    {
+        // Her mesajda yeniden doğrulanmış sayılır: iade / iptal "az önce doğrulandı" şartını da geçer.
+        session.VerifiedPhone = phone;
+        session.PhoneVerifiedDate = DateTime.UtcNow;
+    }
+
     /// <summary>Oturum veritabanındaki kayıttır (sepet ve sipariş ona bağlıdır); <see cref="UseStoredSession"/>.</summary>
     public bool HasStoredSession { get; private set; }
 
     /// <summary>
     /// Web Sitesi AI Asistanı'nın servislerine verilen sohbet oturumu (kimliği yazışmanın kimliğidir). Sohbetten sipariş yoksa
     /// kaydedilmez; varsa veritabanındaki kayıttır (<see cref="UseStoredSession"/>). Servislerin yazdığı ad, telefon ve doğrulama
-    /// <see cref="SaveSession"/> ile <see cref="State"/>'e geri alınır.
+    /// <see cref="SaveSession"/> ile <see cref="State"/>'e geri alınır. Kanalın bildiği numara (WhatsApp) müşterinin telefonu sayılır
+    /// (sitedeki üyeliği onunla bulunur); <see cref="TrustedPhone"/> varsa ve başka numara doğrulanmadıysa doğrulanmış da sayılır.
     /// </summary>
-    public StorefrontChatSession Session => _session ??= new StorefrontChatSession
+    public StorefrontChatSession Session => _session ??= CreateSession();
+
+    private StorefrontChatSession CreateSession()
+    {
+        var session = NewSession();
+        if (TrustedPhone is { } trusted && (session.VerifiedPhone is null || session.VerifiedPhone == trusted))
+            MarkVerified(session, trusted);
+        return session;
+    }
+
+    private StorefrontChatSession NewSession() => new()
     {
         Id = Request.Thread.ConversationId,
         CompanyId = Request.Thread.CompanyId,
         WidgetId = Request.Widget.Id,
         VisitorName = State.CustomerName ?? Request.Thread.CustomerName,
-        VisitorPhone = State.CustomerPhone,
+        VisitorPhone = State.CustomerPhone ?? Request.Thread.ChannelPhone,
         VerifiedPhone = State.VerifiedPhone,
         PhoneVerifiedDate = State.PhoneVerifiedDate,
         PhoneCodeHash = State.PhoneCodeHash,

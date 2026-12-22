@@ -123,6 +123,7 @@
     <EmbeddedResource Include="Migrations\SocialAssistant\2026-12-18\AddSocialAssistantComplaintRecord.sql" LogicalName="SocialAssistantComplaintRecord.Fields.sql" />
     <EmbeddedResource Include="Migrations\SocialAssistant\2026-12-18\AddSocialAssistantOrdering.sql" LogicalName="SocialAssistantOrdering.Fields.sql" />
     <EmbeddedResource Include="Migrations\SocialAssistant\2026-12-22\AddSocialAssistantOrderButtons.sql" LogicalName="SocialAssistantOrderButtons.Fields.sql" />
+    <EmbeddedResource Include="Migrations\SocialAssistant\2026-12-23\AddSocialAssistantChannelPhone.sql" LogicalName="SocialAssistantChannelPhone.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-14\AddStorefrontOrderReturn.sql" LogicalName="StorefrontOrderReturn.Fields.sql" />
     <EmbeddedResource Include="Migrations\Storefront\2026-12-14\AddStorefrontOrderEnabled.sql" LogicalName="StorefrontOrderEnabled.Fields.sql" />
     <EmbeddedResource Include="Migrations\OrderSms\2026-12-14\AddOrderSmsQuietHours.sql" LogicalName="OrderSmsQuietHours.Fields.sql" />

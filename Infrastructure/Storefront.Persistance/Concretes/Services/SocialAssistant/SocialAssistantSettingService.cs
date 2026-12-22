@@ -176,6 +176,7 @@ internal sealed class SocialAssistantSettingService(
         setting.IsOrderEnabled = features.IsOrderEnabled;
         setting.IsAddToCartButtonsEnabled = features.IsAddToCartButtonsEnabled;
         setting.IsOrderButtonsEnabled = features.IsOrderButtonsEnabled;
+        setting.IsChannelPhoneVerified = features.IsChannelPhoneVerified;
     }
 
     private static string? NormalizeHttpsUrl(string? value)
@@ -278,6 +279,33 @@ internal sealed class SocialAssistantSettingService(
         await blockedRepository.SaveChangesAsync();
     }
 
+    /// <summary>
+    /// Web Sitesi AI Asistanı'nda hazır olanlar ve oradan kopyalanabilen bağlantılar / mesai saatleri. Kopyalanacaklar ürün sitesinin
+    /// asistanından, site seçilmediyse (ürün satmayan firma) şirketin tek asistanından okunur.
+    /// </summary>
+    private async Task<SocialAssistantSharedSettings> DescribeSharedAsync(Guid companyId, StorefrontWidget? storefront, CancellationToken cancellationToken)
+    {
+        var source = storefront;
+        if (source is null)
+        {
+            var widgets = await widgetRepository.GetWhere(w => w.CompanyId == companyId, tracking: false).Take(2).ToListAsync(cancellationToken);
+            source = widgets.Count == 1 ? widgets[0] : null;
+        }
+
+        var shared = SocialAssistantWidgets.Describe(storefront);
+        if (source is null)
+            return shared;
+
+        var links = shortcutService.GetSettings(source)
+            .Where(s => s.Type == StorefrontCodes.ShortcutTypes.Link && !string.IsNullOrWhiteSpace(s.Url))
+            .ToList();
+        return shared with
+        {
+            StorefrontLinks = links.Count > 0 ? links : null,
+            StorefrontWorkingHours = source.IsWorkingHoursEnabled || source.WorkingHoursJson is not null ? StorefrontWorkingHours.ToSettings(source) : null,
+        };
+    }
+
     private async Task<SocialAssistantSettingsResponse> ToResponseAsync(Guid companyId, SocialAssistantSetting? saved, CancellationToken cancellationToken)
     {
         var setting = saved ?? new SocialAssistantSetting { CompanyId = companyId };
@@ -328,8 +356,9 @@ internal sealed class SocialAssistantSettingService(
                 setting.IsComplaintRecordEnabled,
                 setting.IsOrderEnabled,
                 setting.IsAddToCartButtonsEnabled,
-                setting.IsOrderButtonsEnabled),
-            SocialAssistantWidgets.Describe(storefront));
+                setting.IsOrderButtonsEnabled,
+                setting.IsChannelPhoneVerified),
+            await DescribeSharedAsync(companyId, storefront, cancellationToken));
     }
 
     /// <summary>Ürünleri okunabilen, şirkette açık siteler.</summary>

@@ -158,7 +158,18 @@ internal static class SocialOrderOptions
             return new SocialOrderChoice(offered.Step, option.Payload, options);
         if (offered.Step == Steps.VerifyPhone && ReadCode(message.Text) is { } code)
             return new SocialOrderChoice(offered.Step, Payloads.With(Payloads.Code, code), options);
+        // Instagram'da düğmeler bilgisayarda görünmez: numaralı seçimde müşteri yalnız numarayı yazabilir ("2").
+        if (offered.Step != Steps.VerifyPhone && ReadNumber(message.Text) is { } number
+            && options.FirstOrDefault(o => o.Title.StartsWith(number + ". ", StringComparison.Ordinal)) is { } numbered)
+            return new SocialOrderChoice(offered.Step, numbered.Payload, options);
         return null;
+    }
+
+    /// <summary>Seçeneğin numarası: yalnız 1-2 haneli sayı (sonunda nokta / parantez olabilir); değilse null.</summary>
+    private static string? ReadNumber(string text)
+    {
+        var value = text.Trim().TrimEnd('.', ')').Trim();
+        return value.Length is >= 1 and <= 2 && value.All(char.IsAsciiDigit) && value.TrimStart('0') is { Length: > 0 } number ? number : null;
     }
 
     /// <summary>Doğrulama kodu: yalnız rakamlardan (arada boşluk / tire olabilir) 4-8 hane; değilse null.</summary>
@@ -244,9 +255,12 @@ internal static class SocialOrderPrompts
             SocialPromptKind.OrderChoice);
     }
 
-    public static SocialOrderPrompt Customer()
+    /// <summary>Bilgilerin sorusu; trustedPhone (WhatsApp numarası) varsa telefon sorulmaz, o numara kullanılır (kod gitmez).</summary>
+    public static SocialOrderPrompt Customer(string? trustedPhone = null)
         => new(SocialOrderOptions.Steps.Customer,
-            "Siparişiniz için adınızı, soyadınızı, cep telefonunuzu ve e-posta adresinizi yazar mısınız? Telefonunuza bir doğrulama kodu göndereceğiz.",
+            trustedPhone is null
+                ? "Siparişiniz için adınızı, soyadınızı, cep telefonunuzu ve e-posta adresinizi yazar mısınız? Telefonunuza bir doğrulama kodu göndereceğiz."
+                : $"Siparişiniz için adınızı, soyadınızı ve e-posta adresinizi yazar mısınız? Telefon olarak WhatsApp numaranızı ({StorefrontContactRules.FormatMobile(trustedPhone)}) kullanacağız; başka bir numara isterseniz onu da yazın.",
             [], SocialPromptKind.Ask);
 
     public static SocialOrderPrompt Verification(StorefrontPhoneVerificationCard verification)
@@ -297,7 +311,9 @@ internal static class SocialOrderPrompts
 
         return new SocialOrderPrompt(
             SocialOrderOptions.Steps.Products,
-            options.Count == 1 ? "Sepete eklemek isterseniz aşağıdaki düğmeye dokunun." : "Sepete eklemek istediğiniz ürünün numarasına dokunun.",
+            options.Count == 1
+                ? "Sepete eklemek isterseniz aşağıdaki düğmeye dokunun ya da ürünün numarasını yazın."
+                : "Sepete eklemek istediğiniz ürünün numarasına dokunun ya da numarasını yazın (örn. 1).",
             options.Take(turn.Request.Channel.MaxQuickReplies).ToList(),
             SocialPromptKind.CartChoice);
     }
@@ -398,7 +414,7 @@ internal sealed class SocialAssistantOrderButtons(
                     await checkoutTools.RunToolAsync(SocialAssistantCheckoutTools.UseSavedCustomerTool, null, turn, cancellationToken);
                     break;
                 case SocialOrderOptions.Payloads.NewCustomer:
-                    turn.CheckoutPrompt = SocialOrderPrompts.Customer();
+                    turn.CheckoutPrompt = SocialOrderPrompts.Customer(turn.TrustedPhone);
                     break;
                 case SocialOrderOptions.Payloads.ResendCode:
                     await checkoutTools.RunToolAsync(SocialAssistantCheckoutTools.ResendCodeTool, null, turn, cancellationToken);

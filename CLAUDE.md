@@ -2860,6 +2860,18 @@ Pazaryeri soruları ve site sohbetleri (ileride sosyal medya) tek listede. Ekran
         - Düğmeli cevapta puan sorulmaz (Instagram'da hızlı cevaplar yalnız son mesajda durur). Yeni sipariş adımı: kartın metni
           `SocialOrderPrompts`'a, düğme kodu `SocialOrderOptions.Payloads`'a ve `SocialAssistantOrderButtons`'a eklenir. Script:
           `SocialAssistant/2026-12-22/AddSocialAssistantOrderButtons.sql` (gömülü, API açılırken kurulur).
+      - **WhatsApp numarası doğrulanmış sayılır, ona SMS kodu gitmez (2026-12-23, kullanıcı isteği; `IsChannelPhoneVerified`,
+        varsayılan açık, Ayarlar → Sipariş İşlemleri):** numarayı kanal verir (`SocialThread.ChannelPhone`, WhatsApp'ta wa_id;
+        Instagram'da null). `SocialAssistantTurn.TrustedPhone` oturumda (`Session`) her mesajda doğrulanmış yazılır (başka numara
+        doğrulanmadıysa; iade / iptalin "az önce doğrulandı" şartı da geçer); müşteri sonradan WhatsApp numarasını verirse
+        `TrustPhone` (save_customer, request_order_code) aynısını yapar. Başka numaraya kod yine gider; Web Sitesi AI Asistanı'nın
+        doğrulama servisi değişmez. Numara ayardan bağımsız olarak müşterinin telefonudur (`VisitorPhone`; sitedeki üyeliği onunla
+        bulunur, asistan telefon sormaz). Script: `SocialAssistant/2026-12-23/AddSocialAssistantChannelPhone.sql` (gömülü).
+      - Instagram hızlı cevapları bilgisayarda göstermez (Meta sınırı): numaralı seçimde ("1. Ürün") yalnız numara yazan mesaj da
+        düğme sayılır (`SocialOrderOptions.Match` → `ReadNumber`), AI'a gitmez; ürün adımının metni "ya da numarasını yazın" der.
+      - Ayar ekranı Web Sitesi AI Asistanı'ndan kopyalanacakları `Shared`'da verir (`StorefrontLinks`: adresli link yönlendirmeleri,
+        `StorefrontWorkingHours`; `DescribeSharedAsync`: ürün sitesinin asistanı, site yoksa şirketin tek asistanı). Kopyalamayı client
+        yapar, kayıt normal ayar kaydıdır.
   - Script sırası: `Migrations/SocialAssistant/2026-12-17/AddSocialAssistant.sql` (gömülü, API açılırken kurulur) → API → client →
     `AddSocialAssistantMenus.sql` (menü, rol, uygulama kaydı, lisanslar, AI modeli). Menü scripti çalışmadan Instagram mesajları
     Sohbetler'de görünmez.

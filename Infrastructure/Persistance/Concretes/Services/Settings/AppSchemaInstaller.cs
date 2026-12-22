@@ -112,6 +112,7 @@ namespace Persistance.Concretes.Services.Settings
             "SocialAssistantOrdering.Fields.sql",
             // SocialAssistant.Tables'tan sonra: kolonlar tablolara eklenir.
             "SocialAssistantOrderButtons.Fields.sql",
+            "SocialAssistantChannelPhone.Fields.sql",
         ];
 
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);

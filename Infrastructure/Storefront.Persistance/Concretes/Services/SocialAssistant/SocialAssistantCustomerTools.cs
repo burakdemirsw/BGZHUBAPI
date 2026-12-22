@@ -43,6 +43,8 @@ internal sealed class SocialAssistantCustomerTools(IStorefrontLeadService leadSe
             builder.AppendLine("TALEP ALMA");
             builder.AppendLine($"- Müşteri teklif, özel fiyat çalışması, randevu, demo, toplantı, keşif ya da geri aranmak isterse ne istediğini anla (belli değilse bir kısa soru sor), adını soyadını ve cep telefonunu iste; yazınca {SaveLeadTool} ile kaydet. E-posta, uygun zaman ve açıklama isteğe bağlıdır, yazarsa ekle.");
             builder.AppendLine($"- Talep yalnız {SaveLeadTool} \"saved\" dönünce kaydedilir: ondan önce \"talebinizi aldım\" deme. Aynı konu için yeniden kaydetme.");
+            if (turn.Request.Thread.ChannelPhone is not null)
+                builder.AppendLine($"- Müşteri WhatsApp'tan yazıyor, numarası bellidir: telefonunu isteme, {SaveLeadTool}'da phone'u boş bırak (WhatsApp numarası kaydedilir). Başka numara verirse onu yaz.");
             builder.AppendLine("- Randevu kesinleştiremezsin: uygun zaman tercihtir, ekip dönüşünde netleşir. Ne zaman aranacağına söz verme.");
             if (setting.IsOperatorRequestEnabled)
                 builder.AppendLine("- Çözemediğin soru, şikâyet ya da süren bir işteki sorun için talep kaydetme; onun yolu yetkiliye bırakmaktır.");
@@ -52,7 +54,8 @@ internal sealed class SocialAssistantCustomerTools(IStorefrontLeadService leadSe
         {
             builder.AppendLine();
             builder.AppendLine("MÜŞTERİ BİLGİLERİ");
-            var phone = state.CustomerPhone ?? state.VerifiedPhone;
+            // WhatsApp'ta numara bellidir (mesajı yazan numara): sorulmaz.
+            var phone = state.CustomerPhone ?? state.VerifiedPhone ?? turn.Request.Thread.ChannelPhone;
             if (phone is not null)
                 builder.AppendLine("- Müşterinin telefonu kayıtlı; yeniden isteme.");
             else if (setting.IsPhoneAsked)
