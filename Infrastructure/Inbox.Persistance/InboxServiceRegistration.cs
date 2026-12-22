@@ -12,6 +12,7 @@ using Inbox.Persistance.Concretes.Services.Adapters;
 using Inbox.Persistance.Concretes.Services.Complaints;
 using Inbox.Persistance.Concretes.Services.Conversations;
 using Inbox.Persistance.Concretes.Services.Projection;
+using Inbox.Persistance.Concretes.Services.Reports;
 using Inbox.Persistance.Context;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -45,6 +46,9 @@ public static class InboxServiceRegistration
         services.AddScoped<InboxAccessService>();
         services.AddScoped<IInboxService, InboxService>();
         services.AddScoped<IInboxBulkService, InboxBulkService>();
+
+        // Sosyal Medya AI Asistanı'nın raporu: doğrudan mesajlar (Instagram, WhatsApp) Sohbetler'in tablolarından sayılır.
+        services.AddScoped<IInboxDirectReportService, InboxDirectReportService>();
 
         // Müşteri şikâyetleri: panelden ve konuşmayı yürüten AI'dan (site asistanı) kaydedilir.
         services.AddScoped<IInboxComplaintService, InboxComplaintService>();

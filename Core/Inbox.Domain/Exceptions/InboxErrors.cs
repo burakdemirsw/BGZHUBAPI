@@ -28,4 +28,8 @@ public static class InboxErrors
     public static AppException ComplaintTypeInUse => new("INBOX_011", "Bu tipte kayıtlı şikâyet var; silmek yerine pasif yapın.", (int)HttpStatusCode.Conflict);
     public static AppException ComplaintTextInvalid(string field, int max) => new("INBOX_012", $"{field} boş olamaz, en fazla {max} karakter olabilir.", (int)HttpStatusCode.BadRequest);
     public static AppException ComplaintAccessDenied => new("INBOX_013", "Sohbetler'de görebildiğiniz bir hesap yok.", (int)HttpStatusCode.Forbidden);
+
+    // Sosyal medya raporu
+    public static AppException DirectReportAccessDenied => new("INBOX_019", "Sohbetler'de görebildiğiniz bir sosyal medya hesabı yok.", (int)HttpStatusCode.Forbidden);
+    public static AppException ReportRangeInvalid(int maxDays) => new("INBOX_020", $"Başlangıç tarihi bitişten sonra olamaz; rapor en fazla {maxDays} günlük olabilir.", (int)HttpStatusCode.BadRequest);
 }

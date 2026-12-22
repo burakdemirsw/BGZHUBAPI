@@ -1,0 +1,6 @@
+Sürüm 1.0.0.244 - 23.12.2026 00:52
+
+Sosyal Medya AI Asistanı
+- Sosyal medya raporu eklendi (Genel Bakış'taki kutu): dönemin Instagram ve WhatsApp yazışmaları, yapay zekânın tek başına
+  cevapladığı yazışmaların oranı, yapay zekâ ve temsilci mesajları, cevap bekleyen yazışmalar, kanallara göre dağılım ve
+  günlük seyir. Yalnız Sohbetler'de görebildiğiniz hesaplar sayılır, gizlenen yazışmalar sayılmaz.
