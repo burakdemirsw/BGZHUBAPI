@@ -42,6 +42,12 @@ namespace OrderTracking.Persistance.Concretes.Services
 
         private static readonly TimeSpan PhoneAttemptWindow = TimeSpan.FromMinutes(15);
 
+        /// <summary>
+        /// Aynı siparişe bu kadar yanlış SMS kodu girilince kodla doğrulama <see cref="PhoneAttemptWindow"/> boyunca kapanır.
+        /// Kod 6 hanelidir; sınır olmadan süresi içinde farklı IP'lerden denenebilirdi.
+        /// </summary>
+        private const int CodeAttemptLimit = 5;
+
         /// <summary>Şirket internetten iade talebi almıyorsa müşteriye gösterilen gerekçe.</summary>
         private const string ReturnRequestDisabledReason =
             "Bu mağaza internetten iade talebi almıyor. İade için mağazayla iletişime geçebilirsiniz.";
@@ -207,11 +213,28 @@ namespace OrderTracking.Persistance.Concretes.Services
             string key,
             CancellationToken cancellationToken = default)
         {
+            var attemptKey = $"order-tracking-code:{companyId:N}:{extensionId:N}:{orderNumber.Trim().ToUpperInvariant()}";
+            var failedAttempts = _cache.TryGetValue(attemptKey, out int failed) ? failed : 0;
+            if (failedAttempts >= CodeAttemptLimit)
+                throw AppErrors.OrderTrackingCodeAttemptsExceeded;
+
             var order = await _orderReader.ReadAsync(companyId, extensionId, orderNumber, cancellationToken);
 
-            await _verificationCodeService.VerifyAsync(
-                new VerifyVerificationCodeRequest(companyId, extensionId, orderNumber.Trim(), key));
+            try
+            {
+                await _verificationCodeService.VerifyAsync(
+                    new VerifyVerificationCodeRequest(companyId, extensionId, orderNumber.Trim(), key));
+            }
+            catch (AppException ex) when (ex.ErrorCode == AppErrors.VerificationCodeInvalid.ErrorCode)
+            {
+                failedAttempts++;
+                _cache.Set(attemptKey, failedAttempts, PhoneAttemptWindow);
+                if (failedAttempts >= CodeAttemptLimit)
+                    throw AppErrors.OrderTrackingCodeAttemptsExceeded;
+                throw;
+            }
 
+            _cache.Remove(attemptKey);
             var returnEligibility = await ResolveReturnEligibilityAsync(companyId, extensionId, order, cancellationToken);
 
             return MapToDetail(order, returnEligibility);

@@ -68,7 +68,8 @@ builder.Services.AddCors(options =>
 });
 
 // Müşteriye açık uçlar: IP başına dakikada istek sınırı; her kural ayrı sayılır. Aynı IP'yi birden çok müşteri paylaşabilir
-// (mobil operatör, mağaza / ofis ağı).
+// (mobil operatör, mağaza / ofis ağı). İstemcinin IP'si görünmüyorsa bütün istemciler kuralın ortak sayacındadır
+// (LimitPerClient); ortak sınır bugünkü en yoğun dakikanın yaklaşık 10 katıdır (2026-12-22 ölçümü).
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -78,28 +79,49 @@ builder.Services.AddRateLimiter(options =>
             ApiResponse<object>.Fail("Çok fazla istek gönderildi; biraz sonra tekrar deneyin.", StatusCodes.Status429TooManyRequests),
             cancellationToken);
     };
-    options.AddPolicy(StorefrontChatController.RateLimitPolicyName, httpContext => LimitPerIp(httpContext, 60));
+    options.AddPolicy(StorefrontChatController.RateLimitPolicyName, httpContext => LimitPerClient(httpContext, 60, 1200));
     // Açık her sohbet dakikada en az 12 kez yoklar; ziyaretçinin mesajıyla aynı sayaçta olsaydı 5 açık sohbet sınırı doldururdu
-    options.AddPolicy(StorefrontChatController.BackgroundRateLimitPolicyName, httpContext => LimitPerIp(httpContext, 600));
-    options.AddPolicy(StorefrontChatController.SizeAdviceRateLimitPolicyName, httpContext => LimitPerIp(httpContext, 60));
-    options.AddPolicy(OrderTrackingController.UsageRateLimitPolicyName, httpContext => LimitPerIp(httpContext, 60));
-    // Sipariş takipte telefonla doğrulama: numara denemesi yapılamasın
-    options.AddPolicy(OrderTrackingController.PhoneVerifyRateLimitPolicyName, httpContext => LimitPerIp(httpContext, 10));
-    options.AddPolicy(OrderTrackingPromotionController.RateLimitPolicyName, httpContext => LimitPerIp(httpContext, 60));
+    options.AddPolicy(StorefrontChatController.BackgroundRateLimitPolicyName, httpContext => LimitPerClient(httpContext, 600, 6000));
+    // Ortak sayaç 60 iken 15-17.12'de ~4.000 istek 429 aldı
+    options.AddPolicy(StorefrontChatController.SizeAdviceRateLimitPolicyName, httpContext => LimitPerClient(httpContext, 60, 600));
+    options.AddPolicy(OrderTrackingController.UsageRateLimitPolicyName, httpContext => LimitPerClient(httpContext, 60, 600));
+    // Sipariş takipte doğrulama (SMS kodu ya da telefon numarası): kod / numara denemesi yapılamasın (sipariş başına sınır serviste)
+    options.AddPolicy(OrderTrackingController.PhoneVerifyRateLimitPolicyName, httpContext => LimitPerClient(httpContext, 10, 100));
+    // Sipariş takipte sipariş arama: sipariş numarası taraması yapılamasın
+    options.AddPolicy(OrderTrackingController.LookupRateLimitPolicyName, httpContext => LimitPerClient(httpContext, 30, 300));
+    // Sipariş takipte doğrulama SMS'i: SMS yağdırma / masraf (aynı siparişe tekrar gönderim aralığı serviste)
+    options.AddPolicy(OrderTrackingController.SmsCodeRateLimitPolicyName, httpContext => LimitPerClient(httpContext, 5, 30));
+    // Sipariş takip sayfasının öteki herkese açık uçları (bir sayfa açılışı birkaç istek atar)
+    options.AddPolicy(OrderTrackingController.PublicRateLimitPolicyName, httpContext => LimitPerClient(httpContext, 120, 2000));
+    options.AddPolicy(OrderTrackingPromotionController.RateLimitPolicyName, httpContext => LimitPerClient(httpContext, 60, 600));
     // API belgesinin girişi: şifre denemesi yapılamasın
-    options.AddPolicy(ApiDocsAccess.RateLimitPolicyName, httpContext => LimitPerIp(httpContext, 10));
+    options.AddPolicy(ApiDocsAccess.RateLimitPolicyName, httpContext => LimitPerClient(httpContext, 10, 20));
     // Şifremi unuttum: kod denemesi ve mail yağdırma yapılamasın
-    options.AddPolicy(AuthController.PasswordResetRateLimitPolicyName, httpContext => LimitPerIp(httpContext, 10));
+    options.AddPolicy(AuthController.PasswordResetRateLimitPolicyName, httpContext => LimitPerClient(httpContext, 10, 30));
+    // Giriş: şifre denemesi (aynı ofisten giren birkaç kullanıcı sığar; hesap başına kademeli bekleme LoginAttemptGuard'da)
+    options.AddPolicy(AuthController.LoginRateLimitPolicyName, httpContext => LimitPerClient(httpContext, 20, 200));
+    // İki adımlı giriş: kod denemesi ve kod maili (kod başına deneme sınırı serviste)
+    options.AddPolicy(AuthController.TwoFactorRateLimitPolicyName, httpContext => LimitPerClient(httpContext, 10, 100));
+    // Kayıt: her kayıt şirket açar; saatlik sınır
+    options.AddPolicy(AuthController.RegisterRateLimitPolicyName, httpContext => LimitPerClient(httpContext, 10, 50, TimeSpan.FromHours(1)));
+    options.AddPolicy(AuthController.RefreshTokenRateLimitPolicyName, httpContext => LimitPerClient(httpContext, 60, 1000));
 
-    static RateLimitPartition<string> LimitPerIp(HttpContext httpContext, int permitLimit) =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            ClientIp.Get(httpContext)?.ToString() ?? "unknown",
+    // İstemcinin gerçek IP'si görünüyorsa IP başına perIpLimit. Görünmüyorsa (adres iç ağdan: ağ geçidi / proxy X-Forwarded-For
+    // yazmıyor; 2026-12-22'de bütün istekler 192.168.2.1'den geliyordu) bütün istemciler aynı adresten görünür; IP başına sınır
+    // herkesi birlikte sayıp müşterileri engellerdi. O zaman tek ortak sayaç sharedLimit ile yalnız toplu saldırıyı keser.
+    static RateLimitPartition<string> LimitPerClient(HttpContext httpContext, int perIpLimit, int sharedLimit, TimeSpan? window = null)
+    {
+        var ip = ClientIp.Get(httpContext);
+        var isShared = ip is null || ClientIp.IsLocalNetwork(ip);
+        return RateLimitPartition.GetFixedWindowLimiter(
+            isShared ? "shared" : ip!.ToString(),
             _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = permitLimit,
-                Window = TimeSpan.FromMinutes(1),
+                PermitLimit = isShared ? sharedLimit : perIpLimit,
+                Window = window ?? TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
             });
+    }
 });
 
 // SignalR

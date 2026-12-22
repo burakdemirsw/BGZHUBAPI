@@ -15,6 +15,18 @@ public class AuthController : ControllerBase
     /// <summary>Şifre sıfırlama uçlarının IP başına istek sınırı (Program.cs)</summary>
     public const string PasswordResetRateLimitPolicyName = "PasswordReset";
 
+    /// <summary>Giriş: şifre denemesi yapılamasın (IP başına dakikada sınır, Program.cs).</summary>
+    public const string LoginRateLimitPolicyName = "auth-login";
+
+    /// <summary>İki adımlı giriş: kod denemesi ve mail yağdırma yapılamasın.</summary>
+    public const string TwoFactorRateLimitPolicyName = "auth-two-factor";
+
+    /// <summary>Kayıt: her kayıt şirket ve kullanıcı açar; aynı IP'den toplu kayıt yapılamasın (saatlik sınır).</summary>
+    public const string RegisterRateLimitPolicyName = "auth-register";
+
+    /// <summary>Oturum yenileme: açık panel kendisi çağırır, sınır geniştir.</summary>
+    public const string RefreshTokenRateLimitPolicyName = "auth-refresh-token";
+
     private const int MaxEmailLength = 254;
 
     private readonly IAuthService _authService;
@@ -33,6 +45,7 @@ public class AuthController : ControllerBase
     /// <c>twoFactor</c> dolu gelir; giriş <c>two-factor/verify</c> ile tamamlanır.
     /// </summary>
     [AllowAnonymous]
+    [EnableRateLimiting(LoginRateLimitPolicyName)]
     [HttpPost("login")]
     public async Task<ActionResult<ApiResponse<AuthResponse>>> LoginAsync([FromBody] LoginRequest request, CancellationToken cancellationToken)
     {
@@ -51,6 +64,7 @@ public class AuthController : ControllerBase
     /// İki adımlı girişte e-postaya gelen kodu doğrular, AccessToken ve RefreshToken döner.
     /// </summary>
     [AllowAnonymous]
+    [EnableRateLimiting(TwoFactorRateLimitPolicyName)]
     [HttpPost("two-factor/verify")]
     public async Task<ActionResult<ApiResponse<AuthResponse>>> VerifyTwoFactorAsync([FromBody] VerifyTwoFactorRequest request)
     {
@@ -67,6 +81,7 @@ public class AuthController : ControllerBase
     /// İki adımlı girişte yeni kod gönderir; önceki kod geçersiz olur, sonraki doğrulama yeni <c>challengeId</c> ile yapılır.
     /// </summary>
     [AllowAnonymous]
+    [EnableRateLimiting(TwoFactorRateLimitPolicyName)]
     [HttpPost("two-factor/resend")]
     public async Task<ActionResult<ApiResponse<TwoFactorChallengeResponse>>> ResendTwoFactorAsync([FromBody] ResendTwoFactorRequest request)
     {
@@ -107,6 +122,7 @@ public class AuthController : ControllerBase
     /// Yeni kullanıcı kaydı yapar, AccessToken ve RefreshToken döner.
     /// </summary>
     [AllowAnonymous]
+    [EnableRateLimiting(RegisterRateLimitPolicyName)]
     [HttpPost("register")]
     public async Task<ActionResult<ApiResponse<AuthResponse>>> RegisterAsync([FromBody] RegisterRequest request, CancellationToken cancellationToken)
     {
@@ -132,6 +148,7 @@ public class AuthController : ControllerBase
     /// RefreshToken ile yeni AccessToken ve RefreshToken alır.
     /// </summary>
     [AllowAnonymous]
+    [EnableRateLimiting(RefreshTokenRateLimitPolicyName)]
     [HttpPost("refresh-token")]
     public async Task<ActionResult<ApiResponse<AuthResponse>>> RefreshTokenAsync([FromBody] RefreshTokenRequest request, CancellationToken cancellationToken)
     {

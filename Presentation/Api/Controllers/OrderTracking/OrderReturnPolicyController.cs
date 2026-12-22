@@ -8,6 +8,7 @@ using Api.Common;
 using Api.Common.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using OrderTracking.Application.DTOs;
 using OrderTracking.Application.DTOs.Return;
 using OrderTracking.Application.Services;
@@ -59,6 +60,7 @@ public class OrderReturnPolicyController : ControllerBase
 
     /// <summary>İade formunda değişim ve hediye çekinin sunulup sunulmayacağı, hangi nedende fotoğraf isteneceği.</summary>
     [AllowAnonymous]
+    [EnableRateLimiting(OrderTrackingController.PublicRateLimitPolicyName)]
     [HttpPost("return-claim/options")]
     public async Task<ActionResult<ApiResponse<WmsReturnClaimOptionsResponse>>> GetOptionsAsync(
         [FromBody] WmsReturnClaimOptionsRequest request,
@@ -70,6 +72,7 @@ public class OrderReturnPolicyController : ControllerBase
 
     /// <summary>Seçilen sipariş satırlarının yerine istenebilecek beden / renkler; siteden anlık okunur. Doğrulama anahtarı ister.</summary>
     [AllowAnonymous]
+    [EnableRateLimiting(OrderTrackingController.PublicRateLimitPolicyName)]
     [HttpPost("return-claim/exchange-options")]
     public async Task<ActionResult<ApiResponse<List<WmsExchangeLineOptionsResponse>>>> GetExchangeOptionsAsync(
         [FromBody] WmsExchangeOptionsRequest request,
@@ -86,6 +89,7 @@ public class OrderReturnPolicyController : ControllerBase
 
     /// <summary>Bağlantının siparişindeki satırların yerine istenebilecek beden / renkler.</summary>
     [AllowAnonymous]
+    [EnableRateLimiting(OrderTrackingController.PublicRateLimitPolicyName)]
     [HttpPost("link/exchange-options")]
     public async Task<ActionResult<ApiResponse<List<WmsExchangeLineOptionsResponse>>>> GetLinkExchangeOptionsAsync(
         [FromBody] WmsExchangeOptionsByLinkRequest request,

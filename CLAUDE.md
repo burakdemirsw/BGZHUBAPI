@@ -275,6 +275,7 @@ AuthService.RefreshTokenLoginAsync()
 | Genel Nebim uçları | `Extension/nebim/run-proc` ve `nebim/post` adı verilen her prosedürü çalıştırır / Nebim'e yazar; ekran çağırmaz, yalnız Sistem Yöneticisi'ne açıktır (`[SystemAdminRequired]`). Ekranın Nebim işi kendi ucuyla yazılır |
 | Rol ve menü değiştirme | Bütün şirketlerde ortak tanımlar (`Roles`, `Menus`, `RoleMenus`) yalnız Sistem Yöneticisi'ne açık (`[SystemAdminRequired]`; okuma oturumlu herkese). Kullanıcıya rol verme / kaldırma (`RoleUsers`) `IRoleAssignmentAccessService`'ten geçer: Sistem Yöneticisi herkese her rolü; Şirket Yöneticisi yalnız kendi şirketinin kullanıcılarına, Sistem Yöneticisi rolü dışındakileri (`ROLEUSER_002/003`, `COMPANY_002`); diğerleri rol değiştiremez. Rol yazan yeni uç da bu denetimi çağırır |
 | Public endpoint'ler | Sadece `AuthController` → login, two-factor/verify, two-factor/resend, password-reset/request, password-reset/confirm, register, refresh-token |
+| Herkese açık uçların sınırı | Giriş istemeyen her uç `[EnableRateLimiting(…)]` taşır (politikalar `Program.cs`'te, adları controller sabitinde). Yeni politika `LimitPerClient(httpContext, ipBaşına, ortak)` ile yazılır: istemcinin IP'si görünüyorsa IP başına sayılır, görünmüyorsa (iç ağ adresi; 2026-12-22'de API bütün istekleri ağ geçidinden `192.168.2.1` görüyordu) bütün istemciler tek ortak sayaçtadır. IP'den bağımsız sınırlar serviste durur: hesap başına yanlış şifre (`ILoginAttemptGuard`, bellekte: 5. yanlışta 1 dk, 6.'da 5 dk, 7.'de 15 dk, sonrakilerde 30 dk bekleme; sayaç doğru girişte, şifre değişince ya da 24 saat sonra sıfırlanır; bekleme sürerken şifreye bakılmaz; 429 `AUTH_019` + `retryAfterSeconds` / `Retry-After`, client geri sayım gösterir; son 2 hakta `AUTH_001` mesajı kalan hakkı söyler), sipariş başına yanlış SMS kodu (`OrderTrackingService`, 15 dk'da 5, `ORDERTRACK_022`), sipariş başına SMS (`VerificationCodeService`, saatte 5, `VERIFICATION_007`). Giriş, iki adımlı giriş, kayıt, refresh-token ve sipariş takibin müşteri uçları (sorgulama, kod, doğrulama, iade) sınırlıdır |
 | JWT Claims | `NameIdentifier` (UserId), `Email`, `Name` (Ad Soyad) |
 
 ### Servis Konumu
@@ -1643,6 +1644,7 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   (`StorefrontWidget`: her Origin, yalnız POST, çerezsiz); istek sınırı IP başına dakikada (aşımda 429 + ApiResponse), üç ayrı
   sayaç: ziyaretçinin işlemleri (`storefront-chat`, 60; yeni uç yazılmazsa buna girer), widget'ın kendiliğinden attığı istekler
   (`storefront-chat-background`, 600: `config`, `history`, `typing`, `address-options`, `link-preview`, `page-tools`) ve `size-advice` (60).
+  İstemcinin IP'si görünmüyorsa (ağ geçidi) bütün sitelerin ziyaretçileri kuralın ortak sayacındadır: 1200 / 6000 / 600 (`LimitPerClient`).
   Widget'ın kendiliğinden / aralıklı attığı yeni uç `[EnableRateLimiting(BackgroundRateLimitPolicyName)]` alır; işlemlerle aynı
   sayaçta olursa aynı ağdaki birkaç açık sohbet (mobil operatörde IP ortaktır) herkesin mesajını engeller.
   Diğer sınırlar `StorefrontChat` ayar bölümünde (`MaxMessageLength`, `MaxMessagesPerSession`, `HistoryLimit`).

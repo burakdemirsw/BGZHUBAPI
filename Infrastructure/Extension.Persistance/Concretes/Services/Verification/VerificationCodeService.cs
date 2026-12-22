@@ -29,6 +29,12 @@ namespace Extension.Persistance.Concretes.Services.Verification
         /// <summary>Şirket ayarı tanımlı değilse aynı belge için iki kod isteği arasındaki en az süre (saniye).</summary>
         private const int DefaultResendIntervalSeconds = 60;
 
+        /// <summary>
+        /// Aynı belge için bir saatte üretilebilecek en çok kod. Kod herkese açık uçtan istenir ve siparişin telefonuna SMS
+        /// gider; aralık sınırı (<see cref="DefaultResendIntervalSeconds"/>) tek başına saatte 60 SMS'e izin verirdi.
+        /// </summary>
+        private const int HourlyCodeLimit = 5;
+
         /// <summary>Kod aralığı 000000-999999; geçerli kodlarla çakışırsa bu kadar kez yeniden denenir.</summary>
         private const int KeyGenerationAttemptLimit = 10;
 
@@ -59,6 +65,7 @@ namespace Extension.Persistance.Concretes.Services.Verification
             var settings = await _companySettingService.GetValuesAsync(request.CompanyId);
 
             await EnsureResendIntervalPassedAsync(request, referenceNumber, settings, now);
+            await EnsureHourlyLimitNotReachedAsync(request, referenceNumber, now);
 
             var entity = new VerificationCode
             {
@@ -287,6 +294,28 @@ namespace Extension.Persistance.Concretes.Services.Verification
 
             if (hasRecentCode)
                 throw AppErrors.VerificationCodeTooFrequent;
+        }
+
+        /// <summary>
+        /// Aynı belge için son bir saatte <see cref="HourlyCodeLimit"/> kod üretildiyse
+        /// <c>AppErrors.VerificationCodeHourlyLimit</c> fırlatır (şirket ayarından bağımsız).
+        /// </summary>
+        private async Task EnsureHourlyLimitNotReachedAsync(
+            CreateVerificationCodeRequest request,
+            string referenceNumber,
+            DateTime now)
+        {
+            var threshold = now.AddHours(-1);
+
+            var codesInLastHour = await _verificationCodeRepository
+                .GetWhere(x => x.CompanyId == request.CompanyId
+                            && x.ExtensionId == request.ExtensionId
+                            && x.ReferenceNumber == referenceNumber
+                            && x.CreatedDate > threshold, tracking: false)
+                .CountAsync();
+
+            if (codesInLastHour >= HourlyCodeLimit)
+                throw AppErrors.VerificationCodeHourlyLimit;
         }
 
         /// <summary>

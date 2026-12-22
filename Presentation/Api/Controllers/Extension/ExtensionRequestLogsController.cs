@@ -3,6 +3,7 @@ using Application.DTOs.Common;
 using Application.Services;
 using Extension.Application.DTOs.ExtensionRequestLog;
 using Extension.Application.Services;
+using Api.Common;
 using Api.Common.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -10,7 +11,9 @@ using Microsoft.AspNetCore.Mvc;
 namespace Api.Controllers.Extension;
 
 /// <summary>
-/// Extension (pazaryeri, website, kargo, Nebim) dış API çağrı logları ve kullanım raporu.
+/// Extension (pazaryeri, website, kargo, Nebim) dış API çağrı logları ve kullanım raporu. Log uçları (liste, ayrıntı,
+/// sohbetin çağrıları, hatalılar, silme) bütün şirketlerin logunu döndüğü için yalnız Sistem Yöneticisi'ne açıktır (ekranları
+/// Eklenti İstek Logları ve Sohbet Logları da yalnız onda); kullanım raporu şirkete göre süzülür.
 /// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
 [ApiController]
@@ -38,6 +41,7 @@ public class ExtensionRequestLogsController : ControllerBase
     /// <summary>
     /// Logları şirket/sağlayıcı/tool/başarı/konuşma/tarih filtresiyle sayfalı listeler (JSON gövdeleri olmadan).
     /// </summary>
+    [SystemAdminRequired]
     [HttpPost("paged")]
     public async Task<ActionResult<ApiResponse<PagedResult<ExtensionRequestLogSummaryResponse>>>> GetPagedAsync([FromBody] ExtensionRequestLogPagedRequest request, CancellationToken cancellationToken)
     {
@@ -48,6 +52,7 @@ public class ExtensionRequestLogsController : ControllerBase
     /// <summary>
     /// Logu request/response JSON'u ile getirir.
     /// </summary>
+    [SystemAdminRequired]
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ApiResponse<ExtensionRequestLogResponse>>> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -58,6 +63,7 @@ public class ExtensionRequestLogsController : ControllerBase
     /// <summary>
     /// Konuşmaya ait extension çağrılarını en yeni önce getirir.
     /// </summary>
+    [SystemAdminRequired]
     [HttpGet("by-conversation/{conversationId:guid}")]
     public async Task<ActionResult<ApiResponse<List<ExtensionRequestLogSummaryResponse>>>> GetByConversationIdAsync(Guid conversationId, CancellationToken cancellationToken)
     {
@@ -68,6 +74,7 @@ public class ExtensionRequestLogsController : ControllerBase
     /// <summary>
     /// Şirketin başarısız son extension çağrılarını getirir.
     /// </summary>
+    [SystemAdminRequired]
     [HttpGet("failed/{companyId:guid}")]
     public async Task<ActionResult<ApiResponse<List<ExtensionRequestLogSummaryResponse>>>> GetFailedLogsAsync(Guid companyId, [FromQuery] int limit = 100, CancellationToken cancellationToken = default)
     {
@@ -78,6 +85,7 @@ public class ExtensionRequestLogsController : ControllerBase
     /// <summary>
     /// Logu siler.
     /// </summary>
+    [SystemAdminRequired]
     [HttpPost("delete/{id:guid}")]
     public async Task<ActionResult<ApiResponse<object>>> DeleteAsync(Guid id, CancellationToken cancellationToken)
     {

@@ -1,4 +1,5 @@
 using Ai.Application.DTOs.Message;
+using Api.Common;
 using Application.DTOs.Common;
 using Api.Common.Models;
 using Ai.Application.Repositories;
@@ -10,7 +11,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Api.Controllers;
 
+/// <summary>
+/// AI sohbet mesajlarının genel kayıt uçları. Hiçbir ekran kullanmıyor ve şirket ayrımı yapmıyor (her şirketin mesajını
+/// okur / yazar); bu yüzden yalnız Sistem Yöneticisi'ne açıktır. Ekranlar mesajları kendi uçlarından (şirket denetimli) okur.
+/// </summary>
 [Authorize(AuthenticationSchemes = "Admin")]
+[SystemAdminRequired]
 [ApiController]
 [Route("api/[controller]")]
 public class MessagesController : ControllerBase

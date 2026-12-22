@@ -1,6 +1,7 @@
 using Ai.Application.Services;
 using System.Security.Claims;
 using Application.DTOs.Common;
+using Application.Services;
 using Extension.Application.DTOs.MarketplaceQuestions;
 using Extension.Application.Services.MarketplaceQuestions;
 using Api.Common;
@@ -29,6 +30,7 @@ public class MarketplaceQuestionController : ControllerBase
     private readonly IMarketplaceQuestionKnowledgeSourceService _knowledgeService;
     private readonly IMarketplaceQuestionAiModelMappingService _modelMappingService;
     private readonly IMarketplaceQuestionReportService _reportService;
+    private readonly ICompanyAccessService _companyAccess;
 
     public MarketplaceQuestionController(
         IMarketplaceQuestionService questionService,
@@ -37,9 +39,11 @@ public class MarketplaceQuestionController : ControllerBase
         IMarketplaceQuestionAiSettingService aiSettingService,
         IMarketplaceQuestionKnowledgeSourceService knowledgeService,
         IMarketplaceQuestionAiModelMappingService modelMappingService,
-        IMarketplaceQuestionReportService reportService)
+        IMarketplaceQuestionReportService reportService,
+        ICompanyAccessService companyAccess)
     {
         _reportService = reportService;
+        _companyAccess = companyAccess;
         _questionService = questionService;
         _syncService = syncService;
         _answerService = answerService;
@@ -65,6 +69,7 @@ public class MarketplaceQuestionController : ControllerBase
     [HttpGet("by-company/{companyId:guid}/platforms")]
     public async Task<ActionResult<ApiResponse<MarketplaceQuestionPlatformSummaryResponse>>> GetPlatformsAsync(Guid companyId, CancellationToken cancellationToken)
     {
+        await _companyAccess.EnsureCanAccessCompanyAsync(CurrentUserId, companyId, cancellationToken);
         var data = await _questionService.GetPlatformsAsync(companyId, cancellationToken);
         return Ok(ApiResponse<MarketplaceQuestionPlatformSummaryResponse>.Success(data, data.Platforms.Count));
     }
@@ -78,6 +83,7 @@ public class MarketplaceQuestionController : ControllerBase
     [HttpPost("paged")]
     public async Task<ActionResult<ApiResponse<PagedResult<MarketplaceQuestionListItemResponse>>>> GetPagedAsync([FromBody] MarketplaceQuestionListRequest request, CancellationToken cancellationToken)
     {
+        await _companyAccess.EnsureCanAccessCompanyAsync(CurrentUserId, request.CompanyId, cancellationToken);
         var data = await _questionService.GetPagedAsync(request, cancellationToken);
         return Ok(ApiResponse<PagedResult<MarketplaceQuestionListItemResponse>>.Success(data, data.TotalCount));
     }
@@ -89,6 +95,8 @@ public class MarketplaceQuestionController : ControllerBase
     public async Task<ActionResult<ApiResponse<MarketplaceQuestionDetailResponse>>> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         var data = await _questionService.GetByIdAsync(id, cancellationToken);
+        // Soru başka şirketinse gösterilmez (Sistem Yöneticisi hariç)
+        await _companyAccess.EnsureCanAccessCompanyAsync(CurrentUserId, data.CompanyId, cancellationToken);
         return Ok(ApiResponse<MarketplaceQuestionDetailResponse>.Success(data));
     }
 
@@ -330,7 +338,9 @@ public class MarketplaceQuestionController : ControllerBase
     [HttpGet("providers")]
     public async Task<ActionResult<ApiResponse<List<MarketplaceQuestionProviderResponse>>>> GetProvidersAsync([FromQuery] Guid? companyId, CancellationToken cancellationToken)
     {
-        var data = await _syncService.GetProvidersAsync(companyId, cancellationToken);
+        // Sistem Yöneticisi dışındakiler yalnız kendi şirketinin bağlantılarını görür
+        var scope = await _companyAccess.ResolveCompanyScopeAsync(CurrentUserId, companyId, cancellationToken);
+        var data = await _syncService.GetProvidersAsync(scope, cancellationToken);
         return Ok(ApiResponse<List<MarketplaceQuestionProviderResponse>>.Success(data, data.Count));
     }
 
@@ -342,13 +352,15 @@ public class MarketplaceQuestionController : ControllerBase
     [HttpPost("sync")]
     public async Task<ActionResult<ApiResponse<List<MarketplaceQuestionSyncResult>>>> SyncAsync([FromBody] MarketplaceQuestionSyncRequest request, CancellationToken cancellationToken)
     {
+        await _companyAccess.EnsureCanAccessCompanyAsync(CurrentUserId, request.CompanyId, cancellationToken);
         var data = await _syncService.SyncCompanyAsync(request, cancellationToken);
         return Ok(ApiResponse<List<MarketplaceQuestionSyncResult>>.Success(data, data.Count));
     }
 
     /// <summary>
-    /// Şirket + pazaryeri bazında senkron durumlarını sayfalı listeler (CompanyId boşsa tüm şirketler).
+    /// Şirket + pazaryeri bazında senkron durumlarını sayfalı listeler (CompanyId boşsa tüm şirketler); yalnız Sistem Yöneticisi.
     /// </summary>
+    [SystemAdminRequired]
     [HttpPost("sync-states/paged")]
     public async Task<ActionResult<ApiResponse<PagedResult<MarketplaceQuestionSyncStateResponse>>>> GetSyncStatesPagedAsync([FromBody] PaginationRequest request, CancellationToken cancellationToken)
     {
@@ -357,8 +369,9 @@ public class MarketplaceQuestionController : ControllerBase
     }
 
     /// <summary>
-    /// Şirket + pazaryeri senkronunu açar/kapatır ve çalışma aralığını değiştirir.
+    /// Şirket + pazaryeri senkronunu açar/kapatır ve çalışma aralığını değiştirir; yalnız Sistem Yöneticisi.
     /// </summary>
+    [SystemAdminRequired]
     [HttpPut("sync-states/{companyExtensionId:guid}")]
     public async Task<ActionResult<ApiResponse<object>>> UpdateSyncStateAsync(Guid companyExtensionId, [FromBody] UpdateMarketplaceQuestionSyncStateRequest request, CancellationToken cancellationToken)
     {

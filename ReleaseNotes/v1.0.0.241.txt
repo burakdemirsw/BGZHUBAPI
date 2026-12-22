@@ -1,0 +1,17 @@
+Sürüm 1.0.0.241 - 23.12.2026 00:12
+
+Giriş
+- Giriş, kayıt ve doğrulama kodu ekranlarına çok sık istek gönderilmesi sınırlandı (otomatik deneme ve taramaya karşı).
+
+Sipariş Takip & İade - Müşteri sayfası
+- Bir siparişe bir saatte en çok 5 doğrulama kodu (SMS) gönderiliyor; müşterinin telefonuna art arda SMS gitmiyor.
+- Bir siparişe kısa sürede 5 kez yanlış kod girilirse kodla doğrulama 15 dakika kapanıyor.
+- Sipariş sorgulama ve sayfanın öteki adımlarına çok sık istek gönderilmesi sınırlandı (sipariş numarası taramasına karşı).
+
+Web Sitesi AI Asistanı
+- Bütün sitelerin ziyaretçileri aynı istek sınırını paylaştığından yoğun anlarda sohbet ve Bedenimi Bul "çok fazla istek"
+  uyarısı verebiliyordu (15-17 Aralık'ta Bedenimi Bul'da yaşandı). Sınır yükseltildi, ziyaretçiler birbirini engellemiyor.
+
+Yetkiler
+- Pazaryeri soruları, AI mesaj kayıtları ve eklenti istek kayıtları yalnız kendi şirketinin kayıtlarını döndürüyor; kayıt
+  ekranları yalnız Sistem Yöneticisi'ne açık.

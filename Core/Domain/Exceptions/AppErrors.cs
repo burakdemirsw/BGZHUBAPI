@@ -778,12 +778,18 @@ namespace Domain.Exceptions
         /// <summary>Mağaza bu doğrulama yolunu kapattı (Ayarlar → Doğrulama ve Erişim → Doğrulama yöntemi); sayfa öteki yolu gösterir.</summary>
         public static AppException OrderTrackingVerifyMethodDisabled => new("ORDERTRACK_021", "Bu doğrulama yöntemi mağazada kullanılmıyor; sayfayı yenileyip siparişinizi diğer yöntemle doğrulayın.", (int)HttpStatusCode.BadRequest);
 
+        /// <summary>Aynı siparişe kısa sürede çok yanlış SMS kodu girildi; bir süre kodla doğrulama kapalıdır (kod tahmini yapılamasın).</summary>
+        public static AppException OrderTrackingCodeAttemptsExceeded => new("ORDERTRACK_022", "Çok fazla yanlış kod girildi, lütfen bir süre sonra yeni kod isteyip tekrar deneyin.", (int)HttpStatusCode.TooManyRequests);
+
         // ── Müşteri doğrulama kodu (SMS) ──
         public static AppException VerificationCodeNotFound => new("VERIFICATION_001", "Doğrulama kodu bulunamadı.", (int)HttpStatusCode.NotFound);
         public static AppException VerificationCodeInvalid => new("VERIFICATION_002", "Doğrulama kodu geçersiz veya artık kullanılamaz.", (int)HttpStatusCode.BadRequest);
         public static AppException VerificationCodeReferenceRequired => new("VERIFICATION_003", "Doğrulama kodu için belge numarası (ReferenceNumber) zorunludur.", (int)HttpStatusCode.BadRequest);
         public static AppException VerificationCodeExpired => new("VERIFICATION_005", "Doğrulama kodunun süresi doldu, yeni kod isteyin.", (int)HttpStatusCode.BadRequest);
         public static AppException VerificationCodeTooFrequent => new("VERIFICATION_006", "Aynı belge için çok sık kod istendi, lütfen biraz bekleyin.", (int)HttpStatusCode.TooManyRequests);
+
+        /// <summary>Aynı belgeye bir saatte gönderilebilecek kod sayısı doldu (müşterinin telefonuna SMS yağdırılmasın).</summary>
+        public static AppException VerificationCodeHourlyLimit => new("VERIFICATION_007", "Bu sipariş için bir saatte gönderilebilecek kod sayısı doldu, lütfen daha sonra tekrar deneyin.", (int)HttpStatusCode.TooManyRequests);
 
         /// <summary>
         /// Benzersiz 6 haneli kod üretilemediğinde (aynı şirket + sağlayıcıda tüm denemeler çakıştı).

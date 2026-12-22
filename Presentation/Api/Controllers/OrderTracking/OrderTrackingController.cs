@@ -44,8 +44,20 @@ public class OrderTrackingController : ControllerBase
 {
     public const string UsageRateLimitPolicyName = "order-tracking-usage";
 
-    /// <summary>Telefonla doğrulama: numara denemesi yapılamasın diye IP başına sınır (sipariş başına sınır serviste).</summary>
+    /// <summary>
+    /// Doğrulama: SMS kodu ve telefon numarası denemesi yapılamasın diye IP başına sınır (sipariş başına sınır serviste);
+    /// iki yöntem aynı sayaçtadır.
+    /// </summary>
     public const string PhoneVerifyRateLimitPolicyName = "order-tracking-phone-verify";
+
+    /// <summary>Sipariş numarasıyla / bağlantıyla sipariş arama: numara taraması yapılamasın diye sıkı sınır.</summary>
+    public const string LookupRateLimitPolicyName = "order-tracking-lookup";
+
+    /// <summary>Doğrulama SMS'i: SMS yağdırma ve SMS masrafı için sıkı sınır (aynı siparişe tekrar gönderim aralığı serviste).</summary>
+    public const string SmsCodeRateLimitPolicyName = "order-tracking-sms-code";
+
+    /// <summary>Sayfanın öteki herkese açık uçları (marka, ayrıntı, iade talebi, seçim listeleri): geniş sınır.</summary>
+    public const string PublicRateLimitPolicyName = "order-tracking-public";
 
     private readonly IOrderTrackingService _orderTrackingService;
     private readonly IWmsReturnCatalogService _returnCatalogService;
@@ -99,6 +111,7 @@ public class OrderTrackingController : ControllerBase
     /// Müşteri sayfasının görünümü (marka, renk, metinler, destek bilgileri). Sipariş doğrulanmadan önce çağrılır.
     /// </summary>
     [AllowAnonymous]
+    [EnableRateLimiting(PublicRateLimitPolicyName)]
     [HttpPost("brand")]
     public async Task<ActionResult<ApiResponse<WmsOrderTrackingBrandResponse>>> GetBrandAsync(
         [FromBody] OrderTrackingBrandRequest request,
@@ -116,6 +129,7 @@ public class OrderTrackingController : ControllerBase
     /// doğrulama sonrası detay ucundadır.
     /// </summary>
     [AllowAnonymous]
+    [EnableRateLimiting(LookupRateLimitPolicyName)]
     [HttpPost("order")]
     public async Task<ActionResult<ApiResponse<OrderTrackingSummaryResponse>>> GetOrderAsync(
         [FromBody] OrderTrackingOrderRequest request,
@@ -133,6 +147,7 @@ public class OrderTrackingController : ControllerBase
     /// Sipariş detayı: tutarlar, teslimat adresi ve ürün satırları. Doğrulama anahtarı ister (sayfadaki yenileme).
     /// </summary>
     [AllowAnonymous]
+    [EnableRateLimiting(PublicRateLimitPolicyName)]
     [HttpPost("order/detail")]
     public async Task<ActionResult<ApiResponse<OrderTrackingDetailResponse>>> GetOrderDetailAsync(
         [FromBody] OrderTrackingOrderRequest request,
@@ -155,6 +170,7 @@ public class OrderTrackingController : ControllerBase
     /// gönderide <c>IsQueryFailed</c> true olur. Doğrulama anahtarı ister.
     /// </summary>
     [AllowAnonymous]
+    [EnableRateLimiting(PublicRateLimitPolicyName)]
     [HttpPost("order/return-cargo-tracking")]
     public async Task<ActionResult<ApiResponse<List<OrderTrackingCargoTrackResponse>>>> GetReturnCargoTrackingAsync(
         [FromBody] OrderTrackingOrderRequest request,
@@ -175,6 +191,7 @@ public class OrderTrackingController : ControllerBase
     /// Sipariş numarası için doğrulama kodu üretir; kod müşteriye SMS ile gider, yanıtta dönmez.
     /// </summary>
     [AllowAnonymous]
+    [EnableRateLimiting(SmsCodeRateLimitPolicyName)]
     [HttpPost("order/verification-code")]
     public async Task<ActionResult<ApiResponse<OrderTrackingVerificationResponse>>> SendVerificationCodeAsync(
         [FromBody] OrderTrackingOrderRequest request,
@@ -196,6 +213,7 @@ public class OrderTrackingController : ControllerBase
     /// erişim anahtarını döner.
     /// </summary>
     [AllowAnonymous]
+    [EnableRateLimiting(PhoneVerifyRateLimitPolicyName)]
     [HttpPost("order/verify")]
     public async Task<ActionResult<ApiResponse<OrderTrackingVerifiedResponse>>> VerifyAsync(
         [FromBody] VerifyOrderTrackingRequest request,
@@ -237,6 +255,7 @@ public class OrderTrackingController : ControllerBase
     /// localhost'taki "SMS Göndermeden Devam Et" kısayolu içindir. Canlıda (Production) 404 döner.
     /// </summary>
     [AllowAnonymous]
+    [EnableRateLimiting(LookupRateLimitPolicyName)]
     [HttpPost("order/dev-access")]
     public async Task<ActionResult<ApiResponse<OrderTrackingVerifiedResponse>>> GetDevAccessAsync(
         [FromBody] OrderTrackingOrderRequest request,
@@ -276,6 +295,7 @@ public class OrderTrackingController : ControllerBase
     /// Şirketin tanımladığı iade sebepleri (aktif olanlar, sıralı).
     /// </summary>
     [AllowAnonymous]
+    [EnableRateLimiting(PublicRateLimitPolicyName)]
     [HttpPost("return-reasons")]
     public async Task<ActionResult<ApiResponse<List<WmsReturnClaimReasonOptionResponse>>>> GetReturnReasonsAsync(
         [FromBody] WmsReturnCatalogRequest request,
@@ -290,6 +310,7 @@ public class OrderTrackingController : ControllerBase
     /// Şirketten bağımsız ortak kod tablosu olduğu için istek modeli almaz.
     /// </summary>
     [AllowAnonymous]
+    [EnableRateLimiting(PublicRateLimitPolicyName)]
     [HttpPost("after-return-actions")]
     public async Task<ActionResult<ApiResponse<List<WmsAfterReturnClaimActionOptionResponse>>>> GetAfterReturnActionsAsync(
         CancellationToken cancellationToken)
@@ -302,6 +323,7 @@ public class OrderTrackingController : ControllerBase
     /// İade talebi açılmadan önce müşteriye gösterilecek maddeler (sıralı).
     /// </summary>
     [AllowAnonymous]
+    [EnableRateLimiting(PublicRateLimitPolicyName)]
     [HttpPost("before-claim-instructions")]
     public async Task<ActionResult<ApiResponse<List<WmsBeforeReturnClaimInstructionResponse>>>> GetBeforeClaimInstructionsAsync(
         [FromBody] WmsReturnCatalogRequest request,
@@ -315,6 +337,7 @@ public class OrderTrackingController : ControllerBase
     /// İade paketinin gönderilebileceği kargo şirketleri (kod, ad, anlaşmalı müşteri no, hesap ünvanı).
     /// </summary>
     [AllowAnonymous]
+    [EnableRateLimiting(PublicRateLimitPolicyName)]
     [HttpPost("cargo-companies")]
     public async Task<ActionResult<ApiResponse<List<WmsCargoCompanyResponse>>>> GetCargoCompaniesAsync(
         [FromBody] WmsReturnCatalogRequest request,
@@ -330,6 +353,7 @@ public class OrderTrackingController : ControllerBase
     /// Doğrulama anahtarı ister.
     /// </summary>
     [AllowAnonymous]
+    [EnableRateLimiting(PublicRateLimitPolicyName)]
     [HttpPost("return-claim")]
     public async Task<ActionResult<ApiResponse<WmsReturnClaimResultResponse>>> CreateReturnClaimAsync(
         [FromBody] CreateWmsReturnClaimRequest request,
@@ -350,6 +374,7 @@ public class OrderTrackingController : ControllerBase
     /// Siparişe açılmış iade taleplerini ürün satırlarıyla listeler (en yeni önce). Doğrulama anahtarı ister.
     /// </summary>
     [AllowAnonymous]
+    [EnableRateLimiting(PublicRateLimitPolicyName)]
     [HttpPost("return-claims")]
     public async Task<ActionResult<ApiResponse<List<WmsReturnClaimListResponse>>>> GetReturnClaimsAsync(
         [FromBody] OrderTrackingOrderRequest request,
@@ -369,6 +394,7 @@ public class OrderTrackingController : ControllerBase
     /// Siparişin iade taleplerini tüm detayıyla döner (kod açıklamaları, kargo bilgisi, ürün satırları). Doğrulama anahtarı ister.
     /// </summary>
     [AllowAnonymous]
+    [EnableRateLimiting(PublicRateLimitPolicyName)]
     [HttpPost("return-claims/detail")]
     public async Task<ActionResult<ApiResponse<List<WmsReturnClaimDetailResponse>>>> GetReturnClaimDetailsAsync(
         [FromBody] OrderTrackingOrderRequest request,
@@ -388,6 +414,7 @@ public class OrderTrackingController : ControllerBase
     /// Siparişin iade taleplerine açılmış kargo gönderileri (en yeniden eskiye). Doğrulama anahtarı ister.
     /// </summary>
     [AllowAnonymous]
+    [EnableRateLimiting(PublicRateLimitPolicyName)]
     [HttpPost("return-claims/cargos")]
     public async Task<ActionResult<ApiResponse<List<WmsReturnClaimCargoResponse>>>> GetReturnClaimCargosAsync(
         [FromBody] OrderTrackingOrderRequest request,
@@ -569,6 +596,7 @@ public class OrderTrackingController : ControllerBase
     /// SMS doğrulaması istenmez; sipariş yalnızca bağlantının anahtarından çözülür.
     /// </summary>
     [AllowAnonymous]
+    [EnableRateLimiting(LookupRateLimitPolicyName)]
     [HttpPost("link/order")]
     public async Task<ActionResult<ApiResponse<OrderTrackingLinkOrderResponse>>> GetLinkOrderAsync(
         [FromBody] OrderTrackingLinkTokenRequest request,
@@ -580,6 +608,7 @@ public class OrderTrackingController : ControllerBase
 
     /// <summary>Bağlantının siparişine açılmış iade kargolarının hareketleri (en yeni gönderi önce).</summary>
     [AllowAnonymous]
+    [EnableRateLimiting(PublicRateLimitPolicyName)]
     [HttpPost("link/return-cargo-tracking")]
     public async Task<ActionResult<ApiResponse<List<OrderTrackingCargoTrackResponse>>>> GetLinkReturnCargoTrackingAsync(
         [FromBody] OrderTrackingLinkTokenRequest request,
@@ -595,6 +624,7 @@ public class OrderTrackingController : ControllerBase
 
     /// <summary>Bağlantının siparişine açılmış iade talepleri, tüm detayıyla (en yeni önce).</summary>
     [AllowAnonymous]
+    [EnableRateLimiting(PublicRateLimitPolicyName)]
     [HttpPost("link/return-claims")]
     public async Task<ActionResult<ApiResponse<List<WmsReturnClaimDetailResponse>>>> GetLinkReturnClaimsAsync(
         [FromBody] OrderTrackingLinkTokenRequest request,
@@ -612,6 +642,7 @@ public class OrderTrackingController : ControllerBase
     /// talep gövdesindeki kimlik alanları dikkate alınmaz.
     /// </summary>
     [AllowAnonymous]
+    [EnableRateLimiting(PublicRateLimitPolicyName)]
     [HttpPost("link/return-claim")]
     public async Task<ActionResult<ApiResponse<WmsReturnClaimResultResponse>>> CreateLinkReturnClaimAsync(
         [FromBody] CreateWmsReturnClaimByLinkRequest request,
