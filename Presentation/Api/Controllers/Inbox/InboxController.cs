@@ -40,7 +40,7 @@ public class InboxController(IInboxService inboxService, IInboxBulkService bulkS
         => Ok(ApiResponse<List<InboxChannelResponse>>.Success(await inboxService.GetChannelsAsync(CurrentUserId, cancellationToken)));
 
     /// <summary>Konuşma listesi ve görünüm sayıları.</summary>
-    [AiAction("conversations.list", AiAppActionKind.Read, "Sohbetler ekranındaki konuşmalar (pazaryeri soruları, site sohbetleri, sosyal medya mesajları), en yeniden eskiye.", MenuUrl = MenuUrls.Conversations, Guidance = "view: all, waiting (firmanın cevabını bekleyen), urgent (cevap süresi dolmak üzere), unread, mine (bana atanan), archived. channelId conversations.list_channels sonucundan gelir.")]
+    [AiAction("conversations.list", AiAppActionKind.Read, "Sohbetler ekranındaki konuşmalar (pazaryeri soruları, site sohbetleri, sosyal medya mesajları), en yeniden eskiye.", MenuUrl = MenuUrls.Conversations, Guidance = "view: all, waiting (firmanın cevabını bekleyen), urgent (cevap süresi dolmak üzere), unread, mine (bana atanan), archived. channelId conversations.list_channels sonucundan gelir. type: question (pazaryeri soruları), chat (web sitesi sohbetleri), direct (sosyal medya mesajları); verilmezse hepsi.")]
     [HttpPost("list")]
     public async Task<ActionResult<ApiResponse<InboxConversationListResponse>>> GetListAsync(
         [FromBody] InboxConversationListRequest request, CancellationToken cancellationToken)

@@ -1,0 +1,5 @@
+Sürüm 1.0.0.246 - 23.12.2026 01:09
+
+Sohbetler
+- Konuşma listesi platform tipine göre (pazaryeri, sosyal medya, web sitesi) süzülebiliyor; Sohbetler ekranındaki tip
+  başlıkları bunu kullanır.

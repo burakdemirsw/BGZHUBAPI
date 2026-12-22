@@ -64,7 +64,8 @@ public sealed record InboxChannelResponse(
 
 /// <summary>
 /// Liste isteği. Şirket istekte gelmez, oturumdaki kullanıcıdan çözülür. Search: kişi adı, telefon, ürün, soru numarası ve
-/// mesaj metninde arar. Tarihler son mesaj tarihine göredir (Türkiye günü, bitiş günü dahil).
+/// mesaj metninde arar. Tarihler son mesaj tarihine göredir (Türkiye günü, bitiş günü dahil). Type: yalnız o türün
+/// konuşmaları (question: pazaryeri, chat: web sitesi, direct: sosyal medya); boşsa hepsi. Görünüm sayıları da ona göredir.
 /// </summary>
 public sealed record InboxConversationListRequest(
     int Page = 1,
@@ -73,7 +74,8 @@ public sealed record InboxConversationListRequest(
     Guid? ChannelId = null,
     string? Search = null,
     DateTime? StartDate = null,
-    DateTime? EndDate = null);
+    DateTime? EndDate = null,
+    string? Type = null);
 
 /// <summary>
 /// Listedeki konuşma. Type: question / chat. Status: waiting / answered / closed. LastMessageRole: customer / assistant /

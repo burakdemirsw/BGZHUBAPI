@@ -34,6 +34,15 @@ public static class InboxCodes
             Direct => "direct",
             _ => "chat",
         };
+
+        /// <summary><see cref="NameOf"/>'un tersi; boş ya da tanınmayan ad null döner.</summary>
+        public static byte? CodeOf(string? name) => name?.Trim().ToLowerInvariant() switch
+        {
+            "question" => Question,
+            "chat" => Chat,
+            "direct" => Direct,
+            _ => null,
+        };
     }
 
     /// <summary>dbo.InboxConversations.StatusCode</summary>

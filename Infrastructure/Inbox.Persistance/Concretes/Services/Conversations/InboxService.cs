@@ -87,6 +87,8 @@ public sealed class InboxService(
         var conversations = Visible(access);
         if (request.ChannelId is { } channelId)
             conversations = conversations.Where(c => c.ChannelId == channelId);
+        if (InboxCodes.ConversationTypes.CodeOf(request.Type) is { } typeCode)
+            conversations = conversations.Where(c => c.TypeCode == typeCode);
 
         // Gizlenenler yalnız yöneticiye açıktır; gizlenen yoksa role bakılmaz.
         var hiddenCount = await conversations.WhereView(InboxViews.Hidden, userId, now).CountAsync(cancellationToken);
