@@ -153,7 +153,13 @@ namespace Persistance.Concretes.Services
             {
                 var failure = _loginAttempts.RegisterFailure(normalizedEmail);
                 if (failure.Wait > TimeSpan.Zero)
+                {
+                    // Hesap sahibine haber: seride bir kez (uzayan beklemelerde yeniden gitmez); mail kuyruğa yazılır
+                    if (failure.IsFirstWait && user is not null)
+                        await _userMailer.LoginAttemptsExceededAsync(user.Id, failure.Wait);
+
                     throw AppErrors.LoginAttemptsExceeded(failure.Wait);
+                }
 
                 throw failure.AttemptsLeft <= WarnWhenAttemptsLeft
                     ? AppErrors.InvalidCredentialsWithAttemptsLeft(failure.AttemptsLeft)

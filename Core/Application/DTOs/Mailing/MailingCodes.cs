@@ -54,6 +54,9 @@ public static class MailTemplateCodes
     public const string Welcome = "WELCOME";
     public const string UserAdded = "USER_ADDED";
     public const string PasswordChanged = "PASSWORD_CHANGED";
+
+    /// <summary>Hesaba art arda yanlış şifre girildi, giriş bekletildi (sayaç sıfırlanana kadar bir kez).</summary>
+    public const string LoginAttemptsExceeded = "LOGIN_ATTEMPTS_EXCEEDED";
     public const string SetupCompleted = "SETUP_COMPLETED";
     public const string AutomationCreated = "AUTOMATION_CREATED";
 
@@ -108,6 +111,8 @@ public static class MailVariables
     public const string Email = "Email";
     public const string TrialEndDate = "TrialEndDate";
     public const string ChangeDate = "ChangeDate";
+    public const string AttemptDate = "AttemptDate";
+    public const string WaitTime = "WaitTime";
     public const string AppName = "AppName";
     public const string AutomationName = "AutomationName";
     public const string AutomationTrigger = "AutomationTrigger";

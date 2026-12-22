@@ -60,7 +60,7 @@ namespace Persistance.Concretes.Services
                     : Waits[Math.Min(failures - FirstWaitAt, Waits.Length - 1)];
 
                 _cache.Set(key, new Entry(failures, DateTime.UtcNow + wait), CounterLifetime);
-                return new LoginFailure(Math.Max(FirstWaitAt - failures, 0), wait);
+                return new LoginFailure(Math.Max(FirstWaitAt - failures, 0), wait, failures == FirstWaitAt);
             }
         }
 

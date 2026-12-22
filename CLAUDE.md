@@ -205,6 +205,7 @@ POST /api/auth/login (Public)
   ↓
 AuthService.LoginAsync()
   ├── Adreste yanlış şifre beklemesi sürüyor mu? (ILoginAttemptGuard) → evet: throw LoginAttemptsExceeded (429, retryAfterSeconds)
+  │     (yanlış şifreyle ilk bekleme başlarsa hesap sahibine mail: IUserMailer.LoginAttemptsExceededAsync)
   ├── Email ile user bul → bulunamadı? → throw InvalidCredentials (401)
   ├── Password hash karşılaştır → eşleşmedi? → throw InvalidCredentials (401)
   ├── IsBlocked? → throw UserBlocked (403)
@@ -275,7 +276,7 @@ AuthService.RefreshTokenLoginAsync()
 | Genel Nebim uçları | `Extension/nebim/run-proc` ve `nebim/post` adı verilen her prosedürü çalıştırır / Nebim'e yazar; ekran çağırmaz, yalnız Sistem Yöneticisi'ne açıktır (`[SystemAdminRequired]`). Ekranın Nebim işi kendi ucuyla yazılır |
 | Rol ve menü değiştirme | Bütün şirketlerde ortak tanımlar (`Roles`, `Menus`, `RoleMenus`) yalnız Sistem Yöneticisi'ne açık (`[SystemAdminRequired]`; okuma oturumlu herkese). Kullanıcıya rol verme / kaldırma (`RoleUsers`) `IRoleAssignmentAccessService`'ten geçer: Sistem Yöneticisi herkese her rolü; Şirket Yöneticisi yalnız kendi şirketinin kullanıcılarına, Sistem Yöneticisi rolü dışındakileri (`ROLEUSER_002/003`, `COMPANY_002`); diğerleri rol değiştiremez. Rol yazan yeni uç da bu denetimi çağırır |
 | Public endpoint'ler | Sadece `AuthController` → login, two-factor/verify, two-factor/resend, password-reset/request, password-reset/confirm, register, refresh-token |
-| Herkese açık uçların sınırı | Giriş istemeyen her uç `[EnableRateLimiting(…)]` taşır (politikalar `Program.cs`'te, adları controller sabitinde). Yeni politika `LimitPerClient(httpContext, ipBaşına, ortak)` ile yazılır: istemcinin IP'si görünüyorsa IP başına sayılır, görünmüyorsa (iç ağ adresi; 2026-12-22'de API bütün istekleri ağ geçidinden `192.168.2.1` görüyordu) bütün istemciler tek ortak sayaçtadır. IP'den bağımsız sınırlar serviste durur: hesap başına yanlış şifre (`ILoginAttemptGuard`, bellekte: 5. yanlışta 1 dk, 6.'da 5 dk, 7.'de 15 dk, sonrakilerde 30 dk bekleme; sayaç doğru girişte, şifre değişince ya da 24 saat sonra sıfırlanır; bekleme sürerken şifreye bakılmaz; 429 `AUTH_019` + `retryAfterSeconds` / `Retry-After`, client geri sayım gösterir; son 2 hakta `AUTH_001` mesajı kalan hakkı söyler), sipariş başına yanlış SMS kodu (`OrderTrackingService`, 15 dk'da 5, `ORDERTRACK_022`), sipariş başına SMS (`VerificationCodeService`, saatte 5, `VERIFICATION_007`). Giriş, iki adımlı giriş, kayıt, refresh-token ve sipariş takibin müşteri uçları (sorgulama, kod, doğrulama, iade) sınırlıdır |
+| Herkese açık uçların sınırı | Giriş istemeyen her uç `[EnableRateLimiting(…)]` taşır (politikalar `Program.cs`'te, adları controller sabitinde). Yeni politika `LimitPerClient(httpContext, ipBaşına, ortak)` ile yazılır: istemcinin IP'si görünüyorsa IP başına sayılır, görünmüyorsa (iç ağ adresi; 2026-12-22'de API bütün istekleri ağ geçidinden `192.168.2.1` görüyordu) bütün istemciler tek ortak sayaçtadır. IP'den bağımsız sınırlar serviste durur: hesap başına yanlış şifre (`ILoginAttemptGuard`, bellekte: 5. yanlışta 1 dk, 6.'da 5 dk, 7.'de 15 dk, sonrakilerde 30 dk bekleme; sayaç doğru girişte, şifre değişince ya da 24 saat sonra sıfırlanır; bekleme sürerken şifreye bakılmaz; ilk bekleme başlayınca hesap sahibine bir kez mail gider (`LOGIN_ATTEMPTS_EXCEEDED`); 429 `AUTH_019` + `retryAfterSeconds` / `Retry-After`, client geri sayım gösterir; son 2 hakta `AUTH_001` mesajı kalan hakkı söyler), sipariş başına yanlış SMS kodu (`OrderTrackingService`, 15 dk'da 5, `ORDERTRACK_022`), sipariş başına SMS (`VerificationCodeService`, saatte 5, `VERIFICATION_007`). Giriş, iki adımlı giriş, kayıt, refresh-token ve sipariş takibin müşteri uçları (sorgulama, kod, doğrulama, iade) sınırlıdır |
 | JWT Claims | `NameIdentifier` (UserId), `Email`, `Name` (Ad Soyad) |
 
 ### Servis Konumu
@@ -3010,8 +3011,8 @@ Pazaryeri soruları ve site sohbetleri (ileride sosyal medya) tek listede. Ekran
   mail (kayıt, şifre) `UserMail` ile yazılır. Bir kez gitmesi gereken mailde `DedupKey` verilir; anahtar haberindir, şablonun
   değil (aynı anahtarlı başka şablon da gitmez). Abonelik mailleri `ISubscriptionMailer`'dadır ve transaction commit
   edildikten sonra çağrılır. Alanı boş kalan bilgi satırı (`| Ad | {{Alan}}`) mailde yazılmaz.
-- **Kendiliğinden giden mailler:** kayıt (`WELCOME`, denemesi de bu mailde), şirkete kullanıcı ekleme, şifre değişimi
-  (`IUserMailer`); lisans ve ödeme (`ISubscriptionMailer`; alınamayan kart ödemesi günde bir kez); kredi yükleme
+- **Kendiliğinden giden mailler:** kayıt (`WELCOME`, denemesi de bu mailde), şirkete kullanıcı ekleme, şifre değişimi,
+  yanlış şifre beklemesi (`LOGIN_ATTEMPTS_EXCEEDED`, hesabın sahibine, seride bir kez: `LoginFailure.IsFirstWait`) (`IUserMailer`); lisans ve ödeme (`ISubscriptionMailer`; alınamayan kart ödemesi günde bir kez); kredi yükleme
   (`IAiCreditLoadMailer`); kurulum bitişi (`IAppSetupService`: sihirbaz `POST api/AppSetup/completed` ile bildirir, Web Sitesi AI
   Asistanı'nda asistan açılınca; uygulama başına bir kez); yeni otomasyon (`SmartAlertAutomationService`). Şifre mailde yazmaz.
   Uygulamanın maildeki adı `AppCodes.NameOf`'tadır, yeni uygulama oraya da eklenir.

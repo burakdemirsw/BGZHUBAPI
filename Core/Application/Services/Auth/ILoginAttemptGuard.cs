@@ -21,5 +21,8 @@ namespace Application.Services
 
     /// <param name="AttemptsLeft">Bekleme başlamadan önce kalan yanlış deneme hakkı; bekleme başladıysa 0.</param>
     /// <param name="Wait">Bu yanlış denemeyle başlayan bekleme; başlamadıysa <see cref="TimeSpan.Zero"/>.</param>
-    public sealed record LoginFailure(int AttemptsLeft, TimeSpan Wait);
+    /// <param name="IsFirstWait">
+    /// Sayaç sıfırlandıktan sonraki ilk bekleme: hesap sahibine mail bununla gider (uzayan beklemelerde yeniden gitmez).
+    /// </param>
+    public sealed record LoginFailure(int AttemptsLeft, TimeSpan Wait, bool IsFirstWait);
 }

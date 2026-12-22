@@ -88,6 +88,12 @@ namespace Application.Services
         /// <summary>Şirkete bir yöneticinin eklediği kullanıcıya. Şifre mailde yazmaz.</summary>
         Task AddedToCompanyAsync(Guid userId, CancellationToken cancellationToken = default);
         Task PasswordChangedAsync(Guid userId, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Hesaba art arda yanlış şifre girilip giriş bekletilince, hesabın sahibine. Seride bir kez çağrılır
+        /// (<c>LoginFailure.IsFirstWait</c>); yalnız kuyruğa yazar, istek içinde mail gönderilmez.
+        /// </summary>
+        Task LoginAttemptsExceededAsync(Guid userId, TimeSpan wait, CancellationToken cancellationToken = default);
     }
 
     /// <summary>

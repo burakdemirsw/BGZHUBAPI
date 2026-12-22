@@ -1,0 +1,6 @@
+Sürüm 1.0.0.243 - 23.12.2026 00:23
+
+Giriş
+- Art arda yanlış şifre girilip giriş bekletilince hesabın sahibine mail gidiyor: denemenin tarihi, bekleme süresi ve
+  "Yeni Şifre Belirle" bağlantısı yazıyor. Bekleme uzasa da tekrar gitmiyor; doğru girişten ya da şifre
+  değişiminden sonra yeniden başlayan denemelerde yine gidiyor.

@@ -54,6 +54,8 @@ namespace Persistance.Concretes.Services.Mailing
             [MailVariables.Email] = "ayse@example.com",
             [MailVariables.TrialEndDate] = "15.03.2027",
             [MailVariables.ChangeDate] = "01.03.2027 14:30",
+            [MailVariables.AttemptDate] = "01.03.2027 14:30",
+            [MailVariables.WaitTime] = "1 dakika",
             [MailVariables.AppName] = "E-Ticaret SMS",
             [MailVariables.AutomationName] = "Çok satanlar azalıyor",
             [MailVariables.AutomationTrigger] = "Stok azaldı",
@@ -111,6 +113,20 @@ namespace Persistance.Concretes.Services.Mailing
                 Değişikliği siz ya da yöneticiniz yapmadıysa hemen yeni bir şifre belirleyin ve yöneticinize haber verin.
                 """,
                 "Yeni Şifre Belirle", ResetPasswordUrl, MailVariables.Email, MailVariables.ChangeDate),
+
+            Account(MailTemplateCodes.LoginAttemptsExceeded, "Hatalı giriş denemeleri", "Hesaba art arda yanlış şifre girilip giriş bekletilince, yalnız hesabın sahibine. Bekleme uzasa da yeniden gitmez; doğru girişten, şifre değişiminden ya da 24 saatten sonra yeniden gidebilir.",
+                "BGZHUB hesabınıza hatalı giriş denemeleri yapıldı", "Hatalı giriş denemeleri",
+                """
+                Merhaba {{UserName}},
+
+                BGZHUB hesabınıza art arda yanlış şifreyle giriş denendi. Hesabınızı korumak için giriş {{WaitTime}} bekletildi; yanlış denemeler sürerse bekleme uzar.
+
+                | Hesap | {{Email}}
+                | Tarih | {{AttemptDate}}
+
+                Denemeleri siz yaptıysanız bekleme bitince doğru şifrenizle giriş yapabilir ya da şifrenizi yenileyebilirsiniz. Siz yapmadıysanız hemen yeni bir şifre belirleyin; şifre değişince bekleme de kalkar.
+                """,
+                "Yeni Şifre Belirle", ResetPasswordUrl, MailVariables.Email, MailVariables.AttemptDate, MailVariables.WaitTime),
 
             Account(MailTemplateCodes.SetupCompleted, "Kurulum tamamlandı", "Uygulamanın kurulum sihirbazı bitince; Web Sitesi AI Asistanı'nda asistan ilk kez açılınca. Her uygulama için bir kez gider.",
                 "{{AppName}} kurulumu tamamlandı", "{{AppName}} kullanıma hazır",

@@ -49,6 +49,16 @@ namespace Persistance.Concretes.Services.Mailing
             await outbox.EnqueueAsync(new UserMail(userId, MailTemplateCodes.PasswordChanged, variables), cancellationToken);
         });
 
+        /// <inheritdoc />
+        public Task LoginAttemptsExceededAsync(Guid userId, TimeSpan wait, CancellationToken cancellationToken = default) => GuardAsync(async () =>
+        {
+            var variables = await AccountVariablesAsync(userId, cancellationToken);
+            variables[MailVariables.AttemptDate] = DateTime.Now.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture);
+            // Beklemeler dakika katıdır (LoginAttemptGuard)
+            variables[MailVariables.WaitTime] = $"{Math.Max(1, (int)Math.Ceiling(wait.TotalMinutes))} dakika";
+            await outbox.EnqueueAsync(new UserMail(userId, MailTemplateCodes.LoginAttemptsExceeded, variables), cancellationToken);
+        });
+
         private async Task<Dictionary<string, string>> AccountVariablesAsync(Guid userId, CancellationToken cancellationToken) => new()
         {
             [MailVariables.Email] = await context.Users.Where(u => u.Id == userId).Select(u => u.Email).FirstOrDefaultAsync(cancellationToken) ?? string.Empty
