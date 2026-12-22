@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace OrderTracking.Application.DTOs;
 
-/// <summary>Müşterinin sipariş sayfasında önerilecek ürünlerin nereden seçileceği (dbo.WmsOrderTrackingPromotions.ProductSource).</summary>
+/// <summary>Müşterinin sipariş sayfasında önerilecek ürünlerin nereden seçileceği (dbo.OrderTrackingPromotions.ProductSource).</summary>
 public static class OrderRecommendationSources
 {
     /// <summary>Siparişteki ürünlerin kategorisinden, siparişte olmayanlar.</summary>

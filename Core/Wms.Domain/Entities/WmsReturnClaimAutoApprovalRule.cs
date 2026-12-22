@@ -7,7 +7,7 @@ using Wms.Domain.Entities.Common;
 
 namespace Wms.Domain.Entities
 {
-    /// <summary>dbo.WmsReturnClaimAutoApprovalRules</summary>
+    /// <summary>dbo.ReturnClaimAutoApprovalRules</summary>
     public class WmsReturnClaimAutoApprovalRule : WmsBaseEntity
     {
         public Guid CompanyId { get; set; }

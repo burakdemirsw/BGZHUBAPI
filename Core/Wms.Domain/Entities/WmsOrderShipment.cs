@@ -4,7 +4,7 @@ using Wms.Domain.Entities.Common;
 namespace Wms.Domain.Entities
 {
     /// <summary>
-    /// dbo.WmsOrderShipments — siparişin iade talebinden bağımsız kargo gönderisi
+    /// dbo.OrderShipments — siparişin iade talebinden bağımsız kargo gönderisi
     /// (Migrations/Wms/2026-11-18/AddWmsOrderShipments.sql).
     /// </summary>
     public class WmsOrderShipment : WmsBaseEntity

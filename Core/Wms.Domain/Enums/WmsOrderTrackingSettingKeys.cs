@@ -1,7 +1,7 @@
 ﻿namespace Wms.Domain.Enums
 {
     /// <summary>
-    /// Runtime'ın okuduğu dbo.WmsOrderTrackingSettingDefinitions.SettingKey değerleri. Tanımın kendisi
+    /// Runtime'ın okuduğu dbo.OrderTrackingSettingDefinitions.SettingKey değerleri. Tanımın kendisi
     /// (tip, giriş biçimi, varsayılan) veritabanındadır; panelden eklenen diğer anahtarlar koda dokunmadan okunur.
     /// </summary>
     public static class WmsOrderTrackingSettingKeys

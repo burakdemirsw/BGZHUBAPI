@@ -7,7 +7,7 @@ using OrderTracking.Application.DTOs.Return;
 namespace OrderTracking.Application.Services
 {
     /// <summary>
-    /// İade talebinde sitedeki siparişin hangi duruma geçeceği (<c>dbo.WmsReturnClaimOrderStatusSettings</c>, şirket + site).
+    /// İade talebinde sitedeki siparişin hangi duruma geçeceği (<c>dbo.ReturnClaimOrderStatusSettings</c>, şirket + site).
     /// Panel ayarlarının bir bölümüdür: kullanıcının şirkete erişimini çağıran
     /// (<see cref="IWmsOrderTrackingPanelSettingService"/>) doğrular.
     /// </summary>

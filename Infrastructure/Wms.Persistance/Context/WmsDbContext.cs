@@ -14,9 +14,9 @@ namespace Wms.Persistance.Context
     /// </summary>
     /// <remarks>
     /// <b>Şirketin firma veritabanına bağlanır</b> (<c>IWmsTenantScope</c>, <c>WmsTenantConnectionInterceptor</c>,
-    /// <c>dbo.CompanyDatabases</c>); orada tablolar <c>Wms</c> öneksizdir (<see cref="WmsFirmTableNames"/>). Şirketten
-    /// bağımsız ortak tanımlar (il, para birimi…) da firma veritabanındadır. Yalnız Sipariş Takip &amp; İade tabloları ana
-    /// veritabanındadır (BgzHub, <c>Wms</c> önekli): onlar <see cref="WmsHubDbContext"/> ile okunur (<c>WmsHubEntities</c>).
+    /// <c>dbo.CompanyDatabases</c>); şirketten bağımsız ortak tanımlar (il, para birimi…) da firma veritabanındadır. Yalnız
+    /// Sipariş Takip &amp; İade tabloları ana veritabanındadır (BgzHub): onlar <see cref="WmsHubDbContext"/> ile okunur
+    /// (<c>WmsHubEntities</c>). İki veritabanında da tablo adları <c>Wms</c> öneksizdir (<see cref="WmsFirmTableNames"/>).
     /// </remarks>
     public class WmsDbContext : DbContext
     {
@@ -28,9 +28,6 @@ namespace Wms.Persistance.Context
         protected WmsDbContext(DbContextOptions options) : base(options)
         {
         }
-
-        /// <summary>Tablo adları firma veritabanındaki gibi mi (öneksiz); ana veritabanı bağlamı <c>false</c> döner.</summary>
-        protected virtual bool UsesFirmTableNames => true;
 
         /// <summary>Ana sistem kullanıcıları — yalnızca okuma (join / filtre / sıralama için).</summary>
         public DbSet<UserRef> Users => Set<UserRef>();
@@ -48,8 +45,7 @@ namespace Wms.Persistance.Context
             // WMS entity'lerinin konfigürasyonları üretilmiştir (Configurations klasörü).
             modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
 
-            if (UsesFirmTableNames)
-                WmsFirmTableNames.Apply(modelBuilder);
+            WmsFirmTableNames.Apply(modelBuilder);
 
             // ── Ana sistemin salt okunur görünümleri ────────────────────────────────
             // Yazma yapılmaz; SaveChanges bir değişiklik görürse hata fırlatır (bkz. ThrowIfReadOnlyEntityChanged).

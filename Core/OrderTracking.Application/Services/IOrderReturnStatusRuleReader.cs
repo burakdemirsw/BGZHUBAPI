@@ -7,7 +7,7 @@ namespace OrderTracking.Application.Services
 {
     /// <summary>
     /// Şirketin site bazındaki iade / sipariş durumu kuralı (Sipariş Takip &amp; İade → Ayarlar → Sipariş Durumu). Kural
-    /// <c>dbo.WmsReturnClaimOrderStatusSettings</c>'tedir; implementasyon <c>WmsOrderReturnStatusRuleReader</c>'dır.
+    /// <c>dbo.ReturnClaimOrderStatusSettings</c>'tedir; implementasyon <c>WmsOrderReturnStatusRuleReader</c>'dır.
     /// </summary>
     public interface IOrderReturnStatusRuleReader
     {

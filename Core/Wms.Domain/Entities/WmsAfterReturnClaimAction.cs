@@ -7,7 +7,7 @@ using Wms.Domain.Entities.Common;
 
 namespace Wms.Domain.Entities
 {
-    /// <summary>dbo.WmsAfterReturnClaimActions</summary>
+    /// <summary>dbo.AfterReturnClaimActions</summary>
     public class WmsAfterReturnClaimAction : WmsBaseEntity
     {
         public string ActionCode { get; set; } = string.Empty;

@@ -12,10 +12,10 @@ namespace OrderTracking.Application.Services
     /// </summary>
     public interface IWmsReturnCatalogService
     {
-        /// <summary>Şirketin tanımladığı iade sebepleri (dbo.WmsReturnClaimReasons).</summary>
+        /// <summary>Şirketin tanımladığı iade sebepleri (dbo.ReturnClaimReasons).</summary>
         Task<List<WmsReturnClaimReasonOptionResponse>> GetReturnReasonsAsync(Guid companyId, CancellationToken cancellationToken = default);
 
-        /// <summary>İade sonrası işlem seçenekleri (dbo.WmsAfterReturnClaimActions; tüm şirketler için ortak).</summary>
+        /// <summary>İade sonrası işlem seçenekleri (dbo.AfterReturnClaimActions; tüm şirketler için ortak).</summary>
         Task<List<WmsAfterReturnClaimActionOptionResponse>> GetAfterReturnActionsAsync(CancellationToken cancellationToken = default);
 
         /// <summary>İade talebi açılmadan önce okunması gereken maddeler (sıralı).</summary>

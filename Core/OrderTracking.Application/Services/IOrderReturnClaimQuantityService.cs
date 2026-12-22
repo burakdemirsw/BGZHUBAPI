@@ -7,7 +7,7 @@ using OrderTracking.Application.DTOs;
 namespace OrderTracking.Application.Services
 {
     /// <summary>
-    /// Sipariş satırlarının iade talebine girmiş adedi (<c>dbo.WmsReturnClaimLines</c>). Sipariş takip servisi talep edilmiş
+    /// Sipariş satırlarının iade talebine girmiş adedi (<c>dbo.ReturnClaimLines</c>). Sipariş takip servisi talep edilmiş
     /// adede bu sözleşme üzerinden ulaşır; implementasyon <c>WmsOrderReturnClaimQuantityService</c>'tir.
     ///
     /// Kural: bir satırın adedi, iptal edilmemiş her talepte tükenmiş sayılır — talebin açık, kabul ya da

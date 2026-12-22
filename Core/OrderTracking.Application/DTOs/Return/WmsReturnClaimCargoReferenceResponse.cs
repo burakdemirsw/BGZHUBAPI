@@ -7,7 +7,7 @@ namespace OrderTracking.Application.DTOs.Return;
 /// <param name="ClaimNumber">İade talebinin numarası.</param>
 /// <param name="CargoExtensionCode">Kargo firmasının <c>ExtensionDefinitions.Code</c> değeri (dhlcargo ...).</param>
 /// <param name="CargoCompanyName">Kargo firmasının adı.</param>
-/// <param name="ReferenceNumber">Firmaya giden referans numarası (dbo.WmsReturnClaimCargos.ReferenceNumber).</param>
+/// <param name="ReferenceNumber">Firmaya giden referans numarası (dbo.ReturnClaimCargos.ReferenceNumber).</param>
 public sealed record WmsReturnClaimCargoReferenceResponse(
     string ClaimNumber,
     string? CargoExtensionCode,

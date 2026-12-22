@@ -23,7 +23,7 @@ namespace OrderTracking.Persistance.Concretes.Services.OrderShipment
 {
     /// <summary>
     /// Siparişi iade talebinden bağımsız olarak kargo firmasına bildirir ve gönderiyi
-    /// dbo.WmsOrderShipments'a yazar. Gönderi firmaya <see cref="ICargoSenderService"/> üzerinden gider;
+    /// dbo.OrderShipments'a yazar. Gönderi firmaya <see cref="ICargoSenderService"/> üzerinden gider;
     /// hangi firmanın servisinin çağrıldığı burada bilinmez.
     ///
     /// Yön: paket şirketten müşteriye gider, ödeme tipi "gönderici öder"dir. Alıcı siparişin
@@ -49,7 +49,7 @@ namespace OrderTracking.Persistance.Concretes.Services.OrderShipment
         /// Sipariş gönderilerinin kargo numarası üreteci (3.000.000.000'lı seri). İade gönderileri
         /// dbo.CargoReferenceNumbers'ı (2.000.000.000'lı seri) kullanır; aralıklar çakışmaz.
         /// </summary>
-        private const string ReferenceSequenceSql = "SELECT NEXT VALUE FOR dbo.WmsOrderShipmentReferenceNumbers;";
+        private const string ReferenceSequenceSql = "SELECT NEXT VALUE FOR dbo.OrderShipmentReferenceNumbers;";
 
         private readonly WmsHubDbContext _context;
         private readonly ICargoSenderService _cargoSenderService;
@@ -217,7 +217,7 @@ namespace OrderTracking.Persistance.Concretes.Services.OrderShipment
         }
 
         /// <summary>
-        /// Gönderinin açılacağı kargo firmasını şirketin kargo tanımından (dbo.WmsReturnClaimCargoCompanies,
+        /// Gönderinin açılacağı kargo firmasını şirketin kargo tanımından (dbo.ReturnClaimCargoCompanies,
         /// aktif) çözer. Firma verilmezse sıradaki ilk aktif firma kullanılır. İade gönderisinden farklı
         /// olarak müşteri numarası aranmaz: gönderen taraf firmanın şirkete tanımlı hesabıdır.
         /// </summary>

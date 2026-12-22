@@ -7,7 +7,7 @@ using Wms.Domain.Entities.Common;
 
 namespace Wms.Domain.Entities
 {
-    /// <summary>dbo.WmsBeforeReturnClaimInstructions</summary>
+    /// <summary>dbo.BeforeReturnClaimInstructions</summary>
     public class WmsBeforeReturnClaimInstruction : WmsBaseEntity
     {
         public Guid CompanyId { get; set; }

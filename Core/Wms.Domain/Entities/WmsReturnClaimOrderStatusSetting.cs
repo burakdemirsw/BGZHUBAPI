@@ -7,7 +7,7 @@ using Wms.Domain.Entities.Common;
 
 namespace Wms.Domain.Entities
 {
-    /// <summary>dbo.WmsReturnClaimOrderStatusSettings</summary>
+    /// <summary>dbo.ReturnClaimOrderStatusSettings</summary>
     public class WmsReturnClaimOrderStatusSetting : WmsBaseEntity
     {
         public Guid CompanyId { get; set; }

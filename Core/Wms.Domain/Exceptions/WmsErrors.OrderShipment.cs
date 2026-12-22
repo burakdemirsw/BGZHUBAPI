@@ -3,7 +3,7 @@ using Domain.Exceptions;
 
 namespace Wms.Domain.Exceptions
 {
-    /// <summary>Siparişin iade talebinden bağımsız kargo gönderisi (dbo.WmsOrderShipments) hataları.</summary>
+    /// <summary>Siparişin iade talebinden bağımsız kargo gönderisi (dbo.OrderShipments) hataları.</summary>
     public static partial class WmsErrors
     {
         public static AppException OrderShipmentOrderCancelled => new("WMS_ORDERSHIPMENT_001", "İptal edilmiş siparişe kargo gönderisi açılamaz.", (int)HttpStatusCode.BadRequest);

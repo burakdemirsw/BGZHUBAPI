@@ -6,7 +6,7 @@ using OrderTracking.Application.DTOs.Return;
 namespace OrderTracking.Application.Services
 {
     /// <summary>
-    /// Sipariş takip ekranının şirket ayarlarını çözümler (dbo.WmsOrderTrackingSettings).
+    /// Sipariş takip ekranının şirket ayarlarını çözümler (dbo.OrderTrackingSettings).
     /// Ayar satırı yoksa veya marka adı boşsa şirketin adına düşer.
     /// </summary>
     public interface IWmsOrderTrackingSettingResolver

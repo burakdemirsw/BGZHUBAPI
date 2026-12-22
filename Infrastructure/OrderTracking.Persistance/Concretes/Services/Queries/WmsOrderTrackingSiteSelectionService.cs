@@ -14,7 +14,7 @@ using Wms.Persistance.Context;
 namespace OrderTracking.Persistance.Concretes.Services.Queries
 {
     /// <summary>
-    /// Site seçimini takip ekranı ayarından (<c>dbo.WmsOrderTrackingSettings</c>) okur. Satırın olmaması ile
+    /// Site seçimini takip ekranı ayarından (<c>dbo.OrderTrackingSettings</c>) okur. Satırın olmaması ile
     /// değerin boş olması farklıdır: satır yoksa bütün siteler, değer boşsa hiçbiri kullanılır. Pasif tanım yok
     /// sayılır.
     /// </summary>

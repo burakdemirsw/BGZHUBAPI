@@ -7,7 +7,7 @@ using Wms.Domain.Entities.Common;
 
 namespace Wms.Domain.Entities
 {
-    /// <summary>dbo.WmsOrderTrackingPromotions</summary>
+    /// <summary>dbo.OrderTrackingPromotions</summary>
     public class WmsOrderTrackingPromotion : WmsBaseEntity
     {
         public Guid CompanyId { get; set; }

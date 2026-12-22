@@ -6,7 +6,7 @@ using System.Linq;
 namespace OrderTracking.Application.DTOs.Return;
 
 /// <summary>
-/// İade talebi açılamayan ürünler (<c>dbo.WmsReturnClaimExcludedProducts</c>). İkisi de boşsa her ürün iade edilebilir.
+/// İade talebi açılamayan ürünler (<c>dbo.ReturnClaimExcludedProducts</c>). İkisi de boşsa her ürün iade edilebilir.
 /// </summary>
 /// <param name="Codes">Stok kodu ya da barkod; siparişteki ürünün kodu birebir aynıysa (büyük / küçük harf fark etmez).</param>
 /// <param name="Keywords">Ürün adında geçen kelime, örn. "iç giyim".</param>

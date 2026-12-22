@@ -7,7 +7,7 @@ using Wms.Domain.Entities.Common;
 
 namespace Wms.Domain.Entities
 {
-    /// <summary>dbo.WmsReturnClaimLines</summary>
+    /// <summary>dbo.ReturnClaimLines</summary>
     public class WmsReturnClaimLine : WmsBaseEntity
     {
         public Guid ClaimHeaderId { get; set; }

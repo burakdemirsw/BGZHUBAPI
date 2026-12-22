@@ -4,7 +4,7 @@ using Wms.Domain.Entities;
 
 namespace Wms.Persistance.Context.Configurations
 {
-    /// <summary>dbo.WmsOrderShipments (Migrations/Wms/2026-11-18/AddWmsOrderShipments.sql).</summary>
+    /// <summary>dbo.OrderShipments (Migrations/Wms/2026-11-18/AddWmsOrderShipments.sql).</summary>
     public sealed class WmsOrderShipmentConfiguration : IEntityTypeConfiguration<WmsOrderShipment>
     {
         public void Configure(EntityTypeBuilder<WmsOrderShipment> builder)

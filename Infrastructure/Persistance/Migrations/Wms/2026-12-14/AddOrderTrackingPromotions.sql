@@ -2,7 +2,7 @@
     Müşterinin sipariş takip sayfasındaki kampanya şeridi ve önerilen ürünler (Sipariş Takip & İade > Ayarlar > Kampanya ve
     Öneriler):
 
-      - dbo.WmsOrderTrackingPromotions : şirket başına tek satır. Satır yoksa ikisi de kapalıdır.
+      - dbo.OrderTrackingPromotions : şirket başına tek satır. Satır yoksa ikisi de kapalıdır.
                                          ProductSource: related (siparişteki ürünlerin kategorisinden), discounted (indirimdekiler),
                                          newest (yeni gelenler).
       - dbo.OrderTrackingUsageEvents   : CK_OrderTrackingUsageEvents_EventType'a banner_click ve product_click eklenir (şeride ve
@@ -12,10 +12,10 @@
     kullanılmaz (EF, script'i biçim metni olarak okur).
     Önkoşul: dbo.Companies, dbo.Users, dbo.OrderTrackingUsageEvents.
 */
-IF OBJECT_ID(N'dbo.WmsOrderTrackingPromotions', N'U') IS NULL
-    CREATE TABLE dbo.WmsOrderTrackingPromotions
+IF OBJECT_ID(N'dbo.OrderTrackingPromotions', N'U') IS NULL
+    CREATE TABLE dbo.OrderTrackingPromotions
     (
-        Id                UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_WmsOrderTrackingPromotions PRIMARY KEY DEFAULT NEWID(),
+        Id                UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_OrderTrackingPromotions PRIMARY KEY DEFAULT NEWID(),
         CompanyId         UNIQUEIDENTIFIER NOT NULL,
         IsBannerEnabled   BIT              NOT NULL DEFAULT 0,
         BannerTitle       NVARCHAR(80)     NULL,
@@ -31,10 +31,10 @@ IF OBJECT_ID(N'dbo.WmsOrderTrackingPromotions', N'U') IS NULL
         CreatedDate       DATETIME         NOT NULL DEFAULT GETUTCDATE(),
         LastUpdatedUserId UNIQUEIDENTIFIER NOT NULL,
         UpdatedDate       DATETIME         NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT UQ_WmsOrderTrackingPromotions_Company UNIQUE (CompanyId),
-        CONSTRAINT FK_WmsOrderTrackingPromotions_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
-        CONSTRAINT FK_WmsOrderTrackingPromotions_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
-        CONSTRAINT FK_WmsOrderTrackingPromotions_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
+        CONSTRAINT UQ_OrderTrackingPromotions_Company UNIQUE (CompanyId),
+        CONSTRAINT FK_OrderTrackingPromotions_Companies FOREIGN KEY (CompanyId) REFERENCES dbo.Companies (Id),
+        CONSTRAINT FK_OrderTrackingPromotions_CreatedUser FOREIGN KEY (CreatedUserId) REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_OrderTrackingPromotions_LastUpdatedUser FOREIGN KEY (LastUpdatedUserId) REFERENCES dbo.Users (Id)
     );
 
 IF OBJECT_ID(N'dbo.OrderTrackingUsageEvents', N'U') IS NOT NULL

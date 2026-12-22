@@ -3,7 +3,7 @@ using System;
 namespace OrderTracking.Application.DTOs.Return;
 
 /// <summary>
-/// İade talebine açılan kargo gönderisi (dbo.WmsReturnClaimCargos): talebin kimliği, paketin
+/// İade talebine açılan kargo gönderisi (dbo.ReturnClaimCargos): talebin kimliği, paketin
 /// verileceği firma (adı extension tanımından, anlaşmalı gönderi numarası şirketin iade kargo
 /// tanımından okunur), gönderinin açılma tarihi ve gönderiye dair iki bilgi — gönderi geçerli mi
 /// (<paramref name="IsCargoCreated"/>, iptal edilende false) ve firmaya giden referans numarası.

@@ -7,7 +7,7 @@ using Wms.Domain.Entities.Common;
 
 namespace Wms.Domain.Entities
 {
-    /// <summary>dbo.WmsReturnClaimStatus</summary>
+    /// <summary>dbo.ReturnClaimStatus</summary>
     public class WmsReturnClaimStatus : WmsBaseEntity
     {
         public byte StatusCode { get; set; }

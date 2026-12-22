@@ -37,7 +37,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
     /// <summary>Okunan taleplerden iade raporunu hesaplar; veritabanına erişmez.</summary>
     public static class WmsReturnClaimReportBuilder
     {
-        /// <summary>dbo.WmsReturnClaimStatus kodları.</summary>
+        /// <summary>dbo.ReturnClaimStatus kodları.</summary>
         private const byte AcceptedStatusCode = 4;
         private const byte RejectedStatusCode = 5;
         private const byte CancelledStatusCode = 9;

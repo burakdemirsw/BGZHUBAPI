@@ -1,19 +1,19 @@
 /*
-    dbo.WmsOrderTrackingSettingDefinitions: iade talebi SMS'lerinin açık / kapalı anahtarları
+    dbo.OrderTrackingSettingDefinitions: iade talebi SMS'lerinin açık / kapalı anahtarları
     (Sipariş Takip & İade > Ayarlar > SMS Metinleri).
 
       return_claim_created_sms_enabled   -> talep açılınca giden SMS
       return_claim_approved_sms_enabled  -> talep onaylanınca giden SMS
       return_claim_rejected_sms_enabled  -> talep reddedilince giden SMS
 
-    Varsayılan açıktır (true); şirket değeri dbo.WmsOrderTrackingSettings'tedir. Script çalışmadan da API çalışır: SMS'ler açık
+    Varsayılan açıktır (true); şirket değeri dbo.OrderTrackingSettings'tedir. Script çalışmadan da API çalışır: SMS'ler açık
     sayılır, yalnız kapatılıp kaydedilince hata verir.
 
     İdempotenttir. API açılırken de çalışır (gömülü: ReturnClaimSmsSwitches.Settings.sql, AppSchemaInstaller). GO ve süslü
     ayraç kullanılmaz (EF, script'i biçim metni olarak okur).
-    Önkoşul: dbo.WmsOrderTrackingSettingDefinitions, dbo.Users.
+    Önkoşul: dbo.OrderTrackingSettingDefinitions, dbo.Users.
 */
-INSERT INTO dbo.WmsOrderTrackingSettingDefinitions
+INSERT INTO dbo.OrderTrackingSettingDefinitions
     (Id, CreatedUserId, LastUpdatedUserId, SettingKey, DisplayName, Description, DataType, InputType, IsRequired, DefaultValue, SortOrder)
 SELECT NEWID(), u.Id, u.Id, s.SettingKey, s.DisplayName, s.Description, N'bool', N'switch', 0, N'true', s.SortOrder
 FROM (VALUES
@@ -22,4 +22,4 @@ FROM (VALUES
     (N'return_claim_rejected_sms_enabled', N'İade Talebi Reddedildi SMS''i Gönderilsin', N'Kapalıyken talep reddedilince SMS gitmez.',   53)
 ) AS s (SettingKey, DisplayName, Description, SortOrder)
 CROSS JOIN (SELECT TOP 1 Id FROM dbo.Users ORDER BY CreatedDate, Id) AS u
-WHERE NOT EXISTS (SELECT 1 FROM dbo.WmsOrderTrackingSettingDefinitions d WHERE d.SettingKey = s.SettingKey);
+WHERE NOT EXISTS (SELECT 1 FROM dbo.OrderTrackingSettingDefinitions d WHERE d.SettingKey = s.SettingKey);

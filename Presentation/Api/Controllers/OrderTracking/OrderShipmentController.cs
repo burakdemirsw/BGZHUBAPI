@@ -13,7 +13,7 @@ namespace Api.Controllers.OrderTracking;
 
 /// <summary>
 /// Sipariş kargoları (personel ekranı): siparişi iade talebinden bağımsız olarak kargo firmasına
-/// bildirir ve kargo numarasını döner; önceki gönderiler listelenir (dbo.WmsOrderShipments).
+/// bildirir ve kargo numarasını döner; önceki gönderiler listelenir (dbo.OrderShipments).
 /// Tüm uçlar yetki ister (<see cref="WmsControllerBase"/>: Admin şeması); kayıt yazan uç audit
 /// kullanıcısını token'dan alır.
 ///

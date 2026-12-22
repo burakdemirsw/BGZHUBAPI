@@ -9,7 +9,7 @@ namespace Persistance.Concretes.Services
 {
     /// <summary>
     /// Hangi tablonun hangi uygulamaya ait olduğu. Tablo, adının başıyla eşleşen en uzun ön ekin grubuna girer
-    /// (WmsReturnClaims → "WmsReturn" → Sipariş Takip, WmsSyncStates → "Wms" → WMS · Ayar); eşleşmeyen tablo "Diğer"de görünür.
+    /// (ReturnClaims → "ReturnClaim" → Sipariş Takip, WmsSyncStates → "Wms" → WMS · Ayar); eşleşmeyen tablo "Diğer"de görünür.
     /// Yeni uygulama eklenince buraya bir satır eklenir.
     /// </summary>
     internal static class DatabaseSchemaGroups
@@ -30,8 +30,8 @@ namespace Persistance.Concretes.Services
                 "ExtensionChatFeature"),
             new("MARKETPLACE_QUESTIONS", "Soru & Cevap Merkezi", true, "MarketplaceQuestion"),
             new("ORDER_TRACKING", "Sipariş Takip & İade", true,
-                "OrderTracking", "VerificationCode", "CargoShipment", "CargoLog", "WmsOrderTracking", "WmsReturn",
-                "WmsAfterReturnClaim", "WmsBeforeReturnClaim", "WmsBeforeClaim"),
+                "OrderTracking", "VerificationCode", "CargoShipment", "CargoLog", "ReturnClaim", "OrderShipment",
+                "AfterReturnClaim", "BeforeReturnClaim"),
             new("ORDER_SMS", "E-Ticaret SMS", true, "OrderSms"),
             new("SMART_ALERTS", "Otomasyonlar", true, "SmartAlert"),
             new("CART_REMINDER", "Sepet Hatırlatma", true, "CartReminder"),

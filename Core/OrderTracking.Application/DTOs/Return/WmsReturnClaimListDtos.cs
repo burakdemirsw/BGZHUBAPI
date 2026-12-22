@@ -8,7 +8,7 @@ namespace OrderTracking.Application.DTOs.Return;
 /// Tarihler Türkiye günüdür ve talep tarihine uygulanır; iki gün de aralığa girer.
 /// </summary>
 /// <param name="SearchTerm">Talep no, sipariş no, müşteri adı ya da kargo takip no içinde geçen metin.</param>
-/// <param name="StatusCode">dbo.WmsReturnClaimStatus kodu.</param>
+/// <param name="StatusCode">dbo.ReturnClaimStatus kodu.</param>
 /// <param name="HasPhoto">true: müşterinin fotoğraf eklediği talepler; false: fotoğrafsız talepler; null: hepsi.</param>
 public sealed record WmsReturnClaimListRequest(
     Guid CompanyId,

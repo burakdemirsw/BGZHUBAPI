@@ -6,7 +6,7 @@ using OrderTracking.Application.DTOs.Return;
 namespace OrderTracking.Application.Services
 {
     /// <summary>
-    /// Müşterinin sipariş sayfasındaki kampanya şeridi ve önerilen ürünler (<c>dbo.WmsOrderTrackingPromotions</c>, şirket
+    /// Müşterinin sipariş sayfasındaki kampanya şeridi ve önerilen ürünler (<c>dbo.OrderTrackingPromotions</c>, şirket
     /// başına tek satır). Ayarları panel ayarlarının bir bölümüdür: kullanıcının şirkete erişimini çağıran
     /// (<see cref="IWmsOrderTrackingPanelSettingService"/>) doğrular.
     /// </summary>

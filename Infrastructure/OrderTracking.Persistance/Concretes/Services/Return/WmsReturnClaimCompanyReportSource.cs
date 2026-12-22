@@ -18,11 +18,11 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
     /// </summary>
     public sealed class WmsReturnClaimCompanyReportSource(WmsHubDbContext context) : ICompanyReportSource
     {
-        /// <summary>dbo.WmsReturnClaimStatus: 4 Kabul edildi.</summary>
+        /// <summary>dbo.ReturnClaimStatus: 4 Kabul edildi.</summary>
         private const byte AcceptedStatusCode = 4;
-        /// <summary>dbo.WmsReturnClaimStatus: 5 Reddedildi.</summary>
+        /// <summary>dbo.ReturnClaimStatus: 5 Reddedildi.</summary>
         private const byte RejectedStatusCode = 5;
-        /// <summary>dbo.WmsReturnClaimStatus: 9 İptal.</summary>
+        /// <summary>dbo.ReturnClaimStatus: 9 İptal.</summary>
         private const byte CancelledStatusCode = 9;
 
         private const decimal MinutesPerHour = 60m;

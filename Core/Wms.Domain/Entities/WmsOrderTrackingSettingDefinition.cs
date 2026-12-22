@@ -7,7 +7,7 @@ using Wms.Domain.Entities.Common;
 
 namespace Wms.Domain.Entities
 {
-    /// <summary>dbo.WmsOrderTrackingSettingDefinitions</summary>
+    /// <summary>dbo.OrderTrackingSettingDefinitions</summary>
     public class WmsOrderTrackingSettingDefinition : WmsBaseEntity
     {
         public string SettingKey { get; set; } = string.Empty;

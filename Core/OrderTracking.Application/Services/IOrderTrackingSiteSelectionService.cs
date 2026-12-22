@@ -7,7 +7,7 @@ namespace OrderTracking.Application.Services
 {
     /// <summary>
     /// Şirketin Sipariş Takip &amp; İade'de hangi e-ticaret sitelerini kullandığı. Seçim takip ekranı
-    /// ayarındadır (<c>WmsOrderTrackingSettings</c> → <c>ecommerce_extension_codes</c>); implementasyon
+    /// ayarındadır (<c>OrderTrackingSettings</c> → <c>ecommerce_extension_codes</c>); implementasyon
     /// <c>WmsOrderTrackingSiteSelectionService</c>'tir.
     ///
     /// Kapatılan sitede müşteri paneli ve yeni sipariş bağlantısı çalışmaz. Personelin o siteden daha önce açılmış

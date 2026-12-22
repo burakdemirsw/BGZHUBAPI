@@ -6,7 +6,7 @@ using OrderTracking.Application.DTOs.Return;
 namespace OrderTracking.Application.Services
 {
     /// <summary>
-    /// İade talebi açılamayan ürünler (<c>dbo.WmsReturnClaimExcludedProducts</c>). Listesi panel ayarlarının (Ayarlar → İade
+    /// İade talebi açılamayan ürünler (<c>dbo.ReturnClaimExcludedProducts</c>). Listesi panel ayarlarının (Ayarlar → İade
     /// Talebi) bir parçasıdır: kullanıcının şirkete erişimini çağıran (<see cref="IWmsOrderTrackingPanelSettingService"/>)
     /// doğrular. İade uygunluğu (<see cref="IOrderTrackingService"/>) eşleşen ürünün iade edilebilir adedini sıfırlar.
     /// </summary>

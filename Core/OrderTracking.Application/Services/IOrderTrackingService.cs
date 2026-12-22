@@ -26,7 +26,7 @@ namespace OrderTracking.Application.Services
         /// Kod müşteriye SMS ile gider; yanıtta kodun kendisi dönmez.
         /// </summary>
         /// <param name="smsProviderCode">
-        /// Doğrulama SMS'ini gönderecek sağlayıcı kodu (WmsOrderTrackingSettings'ten gelir).
+        /// Doğrulama SMS'ini gönderecek sağlayıcı kodu (OrderTrackingSettings'ten gelir).
         /// Boşsa şirketin aktif SMS extension'ı kullanılır.
         /// </param>
         Task<OrderTrackingVerificationResponse> SendVerificationCodeAsync(

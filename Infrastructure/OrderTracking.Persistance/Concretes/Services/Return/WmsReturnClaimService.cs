@@ -47,16 +47,16 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
         /// <summary>Kod açıklamaları bu dilden okunur.</summary>
         private const string Lang = WmsDefaults.LangCode;
 
-        /// <summary>Belge numarasının türü: <c>1-RC-{sıra}</c>. Sayaç <c>dbo.WmsReturnClaimSequences</c>'tedir.</summary>
+        /// <summary>Belge numarasının türü: <c>1-RC-{sıra}</c>. Sayaç <c>dbo.ReturnClaimSequences</c>'tedir.</summary>
         private const string SequenceCode = "RC";
 
-        /// <summary>dbo.WmsReturnClaimStatus: 9 İptal. İptal edilmiş talep yeni talebi engellemez.</summary>
+        /// <summary>dbo.ReturnClaimStatus: 9 İptal. İptal edilmiş talep yeni talebi engellemez.</summary>
         private const byte CancelledStatusCode = 9;
 
-        /// <summary>dbo.WmsReturnClaimStatus: 4 Kabul.</summary>
+        /// <summary>dbo.ReturnClaimStatus: 4 Kabul.</summary>
         private const byte AcceptedStatusCode = 4;
 
-        /// <summary>dbo.WmsReturnClaimStatus: 5 Red.</summary>
+        /// <summary>dbo.ReturnClaimStatus: 5 Red.</summary>
         private const byte RejectedStatusCode = 5;
 
         /// <summary>Ayar tanımlı değilse paketin kargoya verilmesi için tanınan gün sayısı.</summary>
@@ -72,7 +72,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
         private const int OrderLockFailedErrorNumber = 50001;
 
         /// <summary>
-        /// dbo.WmsAfterReturnClaimActions: iade tutarı müşterinin banka hesabına (IBAN) aktarılır.
+        /// dbo.AfterReturnClaimActions: iade tutarı müşterinin banka hesabına (IBAN) aktarılır.
         /// Karta iadenin kodu tanımda değişebildiği için (canlıda REFUND) kontrol bu koda göre yapılır.
         /// </summary>
         private const string BankRefundActionCode = WmsReturnClaimActionCodes.Bank;
@@ -1218,7 +1218,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
             Clean(value) is { } text ? text.Length <= maxLength ? text : text[..maxLength] : null;
 
         /// <summary>
-        /// Belge numarası: <c>1-RC-{sıra}</c>. Sayaç şirketin <c>WmsReturnClaimSequences</c> satırıdır ve
+        /// Belge numarası: <c>1-RC-{sıra}</c>. Sayaç şirketin <c>ReturnClaimSequences</c> satırıdır ve
         /// <c>UPDLOCK, HOLDLOCK</c> ile okunur: aynı şirketin eşzamanlı talepleri sırayla numara alır (kilit talebin
         /// transaction'ı bitene kadar sürer). Satır yoksa açılır. Sıradaki numara zaten kullanılmışsa (ilk kullanım, eski
         /// sayaçtan geçiş) şirketin en büyük talep numarasından devam edilir; numara çakışıp talep açılışı kilitlenmez.

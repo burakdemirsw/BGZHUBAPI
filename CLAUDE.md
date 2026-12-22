@@ -534,7 +534,8 @@ ayrı üç projede yaşar. Yeni bir sağlayıcı eklemek çekirdek Domain/Applic
 **Amacı**: Sipariş Takip & İade uygulaması (müşteriye açık sipariş takip ekranı, sipariş bağlantıları, kullanım verileri,
 e-ticaret sitesi sağlayıcıları, iade talepleri, iade kuralları, takip ekranı ayarları, sipariş gönderisi) kendi üç projesindedir.
 2026-12-15'te Extension'dan ve WMS'ten taşındı; uçlar, DTO'lar ve tablolar değişmedi, sınıf adlarındaki `Wms` öneki (ör.
-`WmsReturnClaimService`) yanıt şemalarının adı değişmesin diye kaldı.
+`WmsReturnClaimService`) yanıt şemalarının adı değişmesin diye kaldı. Tablo adlarındaki önek 2026-12-22'de kaldırıldı
+(`ReturnClaims`, bkz. 5.8); sınıf adları yine değişmedi.
 
 | Proje | Konum | İçeriği |
 |-------|-------|---------|
@@ -544,7 +545,7 @@ e-ticaret sitesi sağlayıcıları, iade talepleri, iade kuralları, takip ekran
 
 **Kuralları:**
 - Ayrı DbContext yoktur. Bağlantı ve kullanım tabloları `AIMessageDbContext`'tedir (`Persistance` → `OrderTracking.Domain`
-  bunun içindir). İade ve takip ekranı tabloları (`dbo.WmsReturnClaim*`, `dbo.WmsOrderTracking*`, `dbo.WmsOrderShipments`…)
+  bunun içindir). İade ve takip ekranı tabloları (`dbo.ReturnClaim*`, `dbo.OrderTrackingSetting*`, `dbo.OrderShipments`…)
   `WmsHubDbContext`'tedir (ana veritabanı, bkz. 5.8): entity'leri, EF konfigürasyonları ve tablo başına CRUD'ları (`api/wms/return-claims` …) WMS
   üreteçleri (`generate-entities.py`, `generate-api.py`) üretir ve `Wms.*`'ta kalır; el yazımı iş mantığı buradadır.
 - `OrderTracking.*` Extension'ı kullanır (site / kargo / SMS servisleri, `ExtensionDefinition`); Extension sipariş takibi **bilmez**:
@@ -564,25 +565,30 @@ e-ticaret sitesi sağlayıcıları, iade talepleri, iade kuralları, takip ekran
   - **WMS verisi yalnız firma veritabanında durur, ana veritabanına düşülmez.** Rehberde aktif (`Status = 1`) kaydı olmayan
     şirkette WMS kapalıdır: API 409 (`AppErrors.CompanyDatabaseMissing`) döner; arka plan işi o şirketi atlar, işlem günlüğü
     yazılmaz. `0` hazırlanıyor, `2` bakımda: API 503 (`AppErrors.CompanyDatabaseSuspended`) döner.
-  - **Firma veritabanında tablo, anahtar ve indeks adları `Wms` öneksizdir** (`WmsItems` → `Items`); önek yalnız ana
-    veritabanında tabloları öteki uygulamalarınkinden ayırır. Entity ve sınıf adları değişmez: adı `WmsDbContext` modelde
-    çevirir (`WmsFirmTableNames`), araç da aynı kuralla kurar. Elle yazılan SQL'de tablo adı sabit yazılmaz, modelden
-    alınır (`DbSet.EntityType.GetTableName()`, örnek `WmsCodeSequenceService`).
+  - **Tablo, anahtar ve indeks adları `Wms` öneksizdir** (`WmsItems` → `Items`): firma veritabanında ve ana veritabanındaki
+    sipariş takip tablolarında (2026-12-22'den beri, kullanıcı isteği; `WmsReturnClaims` → `ReturnClaims`). Entity ve sınıf
+    adları değişmez: yapılandırma (üretilmiş) `ToTable("Wms…")` yazar, iki bağlam da adı modelde çevirir
+    (`WmsFirmTableNames`), araç da aynı kuralla kurar. Elle yazılan SQL'de tablo adı sabit yazılmaz, modelden alınır
+    (`DbSet.EntityType.GetTableName()`, örnek `WmsCodeSequenceService`); yazılması gereken script (gömülü açılış scriptleri)
+    öneksiz adı yazar.
   - Rehberi `ICompanyDatabaseDirectory` okur (60 sn bellekte). `ServerName` boşsa firma veritabanı ana sunucudadır.
-- **İki bağlam vardır: `WmsDbContext` isteğin şirketinin veritabanına (öneksiz adlar), `WmsHubDbContext` her zaman ana
-  veritabanına (`Wms` önekli adlar) bağlanır.**
+- **İki bağlam vardır: `WmsDbContext` isteğin şirketinin veritabanına, `WmsHubDbContext` her zaman ana veritabanına
+  bağlanır; ikisinde de adlar öneksizdir.**
   - **Ana veritabanında WMS'in firma tabloları yoktur** (2026-12-18'de kaldırıldı:
-    `Migrations/Wms/2026-12-18/DropFirmTablesFromHub.sql`). `Wms` önekiyle yalnız sipariş takip tabloları (`WmsReturnClaim…`,
-    `WmsOrderTracking…`, `WmsBeforeReturn…`, `WmsAfterReturn…`, `WmsOrderShipment…`) kalır. `CompanyId` taşımayan ortak
+    `Migrations/Wms/2026-12-18/DropFirmTablesFromHub.sql`). Yalnız sipariş takip tabloları (`ReturnClaim…`,
+    `OrderTrackingSetting…`, `OrderTrackingPromotions`, `BeforeReturnClaim…`, `AfterReturnClaim…`, `OrderShipments`) kalır;
+    `Wms` önekleri 2026-12-22'de kaldırıldı (`Migrations/Wms/2026-12-22/RenameHubOrderTrackingTables.sql`, ardından
+    yayından sonra `DropHubOrderTrackingSynonyms.sql`; kargo numarası sayacı da `dbo.OrderShipmentReferenceNumbers`). Yeni
+    sipariş takip tablosu öneksiz açılır, entity'si `Wms…` adını alır (`WmsHubEntities` entity adına bakar). `CompanyId` taşımayan ortak
     tanımlar (il, ülke, para birimi…) de firma veritabanından okunur; ana veritabanındaki eski kopyaları (59 tablo) ve WMS'in
     sayaç tablosu (`WmsCodeSequences`) 2026-12-19'da kaldırıldı (`Migrations/Wms/2026-12-18/DropCommonTablesFromHub.sql`). Ana veritabanındaki
     tabloları `WmsHubEntities` söyler (yalnız sipariş takip adları); aynı kural `generate-api.py` → `is_hub` ve
     `tools/company-db`'de durur, üçü birlikte değişir. `CreateWmsDatabase.sql`, `CreateWmsViews.sql` ve
     `ResetWmsDatabase.sql` ana veritabanında çalışmaz (korumalıdır).
   - **Sipariş Takip & İade ayrı bir uygulamadır (Ticimax): hiçbir tablosu ve kaydı firma veritabanına girmez**, ortak tanım
-    kopyası olarak da (`WmsReturnClaimStatus` dahil). WMS bu tanımları okuyacaksa `WmsHubDbContext` ile okur; firma
+    kopyası olarak da (`ReturnClaimStatus` dahil). WMS bu tanımları okuyacaksa `WmsHubDbContext` ile okur; firma
     veritabanında onlara yabancı anahtar kurulmaz. İade talebi numarasının (`1-RC-{sıra}`) sayacı sipariş takibin kendi
-    tablosudur: `WmsReturnClaimSequences` (şirket başına satır, kilitli okunur; sıradaki numara kullanılmışsa en büyük
+    tablosudur: `ReturnClaimSequences` (şirket başına satır, kilitli okunur; sıradaki numara kullanılmışsa en büyük
     numaradan devam edilir, `WmsReturnClaimService.NextClaimNumberAsync`).
   - `OrderTracking.*` yalnız `WmsHubDbContext` kullanır; şirketin ürün kataloğuna `WmsCompanyCatalog` ile bakar (firma
     veritabanı yoksa `Has` `false` döner, katalog boş sayılır). Sistem
@@ -972,17 +978,17 @@ Müşteriye açık ekran: sipariş numarası → doğrulama kodu (SMS) → sipar
 | Tablo | İçerik |
 |-------|--------|
 | `dbo.VerificationCodes` | SMS doğrulama kodu: `ReferenceNumber` (sipariş no), `CompanyId`, `ExtensionId`, `Key` (NCHAR(6)), `IsActive`, `ExpireDate`. Yaşam döngüsü: oluşturmada `IsActive=0` → SMS iletilince 1 → doğrulanınca tekrar 0. Aynı belgeye birden çok kod istenebilir; eski kod iptal edilmez, süresi dolunca düşer. Süre şirket ayarı `verification_code_lifetime_seconds` (varsayılan 120 sn); aynı belge için iki kod isteği arasında `verification_code_resend_interval_seconds` (varsayılan 60 sn, 0 = sınırsız) geçmeden yeni kod üretilmez (`VERIFICATION_006`, 429) |
-| `dbo.WmsReturnClaimReasons` | İade sebepleri — **şirket bazında tek tablo**: `CompanyId`, `ReturnCode`, `ReturnReasonDescription`, `SortOrder`, `IsActive`. Ayrı açıklama/eşleme tablosu yoktur. Belgeler `(CompanyId, ReturnCode)` ikilisiyle bağlanır: `WmsClaimLines`, `WmsInvoiceLines`, `WmsReturnClaims`, `WmsReturnClaimLines` |
-| `dbo.WmsAfterReturnClaimActions` | İade paketi teslim alınınca yapılacak işlem — **şirketten bağımsız ortak kod tablosu** (`CompanyId` yoktur): `ActionCode` (`UQ`), `ActionDescription`, `SortOrder`, `IsBlocked` (1 ise seçenek müşteriye sunulmaz; kod silinmez çünkü geçmiş belgeler FK verir — belge detayında açıklama okunmaya devam eder). Varsayılan seed: `REFUND`, `GIFTCARD`, `EXCHANGE`. `WmsReturnClaims.AfterReturnActionCode` → `(ActionCode)`. CRUD `api/wms/after-return-claim-actions` (`paged` gövdesi şirketsiz `AdminPaginationRequest`). Migration: `Migrations/Wms/2026-09-30/DropWmsAfterReturnClaimActionCompany.sql` |
-| `dbo.WmsReturnClaims` / `dbo.WmsReturnClaimLines` | Site siparişi iade belgesi. Başlık: `ClaimNumber` (`WmsReturnClaimSequences`, biçim `1-RC-{sıra}`), `OrderNumber` (sağlayıcıdaki sipariş numarası; WMS sipariş belgesine bağ tutulmaz; müşteri kartı da tutulmaz, müşteri siparişten okunur), `StatusCode` (siteden senkron alanları tutulmaz: `CompanyExtensionId`, `ExternalClaimId`, `PayloadHash` yok), `ReturnReasonCode`, `AfterReturnActionCode`, `CustomerNote`, müşterinin talep ekranında bildirdiği `Iban` / `IbanAccountDescription` (hesap sahibi) ve `CustomerDescription` (müşteri adı; istekten değil sağlayıcıdan **maskelenmemiş** okunur — `IOrderTrackingService.GetOrderCustomerNameAsync`, çünkü müşteriye açık uçlar adı `B***k` biçiminde maskeler), `CargoExtensionId` (iade paketinin gönderileceği firma → `ExtensionDefinitions.Id`; firma kodu/adı belgede tekrar edilmez) + `CargoReferenceId` (açık gönderinin firmaya giden referans numarası = `WmsReturnClaimCargos.ReferenceNumber`; gönderi iptal edilince düşer), `CargoTrackingNumber`, `ReceivedDate`. Satır: **ürün, adet ve sebep** — ürün `ItemCode` / `ColorCode` / `ItemDim1Code` / `Barcode` ile taşınır; sitenin birleşik tedarikçi kodu (`NEBIMV3|EH-6023|017|M`) `SupplierItemCodeParser` ile ürün/renk/beden koduna ayrıştırılır, barkod verilmişse WMS kataloğundan (`WmsItemBarcodes`) çözülür. Ürün henüz aktarılmamış olabileceği için bu üç kolon katalog tablolarına **FK vermez** ve satır WMS sipariş satırına bağ tutmaz (`OrderLineId` yok); sağlayıcıdaki sipariş satırının kimliği `ExternalClaimLineId`'dedir ve satırın kalan iade adedi bununla hesaplanır; (+ ürün WMS kataloğunda yoksa müşterinin gördüğü sağlayıcı görseli `SourceImageUrl`; aktarılmış üründe görsel `WmsItemImages`ten okunur) — tutar ve depo/yerleştirme alanı taşınmaz (tutar sipariş satırından, depo bilgisi iade kabul edildiğinde açılan depo belgesinden okunur). Belgeyi **müşteri** açtığı için bu iki tabloda **hiçbir kullanıcı kolonu yoktur** (`CreatedUserId`/`LastUpdatedUserId` ve `ReceivedByUserId` dahil); yerine `CreatedIp` tutulur (üreteçte `NO_AUDIT_USER` kümesi, EF konfigürasyonunda `Ignore`) |
-| `dbo.WmsReturnClaimCargoCompanies` | İade ekranında sunulan kargo şirketleri: `CargoExtensionId` → `ExtensionDefinitions` (kod + ad oradan okunur, tabloda kargo firması kodu tutulmaz; tekillik `UQ(CompanyId, CargoExtensionId)`), `CustomerNo` (anlaşmalı gönderi no), `AccountTitle`, `SortOrder` |
-| `dbo.WmsReturnClaimCargos` | **İade talebi ↔ kargo firması çapraz tablosu**: talebe istinaden kargo servisinde açılan gönderinin bilgileri. `ReturnClaimId` → `WmsReturnClaims` (cascade) + belgede okunabilir kalsın diye `ClaimNumber` ve `OrderNumber`, `CargoExtensionId` → `ExtensionDefinitions` (firma adı tekrar edilmez), `ReferenceNumber` (firmaya giden entegrasyon kodu: `dbo.CargoReferenceNumbers` SEQUENCE'inden alınan sürekli artan 10 haneli sayı, `UQ(CompanyId, ReferenceNumber)`), `TrackingNumber`, `TrackingUrl`, `PaymentType`, `PieceCount`/`Desi`/`Kg`, `IsCancelled` + `CancelledDate`. Gönderinin ayrı durum kod tablosu **yoktur**; tablo yalnızca oluşturulan gönderinin bilgisini taşır. Belgeyi müşteri açtırdığı için kullanıcı kolonu yoktur, `CreatedIp` tutulur. Bir talebin aynı anda tek açık gönderisi olur (`UQ_WmsReturnClaimCargos_OpenClaim`, `WHERE IsCancelled = 0`); iptalden sonra yenisi açılabilir ve yeni bir referans numarası alır. Firmada açılan gönderinin kendi kaydı (ZPL etiket dahil) `dbo.CargoShipments`'ta, ham istek/cevap `dbo.ExtensionRequestLogs`'tadır; burada saklanmaz |
-| `dbo.WmsBeforeReturnClaimInstructions` | İade öncesi müşteriye gösterilen maddeler (`CompanyId` + `SortOrder` ile sıralı, `UQ(CompanyId, SortOrder)`) |
-| `dbo.WmsReturnClaimPolicies` / `dbo.WmsReturnClaimAutoApprovalRules` | İade Kuralları: şirket başına tek satır (değişim, fotoğraf, hediye çeki, otomatik onay açık / kapalı) ve otomatik onay kuralları. Satır yoksa hepsi kapalıdır |
-| `dbo.WmsOrderTrackingPromotions` | Müşterinin sipariş sayfasındaki kampanya şeridi ve önerilen ürünler; şirket başına tek satır, satır yoksa ikisi de kapalıdır |
-| `dbo.WmsReturnClaimPhotos` | Müşterinin talep satırına eklediği fotoğraflar: adres + dosya deposundaki kimlik; dosyanın kendisi `IFileUploadService`'tedir |
-| `dbo.WmsReturnClaimOrderStatusSettings` | İade talebinde sitedeki siparişin geçeceği durum (şirket + site başına tek satır): aç / kapa + talep açılınca (tamamı / bir kısmı), onaylanınca, reddedilince; kod sitenin kendi durum kodu |
-| `dbo.WmsOrderTrackingSettingDefinitions` / `dbo.WmsOrderTrackingSettings` | Takip ekranı ayarları (ExtensionSettingDefinition deseni): tanım `SettingKey` + tip/giriş biçimi/varsayılan, değer şirket bazında `UQ(CompanyId, SettingKey)`. Çözümleme: şirket değeri → tanımın `DefaultValue`'su (marka adı ikisinde de boşsa `Companies.Name`). Runtime anahtarları `WmsOrderTrackingSettingKeys`: `brand_name`, `logo_url`, `sms_extension_code`, `return_claim_valid_day_limit` (talep geçerlilik süresi, varsayılan 15 gün — `ValidUntil` bundan hesaplanır), `return_shipping_day_limit` (panel ayarı), `return_claim_approved_sms`, `return_claim_rejected_sms`, `ecommerce_extension_codes` (uygulamada kullanılan siteler) |
+| `dbo.ReturnClaimReasons` | İade sebepleri — **şirket bazında tek tablo**: `CompanyId`, `ReturnCode`, `ReturnReasonDescription`, `SortOrder`, `IsActive`. Ayrı açıklama/eşleme tablosu yoktur. Belgeler `(CompanyId, ReturnCode)` ikilisiyle bağlanır: `WmsClaimLines`, `WmsInvoiceLines`, `ReturnClaims`, `ReturnClaimLines` |
+| `dbo.AfterReturnClaimActions` | İade paketi teslim alınınca yapılacak işlem — **şirketten bağımsız ortak kod tablosu** (`CompanyId` yoktur): `ActionCode` (`UQ`), `ActionDescription`, `SortOrder`, `IsBlocked` (1 ise seçenek müşteriye sunulmaz; kod silinmez çünkü geçmiş belgeler FK verir — belge detayında açıklama okunmaya devam eder). Varsayılan seed: `REFUND`, `GIFTCARD`, `EXCHANGE`. `ReturnClaims.AfterReturnActionCode` → `(ActionCode)`. CRUD `api/wms/after-return-claim-actions` (`paged` gövdesi şirketsiz `AdminPaginationRequest`). Migration: `Migrations/Wms/2026-09-30/DropWmsAfterReturnClaimActionCompany.sql` |
+| `dbo.ReturnClaims` / `dbo.ReturnClaimLines` | Site siparişi iade belgesi. Başlık: `ClaimNumber` (`ReturnClaimSequences`, biçim `1-RC-{sıra}`), `OrderNumber` (sağlayıcıdaki sipariş numarası; WMS sipariş belgesine bağ tutulmaz; müşteri kartı da tutulmaz, müşteri siparişten okunur), `StatusCode` (siteden senkron alanları tutulmaz: `CompanyExtensionId`, `ExternalClaimId`, `PayloadHash` yok), `ReturnReasonCode`, `AfterReturnActionCode`, `CustomerNote`, müşterinin talep ekranında bildirdiği `Iban` / `IbanAccountDescription` (hesap sahibi) ve `CustomerDescription` (müşteri adı; istekten değil sağlayıcıdan **maskelenmemiş** okunur — `IOrderTrackingService.GetOrderCustomerNameAsync`, çünkü müşteriye açık uçlar adı `B***k` biçiminde maskeler), `CargoExtensionId` (iade paketinin gönderileceği firma → `ExtensionDefinitions.Id`; firma kodu/adı belgede tekrar edilmez) + `CargoReferenceId` (açık gönderinin firmaya giden referans numarası = `ReturnClaimCargos.ReferenceNumber`; gönderi iptal edilince düşer), `CargoTrackingNumber`, `ReceivedDate`. Satır: **ürün, adet ve sebep** — ürün `ItemCode` / `ColorCode` / `ItemDim1Code` / `Barcode` ile taşınır; sitenin birleşik tedarikçi kodu (`NEBIMV3|EH-6023|017|M`) `SupplierItemCodeParser` ile ürün/renk/beden koduna ayrıştırılır, barkod verilmişse WMS kataloğundan (`WmsItemBarcodes`) çözülür. Ürün henüz aktarılmamış olabileceği için bu üç kolon katalog tablolarına **FK vermez** ve satır WMS sipariş satırına bağ tutmaz (`OrderLineId` yok); sağlayıcıdaki sipariş satırının kimliği `ExternalClaimLineId`'dedir ve satırın kalan iade adedi bununla hesaplanır; (+ ürün WMS kataloğunda yoksa müşterinin gördüğü sağlayıcı görseli `SourceImageUrl`; aktarılmış üründe görsel `WmsItemImages`ten okunur) — tutar ve depo/yerleştirme alanı taşınmaz (tutar sipariş satırından, depo bilgisi iade kabul edildiğinde açılan depo belgesinden okunur). Belgeyi **müşteri** açtığı için bu iki tabloda **hiçbir kullanıcı kolonu yoktur** (`CreatedUserId`/`LastUpdatedUserId` ve `ReceivedByUserId` dahil); yerine `CreatedIp` tutulur (üreteçte `NO_AUDIT_USER` kümesi, EF konfigürasyonunda `Ignore`) |
+| `dbo.ReturnClaimCargoCompanies` | İade ekranında sunulan kargo şirketleri: `CargoExtensionId` → `ExtensionDefinitions` (kod + ad oradan okunur, tabloda kargo firması kodu tutulmaz; tekillik `UQ(CompanyId, CargoExtensionId)`), `CustomerNo` (anlaşmalı gönderi no), `AccountTitle`, `SortOrder` |
+| `dbo.ReturnClaimCargos` | **İade talebi ↔ kargo firması çapraz tablosu**: talebe istinaden kargo servisinde açılan gönderinin bilgileri. `ReturnClaimId` → `ReturnClaims` (cascade) + belgede okunabilir kalsın diye `ClaimNumber` ve `OrderNumber`, `CargoExtensionId` → `ExtensionDefinitions` (firma adı tekrar edilmez), `ReferenceNumber` (firmaya giden entegrasyon kodu: `dbo.CargoReferenceNumbers` SEQUENCE'inden alınan sürekli artan 10 haneli sayı, `UQ(CompanyId, ReferenceNumber)`), `TrackingNumber`, `TrackingUrl`, `PaymentType`, `PieceCount`/`Desi`/`Kg`, `IsCancelled` + `CancelledDate`. Gönderinin ayrı durum kod tablosu **yoktur**; tablo yalnızca oluşturulan gönderinin bilgisini taşır. Belgeyi müşteri açtırdığı için kullanıcı kolonu yoktur, `CreatedIp` tutulur. Bir talebin aynı anda tek açık gönderisi olur (`UQ_WmsReturnClaimCargos_OpenClaim`, `WHERE IsCancelled = 0`); iptalden sonra yenisi açılabilir ve yeni bir referans numarası alır. Firmada açılan gönderinin kendi kaydı (ZPL etiket dahil) `dbo.CargoShipments`'ta, ham istek/cevap `dbo.ExtensionRequestLogs`'tadır; burada saklanmaz |
+| `dbo.BeforeReturnClaimInstructions` | İade öncesi müşteriye gösterilen maddeler (`CompanyId` + `SortOrder` ile sıralı, `UQ(CompanyId, SortOrder)`) |
+| `dbo.ReturnClaimPolicies` / `dbo.ReturnClaimAutoApprovalRules` | İade Kuralları: şirket başına tek satır (değişim, fotoğraf, hediye çeki, otomatik onay açık / kapalı) ve otomatik onay kuralları. Satır yoksa hepsi kapalıdır |
+| `dbo.OrderTrackingPromotions` | Müşterinin sipariş sayfasındaki kampanya şeridi ve önerilen ürünler; şirket başına tek satır, satır yoksa ikisi de kapalıdır |
+| `dbo.ReturnClaimPhotos` | Müşterinin talep satırına eklediği fotoğraflar: adres + dosya deposundaki kimlik; dosyanın kendisi `IFileUploadService`'tedir |
+| `dbo.ReturnClaimOrderStatusSettings` | İade talebinde sitedeki siparişin geçeceği durum (şirket + site başına tek satır): aç / kapa + talep açılınca (tamamı / bir kısmı), onaylanınca, reddedilince; kod sitenin kendi durum kodu |
+| `dbo.OrderTrackingSettingDefinitions` / `dbo.OrderTrackingSettings` | Takip ekranı ayarları (ExtensionSettingDefinition deseni): tanım `SettingKey` + tip/giriş biçimi/varsayılan, değer şirket bazında `UQ(CompanyId, SettingKey)`. Çözümleme: şirket değeri → tanımın `DefaultValue`'su (marka adı ikisinde de boşsa `Companies.Name`). Runtime anahtarları `WmsOrderTrackingSettingKeys`: `brand_name`, `logo_url`, `sms_extension_code`, `return_claim_valid_day_limit` (talep geçerlilik süresi, varsayılan 15 gün — `ValidUntil` bundan hesaplanır), `return_shipping_day_limit` (panel ayarı), `return_claim_approved_sms`, `return_claim_rejected_sms`, `ecommerce_extension_codes` (uygulamada kullanılan siteler) |
 
 **HTTP** — `Presentation/Api/Controllers/OrderTracking/OrderTrackingController` (rota `order-tracking`, `api/` öneki yok).
 **Rotada parametre taşınmaz**: şirket, sağlayıcı, sipariş ve belge numarası dahil her şey istek modelinde gelir,
@@ -1054,7 +1060,7 @@ istekte `IsSendSms=false` verilirse SMS hiç gönderilmez; SMS gönderilemezse d
 gönderisi firmada da iptal edilir, firma iptali başaramazsa talep yine iptal edilir ve yanıtta `HasOpenCargo=true` +
 `CargoError` döner; zaten iptal edilmiş talepte yalnızca açık kalan gönderinin iptali yeniden denenir, gönderi de yoksa
 `WMS_RETURNCLAIM_013`; müşteriye SMS gitmez), `POST return-claims/delete` (`WmsReturnClaimDeleteRequest(CompanyId, ClaimNumber)` —
-kalıcı silme; satırlar ve `WmsReturnClaimCargos` FK'deki `ON DELETE CASCADE` ile silinir; açık gönderisi olan talep
+kalıcı silme; satırlar ve `ReturnClaimCargos` FK'deki `ON DELETE CASCADE` ile silinir; açık gönderisi olan talep
 silinmez, önce iptal edilir: `WMS_RETURNCLAIM_014`).
 İade talebi `IWmsReturnClaimService`'tedir (OrderTracking katmanı; `IOrderTrackingService` ile siparişi doğrular).
 **İade ürün satırı + adet bazındadır** (2026-11-18): bir siparişe birden çok talep açılabilir, her talep kendi belge
@@ -1068,13 +1074,13 @@ talep edildiyse kalan 1 adet için yeni talep açılabilir. Talep satırı sipar
 döner; ürün kodu / barkod / görsel istekten değil sipariş satırından yazılır. Eşzamanlı iki talebin aynı adedi alması
 transaction içinde sipariş bazında `sp_getapplock` ile engellenir (kalan adet kilit altında yeniden okunur; kilit
 alınamazsa `WMS_RETURNCLAIM_017`). Eski "siparişe tek açık talep" tekil indeksi `UQ_WmsReturnClaims_OpenOrder` kaldırıldı.
-Belge numarası `WmsReturnClaimSequences`'ten (`1-RC-{sıra}`, bkz. 5.8),
+Belge numarası `ReturnClaimSequences`'ten (`1-RC-{sıra}`, bkz. 5.8),
 `ValidUntil` = talep tarihi + `return_claim_valid_day_limit` ayarı (varsayılan 15 gün); yanıt gün sayısını `ValidDayLimit` ile de döner.
-İade talebi yalnızca **Kabul (4)** veya **Red (5)** ile sonuçlanır: `WmsReturnClaimStatus`'ta ara taşıma durumları
+İade talebi yalnızca **Kabul (4)** veya **Red (5)** ile sonuçlanır: `ReturnClaimStatus`'ta ara taşıma durumları
 (1 Yolda, 2 Depoya Ulaştı, 3 Kontrol Edildi) `IsActive = 0`'dır — satırlar silinmez, çünkü `WmsClaimStatusMappings`'teki
 pazaryeri eşlemeleri ve geçmiş belgeler bu kodlara FK verir. Aktif kodlar: 0 Oluştu (yeni talep), 4, 5, 9 İptal.
 **Sitedeki sipariş durumu (2026-12-14)**: iade talebinde sitedeki siparişin durumu **şirket + site bazındaki ayara** bağlıdır
-(`dbo.WmsReturnClaimOrderStatusSettings`; satır yoksa ya da `IsEnabled = 0` ise sipariş durumu değişmez, varsayılan kapalı). Ayar
+(`dbo.ReturnClaimOrderStatusSettings`; satır yoksa ya da `IsEnabled = 0` ise sipariş durumu değişmez, varsayılan kapalı). Ayar
 dört adım taşır: siparişin tamamı / bir kısmı için talep açılınca, onaylanınca, reddedilince; boş kod "o adımda değiştirme"dir.
 Ekran: Ayarlar → Sipariş Durumu (`panel-settings` → `orderStatusSettings`, `IWmsReturnClaimOrderStatusSettingService`). Talep iptal
 edilir ya da silinirse ve siparişin iptal / ret dışında başka talebi yoksa sipariş önceki durumuna döner (ayar sonradan kapatılmış
@@ -1118,7 +1124,7 @@ olsa da); başka geçerli talebi olan siparişte ret de durumu değiştirmez.
 - **Fotoğraf**: istekte base64, satır başına en çok 3; `IImageNormalizer` 1600 px JPEG'e çevirir. Talep silinince dosyalar da silinir.
   Dosya yüklenemezse talep yine açılır.
 - **Otomatik onay**: `WmsReturnClaimAutoApprovalMatcher`; boş koşul "fark etmez", **bilinmeyen değer koşulu sağlamaz** (talep personele
-  kalır). Uyan talep normal onay akışından geçer, kuralın adı `WmsReturnClaims.ApprovalRuleName`'e yazılır. Değişim siparişi ve
+  kalır). Uyan talep normal onay akışından geçer, kuralın adı `ReturnClaims.ApprovalRuleName`'e yazılır. Değişim siparişi ve
   hediye çeki otomatik onayda da açılmaz; `return-claims/pending-actions` bekleyenleri verir.
 - Sitede kayıt açan iki uç `WmsReturnClaimSiteActionLock` altında çalışır (`SiteActionDate`, `WMS_RETURNCLAIM_025`). Yeni site yalnız
   sağlayıcı yazılarak eklenir. Onay SMS metninde `{cargoCode}` iade kargo kodudur; gönderi açılmadıysa boş kalır.
@@ -1157,7 +1163,7 @@ için `read_all_orders`), değişim ve öneri için `read_products`, hediye çek
 `write_orders`.
 `CanRequestReturn` iki koşulla hesaplanır (`OrderTrackingService.EvaluateReturnEligibility`): sipariş Received, Cancelled ya da Refunded olmamalı (sipariş henüz hazırlanmaya başlamamışsa, iptal ya da iade edilmişse iade edilecek bir şey yoktur; kapıda ödemede ve şirket `return_claim_requires_delivery` ayarını açtıysa — Ayarlar → Müşteri paneli, "Yalnız teslim edilen siparişe" — her ödeme tipinde sipariş Delivered ya da ReturnRequested olmalı; Web Sitesi AI Asistanı'nın İade düğmesi de bu ayara bakar) **ve** sipariş tarihinden bu yana şirket ayarındaki gün sayısı geçmemiş olmalıdır (`CompanySettings` → `return_claim_request_day_limit`, varsayılan 30, 0 = sınırsız; talep açıldıktan sonraki geçerlilik süresi ayrı ayardır: `return_claim_valid_day_limit`). Kargo takip numarası koşulu yoktur. Siparişin iade edilebilir tüm adetleri talep edilmişse de sipariş iadeye kapanır
 ("Siparişteki tüm ürünler için iade talebi oluşturulmuş."). Engel varsa gerekçeler müşteriye gösterilmek üzere `ReturnBlockReasons` (metin listesi) ile hem özet hem detay yanıtında döner; `CanRequestReturn` true ise liste boştur.
-**İade edilemeyen ürünler** (Ayarlar → İade Talebi; `dbo.WmsReturnClaimExcludedProducts`, `IWmsReturnClaimExcludedProductService`,
+**İade edilemeyen ürünler** (Ayarlar → İade Talebi; `dbo.ReturnClaimExcludedProducts`, `IWmsReturnClaimExcludedProductService`,
 panel ayarlarıyla birlikte kaydedilir): stok kodu / barkodu listedeki koda eşit ya da adında listedeki kelime geçen satırın
 (`OrderReturnExclusion`) `IsReturnable`'ı false, `ReturnableQuantity`'si 0 döner; iade formu, sohbetten iade ve değişim bu adede
 baktığından kendiliğinden uyar, `WmsReturnClaimService.CreateAsync` de böyle satırı reddeder (`WMS_RETURNCLAIM_031`). Siparişte
@@ -1165,7 +1171,7 @@ iade edilebilen satır kalmazsa sipariş iadeye kapanır. Yeni iade akışı ür
 alanlara bakar.
 
 **İade kargosu** — `IWmsReturnClaimCargoService` (OrderTracking katmanı, `OrderTracking.Persistance/Concretes/Services/Return/`): talebe istinaden
-kargo firmasında gönderi açar, sonucu `dbo.WmsReturnClaimCargos`'a yazar ve talebin `CargoExtensionId` +
+kargo firmasında gönderi açar, sonucu `dbo.ReturnClaimCargos`'a yazar ve talebin `CargoExtensionId` +
 `CargoReferenceId` + `CargoTrackingNumber` alanlarını günceller (iptalde referans ve takip numarası düşer).
 Müşteriye dönen `WmsReturnClaimCargoResponse` talep kimliği (`Id`, `ClaimNumber`, `OrderNumber`), firma adı ve
 anlaşmalı gönderi numarası (`CargoCompanyName`, `CargoCustomerNo`) ile `CreatedDate` yanında gönderiye dair
@@ -1181,16 +1187,16 @@ boşsa tek koli / 1 desi / 1 kg). Firmaya giden referans numarası `ICargoRefere
 sürekli artan 10 haneli sayı (1.000.000.000 - 9.999.999.999), transaction geri alınsa bile numara
 tekrar üretilmez. Belge numarası alanına (DHL `billOfLandingId`) siparişin kendi numarası, iade
 belge numarası ise gönderi içeriği ve açıklamasına yazılır; taraf adı şirketin firmadaki hesap
-ünvanıdır (`WmsReturnClaimCargoCompanies.AccountTitle`).
+ünvanıdır (`ReturnClaimCargoCompanies.AccountTitle`).
 Migration: `Migrations/Extension/2026-09-29/AddCargoReferenceSequence.sql`. Firma `ICargoSenderService` (`Extension.Application/Services/Cargo/`) ile seçilir: sağlayıcı kodundan
 (`dhlcargo`, `arascargo`, `yurticicargo`, `suratcargo`, `hepsijetcargo`) ilgili kargo servisine devreder, tanımsız kod
 `CARGO_002` verir; doğrulama, `CargoShipments` kaydı ve hata sarmalama her firmanın kendi servisindedir (`BaseCargoService`).
-Firma yalnızca şirketin `WmsReturnClaimCargoCompanies` tanımında **aktif** ise seçilebilir (`WMS_RETURNCLAIM_005`).
+Firma yalnızca şirketin `ReturnClaimCargoCompanies` tanımında **aktif** ise seçilebilir (`WMS_RETURNCLAIM_005`).
 Yön: paket müşteriden şirkete gelir. **Paketi veren taraf (shipper) siparişin müşterisidir**: ad, teslimat adresi
 (mahalle + adres + adres tarifi), il/ilçe, telefon ve e-posta sağlayıcıdan (Ticimax) **maskelenmemiş** okunur
 (`IOrderTrackingService.GetOrderCustomerContactAsync` → `OrderTrackingCustomerContactResponse`), belgede tekrar edilmez
 ve şirketin DHL ayarlarından (`company_*`) **hiçbir taraf bilgisi okunmaz**. Paketi teslim alacak taraf (`Receiver`)
-şirketin firmadaki hesabıdır (`WmsReturnClaimCargoCompanies.CustomerNo` + `AccountTitle`; numara tanımlı değilse
+şirketin firmadaki hesabıdır (`ReturnClaimCargoCompanies.CustomerNo` + `AccountTitle`; numara tanımlı değilse
 `WMS_RETURNCLAIM_010`) ve yalnızca iade ucu olmayan firmalarda normal gönderinin alıcısı olarak gider; DHL
 `createReturnOrder`'da hesap sahibi zaten şirket olduğundan gönderilmez.
 DHL'de taraf bloğunun `customerId` alanı **hiçbir zaman** dolu gitmez (her zaman null): numara dolu olduğunda DHL ad
@@ -1205,7 +1211,7 @@ DHL iptali iki uçtan yapılır: barkodu alınmış gönderi (`ShipmentId` dolu)
 `PUT standardcmdapi/cancelorder/{referenceId}` (gövdesiz). İade gönderisi `createReturnOrder` ile barkod adımı olmadan açıldığı
 için her zaman ikincisiyle iptal edilir; `cancelshipment` `ShipmentId`'yi zorunlu tutar (DHL hata 4002 / 26113).
 
-**SMS** — `ISmsSenderService` (Extension) şirketin `sms` kategorisindeki aktif extension'ını (ya da `WmsOrderTrackingSettings.SmsExtensionCode`'u) seçip `INetGsmService` / `ITelsamService`'e devreder. Kimlik bilgileri `CompanyExtensionSettings`'tedir: netgsm → `user_name`, `password`, `message_header`; telsam → yalnızca `user_name`, `password` zorunlu (`POST {base_url}/sms/create` SingleSms, Basic auth, `type=1`/`sendingType=0`); `sender` opsiyoneldir, boşsa hesabın onaylı başlığı `POST {base_url}/sms/list-sender` ile çözülüp 30 dk önbelleklenir, `title` paket başlığı (5-50 karakter, varsayılan `Dogrulama Kodu`), `encoding` 0/1/2. Gönderim başarısızsa doğrulama kodu **aktif edilmez**.
+**SMS** — `ISmsSenderService` (Extension) şirketin `sms` kategorisindeki aktif extension'ını (ya da `OrderTrackingSettings.SmsExtensionCode`'u) seçip `INetGsmService` / `ITelsamService`'e devreder. Kimlik bilgileri `CompanyExtensionSettings`'tedir: netgsm → `user_name`, `password`, `message_header`; telsam → yalnızca `user_name`, `password` zorunlu (`POST {base_url}/sms/create` SingleSms, Basic auth, `type=1`/`sendingType=0`); `sender` opsiyoneldir, boşsa hesabın onaylı başlığı `POST {base_url}/sms/list-sender` ile çözülüp 30 dk önbelleklenir, `title` paket başlığı (5-50 karakter, varsayılan `Dogrulama Kodu`), `encoding` 0/1/2. Gönderim başarısızsa doğrulama kodu **aktif edilmez**.
 
 **Sipariş bağlantısı (SMS doğrulamasız link)** — `dbo.OrderTrackingLinks` (Extension, `AIMessageDbContext`): şirketin müşteriye
 gönderdiği bağlantı; açan müşteri SMS doğrulaması yapmadan sipariş detayını görür ve iade talebi açar. Sipariş `Token` ile
@@ -1226,7 +1232,7 @@ yalnızca `Token`): `link/order` (bağlam + detay, açılışı sayar), `link/re
 geçersiz/kapalı (404), `ORDERTRACK_009` süresi dolmuş (410), `ORDERTRACK_010` anahtar boş. İstemci: `/order-tracking/link/:token`
 (public sayfanın bağlantı modu) ve `/otp/order-links` (personel listesi).
 
-**Uygulamada kullanılan siteler (2026-12-12)** — şirket hangi e-ticaret sitelerini kullandığını `WmsOrderTrackingSettings` →
+**Uygulamada kullanılan siteler (2026-12-12)** — şirket hangi e-ticaret sitelerini kullandığını `OrderTrackingSettings` →
 `ecommerce_extension_codes` ayarında tutar (virgülle kodlar, `ticimax,ikas`; client: `/otp/settings?section=sites`, `/otp/setup`).
 Satır **yoksa** şirkette etkin bütün siteler, değer **boşsa** hiçbiri kullanılır. `IOrderTrackingSiteSelectionService` (sözleşme
 `OrderTracking.Application`, implementasyon `OrderTracking.Persistance/Concretes/Services/Queries/WmsOrderTrackingSiteSelectionService`) okur; kapalı sitede
@@ -1248,7 +1254,7 @@ API'den önce) sayfanın açıldığı sitenin alan adıdır. `page_open` yalnı
 sitesine gizli gömerse site trafiği açılış sayılmasın.
 
 **Kampanya ve Öneri (2026-12-14)** — müşterinin sipariş detayının altındaki kampanya şeridi ve önerilen ürünler
-(`IWmsOrderTrackingPromotionService`, `dbo.WmsOrderTrackingPromotions`; gömülü script `AddOrderTrackingPromotions.sql`, CHECK'e
+(`IWmsOrderTrackingPromotionService`, `dbo.OrderTrackingPromotions`; gömülü script `AddOrderTrackingPromotions.sql`, CHECK'e
 `banner_click` / `product_click` de eklenir). Ayar `panel-settings` → `promotion` ile okunur / kaydedilir; istekte yoksa dokunulmaz.
 Müşteri sayfası `POST order-tracking/promotions` (bağlantıda `link/promotions`) ile sipariş bilgisinden ayrı okur: siteye giden istek
 yavaş ya da hatalıysa siparişi bekletmez, boş döner. Ürünleri site bazlı `IOrderRecommendationProvider` (Extension) seçer: Ticimax,
@@ -1260,7 +1266,7 @@ listesi 30 dk, siparişin önerisi 10 dk önbellektedir. Yeni site yalnız sağl
 
 **Müşteri paneli ayarları (2026-12-13; menüdeki adı "Ayarlar")** — `POST order-tracking/panel-settings` `{companyId}` okur, `…/panel-settings/save`
 kaydeder (`IWmsOrderTrackingPanelSettingService`; personel, yetki ister; client: `/otp/settings`). Ekran tek formdur,
-değerler iki yerde durur: görünüm, destek, talep geçerlilik süresi ve SMS metinleri `WmsOrderTrackingSettings`'te; kod / bekleme /
+değerler iki yerde durur: görünüm, destek, talep geçerlilik süresi ve SMS metinleri `OrderTrackingSettings`'te; kod / bekleme /
 bağlantı süreleri, iade süresi ve `return_claim_request_enabled` `CompanySettings`'te (`OrderTrackingService` yazıldığında Extension'daydı ve WMS'e
 referans veremiyordu; okuduğu ayarlar bu yüzden buradadır). Sipariş durumu ayarı site bazında olduğundan kendi tablosundadır
 (bkz. "Sitedeki sipariş durumu"); istekte `orderStatusSettings` yoksa dokunulmaz. Boş ya da varsayılanla aynı değer saklanmaz. Müşteri sayfası görünümü ve
@@ -1280,7 +1286,7 @@ Sistem Yöneticisi'ne atanır (menü script'i `Wms/2026-12-14/MergeOrderTracking
 ### WMS Sipariş Aktarımı (pazaryeri / website → WmsOrders)
 - **Katmanlar**: sözleşme `Wms.Application/Services/{IWmsOrderImportService, IWmsOrderSyncService, IWmsOrderSourceAdapter}`, normalize model `Wms.Application/DTOs/OrderImport/` (`WmsOrderImportRequest`: müşteri + adresler + satırlar + kargo, tutarlar KDV dahil birim). İmplementasyon `Wms.Persistance/Concretes/Services/OrderImport/` (`WmsOrderImportService` tabloları açar, `WmsOrderSyncService` mağazaları tarar, `WmsOrderSyncJob` periyodik çalışır — `dbo.BackgroundJobs` → `WMS_ORDER_SYNC`), sağlayıcı çevirileri `OrderImport/Adapters/` (trendyol, hepsiburada, ikas, shopify, boyner, beymen, ticimax; ideasoft ham JSON döndüğü için yok). HTTP: `Controllers/Wms/Import/WmsOrderImportController` → `api/wms/order-import/{sync, import-by-number, import, sync-states/paged}`.
 - **Tek transaction'da açılan tablolar**: `WmsCurrAcc` (Nebim `cdCurrAcc`: müşteri, tedarikçi, mağaza aynı kartta, `CurrAccTypeCode` ile ayrılır; +`WmsCurrAccDesc`, `WmsCurrAccCommunications` e-posta/telefon, `WmsCurrAccPostalAddresses` hash'li teslimat/fatura, `WmsCurrAccDefault`), `WmsItems` (+`WmsItemDescriptions`, `WmsColor`/`WmsColorDesc`, `WmsItemDim1`/`Desc`, `WmsItemVariants`, `WmsItemBarcodes`), `WmsOrders`, `WmsOrderPostalAddresses` (1 teslimat, 2 fatura), `WmsOrderLines` + `WmsOrderLineCurrencies`, `WmsOrderPayments`, `WmsOrderCargos` (IsCurrent), `WmsIntegrationInbox`, eksikse `WmsCountry`/`WmsState`/`WmsCity`/`WmsDistrict`/`WmsTaxOffice` (+Desc) ve `WmsCodeSequences`. Bu servis repository yerine doğrudan `WmsDbContext` kullanır (≈20 tablo, tek transaction, `CreateExecutionStrategy` içinde). Üretilen EF konfigürasyonlarında ilişki (`HasOne`/`HasForeignKey`) tanımı **yoktur**; EF tek `SaveChanges` içinde ana kayıt/alt kayıt INSERT sırasını çözemez. Bu yüzden ana kayıtlar `FlushAsync` ile ayrı turda yazılır (cari → açıklama/iletişim/adres → varsayılan, ürün/renk/beden → açıklama/varyant → barkod, sipariş başlığı → adres/satır/kargo, satır → tutar). Yeni bir FK'lı tablo eklenirse `FlushAsync` noktası da eklenmelidir; transaction bölünmez.
-- **Şema kuralları (CreateWmsDatabase.sql)**: (1) Audit kolonları `CreatedUserId` / `LastUpdatedUserId` **NOT NULL**'dur; oturum kullanıcısı yoksa `IWmsSystemUserProvider` sistem kullanıcısını (dbo.Users'taki en eski kayıt) yazar, seed'ler de aynı kullanıcıya yazılır. (2) Ofis ve depo zorunludur (`WmsOrders`, `WmsInvoices`, `WmsClaims`): şirkette aktif ofis/depo yoksa aktarım hata verir, hiçbir satır yazılmaz — kurulumda her şirkete `M` / `1-1-1` (Merkez Ofis / Merkez Depo) açılır. (3) Başka tabloda takip edilen veri ana tabloda tekrar edilmez: sipariş müşterinin adını/e-postasını/telefonunu, satır ürün adını/renk-beden adını/görselini, kargo ham firma adını taşımaz — hepsi kod veya Id ile bağlanır. Görselin tek kaynağı `WmsItemImages`'tır (ürün + renk + beden + parti, `SortOrder` ile çoklu, `IsDefault` kapak; boş boyut "tümü" demektir, en özel eşleşme kazanır — okuma `WmsItemImageLookup`, yazma `WmsItemCatalogWriter.SyncImagesAsync`/`EnsureImageAsync`). Ürün aktarımı sağlayıcının tüm görsellerini yazar (aynı renkteki bedenler aynı listeyi taşıyorsa renk seviyesinde tek kez); sipariş aktarımı satır görselini yalnızca satırı kapsayan görsel yoksa ekler. Kurulu DB için `Migrations/Wms/2026-09-22/AddWmsItemImages.sql` (varyanttaki eski `ImageUrl`'i taşıyıp kolonu kaldırır) → ardından `CreateWmsViews.sql`. (4) Ham JSON veritabanında saklanmaz; yalnızca `PayloadHash` (SHA-256) tutulur, gerekirse sağlayıcıdan tekrar çekilir. (5) Durum ve ödeme belge başlığında metin değildir: `WmsOrders.StatusCode` → `WmsOrderStatus(+Desc)`, `WmsClaims.StatusCode` → `WmsReturnClaimStatus` (durum adı aynı tabloda; ayrı `Desc` tablosu ve `MatchKeywords` yok), ödemeler `WmsOrderPayments` (yöntem + tutar + döviz). Sağlayıcının ham durumu yalnızca `WmsOrderStatusMappings` / `WmsClaimStatusMappings` tablolarındadır. (6) Vergi dairesi metin değil `TaxOfficeCode`'dur (`WmsTaxOffice(+Desc)`, Nebim `cdTaxOffice`'ten 1033 satır). (7) Sipariş türü ve süreç kodu da kod tablosundan gelir: `WmsOrders.OrderTypeCode` → `WmsOrderType(+Desc)` (Nebim `bsOrderType`: 1 Alınan, 3 Verilen), `WmsOrders.ProcessCode` / `WmsInvoices.ProcessCode` → `WmsProcess(+Desc)` (Nebim `bsProcess`: 17 kod, `TransTypeCode` 1 giriş / 2 çıkış / 3 dahili).
+- **Şema kuralları (CreateWmsDatabase.sql)**: (1) Audit kolonları `CreatedUserId` / `LastUpdatedUserId` **NOT NULL**'dur; oturum kullanıcısı yoksa `IWmsSystemUserProvider` sistem kullanıcısını (dbo.Users'taki en eski kayıt) yazar, seed'ler de aynı kullanıcıya yazılır. (2) Ofis ve depo zorunludur (`WmsOrders`, `WmsInvoices`, `WmsClaims`): şirkette aktif ofis/depo yoksa aktarım hata verir, hiçbir satır yazılmaz — kurulumda her şirkete `M` / `1-1-1` (Merkez Ofis / Merkez Depo) açılır. (3) Başka tabloda takip edilen veri ana tabloda tekrar edilmez: sipariş müşterinin adını/e-postasını/telefonunu, satır ürün adını/renk-beden adını/görselini, kargo ham firma adını taşımaz — hepsi kod veya Id ile bağlanır. Görselin tek kaynağı `WmsItemImages`'tır (ürün + renk + beden + parti, `SortOrder` ile çoklu, `IsDefault` kapak; boş boyut "tümü" demektir, en özel eşleşme kazanır — okuma `WmsItemImageLookup`, yazma `WmsItemCatalogWriter.SyncImagesAsync`/`EnsureImageAsync`). Ürün aktarımı sağlayıcının tüm görsellerini yazar (aynı renkteki bedenler aynı listeyi taşıyorsa renk seviyesinde tek kez); sipariş aktarımı satır görselini yalnızca satırı kapsayan görsel yoksa ekler. Kurulu DB için `Migrations/Wms/2026-09-22/AddWmsItemImages.sql` (varyanttaki eski `ImageUrl`'i taşıyıp kolonu kaldırır) → ardından `CreateWmsViews.sql`. (4) Ham JSON veritabanında saklanmaz; yalnızca `PayloadHash` (SHA-256) tutulur, gerekirse sağlayıcıdan tekrar çekilir. (5) Durum ve ödeme belge başlığında metin değildir: `WmsOrders.StatusCode` → `WmsOrderStatus(+Desc)`, `WmsClaims.StatusCode` → `ReturnClaimStatus` (durum adı aynı tabloda; ayrı `Desc` tablosu ve `MatchKeywords` yok), ödemeler `WmsOrderPayments` (yöntem + tutar + döviz). Sağlayıcının ham durumu yalnızca `WmsOrderStatusMappings` / `WmsClaimStatusMappings` tablolarındadır. (6) Vergi dairesi metin değil `TaxOfficeCode`'dur (`WmsTaxOffice(+Desc)`, Nebim `cdTaxOffice`'ten 1033 satır). (7) Sipariş türü ve süreç kodu da kod tablosundan gelir: `WmsOrders.OrderTypeCode` → `WmsOrderType(+Desc)` (Nebim `bsOrderType`: 1 Alınan, 3 Verilen), `WmsOrders.ProcessCode` / `WmsInvoices.ProcessCode` → `WmsProcess(+Desc)` (Nebim `bsProcess`: 17 kod, `TransTypeCode` 1 giriş / 2 çıkış / 3 dahili).
 - **Mağaza (Store)**: `dbo.WmsStores` (+`WmsStorePostalAddresses`) — depo tablolarıyla aynı desendedir.
   Mağazanın cari kartı ayrı tablo değildir: `WmsStores (CompanyId, CurrAccTypeCode = 5, CurrAccCode)` →
   `dbo.WmsCurrAcc` FK'sı ile bağlanır, mağaza ünvanı belgelerde tekrar edilmez. Depo ve belgeler mağazaya

@@ -3,7 +3,7 @@ using System;
 namespace OrderTracking.Application.DTOs.OrderShipment;
 
 /// <summary>
-/// Siparişin kargo gönderisi (dbo.WmsOrderShipments). Sağlayıcı ve kargo firması adları extension
+/// Siparişin kargo gönderisi (dbo.OrderShipments). Sağlayıcı ve kargo firması adları extension
 /// tanımından okunur.
 ///
 /// <paramref name="ReferenceNumber"/> kargo firmasına giden kargo numarasıdır (hesap genelinde sürekli

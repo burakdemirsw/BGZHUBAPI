@@ -8,7 +8,7 @@ namespace OrderTracking.Application.Services
 {
     /// <summary>
     /// Siparişin iade talebinden bağımsız kargo gönderisi: siparişi kargo firmasına bildirir ve
-    /// sonucu dbo.WmsOrderShipments'a yazar. Gönderi firmaya <c>ICargoSenderService</c> (Extension)
+    /// sonucu dbo.OrderShipments'a yazar. Gönderi firmaya <c>ICargoSenderService</c> (Extension)
     /// üzerinden gider; alıcı ve kapıda ödeme bilgisi sağlayıcıdan (<c>IOrderShipmentSourceService</c>)
     /// okunur. Bir siparişe birden çok gönderi açılabilir.
     /// </summary>

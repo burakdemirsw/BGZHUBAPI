@@ -7,7 +7,7 @@ namespace OrderTracking.Application.Services
 {
     /// <summary>
     /// Müşteri paneli ayar ekranı. Ayarlar iki yerde durur: görünüm, destek ve SMS metinleri
-    /// <c>dbo.WmsOrderTrackingSettings</c>'te, süreler ve iade talebi anahtarı şirket ayarlarında
+    /// <c>dbo.OrderTrackingSettings</c>'te, süreler ve iade talebi anahtarı şirket ayarlarında
     /// (<c>dbo.CompanySettings</c>). Ekran ikisini tek form olarak okur ve kaydeder.
     /// </summary>
     public interface IWmsOrderTrackingPanelSettingService

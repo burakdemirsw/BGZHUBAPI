@@ -1,6 +1,6 @@
 namespace Wms.Domain.Enums
 {
-    /// <summary>dbo.WmsReturnClaimStatus: iade talebinin kodda karşılığı olan durumları.</summary>
+    /// <summary>dbo.ReturnClaimStatus: iade talebinin kodda karşılığı olan durumları.</summary>
     public static class WmsReturnClaimStatusCodes
     {
         public const byte Accepted = 4;
@@ -8,7 +8,7 @@ namespace Wms.Domain.Enums
         public const byte Cancelled = 9;
     }
 
-    /// <summary>dbo.WmsAfterReturnClaimActions: müşterinin istediği işlemin kodda karşılığı olanları.</summary>
+    /// <summary>dbo.AfterReturnClaimActions: müşterinin istediği işlemin kodda karşılığı olanları.</summary>
     public static class WmsReturnClaimActionCodes
     {
         /// <summary>Tutar müşterinin banka hesabına (IBAN) aktarılır.</summary>

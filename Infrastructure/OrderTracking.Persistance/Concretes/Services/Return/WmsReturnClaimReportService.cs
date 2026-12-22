@@ -32,7 +32,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
 
         private const int MaxDays = 366;
 
-        /// <summary>dbo.WmsReturnClaimStatus: 9 İptal.</summary>
+        /// <summary>dbo.ReturnClaimStatus: 9 İptal.</summary>
         private const byte CancelledStatusCode = 9;
 
         /// <summary>Raporun günleri (Türkiye) ve bu günlerin UTC karşılığı; bitiş anı aralığa girmez.</summary>

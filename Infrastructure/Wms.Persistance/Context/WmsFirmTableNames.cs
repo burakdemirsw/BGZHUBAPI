@@ -4,9 +4,9 @@ using Microsoft.EntityFrameworkCore;
 namespace Wms.Persistance.Context
 {
     /// <summary>
-    /// Firma veritabanındaki tablo adları: ana veritabanındaki adın <c>Wms</c> öneki atılmış hâli (<c>WmsItems</c> →
-    /// <c>Items</c>). Önek ana veritabanında tabloları öteki uygulamalarınkinden ayırır; firma veritabanında yalnız WMS
-    /// tabloları durduğu için gerekmez. Aynı kuralı <c>tools/company-db</c> aracı da uygular.
+    /// Veritabanındaki tablo adları: entity yapılandırmasındaki adın <c>Wms</c> öneki atılmış hâli (<c>WmsItems</c> →
+    /// <c>Items</c>). Yapılandırmalar (üretilmiş) önekli adı yazar; tablolar firma veritabanında da ana veritabanında da
+    /// (Sipariş Takip &amp; İade, 2026-12-22'den beri) öneksizdir. Aynı kuralı <c>tools/company-db</c> aracı da uygular.
     /// </summary>
     public static class WmsFirmTableNames
     {

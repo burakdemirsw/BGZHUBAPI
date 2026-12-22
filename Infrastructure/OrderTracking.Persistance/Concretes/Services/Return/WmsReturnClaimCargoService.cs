@@ -21,14 +21,14 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
 {
     /// <summary>
     /// İade talebine istinaden kargo firmasında gönderi açar ve talebi gönderiye bağlayan çapraz
-    /// tabloyu (dbo.WmsReturnClaimCargos) yazar. Gönderi firmaya <see cref="ICargoSenderService"/>
+    /// tabloyu (dbo.ReturnClaimCargos) yazar. Gönderi firmaya <see cref="ICargoSenderService"/>
     /// üzerinden gider; hangi firmanın servisinin çağrıldığı burada bilinmez.
     ///
     /// Yön: paket müşteriden şirkete gelir ve ödeme tipi "alıcı öder"dir: paketi müşteri değil
     /// şirket öder. Paketi veren taraf (shipper) siparişin müşterisidir; ad, teslimat adresi, telefon
     /// ve e-posta sağlayıcıdan (Ticimax) maskelenmemiş okunur (<see cref="IOrderTrackingService"/>),
     /// belgede tekrar edilmez. Gönderiyi teslim alacak taraf yalnızca iade ucu olmayan firmalarda
-    /// şirketin müşteri numarasıyla (dbo.WmsReturnClaimCargoCompanies.CustomerNo) alıcı yazılır.
+    /// şirketin müşteri numarasıyla (dbo.ReturnClaimCargoCompanies.CustomerNo) alıcı yazılır.
     /// Müşteri paketi şubeye takip numarası / anlaşmalı gönderi no ile teslim eder.
     /// </summary>
     public sealed class WmsReturnClaimCargoService : IWmsReturnClaimCargoService
@@ -36,7 +36,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
         /// <summary>Kod açıklamaları bu dilden okunur.</summary>
         private const string Lang = WmsDefaults.LangCode;
 
-        /// <summary>dbo.WmsReturnClaimStatus: 9 İptal. İptal edilmiş talebe gönderi açılmaz.</summary>
+        /// <summary>dbo.ReturnClaimStatus: 9 İptal. İptal edilmiş talebe gönderi açılmaz.</summary>
         private const byte ClaimCancelledStatusCode = 9;
 
         /// <summary>İade gönderisini şirket öder: CargoOrderInfo.PaymentType 2 = alıcı öder.</summary>
@@ -249,7 +249,7 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
 
         /// <summary>
         /// Siparişin iade taleplerine açılmış, iptal edilmemiş gönderilerinin firması ve firmaya giden
-        /// referans numarası (dbo.WmsReturnClaimCargos.ReferenceNumber), en yeni gönderi önce.
+        /// referans numarası (dbo.ReturnClaimCargos.ReferenceNumber), en yeni gönderi önce.
         /// </summary>
         public async Task<List<WmsReturnClaimCargoReferenceResponse>> GetOpenCargoReferencesByOrderAsync(
             Guid companyId,
@@ -489,13 +489,13 @@ namespace OrderTracking.Persistance.Concretes.Services.Return
         }
 
         /// <summary>
-        /// <c>UQ_WmsReturnClaimCargos_OpenClaim</c> (aynı talebe ikinci açık gönderi) veya
-        /// <c>UQ_WmsReturnClaimCargos_Reference</c> ihlali mi? SQL Server tekil kısıt/indeks
+        /// <c>UQ_ReturnClaimCargos_OpenClaim</c> (aynı talebe ikinci açık gönderi) veya
+        /// <c>UQ_ReturnClaimCargos_Reference</c> ihlali mi? SQL Server tekil kısıt/indeks
         /// ihlalini 2601/2627 ile bildirir.
         /// </summary>
         private static bool IsOpenCargoConflict(DbUpdateException exception) =>
             exception.InnerException is SqlException { Number: 2601 or 2627 } sql
-            && sql.Message.Contains("UQ_WmsReturnClaimCargos", StringComparison.OrdinalIgnoreCase);
+            && sql.Message.Contains("UQ_ReturnClaimCargos", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
         /// Müşteriye paketi hangi firmaya hangi anlaşmalı gönderi numarasıyla vereceği, gönderinin

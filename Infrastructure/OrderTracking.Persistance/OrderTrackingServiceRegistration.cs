@@ -91,7 +91,7 @@ public static class OrderTrackingServiceRegistration
         services.AddScoped<IOrderReturnClaimQuantityService, WmsOrderReturnClaimQuantityService>();
         // İade paketinin kargo gönderisi: firma ICargoSenderService (Extension) ile seçilir.
         services.AddScoped<IWmsReturnClaimCargoService, WmsReturnClaimCargoService>();
-        // Siparişin iade talebinden bağımsız kargo gönderisi (dbo.WmsOrderShipments).
+        // Siparişin iade talebinden bağımsız kargo gönderisi (dbo.OrderShipments).
         services.AddScoped<IWmsOrderShipmentService, WmsOrderShipmentService>();
     }
 }
