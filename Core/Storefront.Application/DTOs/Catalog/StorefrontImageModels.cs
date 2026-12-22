@@ -9,6 +9,13 @@ public sealed record StorefrontProductImages(string ExternalProductId, IReadOnly
 /// <summary>Taranacak görsel. SmallUrl aynı görselin sitedeki küçük kopyasıdır; varsa tarama onu indirir.</summary>
 public sealed record StorefrontProductImage(string Url, string? SmallUrl);
 
+/// <summary>
+/// Görsel taramasını etkileyen değişikliklerin izi (eklenti başına): ürünlerin son yazılma zamanı ve sayısı, asistan ayarının son
+/// kaydı. Ürün senkronu (webhook, elle güncelleme, zamanlı tam tarama) ürünü her yazışında zamanı günceller; iz aynı kaldıysa
+/// taranacak ya da silinecek yeni görsel yoktur.
+/// </summary>
+public sealed record StorefrontImageChangeMarker(DateTime? ProductsUpdatedDate, int ProductCount, DateTime? WidgetUpdatedDate);
+
 /// <summary>Resimle / benzerlikle bulunan ürün. Similarity 0-1 arasıdır; 1 aynı görseldir.</summary>
 public sealed record StorefrontImageSearchHit(StorefrontCatalogSearchHit Product, float Similarity);
 

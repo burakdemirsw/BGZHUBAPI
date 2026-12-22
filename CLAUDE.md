@@ -2303,7 +2303,18 @@ tabloları (Users, CompanyExtensions, ExtensionDefinitions) `IStorefrontReferenc
   `OnnxEmbeddingService`), diziler Qdrant'ta durur (`IImageVectorStore` → `QdrantImageVectorStore`, koleksiyon eklenti + model
   başına: `StorefrontImageRules.CollectionName`).
   - **Ürünün bütün görselleri taranır, yalnız ilk görsele bakılmaz** (kart + aktif varyant görselleri, en fazla 20); aramada
-    ürün, en çok benzeyen görseliyle bir kez gelir. Taranacaklar ve durumları `StorefrontCatalogImages`'ta (1 bekliyor /
+    ürün, en çok benzeyen görseliyle bir kez gelir.
+  - **Yalnız stoktaki ürünlerin görselleri taranır (kullanıcı kararı, 2026-12-22: Qdrant'ın yeri çabuk doluyordu, vektörlerin
+    ~%70'i stoksuz üründeydi).** Kural tek yerdedir: `StorefrontImageRules.IsScannedProduct` (satışta ve
+    `MaxVariantStock ?? TotalStock > 0`, kritik stok düşülmeden). **Firma isterse stoksuzları da taratır (kullanıcı isteği,
+    2026-12-22):** Ayarlar → Sipariş ve Stok → "Stokta olmayan ürünleri de fotoğrafla bul" (`StorefrontWidget.IsOutOfStockImageSearchEnabled`,
+    varsayılan kapalı; kolon `Migrations/Storefront/2026-12-22/AddStorefrontOutOfStockImageSearch.sql`, gömülü). Ayar widget'ın
+    eklentisine bakar, kural onu alt sorguyla okur; widget'ı olmayan eklenti (yalnız Sosyal Medya AI Asistanı'nın ürün sitesi)
+    stoktakilerle kalır. Açılınca stoksuzların görselleri sıradaki çalışmada bekleyen sayılır, kapanınca vektörleri silinir.
+    Stoksuz ürünün görsel listesi tutulur ama taranmaz, sayılmaz
+    (panel durumu gelmez); stoğu biten ürünün vektörleri iş tarafından silinir (500'erli), stoğa girince yeniden taranır.
+    Fotoğrafla aramada stoksuz ürün bulunmaz. Benzer ürün (`FindSimilarAsync`) taranmamış ürünün ana görselini o an indirip
+    çevirir, Qdrant'a yazmaz: benzer en çok tükenen ürüne aranır. Taranacaklar ve durumları `StorefrontCatalogImages`'ta (1 bekliyor /
     2 tarandı / 3 hatalı / 4 silinecek: `StorefrontCodes.ImageStatuses`); ürün senkronu sıraya alır (`QueueAsync`),
     `STOREFRONT_IMAGE_INDEX` işi (`StorefrontImageIndexJob`) tarar. Model değişirse (`Onnx:ModelVersion`) hepsi yeniden taranır.
     Durum veritabanında, vektörler Qdrant'tadır: koleksiyon yoksa (Qdrant taşındı / verisi silindi) iş koleksiyonu açar ve

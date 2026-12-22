@@ -104,7 +104,10 @@ namespace Extension.Domain.Entities
         /// <summary>Yeni şifre oluşturulunca eskisi bu kadar saat daha kabul edilir (sitedeki satırları güncelleme süresi).</summary>
         public const int OldPasswordHours = 24;
 
-        /// <summary>Bu kadar günden eski bildirim kayıtları silinir.</summary>
-        public const int RetentionDays = 30;
+        /// <summary>
+        /// Bu kadar günden eski bildirim kayıtları silinir. Bildirim işlendikten sonra yalnız E-Ticaret SMS'in Gelen Bildirimler
+        /// ekranı okur; yoğun mağazada (ikas) günde ~80 MB yazıldığından süre kısa tutulur.
+        /// </summary>
+        public const int RetentionDays = 7;
     }
 }

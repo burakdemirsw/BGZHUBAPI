@@ -10,7 +10,9 @@ namespace Storefront.Persistance.Concretes.Services.ImageSearch;
 
 /// <summary>
 /// Ürün görsellerini resimle arama için tarayan zamanlanmış iş (dbo.BackgroundJobs: STOREFRONT_IMAGE_INDEX). Sırayı ürün
-/// senkronu doldurur; sunucuda model dosyası ya da Qdrant bağlantısı yoksa iş bir şey yapmadan biter.
+/// senkronu doldurur; sunucuda model dosyası ya da Qdrant bağlantısı yoksa iş bir şey yapmadan biter. Yalnız stoktaki ürünler
+/// taranır; eklentinin sırası bitince iş, ürünleri yeniden yazılana (webhook, elle güncelleme) kadar o eklentiye ucuz bir
+/// "değişiklik var mı" okumasıyla bakar (<see cref="StorefrontImageIndexService"/>).
 /// </summary>
 public sealed class StorefrontImageIndexJob(
     IStorefrontImageIndexService imageIndexService,

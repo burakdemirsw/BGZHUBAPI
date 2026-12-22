@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.Services;
@@ -18,7 +19,8 @@ public class StorefrontImageSearchService(
     IStorefrontRepository<StorefrontCatalogProduct> productRepository,
     IStorefrontCatalogImageRepository imageRepository,
     IEmbeddingService embeddingService,
-    IImageVectorStore vectorStore) : IStorefrontImageSearchService
+    IImageVectorStore vectorStore,
+    IHttpClientFactory httpClientFactory) : IStorefrontImageSearchService
 {
     /// <summary>
     /// Bu benzerliğin altındaki ürün fotoğraftakiyle ilgisiz sayılır. Ölçüm (FashionSigLIP, gerçek katalog): ürünle ilgisi
@@ -29,6 +31,9 @@ public class StorefrontImageSearchService(
 
     /// <summary>Satıştan yeni kalkan ürünler elendikten sonra da yeterli sonuç kalsın diye fazladan okunan kayıt.</summary>
     private const int ExtraHits = 10;
+
+    /// <summary>Taranmamış ürünün görseli en fazla bu sürede okunur; ziyaretçi cevabı beklerken okunur.</summary>
+    private static readonly TimeSpan LiveImageTimeout = TimeSpan.FromSeconds(8);
 
     /// <inheritdoc />
     public bool IsEnabled => vectorStore.IsConfigured && embeddingService.IsAvailable;
@@ -47,19 +52,42 @@ public class StorefrontImageSearchService(
     /// <inheritdoc />
     public async Task<IReadOnlyList<StorefrontImageSearchHit>> FindSimilarAsync(StorefrontWidget widget, string externalProductId, int limit, CancellationToken cancellationToken = default)
     {
-        if (limit <= 0)
+        if (!IsEnabled || limit <= 0)
             return [];
 
         var productId = externalProductId.Trim();
-        if (!IsEnabled || await imageRepository.FindIndexedImageAsync(widget.CompanyExtensionId, productId, embeddingService.ModelVersion, cancellationToken) is not { } imageId)
+        var collection = Collection(widget.CompanyExtensionId);
+        // Stokta olmayanlar sonradan elendiği için geniş aranır.
+        var count = (limit + ExtraHits) * 4;
+
+        IReadOnlyList<ImageVectorHit> hits;
+        if (await imageRepository.FindIndexedImageAsync(widget.CompanyExtensionId, productId, embeddingService.ModelVersion, cancellationToken) is { } imageId)
+            hits = await vectorStore.SearchByPointAsync(collection, imageId, count, MinProductSimilarity, cancellationToken);
+        else if (await ReadUnindexedVectorAsync(widget.CompanyExtensionId, productId, cancellationToken) is { } vector)
+            hits = await vectorStore.SearchAsync(collection, vector, count, MinProductSimilarity, cancellationToken);
+        else
             return [];
 
-        // Stokta olmayanlar sonradan elendiği için geniş aranır.
-        var hits = await vectorStore.SearchByPointAsync(Collection(widget.CompanyExtensionId), imageId, (limit + ExtraHits) * 4, MinProductSimilarity, cancellationToken);
         return (await ToProductsAsync(widget, hits, cancellationToken))
             .Where(h => h.Product.IsInStock && h.Product.ProductId != productId)
             .Take(limit)
             .ToList();
+    }
+
+    /// <summary>
+    /// Taranmamış ürünün ana görselinin vektörü. Stokta olmayan ürünün görseli taranmaz (Qdrant'ta yer tutmasın): benzeri en çok
+    /// tükenen ürüne aranır, görseli o an okunup çevrilir, saklanmaz. Görseli yoksa null.
+    /// </summary>
+    private async Task<float[]?> ReadUnindexedVectorAsync(Guid companyExtensionId, string productId, CancellationToken cancellationToken)
+    {
+        if (await imageRepository.FindMainImageAsync(companyExtensionId, productId, cancellationToken) is not { } image)
+            return null;
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(LiveImageTimeout);
+        var data = await StorefrontImageDownloader.DownloadAsync(
+            httpClientFactory.CreateClient(StorefrontImageIndexService.HttpClientName), image, timeout.Token);
+        return await embeddingService.GenerateEmbeddingFromBytesAsync(data, cancellationToken);
     }
 
     private string Collection(Guid companyExtensionId) => StorefrontImageRules.CollectionName(companyExtensionId, embeddingService.ModelVersion);

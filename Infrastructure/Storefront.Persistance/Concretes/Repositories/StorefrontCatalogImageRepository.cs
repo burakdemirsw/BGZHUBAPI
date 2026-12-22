@@ -19,13 +19,25 @@ public class StorefrontCatalogImageRepository(StorefrontDbContext context) : ISt
 {
     private DbSet<StorefrontCatalogImage> Images => context.Set<StorefrontCatalogImage>();
 
-    /// <summary>Satıştaki ürünlerin kaldırılmamış görselleri, ürünüyle birlikte.</summary>
-    private IQueryable<ImageOfProduct> ActiveImages =>
+    /// <summary>
+    /// Görselleri taranan (satışta ve stokta; firma açtıysa stoksuzlar da) ürünler: <see cref="StorefrontImageRules.IsScannedProduct"/>.
+    /// </summary>
+    private IQueryable<StorefrontCatalogProduct> ScannedProducts
+        => context.Set<StorefrontCatalogProduct>().Where(IsScannedProduct);
+
+    private Expression<Func<StorefrontCatalogProduct, bool>> IsScannedProduct
+        => StorefrontImageRules.IsScannedProduct(context.Set<StorefrontWidget>());
+
+    /// <summary>
+    /// Görselleri taranan ürünlerin kaldırılmamış görselleri. Stokta olmayan ürünün görsel listesi de tutulur (stoğa girince
+    /// hemen taranır, benzeri aranırken ana görseli okunur) ama taranmaz ve sayılmaz.
+    /// </summary>
+    private IQueryable<StorefrontCatalogImage> ActiveImages =>
         from image in Images
-        join product in context.Set<StorefrontCatalogProduct>()
+        join product in ScannedProducts
             on new { image.CompanyExtensionId, image.ExternalProductId } equals new { product.CompanyExtensionId, product.ExternalProductId }
-        where product.IsActive && image.StatusCode != StorefrontCodes.ImageStatuses.Removed
-        select new ImageOfProduct { Image = image, IsInStock = product.TotalStock > 0 };
+        where image.StatusCode != StorefrontCodes.ImageStatuses.Removed
+        select image;
 
     /// <inheritdoc />
     public async Task SyncAsync(Guid companyId, Guid companyExtensionId, IReadOnlyList<StorefrontProductImages> products, CancellationToken cancellationToken = default)
@@ -94,6 +106,19 @@ public class StorefrontCatalogImageRepository(StorefrontDbContext context) : ISt
         => Images.Where(i => !excludedCompanyIds.Contains(i.CompanyId)).Select(i => i.CompanyExtensionId).Distinct().ToListAsync(cancellationToken);
 
     /// <inheritdoc />
+    public async Task<StorefrontImageChangeMarker> GetChangeMarkerAsync(Guid companyExtensionId, CancellationToken cancellationToken = default)
+    {
+        // IX_StorefrontCatalogProducts_Updated (CompanyExtensionId, UpdatedDate) ile okunur; ürün satırlarına gidilmez.
+        var products = context.Set<StorefrontCatalogProduct>().Where(p => p.CompanyExtensionId == companyExtensionId);
+        var productsUpdatedDate = await products.MaxAsync(p => (DateTime?)p.UpdatedDate, cancellationToken);
+        var productCount = await products.CountAsync(cancellationToken);
+        var widgetUpdatedDate = await context.Set<StorefrontWidget>()
+            .Where(w => w.CompanyExtensionId == companyExtensionId)
+            .MaxAsync(w => (DateTime?)w.UpdatedDate, cancellationToken);
+        return new StorefrontImageChangeMarker(productsUpdatedDate, productCount, widgetUpdatedDate);
+    }
+
+    /// <inheritdoc />
     public Task<int> ResetIndexedAsync(Guid companyExtensionId, CancellationToken cancellationToken = default)
     {
         var now = DateTime.UtcNow;
@@ -109,11 +134,9 @@ public class StorefrontCatalogImageRepository(StorefrontDbContext context) : ISt
 
     /// <inheritdoc />
     public Task<List<StorefrontCatalogImage>> GetPendingAsync(Guid companyExtensionId, string modelVersion, int limit, CancellationToken cancellationToken = default)
-        => WherePending(ActiveImages.Where(x => x.Image.CompanyExtensionId == companyExtensionId), modelVersion)
-            .OrderByDescending(x => x.IsInStock)
-            .ThenBy(x => x.Image.SortOrder)
-            .ThenBy(x => x.Image.Id)
-            .Select(x => x.Image)
+        => WherePending(ActiveImages.Where(i => i.CompanyExtensionId == companyExtensionId), modelVersion)
+            .OrderBy(i => i.SortOrder)
+            .ThenBy(i => i.Id)
             .Take(limit)
             .ToListAsync(cancellationToken);
 
@@ -144,9 +167,18 @@ public class StorefrontCatalogImageRepository(StorefrontDbContext context) : ISt
             .FirstOrDefaultAsync(cancellationToken);
 
     /// <inheritdoc />
+    public Task<StorefrontCatalogImage?> FindMainImageAsync(Guid companyExtensionId, string externalProductId, CancellationToken cancellationToken = default)
+        => Images
+            .AsNoTracking()
+            .Where(i => i.CompanyExtensionId == companyExtensionId && i.ExternalProductId == externalProductId
+                && i.StatusCode != StorefrontCodes.ImageStatuses.Removed)
+            .OrderBy(i => i.SortOrder)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    /// <inheritdoc />
     public async Task<StorefrontImageIndexStatusResponse> GetStatusAsync(Guid companyExtensionId, string modelVersion, bool isEnabled, CancellationToken cancellationToken = default)
     {
-        var images = ActiveImages.Where(x => x.Image.CompanyExtensionId == companyExtensionId).Select(x => x.Image);
+        var images = ActiveImages.Where(i => i.CompanyExtensionId == companyExtensionId);
         var indexed = images.Where(i => i.StatusCode == StorefrontCodes.ImageStatuses.Indexed && i.ModelVersion == modelVersion);
 
         var total = await images.CountAsync(cancellationToken);
@@ -166,7 +198,8 @@ public class StorefrontCatalogImageRepository(StorefrontDbContext context) : ISt
         var indexed = images.Where(IsIndexed(modelVersion));
         var failed = images.Where(IsFailed);
         var pending = images.Where(IsWaiting(modelVersion));
-        var active = products.Where(p => p.IsActive);
+        // Görselleri taranmayan (stokta olmayan) ürün hiçbir duruma girmez.
+        var active = products.Where(IsScannedProduct);
 
         return state switch
         {
@@ -189,12 +222,22 @@ public class StorefrontCatalogImageRepository(StorefrontDbContext context) : ISt
     public async Task<Dictionary<string, StorefrontProductImageScanResponse>> GetProductScansAsync(
         Guid companyExtensionId, IReadOnlyCollection<string> externalProductIds, string modelVersion, CancellationToken cancellationToken = default)
     {
+        var scans = new Dictionary<string, StorefrontProductImageScanResponse>(StringComparer.OrdinalIgnoreCase);
         var ids = externalProductIds.Distinct().ToList();
         if (ids.Count == 0)
-            return new Dictionary<string, StorefrontProductImageScanResponse>(StringComparer.OrdinalIgnoreCase);
+            return scans;
+
+        // Stokta olmayan ürünün görselleri taranmaz: sözlükte yer almaz.
+        var scanned = await ScannedProducts
+            .Where(p => p.CompanyExtensionId == companyExtensionId && ids.Contains(p.ExternalProductId))
+            .Select(p => p.ExternalProductId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        if (scanned.Count == 0)
+            return scans;
 
         var rows = await Images
-            .Where(i => i.CompanyExtensionId == companyExtensionId && ids.Contains(i.ExternalProductId)
+            .Where(i => i.CompanyExtensionId == companyExtensionId && scanned.Contains(i.ExternalProductId)
                 && i.StatusCode != StorefrontCodes.ImageStatuses.Removed)
             .GroupBy(i => i.ExternalProductId)
             .Select(g => new
@@ -206,15 +249,18 @@ public class StorefrontCatalogImageRepository(StorefrontDbContext context) : ISt
             })
             .ToListAsync(cancellationToken);
 
-        return rows.ToDictionary(
-            r => r.ProductId,
-            r => new StorefrontProductImageScanResponse(
+        foreach (var r in rows)
+        {
+            scans[r.ProductId] = new StorefrontProductImageScanResponse(
                 r.Indexed > 0 ? StorefrontProductImageStates.Indexed
                     : r.Total > r.Failed ? StorefrontProductImageStates.Pending
                     : StorefrontProductImageStates.Failed,
                 r.Total,
-                r.Indexed),
-            StringComparer.OrdinalIgnoreCase);
+                r.Indexed);
+        }
+        foreach (var productId in scanned.Where(id => !scans.ContainsKey(id)))
+            scans[productId] = new StorefrontProductImageScanResponse(StorefrontProductImageStates.None, 0, 0);
+        return scans;
     }
 
     private static Expression<Func<StorefrontCatalogImage, bool>> IsIndexed(string modelVersion)
@@ -231,28 +277,24 @@ public class StorefrontCatalogImageRepository(StorefrontDbContext context) : ISt
             || (i.StatusCode == StorefrontCodes.ImageStatuses.Failed && i.AttemptCount < StorefrontImageRules.MaxAttempts);
 
     /// <summary>Hiç taranmamış, başka modelle taranmış ya da yeniden deneme zamanı gelmiş görseller.</summary>
-    private static IQueryable<ImageOfProduct> WherePending(IQueryable<ImageOfProduct> images, string modelVersion)
+    private static IQueryable<StorefrontCatalogImage> WherePending(IQueryable<StorefrontCatalogImage> images, string modelVersion)
     {
         var now = DateTime.UtcNow;
-        return images.Where(x =>
-            x.Image.StatusCode == StorefrontCodes.ImageStatuses.Pending
-            || (x.Image.StatusCode == StorefrontCodes.ImageStatuses.Indexed && x.Image.ModelVersion != modelVersion)
-            || (x.Image.StatusCode == StorefrontCodes.ImageStatuses.Failed
-                && x.Image.AttemptCount < StorefrontImageRules.MaxAttempts
-                && x.Image.NextAttemptDate <= now));
+        return images.Where(i =>
+            i.StatusCode == StorefrontCodes.ImageStatuses.Pending
+            || (i.StatusCode == StorefrontCodes.ImageStatuses.Indexed && i.ModelVersion != modelVersion)
+            || (i.StatusCode == StorefrontCodes.ImageStatuses.Failed
+                && i.AttemptCount < StorefrontImageRules.MaxAttempts
+                && i.NextAttemptDate <= now));
     }
 
-    /// <summary>Üründen kaldırılan görseller ve satıştan kalkan (ya da dizinden silinen) ürünlerin taranmış görselleri.</summary>
+    /// <summary>
+    /// Üründen kaldırılan görseller ve görselleri artık taranmayan (satıştan kalkan, stoğu biten ya da dizinden silinen)
+    /// ürünlerin taranmış görselleri.
+    /// </summary>
     private IQueryable<StorefrontCatalogImage> WhereObsolete(IQueryable<StorefrontCatalogImage> images)
         => images.Where(i =>
             i.StatusCode == StorefrontCodes.ImageStatuses.Removed
             || (i.StatusCode == StorefrontCodes.ImageStatuses.Indexed
-                && !context.Set<StorefrontCatalogProduct>().Any(p =>
-                    p.CompanyExtensionId == i.CompanyExtensionId && p.ExternalProductId == i.ExternalProductId && p.IsActive)));
-
-    private sealed class ImageOfProduct
-    {
-        public required StorefrontCatalogImage Image { get; init; }
-        public required bool IsInStock { get; init; }
-    }
+                && !ScannedProducts.Any(p => p.CompanyExtensionId == i.CompanyExtensionId && p.ExternalProductId == i.ExternalProductId)));
 }

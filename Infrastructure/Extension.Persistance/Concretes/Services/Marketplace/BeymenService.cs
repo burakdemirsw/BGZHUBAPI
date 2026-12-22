@@ -13,6 +13,8 @@ using Extension.Application.Services.Marketplace;
 using Domain.Exceptions;
 using Microsoft.Extensions.Logging;
 
+using Extension.Persistance.Concretes.Services.Marketplace.RateLimit;
+
 namespace Extension.Persistance.Concretes.Services.Marketplace;
 /// <summary>
 /// Beymen sipariş ve ürün okuma, müşteri soru-cevap operasyonları.
@@ -358,7 +360,7 @@ public class BeymenService : IBeymenService
             var clientSecret = credentials.Require("api_secret");
             var baseUrl = ResolveBaseUrl(credentials.Get("siteurl"));
 
-            using var client = _httpClientFactory.CreateClient("extension-http-logger");
+            using var client = _httpClientFactory.CreateClient(MarketplaceRateLimitHandler.ClientName);
             var authValue = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{clientId}:{clientSecret}"));
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", authValue);
 

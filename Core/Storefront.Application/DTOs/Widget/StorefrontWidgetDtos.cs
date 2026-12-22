@@ -91,7 +91,8 @@ public record StorefrontWidgetResponse(
     bool IsTestMode = false,
     bool IsComplaintRecordEnabled = true,
     string OrderStatusVerifyMethod = global::Domain.Enums.OrderVerifyMethods.Sms,
-    string ProductAlertChannel = global::Storefront.Domain.Constants.StorefrontProductAlertChannels.Sms);
+    string ProductAlertChannel = global::Storefront.Domain.Constants.StorefrontProductAlertChannels.Sms,
+    bool IsOutOfStockImageSearchEnabled = false);
 
 /// <summary>
 /// Widget'ın bağlanabileceği e-ticaret eklentisi. CanOrder: sohbetten sipariş alınabiliyor; değilse asistan ürün danışmanıdır
@@ -209,6 +210,8 @@ public record StorefrontSmsTerminalResponse(Guid CompanyExtensionId, string Name
 /// Verilmezse kayıtlı değer korunur (yeni widget'ta açık).
 /// CriticalStock: sohbette satılabilir stok bulunurken sitedeki stoktan her varyant için düşülen adet (0: düşülmez).
 /// Verilmezse kayıtlı değer korunur.
+/// IsOutOfStockImageSearchEnabled: resimle arama stokta olmayan ürünlerin görsellerini de tarar; kapalıyken yalnız stoktakiler
+/// taranır. Verilmezse kayıtlı değer korunur (yeni widget'ta kapalı).
 /// ThemeCode: sohbet penceresinin hazır görünümü (Tasarım Ayarları'ndaki aktif bir temanın kodu, örn. classic). Verilmezse kayıtlı değer korunur.
 /// PrivacyNoticeUrl: mağazanın KVKK aydınlatma metninin adresi (yalnız https, en fazla 500 karakter). Verilmezse kayıtlı
 /// değer korunur; boş metin bağlantıyı kaldırır.
@@ -370,4 +373,5 @@ public record SaveStorefrontWidgetRequest(
     bool? IsTestMode = null,
     bool? IsComplaintRecordEnabled = null,
     string? OrderStatusVerifyMethod = null,
-    string? ProductAlertChannel = null);
+    string? ProductAlertChannel = null,
+    bool? IsOutOfStockImageSearchEnabled = null);

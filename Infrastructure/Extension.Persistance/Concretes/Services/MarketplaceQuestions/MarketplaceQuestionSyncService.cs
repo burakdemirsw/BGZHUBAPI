@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -41,6 +44,18 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
 
     /// <summary>Elle tetiklenen senkronda verilebilecek en geniş tarih aralığı (gün).</summary>
     private const int MaxManualSyncDays = 7;
+
+    /// <summary>
+    /// Aynı pazaryeri hesabı, taramayı kim başlatırsa başlatsın (senkron işi, otomatik cevaplama, elle çekme, yeniden senkron)
+    /// bundan sık taranmaz; pazaryerinin istek sınırına takılmasın (kullanıcı kararı, 2026-12-22).
+    /// </summary>
+    private static readonly TimeSpan MinSyncGap = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// Açık soruların en eski açık sorudan yeniden okunduğu son başarılı tarama (bağlantı başına). Bellekte tutulur: uygulama
+    /// yeniden başlayınca ilk tarama yenilemeyi yapar, sonra <see cref="MarketplaceQuestionSyncOptions.OpenQuestionRefreshMinutes"/>'ta bir.
+    /// </summary>
+    private static readonly ConcurrentDictionary<Guid, DateTime> LastOpenQuestionRefresh = new();
 
     private readonly IMarketplaceQuestionRepository _questionRepository;
     private readonly IMarketplaceQuestionStatusMappingRepository _statusMappingRepository;
@@ -231,6 +246,16 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
             return null;
         }
 
+        var sinceLastRun = DateTime.UtcNow - state.LastRunDate;
+        if (sinceLastRun < MinSyncGap)
+        {
+            await ReleaseLockAsync(syncStateId);
+            var now = DateTime.UtcNow;
+            var waitSeconds = Math.Max(1, (int)Math.Ceiling((MinSyncGap - sinceLastRun.Value).TotalSeconds));
+            return new MarketplaceQuestionSyncResult(state.CompanyId, state.CompanyExtensionId, providerCode, now, now, 0, 0, 0, 0, true,
+                $"Bu pazaryeri az önce tarandı; istek sınırına takılmamak için aynı hesap dakikada en fazla bir kez taranır. {waitSeconds} saniye sonra yeniden deneyin.");
+        }
+
         var target = new SyncTarget(state.CompanyId, state.CompanyExtensionId, state.CompanyExtension.ExtensionId, providerCode);
         return await RunLockedAsync(state, target, startDate, endDate, cancellationToken);
     }
@@ -325,15 +350,18 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
         var now = DateTime.UtcNow;
         var isExplicit = explicitStart.HasValue;
         var interval = TimeSpan.FromMinutes(Math.Max(1, state.SyncIntervalMinutes));
+        var scan = new ScanResult();
 
         try
         {
-            var (windowStart, windowEnd) = await ResolveWindowAsync(state, target, adapter, explicitStart, explicitEnd, now, cancellationToken);
-            var scan = await ScanAsync(adapter, target, windowStart, windowEnd, now, cancellationToken);
+            var (windowStart, windowEnd, isOpenRefresh) = await ResolveWindowAsync(state, target, adapter, explicitStart, explicitEnd, now, cancellationToken);
+            await ScanAsync(adapter, target, windowStart, windowEnd, now, scan, cancellationToken);
+            if (isOpenRefresh)
+                LastOpenQuestionRefresh[target.CompanyExtensionId] = now;
 
-            // Sınıra takılan tarama son işlenen sorudan devam eder ve hemen yeniden sıraya girer.
+            // Sınıra takılan tarama son işlenen sorudan devam eder ve bir dakika sonra yeniden sıraya girer.
             var lastSyncedDate = isExplicit ? state.LastSyncedDate : scan.IsTruncated ? scan.LastProcessedDate ?? windowStart : windowEnd;
-            var nextRunDate = isExplicit ? state.NextRunDate : scan.IsTruncated ? now : now + interval;
+            var nextRunDate = isExplicit ? state.NextRunDate : scan.IsTruncated ? now + MinSyncGap : now + interval;
 
             await _syncStateRepository
                 .GetWhere(s => s.Id == state.Id, tracking: false)
@@ -370,14 +398,23 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
             _logger.LogError(ex, "Pazaryeri soru senkronu başarısız. Company={CompanyId}, Provider={Provider}, CompanyExtension={CompanyExtensionId}",
                 target.CompanyId, target.ProviderCode, target.CompanyExtensionId);
 
-            // Art arda hatada bekleme katlanır (1×, 2×, 4×, 8× aralık); kaldığı yer ilerlemez.
-            var failures = state.ConsecutiveFailureCount + 1;
-            var backoff = interval * Math.Min(1 << Math.Min(failures - 1, 3), MaxBackoffMultiplier);
+            // Art arda hatada bekleme katlanır (1×, 2×, 4×, 8× aralık). İstek sınırı (429) bağlantı hatası sayılmaz: hesaba ara
+            // verilmiştir (MarketplaceRateLimitHandler), bir sonraki tur olağan aralıkta gelir.
+            var isRateLimited = IsRateLimited(ex);
+            var failures = isRateLimited ? state.ConsecutiveFailureCount : state.ConsecutiveFailureCount + 1;
+            var backoff = isRateLimited ? interval : interval * Math.Min(1 << Math.Min(failures - 1, 3), MaxBackoffMultiplier);
             var message = Truncate(ex.Message, MaxErrorMessageLength);
+
+            // Hataya kadar yazılan sorular boşa gitmez: kaldığı yer son işlenen soruya ilerler (geri gitmez); ilk taramada
+            // (kaldığı yer yokken) ilerletilmez, yoksa geçmiş sorular sonraki turda yeni soru bildirimi gönderir.
+            var lastSyncedDate = !isExplicit && state.LastSyncedDate is { } previous && scan.LastProcessedDate > previous
+                ? scan.LastProcessedDate
+                : state.LastSyncedDate;
 
             await _syncStateRepository
                 .GetWhere(s => s.Id == state.Id, tracking: false)
                 .ExecuteUpdateAsync(set => set
+                    .SetProperty(s => s.LastSyncedDate, lastSyncedDate)
                     .SetProperty(s => s.LastRunDate, now)
                     .SetProperty(s => s.NextRunDate, isExplicit ? state.NextRunDate : now + backoff)
                     .SetProperty(s => s.LastRunStatus, (byte)MarketplaceQuestionSyncRunStatus.Error)
@@ -392,22 +429,26 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
     }
 
     /// <summary>
-    /// Pencere: kaldığı yer − örtüşme → şimdi (ilk taramada geriye bakma süresi). Pencere oluşturulma tarihine
-    /// uygulanan sağlayıcıda (Trendyol) açık kalan en eski soruya kadar genişletilir; böylece sonradan cevaplanan
-    /// veya kapanan soruların durumu da güncellenir.
+    /// Pencere: kaldığı yer − örtüşme → şimdi (ilk taramada geriye bakma süresi); her tur son başarılı taramadan devam eder.
+    /// Pencere soru tarihine uygulanan sağlayıcıda (Trendyol, Beymen) <see cref="MarketplaceQuestionSyncOptions.OpenQuestionRefreshMinutes"/>'ta
+    /// bir açık kalan en eski soruya kadar genişletilir (IsOpenRefresh); böylece pazaryeri panelinden cevaplanan ya da kapanan
+    /// soruların durumu da güncellenir, ama her tur iki haftayı baştan okumaz.
     /// </summary>
-    private async Task<(DateTime Start, DateTime End)> ResolveWindowAsync(
+    private async Task<(DateTime Start, DateTime End, bool IsOpenRefresh)> ResolveWindowAsync(
         MarketplaceQuestionSyncState state, SyncTarget target, IMarketplaceQuestionSourceAdapter adapter,
         DateTime? explicitStart, DateTime? explicitEnd, DateTime now, CancellationToken cancellationToken)
     {
         if (explicitStart.HasValue)
-            return (explicitStart.Value, explicitEnd ?? now);
+            return (explicitStart.Value, explicitEnd ?? now, false);
 
         var options = await GetOptionsAsync(cancellationToken);
         var lookbackFloor = now.AddDays(-Math.Max(1, options.InitialLookbackDays));
         var start = state.LastSyncedDate?.AddMinutes(-Math.Max(0, options.OverlapMinutes)) ?? lookbackFloor;
 
-        if (!adapter.IsModifiedDateWindow)
+        var isOpenRefresh = !adapter.IsModifiedDateWindow
+            && (!LastOpenQuestionRefresh.TryGetValue(target.CompanyExtensionId, out var lastRefresh)
+                || now - lastRefresh >= TimeSpan.FromMinutes(Math.Max(1, options.OpenQuestionRefreshMinutes)));
+        if (isOpenRefresh)
         {
             var oldestOpen = await _questionRepository
                 .GetWhere(q => q.CompanyExtensionId == target.CompanyExtensionId && q.Status != null && q.Status.IsOpen, tracking: false)
@@ -417,16 +458,33 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
                 start = oldestOpen.Value < lookbackFloor ? lookbackFloor : oldestOpen.Value;
         }
 
-        return (start, now);
+        return (start, now, isOpenRefresh);
     }
 
-    private async Task<ScanResult> ScanAsync(
-        IMarketplaceQuestionSourceAdapter adapter, SyncTarget target, DateTime windowStart, DateTime windowEnd, DateTime now, CancellationToken cancellationToken)
+    /// <summary>
+    /// İstek sınırı (429) hatası mı. Trendyol, Hepsiburada ve Beymen servisleri durum kodunu mesaja yazar
+    /// ("… API hata: 429 - …"); ara verilmiş hesabın yanıtı da 429'dur.
+    /// </summary>
+    private static bool IsRateLimited(Exception ex)
+    {
+        for (var current = ex; current is not null; current = current.InnerException)
+        {
+            if (current is HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests }
+                || current.Message.Contains("hata: 429", StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Pencereyi tarar; sonuç <paramref name="scan"/>'e yazılır, hata çıkarsa o ana kadarki ilerleme orada kalır.</summary>
+    private async Task ScanAsync(
+        IMarketplaceQuestionSourceAdapter adapter, SyncTarget target, DateTime windowStart, DateTime windowEnd, DateTime now, ScanResult scan,
+        CancellationToken cancellationToken)
     {
         var statusMap = await LoadStatusMapAsync(target.ExtensionId, cancellationToken);
         var unmappedStatuses = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var maxQuestions = Math.Max(1, (await GetOptionsAsync(cancellationToken)).MaxQuestionsPerRun);
-        var scan = new ScanResult();
 
         foreach (var (start, end) in SplitWindow(windowStart, windowEnd, adapter.MaxWindow))
         {
@@ -441,7 +499,7 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
                 if (scan.ProcessedCount >= maxQuestions)
                 {
                     scan.IsTruncated = true;
-                    return scan;
+                    return;
                 }
 
                 if (!sourcePage.HasMore || sourcePage.Questions.Count == 0)
@@ -449,7 +507,7 @@ public sealed class MarketplaceQuestionSyncService : IMarketplaceQuestionSyncSer
             }
         }
 
-        return scan;
+        return;
     }
 
     /// <summary>

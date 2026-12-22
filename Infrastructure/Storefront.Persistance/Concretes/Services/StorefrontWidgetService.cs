@@ -313,6 +313,7 @@ public partial class StorefrontWidgetService(
             StorefrontPageTeasers.Apply(widget, pageTeasers);
         widget.MaxAiCostPerChat = request.MaxAiCostPerChat is { } maxCost ? Math.Round(maxCost, 2) : null;
         widget.CriticalStock = request.CriticalStock ?? widget.CriticalStock;
+        widget.IsOutOfStockImageSearchEnabled = request.IsOutOfStockImageSearchEnabled ?? widget.IsOutOfStockImageSearchEnabled;
         widget.IsStockAlertEnabled = request.IsStockAlertEnabled ?? widget.IsStockAlertEnabled;
         widget.IsPriceAlertEnabled = request.IsPriceAlertEnabled ?? widget.IsPriceAlertEnabled;
         widget.ProductAlertChannel = productAlertChannel;
@@ -612,7 +613,8 @@ public partial class StorefrontWidgetService(
         w.IsTestMode,
         w.IsComplaintRecordEnabled,
         OrderVerifyMethods.Normalize(w.OrderStatusVerifyMethod) ?? OrderVerifyMethods.Sms,
-        StorefrontProductAlertChannels.Normalize(w.ProductAlertChannel) ?? StorefrontProductAlertChannels.Sms);
+        StorefrontProductAlertChannels.Normalize(w.ProductAlertChannel) ?? StorefrontProductAlertChannels.Sms,
+        IsOutOfStockImageSearchEnabled: w.IsOutOfStockImageSearchEnabled);
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexColorRegex();

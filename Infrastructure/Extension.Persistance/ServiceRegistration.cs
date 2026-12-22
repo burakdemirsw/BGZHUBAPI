@@ -25,6 +25,7 @@ using Extension.Persistance.Concretes.Services.MarketplaceQuestions;
 using Extension.Persistance.Concretes.Services.MarketplaceQuestions.Adapters;
 using Extension.Persistance.Concretes.Services.Website;
 using Extension.Persistance.Concretes.Services.Website.Mcp;
+using Extension.Persistance.Concretes.Services.Marketplace.RateLimit;
 using Extension.Persistance.Concretes.Services.Website.RateLimit;
 using Extension.Application.Services.Webhook;
 using Extension.Persistance.Concretes.Services.Webhook;
@@ -53,8 +54,20 @@ namespace Extension.Persistance
                 })
                 .AddHttpMessageHandler<ExtensionHttpRequestLoggingHandler>();
 
-            // ikas'a giden bütün istekler mağazanın istek sınırından geçer; ikas için başka istemci kullanılmaz.
+            // Trendyol, Hepsiburada ve Beymen'e giden istekler 429'da hesaba ara verir (MarketplaceRateLimitHandler); bu üç
+            // pazaryeri için başka istemci kullanılmaz.
             services.TryAddSingleton(TimeProvider.System);
+            services.AddSingleton<MarketplaceRequestLimiter>();
+            services.AddTransient<MarketplaceRateLimitHandler>();
+            services.AddHttpClient(MarketplaceRateLimitHandler.ClientName)
+                .ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.HttpClientHandler
+                {
+                    AutomaticDecompression = System.Net.DecompressionMethods.All
+                })
+                .AddHttpMessageHandler<ExtensionHttpRequestLoggingHandler>()
+                .AddHttpMessageHandler<MarketplaceRateLimitHandler>();
+
+            // ikas'a giden bütün istekler mağazanın istek sınırından geçer; ikas için başka istemci kullanılmaz.
             services.AddSingleton<IkasRequestLimiter>();
             services.AddTransient<IkasRateLimitHandler>();
             services.AddHttpClient(IkasRateLimitHandler.LoggedClientName)

@@ -71,7 +71,7 @@ public class StorefrontProductPanelService(
                 p.IsActive,
                 p.LastSyncedDate))
             .ToListAsync(cancellationToken);
-        // Satıştan kalkan ürünün görselleri taranmaz (taranmışların vektörü silinir); durumu gösterilmez.
+        // Satıştan kalkan ya da stokta olmayan ürünün görselleri taranmaz (taranmışların vektörü silinir); durumu gelmez.
         var scans = hasImageSearch
             ? await imageIndexService.GetProductScansAsync(
                 widget.CompanyExtensionId, rows.Where(p => p.IsActive).Select(p => p.ExternalProductId).ToList(), cancellationToken)

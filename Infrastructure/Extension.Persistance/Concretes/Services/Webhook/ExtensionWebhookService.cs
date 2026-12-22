@@ -33,6 +33,8 @@ namespace Extension.Persistance.Concretes.Services.Webhook
         private const string PublicApiBaseUrlSetting = "ExtensionWebhooks:PublicApiBaseUrl";
 
         private static readonly TimeSpan CleanupInterval = TimeSpan.FromHours(1);
+        private const int CleanupBatchSize = 2000;
+        private const int CleanupMaxRowsPerRun = 20000;
         private static long _lastCleanupTicks;
 
         private readonly ICompanyExtensionWebhookRepository _webhookRepository;
@@ -457,7 +459,11 @@ namespace Extension.Persistance.Concretes.Services.Webhook
             return new AccessibleExtension(extension.CompanyId, extension.Name, ExtensionCodeNormalizer.Normalize(extension.Code));
         }
 
-        /// <summary>Eski bildirim kayıtları en fazla saatte bir silinir (bildirim yoğunken her istekte değil).</summary>
+        /// <summary>
+        /// Eski bildirim kayıtları en fazla saatte bir silinir (bildirim yoğunken her istekte değil). Parça parça silinir ve bir turda
+        /// <see cref="CleanupMaxRowsPerRun"/>'dan fazlası silinmez: tek komutla yüz binlerce satır silmek günlük dosyasını büyütür ve
+        /// bildirimin cevabını geciktirir; kalanı sonraki turda silinir.
+        /// </summary>
         private async Task DeleteOldEventsAsync(CancellationToken cancellationToken)
         {
             var nowTicks = DateTime.UtcNow.Ticks;
@@ -469,9 +475,16 @@ namespace Extension.Persistance.Concretes.Services.Webhook
             var cutoff = DateTime.UtcNow.AddDays(-ExtensionWebhookCodes.RetentionDays);
             try
             {
-                await _eventRepository
-                    .GetWhere(e => e.CreatedDate < cutoff, tracking: false)
-                    .ExecuteDeleteAsync(cancellationToken);
+                for (var deleted = 0; deleted < CleanupMaxRowsPerRun;)
+                {
+                    var affected = await _eventRepository
+                        .GetWhere(e => e.CreatedDate < cutoff, tracking: false)
+                        .Take(CleanupBatchSize)
+                        .ExecuteDeleteAsync(cancellationToken);
+                    deleted += affected;
+                    if (affected < CleanupBatchSize)
+                        break;
+                }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

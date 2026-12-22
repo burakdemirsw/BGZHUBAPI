@@ -16,6 +16,8 @@ using Extension.Application.Services.Marketplace;
 using Domain.Exceptions;
 using Microsoft.Extensions.Logging;
 
+using Extension.Persistance.Concretes.Services.Marketplace.RateLimit;
+
 namespace Extension.Persistance.Concretes.Services.Marketplace;
 /// <summary>
 /// Hepsiburada sipariş, katalog ürün, listing (stok) ve Satıcıya Sor (müşteri sorusu) operasyonları.
@@ -584,7 +586,7 @@ public class HepsiburadaService : IHepsiburadaService
         var apiKey = credentials.Require("api_key");
         var userAgent = credentials.Require("user_agent");
 
-        var client = _httpClientFactory.CreateClient("extension-http-logger");
+        var client = _httpClientFactory.CreateClient(MarketplaceRateLimitHandler.ClientName);
         var authValue = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{sellerId}:{apiKey}"));
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", authValue);
         client.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);

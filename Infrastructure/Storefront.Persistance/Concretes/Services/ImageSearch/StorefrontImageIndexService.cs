@@ -2,7 +2,6 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -47,6 +46,19 @@ public class StorefrontImageIndexService(
     private const int MaxErrorLength = 500;
     private const int BatchSize = 48;
 
+    /// <summary>
+    /// Bir istekte silinen vektör. Silme indirme / çevirme istemediği için büyük partiyle yapılır: stoğu biten çok ürünün
+    /// (kural ilk açıldığında on binlerce görsel) vektörleri tek çalışmada silinir.
+    /// </summary>
+    private const int ObsoleteBatchSize = 500;
+
+    /// <summary>
+    /// Sırası biten eklentilerin o anki değişiklik izi (bellekte, uygulama boyunca). Yalnız stoktaki ürünlerin görselleri taranır;
+    /// ilk tarama bitince eklenti, ürünleri yeniden yazılana (webhook, elle güncelleme, zamanlı tam tarama) ya da asistan ayarı
+    /// kaydedilene kadar taranmaz (kullanıcı kararı, 2026-12-22). Uygulama yeniden başlayınca ilk tur her eklentiye bir kez bakar.
+    /// </summary>
+    private static readonly ConcurrentDictionary<Guid, StorefrontImageChangeMarker> CompletedMarkers = new();
+
     private bool IsEnabled => vectorStore.IsConfigured && embeddingService.IsAvailable;
 
     /// <inheritdoc />
@@ -56,7 +68,9 @@ public class StorefrontImageIndexService(
         return imageRepository.SyncAsync(
             target.CompanyId,
             target.CompanyExtensionId,
-            // Satışta olmayan ürün hiç taranmaz; satıştan kalkanın taranmış görsellerini görev siler.
+            // Satışta olmayan ürünün görsel listesi tutulmaz. Stokta olmayanınki tutulur ama (firma asistan ayarında açmadıysa)
+            // taranmaz (StorefrontImageRules.IsScannedProduct): stoğa girince ya da ayar açılınca hemen taranır. Satıştan kalkan
+            // ya da artık taranmayan ürünün taranmış görsellerini görev siler.
             products.Where(p => p.IsActive && p.ActiveVariants.Any())
                 .Select(p => new StorefrontProductImages(p.ExternalProductId, SelectImages(p, provider)))
                 .ToList(),
@@ -78,21 +92,34 @@ public class StorefrontImageIndexService(
         foreach (var extensionId in await imageRepository.GetExtensionsAsync(stoppedCompanyIds, cancellationToken))
         {
             var collection = StorefrontImageRules.CollectionName(extensionId, embeddingService.ModelVersion);
+            var wasReset = false;
             if (await vectorStore.EnsureCollectionAsync(collection, embeddingService.EmbeddingDimension, cancellationToken))
             {
                 // Vektörler Qdrant'ta, durumları veritabanındadır: Qdrant taşındıysa ya da verisi silindiyse hepsi yeniden taranır.
                 var resetCount = await imageRepository.ResetIndexedAsync(extensionId, cancellationToken);
-                if (resetCount > 0)
+                wasReset = resetCount > 0;
+                if (wasReset)
                     logger.LogWarning("Qdrant koleksiyonu boş bulundu, {Count} görsel yeniden sıraya alındı. Extension={ExtensionId}", resetCount, extensionId);
             }
+
+            // Değişiklik var mı: önceki tur bu eklentide taranacak görsel bırakmadıysa ve o günden beri ürün ya da asistan ayarı
+            // yazılmadıysa yapılacak iş yoktur; ağır sorgular (sıradaki / silinecek görseller) çalıştırılmaz.
+            var marker = await imageRepository.GetChangeMarkerAsync(extensionId, cancellationToken);
+            if (!wasReset && CompletedMarkers.TryGetValue(extensionId, out var completed) && completed == marker)
+                continue;
+
             await RemoveObsoleteAsync(extensionId, collection, cancellationToken);
 
+            var isDrained = false;
             while (remaining > 0)
             {
-                var images = await imageRepository.GetPendingAsync(
-                    extensionId, embeddingService.ModelVersion, Math.Min(BatchSize, remaining), cancellationToken);
+                var take = Math.Min(BatchSize, remaining);
+                var images = await imageRepository.GetPendingAsync(extensionId, embeddingService.ModelVersion, take, cancellationToken);
                 if (images.Count == 0)
+                {
+                    isDrained = true;
                     break;
+                }
 
                 var succeeded = await IndexBatchAsync(images, collection, Math.Max(settings.Parallelism, 1), cancellationToken);
                 indexed += succeeded;
@@ -105,7 +132,21 @@ public class StorefrontImageIndexService(
                         extensionId, images[0].LastErrorMessage);
                     break;
                 }
+
+                if (images.Count < take)
+                {
+                    isDrained = true;
+                    break;
+                }
             }
+
+            // Sıra bittiyse iz saklanır: sonraki turlar ürün değişene kadar bu eklentiyi atlar. Sıra bitmediyse (çalışma sınırı,
+            // site cevap vermiyor) iz saklanmaz, sonraki tur kaldığı yerden sürer. Tur sırasında gelen değişiklik izi büyüttüğünden
+            // kaçmaz.
+            if (isDrained)
+                CompletedMarkers[extensionId] = marker;
+            else
+                CompletedMarkers.TryRemove(extensionId, out _);
         }
 
         return indexed;
@@ -140,12 +181,7 @@ public class StorefrontImageIndexService(
     /// <inheritdoc />
     public async Task<IReadOnlyDictionary<string, StorefrontProductImageScanResponse>> GetProductScansAsync(
         Guid companyExtensionId, IReadOnlyCollection<string> externalProductIds, CancellationToken cancellationToken = default)
-    {
-        var scans = await imageRepository.GetProductScansAsync(companyExtensionId, externalProductIds, embeddingService.ModelVersion, cancellationToken);
-        foreach (var productId in externalProductIds.Where(id => !scans.ContainsKey(id)))
-            scans[productId] = new StorefrontProductImageScanResponse(StorefrontProductImageStates.None, 0, 0);
-        return scans;
-    }
+        => await imageRepository.GetProductScansAsync(companyExtensionId, externalProductIds, embeddingService.ModelVersion, cancellationToken);
 
     private async Task<int> IndexBatchAsync(List<StorefrontCatalogImage> images, string collection, int parallelism, CancellationToken cancellationToken)
     {
@@ -160,7 +196,7 @@ public class StorefrontImageIndexService(
             {
                 try
                 {
-                    var data = await DownloadAsync(client, image, token);
+                    var data = await StorefrontImageDownloader.DownloadAsync(client, image, token);
                     vectors[image.Id] = await embeddingService.GenerateEmbeddingFromBytesAsync(data, token);
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -207,11 +243,12 @@ public class StorefrontImageIndexService(
 
     private async Task RemoveObsoleteAsync(Guid extensionId, string collection, CancellationToken cancellationToken)
     {
-        while (await imageRepository.GetObsoleteAsync(extensionId, BatchSize, cancellationToken) is { Count: > 0 } images)
+        while (await imageRepository.GetObsoleteAsync(extensionId, ObsoleteBatchSize, cancellationToken) is { Count: > 0 } images)
         {
             await vectorStore.DeleteAsync(collection, images.Select(i => i.Id).ToList(), cancellationToken);
 
-            // Satıştan kalkan ürünün satırı kalır: ürün yeniden açılırsa görselleri tekrar sıraya girmiş olur.
+            // Satıştan kalkan ya da stoğu biten ürünün satırı kalır: ürün yeniden satışa / stoğa girerse görselleri tekrar
+            // sıraya girmiş olur.
             var now = DateTime.UtcNow;
             foreach (var image in images.Where(i => i.StatusCode == StorefrontCodes.ImageStatuses.Indexed))
             {
@@ -222,23 +259,6 @@ public class StorefrontImageIndexService(
             await imageRepository.SaveAsync(
                 images.Where(i => i.StatusCode == StorefrontCodes.ImageStatuses.Removed).ToList(), cancellationToken);
         }
-    }
-
-    /// <summary>Küçük kopyayı indirir; sitede küçük kopya yoksa (eski görsel) asıl görsele döner.</summary>
-    private static async Task<byte[]> DownloadAsync(HttpClient client, StorefrontCatalogImage image, CancellationToken cancellationToken)
-    {
-        if (image.SmallImageUrl is not null)
-        {
-            try
-            {
-                return await client.GetByteArrayAsync(image.SmallImageUrl, cancellationToken);
-            }
-            catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
-            {
-            }
-        }
-
-        return await client.GetByteArrayAsync(image.ImageUrl, cancellationToken);
     }
 
     private static List<StorefrontProductImage> SelectImages(StorefrontCatalogProductModel product, IStorefrontCatalogProvider? provider)

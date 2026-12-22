@@ -91,6 +91,7 @@ namespace Persistance.Concretes.Services.Settings
             "StorefrontTestMode.Fields.sql",
             "StorefrontComplaintRecord.Fields.sql",
             "StorefrontProductAlertEmail.Fields.sql",
+            "StorefrontOutOfStockImageSearch.Fields.sql",
             // Temaların kendisi elle yazılır (SeedStorefrontWidgetThemes.sql: CSS süslü ayraç içerir); yoksa widget Klasik'i çizer.
             "StorefrontWidgetThemes.Tables.sql",
             "UserSessions.Tables.sql",

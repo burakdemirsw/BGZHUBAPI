@@ -14,6 +14,8 @@ using Extension.Application.Services.Marketplace;
 using Domain.Exceptions;
 using Microsoft.Extensions.Logging;
 
+using Extension.Persistance.Concretes.Services.Marketplace.RateLimit;
+
 namespace Extension.Persistance.Concretes.Services.Marketplace;
 /// <summary>
 /// Trendyol sipariş, ürün, müşteri sorusu ve iade operasyonları.
@@ -591,7 +593,7 @@ public class TrendyolService(
         var apiSecret = credentials.Require("api_secret");
         var sellerId = credentials.Require("seller_id");
 
-        using var client = httpClientFactory.CreateClient("extension-http-logger");
+        using var client = httpClientFactory.CreateClient(MarketplaceRateLimitHandler.ClientName);
         var authHeader = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{apiKey}:{apiSecret}"));
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", authHeader);
         client.DefaultRequestHeaders.UserAgent.ParseAdd($"{sellerId}-SelfIntegration");

@@ -32,6 +32,12 @@ public sealed class MarketplaceQuestionSyncOptions
     /// <summary>Pencere başı kaldığı yerden bu kadar geriden başlar; sınırda kalan sorular kaçmaz.</summary>
     public int OverlapMinutes { get; set; } = 60;
 
+    /// <summary>
+    /// Pencereyi soru tarihine uygulayan pazaryerlerinde (Trendyol, Beymen) açık kalan soruların durumu (pazaryeri panelinden
+    /// cevaplanan, kapanan) bu aralıkla en eski açık sorudan itibaren yeniden okunur (dakika); öteki turlar kaldığı yerden devam eder.
+    /// </summary>
+    public int OpenQuestionRefreshMinutes { get; set; } = 60;
+
     /// <summary>Tek taramada işlenen en fazla soru; aşılırsa kaldığı yer son işlenen sorunun tarihi olur.</summary>
     public int MaxQuestionsPerRun { get; set; } = 1000;
 

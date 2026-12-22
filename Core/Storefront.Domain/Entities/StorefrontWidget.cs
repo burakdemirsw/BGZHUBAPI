@@ -104,6 +104,11 @@ public class StorefrontWidget : BaseEntity
     /// "sitedeki stok - kritik stok"tur; 0 ise stoğun tamamı satılır.
     /// </summary>
     public int CriticalStock { get; set; }
+    /// <summary>
+    /// Resimle arama stokta olmayan ürünlerin görsellerini de tarar (varsayılan kapalı: yalnız stoktakiler taranır, Qdrant'ta yer
+    /// tutmasın diye). Kapatılınca stoksuz ürünlerin vektörleri görsel tarama işinde silinir.
+    /// </summary>
+    public bool IsOutOfStockImageSearchEnabled { get; set; }
     /// <summary>"Gelince haber ver": asistan stokta olmayan ürün için haber isteği alır (varsayılan kapalı).</summary>
     public bool IsStockAlertEnabled { get; set; }
     /// <summary>

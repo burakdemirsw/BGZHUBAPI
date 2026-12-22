@@ -1,0 +1,21 @@
+Sürüm 1.0.0.239 - 22.12.2026 23:38
+
+Web Sitesi AI Asistanı - Resimle Arama
+- Ürün görselleri artık yalnız stoktaki ürünlerde taranıyor. Stoğu biten ürün müşterinin gönderdiği fotoğrafla bulunmuyor;
+  ürün yeniden stoğa girince görselleri kendiliğinden taranıyor.
+- Stokta olmayan ürünlerin de fotoğrafla bulunması istenirse Ayarlar → Sipariş ve Stok'tan açılabiliyor (varsayılan kapalı).
+  Açılınca stoksuz ürünlerin görselleri de taranıyor, kapatılınca yeniden yalnız stoktakiler kalıyor.
+- Tükenen bir ürünün benzerleri önerilirken yine ürünün görseline bakılıyor.
+
+E-ticaret site bildirimleri
+- Sitelerden gelen bildirimler (sipariş, ürün, stok) artık 7 gün saklanıyor (önceden 30 gün); eskiler parça parça siliniyor.
+  Gönderilen SMS'ler, siparişler ve öteki kayıtlar bundan etkilenmiyor.
+
+Soru & Cevap Merkezi - Pazaryeri soruları
+- Bir pazaryeri hesabının soruları, çekmeyi kim başlatırsa başlatsın (düzenli çekme, otomatik cevaplama, elle çekme) dakikada
+  en fazla bir kez çekiliyor; daha erken istenirse kaç saniye sonra yeniden denenebileceği yazıyor.
+- Sorular her seferinde son başarılı çekmeden devam ediyor. Trendyol ve Beymen'de açık kalan soruların durumu (pazaryeri
+  panelinden cevaplanan) saatte bir en eski açık sorudan itibaren yeniden okunuyor; süre Servisler ekranından değiştirilebiliyor.
+- Trendyol, Hepsiburada ya da Beymen "çok fazla istek" (istek sınırı) dediğinde istenen süre kadar beklenip bir kez daha
+  deneniyor; bekleme uzunsa o hesaba süre dolana kadar istek gönderilmiyor. Çekme yarıda kalırsa o ana kadar okunan sorular
+  korunuyor, sonraki çekme kaldığı yerden devam ediyor.
