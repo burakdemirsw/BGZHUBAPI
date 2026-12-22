@@ -1,0 +1,6 @@
+Sürüm 1.0.0.237 - 22.12.2026 13:26
+
+Sipariş Takip & İade
+- Havaleyle ödenen Ticimax siparişlerinde, müşteri önce kartla ödemeyi deneyip vazgeçtiyse sipariş sayfasında ödeme
+  "PayTR" görünüyor ve iade talebinde IBAN sorulmadan "karta iade" seçiliyordu. Artık yarım kalan kart denemesi
+  dikkate alınmıyor: ödeme "Havale" görünüyor, iade talebinde para iadesi için IBAN isteniyor.

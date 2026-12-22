@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Extension.Application.DTOs.Marketplace;
@@ -43,6 +44,9 @@ namespace OrderTracking.Persistance.Concretes.Services.Providers
         /// ödeme müşteriye gösterilmez ve iade yöntemini belirlemez.
         /// </summary>
         private const int ApprovedPaymentStatus = 1;
+
+        /// <summary>POS hata dönüşü: "kod - mesaj" (ör. "6 - Müşteri ödeme yapmaktan vazgeçti...").</summary>
+        private static readonly Regex PosErrorPattern = new(@"^\s*\d+\s*-\s*\D", RegexOptions.Compiled);
 
         /// <summary>Ticimax ödeme tipi: 2 Kapıda Ödeme (Nakit), 3 Kapıda Ödeme (Kredi Kartı).</summary>
         private const int CashOnDeliveryCashType = 2;
@@ -193,9 +197,12 @@ namespace OrderTracking.Persistance.Concretes.Services.Providers
 
         /// <summary>
         /// Siparişin esas ödemesi: Ticimax aynı siparişte birden çok ödeme satırı tutar ve bunların
-        /// bir kısmı iptal/hatalı olabilir (ör. iptal edilmiş kapıda ödeme + onaylanmış sanal pos).
-        /// Müşteriye gösterilen ve iade yöntemini belirleyen ödeme tahsil edilendir; bu yüzden önce
-        /// onaylanmış satırlar aranır, birden fazlaysa tutarı en büyük olanı alınır. Onaylanmış satır
+        /// bir kısmı iptal/hatalı olabilir (ör. iptal edilmiş kapıda ödeme + onaylanmış sanal pos);
+        /// iade satırının tutarı eksidir. Müşteriye gösterilen ve iade yöntemini belirleyen ödeme
+        /// tahsil edilendir: onaylanmış, tutarı artı satırlar aranır; aralarında ödeme sayfasının hata
+        /// döndürdüğü deneme (<see cref="HasPosError"/>) varsa o elenir, çünkü müşteri kartta vazgeçip
+        /// havaleyle ödeyince mağaza havaleyi onaylarken yarım kalan kart denemesi de onaylı
+        /// görünebiliyor. Kalanlardan tutarı en büyük, eşitse en son yapılan alınır. Onaylanmış satır
         /// yoksa (ödeme henüz beklemede) tutarı en büyük satır esas alınır.
         /// </summary>
         private static WebSiparisOdeme? GetMainPayment(WebSiparis order)
@@ -204,14 +211,30 @@ namespace OrderTracking.Persistance.Concretes.Services.Providers
             if (payments is null || payments.Count == 0)
                 return null;
 
-            return payments
-                       .Where(payment => payment.Onaylandi == ApprovedPaymentStatus)
-                       .OrderByDescending(payment => payment.Tutar)
-                       .FirstOrDefault()
-                   ?? payments
-                       .OrderByDescending(payment => payment.Tutar)
-                       .FirstOrDefault();
+            var approved = payments
+                .Where(payment => payment.Onaylandi == ApprovedPaymentStatus && payment.Tutar > 0)
+                .ToList();
+            var collected = approved.Where(payment => !HasPosError(payment)).ToList();
+
+            return PickLargestLatest(collected.Count > 0 ? collected : approved)
+                   ?? PickLargestLatest(payments);
         }
+
+        /// <summary>Tutarı en büyük ödeme satırı; tutar eşitse en son yapılan.</summary>
+        private static WebSiparisOdeme? PickLargestLatest(IEnumerable<WebSiparisOdeme> payments) =>
+            payments
+                .OrderByDescending(payment => payment.Tutar)
+                .ThenByDescending(payment => payment.Tarih)
+                .ThenByDescending(payment => payment.ID)
+                .FirstOrDefault();
+
+        /// <summary>
+        /// Ödeme sayfası hata döndürdü mü: Ticimax başarısız sanal pos denemesinde POS'un hata kodunu ve
+        /// mesajını <c>PosReferansID</c>'ye yazar ("6 - Müşteri ödeme yapmaktan vazgeçti ve ödeme sayfasından
+        /// ayrıldı."); başarılı ödemede alan boştur ya da yalnız referans numarasıdır.
+        /// </summary>
+        private static bool HasPosError(WebSiparisOdeme payment) =>
+            !string.IsNullOrWhiteSpace(payment.PosReferansID) && PosErrorPattern.IsMatch(payment.PosReferansID);
 
         /// <summary>
         /// Ödeme tipinin müşteriye gösterilen adı: önce ödeme tipi kodunun karşılığı okunur,
