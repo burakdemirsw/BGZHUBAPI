@@ -118,6 +118,12 @@ public class ExceptionHandlingMiddleware
 
         var response = ApiResponse<object>.Fail(message, context.Response.StatusCode, context.TraceIdentifier, errorCode, innerError);
 
+        if (ex is AppException { RetryAfterSeconds: { } retryAfter })
+        {
+            response.RetryAfterSeconds = retryAfter;
+            context.Response.Headers.RetryAfter = retryAfter.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         var json = JsonSerializer.Serialize(response, new JsonSerializerOptions
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase

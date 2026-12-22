@@ -1,0 +1,6 @@
+Sürüm 1.0.0.240 - 22.12.2026 23:46
+
+Giriş
+- Aynı e-posta adresiyle art arda yanlış şifre girilirse giriş bir süre bekletiliyor: ilk 4 yanlışta bekleme yok, 5.'de
+  1 dakika, 6.'da 5 dakika, 7.'de 15 dakika, sonrakilerin her birinde 30 dakika. Bekleme sürerken doğru şifre de kabul
+  edilmiyor; doğru girişte, şifre sıfırlanınca ya da 24 saat sonra sayaç sıfırlanıyor. Son iki denemede kalan hak yazıyor.

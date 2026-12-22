@@ -26,6 +26,10 @@ public class ApiResponse<T>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? InnerError { get; set; }
 
+    /// <summary>İşlem bekletiliyorsa (ör. yanlış şifre, <c>AUTH_019</c>) yeniden denemeye kalan saniye; ekran geri sayım gösterir.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? RetryAfterSeconds { get; set; }
+
     /// <summary>
     /// Başarılı yanıt oluşturur.
     /// </summary>

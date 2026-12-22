@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Net;
 
 namespace Domain.Exceptions
@@ -40,6 +41,22 @@ namespace Domain.Exceptions
 
         /// <summary>Şifre değişince hesap bütün cihazlarda kapanır; client giriş ekranına döner.</summary>
         public static AppException SessionClosedByPasswordChange => new("AUTH_018", "Şifreniz değiştirildiği için oturumunuz kapatıldı. Yeni şifrenizle giriş yapın.", (int)HttpStatusCode.Unauthorized);
+
+        /// <summary>
+        /// Aynı e-postaya art arda yanlış şifre girildi; giriş <paramref name="wait"/> kadar bekletilir (IP'den bağımsız, süreler
+        /// <c>LoginAttemptGuard</c>'da). Kalan süre <see cref="AppException.RetryAfterSeconds"/>'tadır.
+        /// </summary>
+        public static AppException LoginAttemptsExceeded(TimeSpan wait) => new("AUTH_019", $"Çok fazla hatalı giriş denemesi yapıldı. Lütfen {WaitText(wait)} sonra yeniden deneyin ya da şifrenizi sıfırlayın.", (int)HttpStatusCode.TooManyRequests)
+        {
+            RetryAfterSeconds = Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds))
+        };
+
+        /// <summary>Yanlış şifre; bekleme başlamadan önce kalan deneme hakkı az kaldıysa kullanıcıya söylenir.</summary>
+        public static AppException InvalidCredentialsWithAttemptsLeft(int attemptsLeft) => new("AUTH_001", $"E-posta veya şifre hatalı. {attemptsLeft} deneme hakkınız kaldı; sonra giriş bir süre bekletilecek.", (int)HttpStatusCode.Unauthorized);
+
+        private static string WaitText(TimeSpan wait) => wait.TotalSeconds < 60
+            ? $"{Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds))} saniye"
+            : $"{(int)Math.Ceiling(wait.TotalMinutes)} dakika";
 
         // ── User ──
         public static AppException UserNotFound => new("USER_001", "Kullanıcı bulunamadı.", (int)HttpStatusCode.NotFound);

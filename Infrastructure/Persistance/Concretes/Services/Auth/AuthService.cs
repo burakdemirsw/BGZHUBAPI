@@ -41,7 +41,11 @@ namespace Persistance.Concretes.Services
         private readonly IUserMailer _userMailer;
         private readonly ILogger<AuthService> _logger;
         private readonly IConfiguration _configuration;
+        private readonly ILoginAttemptGuard _loginAttempts;
         private readonly IPasswordHasher<User> _passwordHasher;
+
+        /// <summary>Yanlış şifrede bekleme başlamadan önce kalan hak bu kadar ya da azsa cevapta söylenir.</summary>
+        private const int WarnWhenAttemptsLeft = 2;
 
         public AuthService(
             IUserRepository userRepository,
@@ -59,7 +63,8 @@ namespace Persistance.Concretes.Services
             IPasswordResetCodeService passwordResetCodes,
             IUserMailer userMailer,
             ILogger<AuthService> logger,
-            IConfiguration configuration)
+            IConfiguration configuration,
+            ILoginAttemptGuard loginAttempts)
         {
             _userRepository = userRepository;
             _companyRepository = companyRepository;
@@ -77,6 +82,7 @@ namespace Persistance.Concretes.Services
             _userMailer = userMailer;
             _logger = logger;
             _configuration = configuration;
+            _loginAttempts = loginAttempts;
             _passwordHasher = new PasswordHasher<User>();
         }
 
@@ -134,12 +140,27 @@ namespace Persistance.Concretes.Services
                 throw AppErrors.InvalidCredentials;
 
             var normalizedEmail = email.Trim().ToLowerInvariant();
-            var user = await _userRepository.GetSingleAsync(u => u.Email.ToLower() == normalizedEmail, tracking: true);
-            if (user is null)
-                throw AppErrors.InvalidCredentials;
 
-            if (!ValidatePassword(user, password))
-                throw AppErrors.InvalidCredentials;
+            // Bekleme sürerken şifreye bakılmaz (doğru şifre de kabul edilmez), deneme sayılmaz
+            var wait = _loginAttempts.GetRemainingWait(normalizedEmail);
+            if (wait > TimeSpan.Zero)
+                throw AppErrors.LoginAttemptsExceeded(wait);
+
+            var user = await _userRepository.GetSingleAsync(u => u.Email.ToLower() == normalizedEmail, tracking: true);
+
+            // Kayıtlı olmayan adres de sayılır: kayıtlı olanla aynı cevabı alır, hangi adresin kayıtlı olduğu anlaşılmaz
+            if (user is null || !ValidatePassword(user, password))
+            {
+                var failure = _loginAttempts.RegisterFailure(normalizedEmail);
+                if (failure.Wait > TimeSpan.Zero)
+                    throw AppErrors.LoginAttemptsExceeded(failure.Wait);
+
+                throw failure.AttemptsLeft <= WarnWhenAttemptsLeft
+                    ? AppErrors.InvalidCredentialsWithAttemptsLeft(failure.AttemptsLeft)
+                    : AppErrors.InvalidCredentials;
+            }
+
+            _loginAttempts.Reset(normalizedEmail);
 
             if (user.IsBlocked)
                 throw AppErrors.UserBlocked;
@@ -340,6 +361,9 @@ namespace Persistance.Concretes.Services
 
             await _userSessions.CloseAllAsync(user.Id);
             await _userMailer.PasswordChangedAsync(user.Id);
+
+            // Yanlış şifre beklemesi kalkar: kullanıcı yeni şifresiyle hemen girer
+            _loginAttempts.Reset(user.Email);
 
             // Telefon bildirimleri de kapanır: eski cihazlara şirketin bildirimleri gitmez, kullanıcı girince yeniden açar
             await _pushNotificationService.RemoveAllAsync(user.Id);

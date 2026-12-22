@@ -204,6 +204,7 @@ AuthService.RegisterAsync()
 POST /api/auth/login (Public)
   ↓
 AuthService.LoginAsync()
+  ├── Adreste yanlış şifre beklemesi sürüyor mu? (ILoginAttemptGuard) → evet: throw LoginAttemptsExceeded (429, retryAfterSeconds)
   ├── Email ile user bul → bulunamadı? → throw InvalidCredentials (401)
   ├── Password hash karşılaştır → eşleşmedi? → throw InvalidCredentials (401)
   ├── IsBlocked? → throw UserBlocked (403)
